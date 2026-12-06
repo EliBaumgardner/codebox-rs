@@ -148,12 +148,26 @@ fn format_compact_tokens(n: u64) -> String {
     format!("{}M", s.trim_end_matches(".0"))
 }
 
-fn format_token_counter(
-    session_tokens: u64,
+fn context_usage_color(pct: u64) -> Color {
+    if pct >= 90 {
+        Color::LightRed
+    } else if pct >= 70 {
+        Color::Yellow
+    } else {
+        Color::LightCyan
+    }
+}
+
+
+fn build_token_context_header_line(
+    prompt_tokens: u64,
+    completion_tokens: u64,
     context_tokens: u64,
     context_window: u64,
     estimated: bool,
-) -> (String, Color) {
+    inner_width: usize,
+) -> Line<'static> {
+    let session_tokens = prompt_tokens + completion_tokens;
     let prefix = if estimated && (session_tokens > 0 || context_tokens > 0) {
         "~"
     } else {
@@ -164,20 +178,127 @@ fn format_token_counter(
     } else {
         0
     };
-    let label = format!(
-        "tok: {prefix}{} | ctx: {prefix}{}/{} ({pct}%)",
-        format_compact_tokens(session_tokens),
-        format_compact_tokens(context_tokens),
-        format_compact_tokens(context_window),
-    );
-    let color = if pct >= 90 {
-        Color::LightRed
-    } else if pct >= 70 {
-        Color::Yellow
-    } else {
-        Color::Cyan
+    let ctx_color = context_usage_color(pct);
+    let label_style = Style::default()
+        .fg(Color::White)
+        .add_modifier(Modifier::BOLD);
+    let tok_val_style = Style::default()
+        .fg(Color::LightCyan)
+        .add_modifier(Modifier::BOLD);
+    let ctx_val_style = Style::default()
+        .fg(ctx_color)
+        .add_modifier(Modifier::BOLD);
+    let sep_style = Style::default().fg(Color::DarkGray);
+
+    let mut spans = vec![
+        Span::styled(" Tokens: ", label_style),
+        Span::styled(
+            format!("{prefix}{}", format_compact_tokens(session_tokens)),
+            tok_val_style,
+        ),
+    ];
+
+    if inner_width >= 88 {
+        spans.push(Span::styled(
+            format!(
+                " (in {prefix}{} / out {prefix}{})",
+                format_compact_tokens(prompt_tokens),
+                format_compact_tokens(completion_tokens),
+            ),
+            Style::default().fg(Color::Gray),
+        ));
+    }
+
+    let sep = if inner_width >= 60 { "  |  " } else { " | " };
+    spans.push(Span::styled(sep, sep_style));
+    spans.push(Span::styled("Context: ", label_style));
+    spans.push(Span::styled(
+        format!(
+            "{prefix}{}/{} ({pct}%)",
+            format_compact_tokens(context_tokens),
+            format_compact_tokens(context_window),
+        ),
+        ctx_val_style,
+    ));
+
+    if inner_width >= 60 {
+        let bar_width = 10usize;
+        let filled = ((pct.min(100) as usize * bar_width + 50) / 100).min(bar_width);
+        let empty = bar_width - filled;
+        spans.push(Span::styled("  [", sep_style));
+        if filled > 0 {
+            spans.push(Span::styled("█".repeat(filled), Style::default().fg(ctx_color)));
+        }
+        if empty > 0 {
+            spans.push(Span::styled("░".repeat(empty), sep_style));
+        }
+        spans.push(Span::styled("]", sep_style));
+    }
+
+    Line::from(spans)
+}
+
+fn render_assistant_meta_spans(meta: &str) -> Vec<Span<'static>> {
+    let base_style = Style::default().fg(Color::Gray);
+    let tok_style = Style::default()
+        .fg(Color::LightCyan)
+        .add_modifier(Modifier::BOLD);
+
+    let trimmed = meta.trim();
+    let (has_open, inner) = match trimmed.strip_prefix('[') {
+        Some(rest) => (true, rest),
+        None => (false, trimmed),
     };
-    (label, color)
+    let (has_close, inner) = match inner.strip_suffix(']') {
+        Some(rest) => (true, rest),
+        None => (false, inner),
+    };
+
+    let parts: Vec<&str> = inner.split_whitespace().collect();
+    let mut spans = Vec::new();
+    if has_open {
+        spans.push(Span::styled("[", base_style));
+    }
+
+    let mut i = 0;
+    while i < parts.len() {
+        if i > 0 {
+            spans.push(Span::styled(" ", base_style));
+        }
+        let part = parts[i];
+        if part.starts_with("tok=") {
+            spans.push(Span::styled(part.to_string(), tok_style));
+            i += 1;
+        } else if part.starts_with("ctx=") {
+            let mut combined = part.to_string();
+            let mut pct = 0u64;
+            if let Some(next) = parts.get(i + 1) {
+                if next.starts_with('(') && next.ends_with("%)") {
+                    if let Ok(parsed) = next[1..next.len() - 2].parse::<u64>() {
+                        pct = parsed;
+                    }
+                    combined.push(' ');
+                    combined.push_str(next);
+                    i += 1;
+                }
+            }
+            spans.push(Span::styled(
+                combined,
+                Style::default()
+                    .fg(context_usage_color(pct))
+                    .add_modifier(Modifier::BOLD),
+            ));
+            i += 1;
+        } else {
+            spans.push(Span::styled(part.to_string(), base_style));
+            i += 1;
+        }
+    }
+
+    if has_close {
+        spans.push(Span::styled("]", base_style));
+    }
+    spans
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1137,9 +1258,6 @@ impl AppState {
         }
     }
 
-    fn session_tokens(&self) -> u64 {
-        self.session_prompt_tokens + self.session_completion_tokens
-    }
 
     fn set_clipboard_notice(&mut self, msg: impl Into<String>) {
         self.clipboard_notice = Some((msg.into(), Instant::now()));
@@ -1768,15 +1886,14 @@ impl AppState {
                     }
                 }
                 EntryKind::Assistant { meta } => {
-                    lines.push(Line::from(vec![
-                        Span::styled(
-                            "codebox-rig ",
-                            Style::default()
-                                .fg(Color::Green)
-                                .add_modifier(Modifier::BOLD),
-                        ),
-                        Span::styled(meta.clone(), Style::default().fg(Color::DarkGray)),
-                    ]));
+                    let mut header_spans = vec![Span::styled(
+                        "codebox-rig ",
+                        Style::default()
+                            .fg(Color::Green)
+                            .add_modifier(Modifier::BOLD),
+                    )];
+                    header_spans.extend(render_assistant_meta_spans(meta));
+                    lines.push(Line::from(header_spans));
                     for l in entry.text.lines() {
                         lines.push(Line::from(format!("  {l}")));
                     }
@@ -1831,8 +1948,8 @@ struct InputLayout {
 }
 
 fn input_box_visible_lines(total_visual_lines: usize, terminal_height: u16) -> u16 {
-    // Reserve rows for header (3), min transcript (5), input borders (2), footer (1) = 11.
-    let available = terminal_height.saturating_sub(11).max(1) as usize;
+    // Reserve rows for header (4), min transcript (5), input borders (2), footer (1) = 12.
+    let available = terminal_height.saturating_sub(12).max(1) as usize;
     let max_visible = ((terminal_height as usize * 2) / 5)
         .clamp(1, 12)
         .min(available);
@@ -2066,7 +2183,7 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(3),
+            Constraint::Length(4),
             Constraint::Min(5),
             Constraint::Length(input_height),
             Constraint::Length(1),
@@ -2086,7 +2203,7 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         chunks[2].height.saturating_sub(2),
     );
 
-    // 1. Header / status bar (includes compact session token & context counter)
+    // 1. Header / status bar (row 1: session info; row 2: always-visible token & context counter)
     let model_display = if app.model.trim().is_empty() {
         "default"
     } else {
@@ -2103,32 +2220,29 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     } else {
         String::new()
     };
-    let (token_label, token_color) = format_token_counter(
-        app.session_tokens(),
+    let header_info_line = Line::from(Span::styled(
+        format!(
+            " codebox-rig | dir: {} | perm: {} | {} ({}){} | guard: {} | files: {}",
+            app.project_name,
+            app.permission_mode,
+            app.provider,
+            model_display,
+            bridge_badge,
+            app.guardrail_interventions,
+            app.touched_files,
+        ),
+        Style::default().fg(Color::White),
+    ));
+    let header_inner_width = chunks[0].width.saturating_sub(2) as usize;
+    let token_context_line = build_token_context_header_line(
+        app.session_prompt_tokens,
+        app.session_completion_tokens,
         app.context_tokens,
         app.context_window,
         app.tokens_estimated,
+        header_inner_width,
     );
-    let header_left = format!(
-        " codebox-rig | dir: {} | perm: {} | {} ({}){} | guard: {} | files: {} | ",
-        app.project_name,
-        app.permission_mode,
-        app.provider,
-        model_display,
-        bridge_badge,
-        app.guardrail_interventions,
-        app.touched_files,
-    );
-    let header_line = Line::from(vec![
-        Span::styled(header_left, Style::default().fg(Color::White)),
-        Span::styled(
-            token_label,
-            Style::default()
-                .fg(token_color)
-                .add_modifier(Modifier::BOLD),
-        ),
-    ]);
-    let header = Paragraph::new(header_line).block(
+    let header = Paragraph::new(vec![header_info_line, token_context_line]).block(
         Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(Color::Blue))
@@ -2439,11 +2553,24 @@ pub async fn run_tui(
                     } else {
                         ""
                     };
+                    let ctx_prefix = if app.tokens_estimated && app.context_tokens > 0 {
+                        "~"
+                    } else {
+                        ""
+                    };
+                    let ctx_pct = if app.context_window > 0 {
+                        ((app.context_tokens as f64 / app.context_window as f64) * 100.0).round()
+                            as u64
+                    } else {
+                        0
+                    };
                     let meta = format!(
-                        "[perm={} turns={} tok={tok_prefix}{} guardrails={} touched={}]",
+                        "[perm={} turns={} tok={tok_prefix}{} ctx={ctx_prefix}{}/{} ({ctx_pct}%) guardrails={} touched={}]",
                         out.policy.permission_mode.as_str(),
                         out.turns_executed,
                         format_compact_tokens(turn_tokens),
+                        format_compact_tokens(app.context_tokens),
+                        format_compact_tokens(app.context_window),
                         out.guardrail_interventions,
                         out.touched_files.len()
                     );
@@ -3391,8 +3518,8 @@ mod tests {
         assert_eq!(input_box_visible_lines(1, 30), 1);
         assert_eq!(input_box_visible_lines(4, 30), 4);
         assert_eq!(input_box_visible_lines(20, 30), 12);
-        // Small terminal keeps space for header + transcript + footer
-        assert_eq!(input_box_visible_lines(10, 14), 3);
+        // Small terminal keeps space for header (4) + transcript (5) + input borders (2) + footer (1)
+        assert_eq!(input_box_visible_lines(10, 14), 2);
     }
 
     #[test]
@@ -3567,19 +3694,43 @@ mod tests {
         assert_eq!(format_compact_tokens(200_000), "200k");
         assert_eq!(format_compact_tokens(1_000_000), "1M");
 
-        let (label, color) = format_token_counter(12_400, 4_200, 200_000, false);
-        assert_eq!(label, "tok: 12.4k | ctx: 4.2k/200k (2%)");
-        assert_eq!(color, Color::Cyan);
+        assert_eq!(context_usage_color(20), Color::LightCyan);
+        assert_eq!(context_usage_color(75), Color::Yellow);
+        assert_eq!(context_usage_color(95), Color::LightRed);
 
-        let (est_label, warn_color) = format_token_counter(150_000, 150_000, 200_000, true);
-        assert_eq!(est_label, "tok: ~150k | ctx: ~150k/200k (75%)");
-        assert_eq!(warn_color, Color::Yellow);
-
-        let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
+        // Verify token + context row is visible even on an 80-col terminal with long dir/model
+        let mut app = AppState::new(
+            PathBuf::from("/Users/dev/SequenceTree"),
+            "agy-cli".into(),
+            "gemini-4-hydrogen-high".into(),
+        );
         app.session_prompt_tokens = 10_000;
         app.session_completion_tokens = 2_400;
         app.context_tokens = 4_200;
-        let rows = render_rows(&mut app, 130, 30);
-        assert!(rows[1].contains("tok: 12.4k | ctx: 4.2k/200k (2%)"));
+        app.context_window = 200_000;
+        let narrow_rows = render_rows(&mut app, 80, 30);
+        assert!(narrow_rows[2].contains("Tokens: 12.4k"));
+        assert!(narrow_rows[2].contains("Context: 4.2k/200k (2%)"));
+
+        // Wide terminal also shows in/out breakdown and visual bar
+        let wide_rows = render_rows(&mut app, 130, 30);
+        assert!(wide_rows[2].contains("Tokens: 12.4k (in 10k / out 2.4k)"));
+        assert!(wide_rows[2].contains("Context: 4.2k/200k (2%)"));
+        assert!(wide_rows[2].contains("["));
+
+        // Per-response token & context metadata is highlighted, not DarkGray
+        let meta_spans = render_assistant_meta_spans(
+            "[perm=workspace_write turns=1 tok=1.2k ctx=150k/200k (75%) guardrails=0 touched=0]",
+        );
+        let tok_span = meta_spans.iter().find(|s| s.content == "tok=1.2k").unwrap();
+        assert_eq!(tok_span.style.fg, Some(Color::LightCyan));
+        assert!(tok_span.style.add_modifier.contains(Modifier::BOLD));
+        let ctx_span = meta_spans
+            .iter()
+            .find(|s| s.content == "ctx=150k/200k (75%)")
+            .unwrap();
+        assert_eq!(ctx_span.style.fg, Some(Color::Yellow));
+        assert!(ctx_span.style.add_modifier.contains(Modifier::BOLD));
+        assert!(meta_spans.iter().all(|s| s.style.fg != Some(Color::DarkGray)));
     }
 }

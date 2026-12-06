@@ -1,6 +1,6 @@
 """Phase E2 — Frozen-Milestone Loop 4 RLVR Trainer Wrapper (TRL + OpenEnv + Harbor).
 
-Strictly enforces two safety invariants from `EVALUATION_IMPLEMENTATION_PLAN.md`:
+Strictly enforces two safety invariants:
   1. Only runs against a tagged frozen harness milestone (`codebox-rig@vX.Y`).
   2. Gates all secondary shaping rewards (tool discipline, structural cleanliness, efficiency)
      strictly on `R_pass == 1.0` so RL cannot reward-hack partial tests.
