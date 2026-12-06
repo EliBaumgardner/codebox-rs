@@ -1,0 +1,601 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1b5ce4b..dded445 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -83,6 +83,7 @@ target_sources(SequenceTree PRIVATE
+         Source/Processor/PluginProcessor.cpp
+         Source/Processor/PluginDocument.cpp
+         Source/Processor/Document/RecentPatches.cpp
++        Source/Processor/Document/UnsavedChanges.cpp
+         Source/Processor/Document/StateJson.cpp
+         Source/Processor/Document/TraversalRuleState.cpp
+         Source/Processor/Document/TypedProperties.cpp
+diff --git a/Source/Editor/Bars/PatchControls.cpp b/Source/Editor/Bars/PatchControls.cpp
+index 110f7bb..0385d04 100644
+--- a/Source/Editor/Bars/PatchControls.cpp
++++ b/Source/Editor/Bars/PatchControls.cpp
+@@ -21,6 +21,10 @@ PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueT
+     nameEditor.bindEditor(patch, ValueTreeIdentifiers::PatchName);
+     nameEditor.setTooltip("Rename the patch");
+ 
++    saveButton.icon    = &ArsNovaUI::IconLibrary::get().save;
++    saveButton.onClick = [this]() { savePatch(nullptr); };
++    saveButton.setTooltip("Save the patch");
++
+     openButton.icon    = &ArsNovaUI::IconLibrary::get().chevronDown;
+     openButton.onClick = [this]() { showPatchMenu(); };
+     openButton.setTooltip("Open a saved patch");
+@@ -30,8 +34,18 @@ PatchControls::PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueT
+     resetButton.setTooltip("Reset the patch");
+ 
+     addAndMakeVisible(nameEditor);
++    addAndMakeVisible(saveButton);
+     addAndMakeVisible(openButton);
+     addAndMakeVisible(resetButton);
++
++    saveButton.setEnabled(processor.document.unsavedChanges.hasChanges.load());
++
++    processor.document.unsavedChanges.addChangeListener(this);
++}
++
++PatchControls::~PatchControls()
++{
++    processor.document.unsavedChanges.removeChangeListener(this);
+ }
+ 
+ void PatchControls::paint(juce::Graphics& graphics)
+@@ -59,7 +73,7 @@ void PatchControls::resized()
+     contentBounds.removeFromRight(separatorGap);
+ 
+     openButton.setBounds(contentBounds.removeFromRight(buttonWidth));
+-
++    saveButton.setBounds(contentBounds.removeFromRight(buttonWidth));
+     nameEditor.setBounds(contentBounds);
+ }
+ 
+@@ -74,7 +88,7 @@ int PatchControls::idealWidth(int height) const
+ 
+     const int nameWidth = juce::roundToInt(std::ceil(nameFont.getStringWidthFloat(sampleName)));
+ 
+-    return inset * 2 + nameWidth + buttonWidth * 2 + separatorGap;
++    return inset * 2 + nameWidth + buttonWidth * 3 + separatorGap;
+ }
+ 
+ void PatchControls::showPatchMenu()
+@@ -87,12 +101,8 @@ void PatchControls::showPatchMenu()
+     const int anchorHeight = getHeight() + menuGap;
+     const juce::Rectangle<int> chevronColumn = openButton.getBounds().withY(0).withHeight(anchorHeight);
+ 
+-    juce::MemoryBlock openState;
+-
+     ArsNovaUI::ContextMenu menu;
+ 
+-    processor.getStateInformation(openState);
+-
+     if (openFile.existsAsFile()) {
+         processor.document.recentPatches.record(openFile);
+     }
+@@ -112,7 +122,8 @@ void PatchControls::showPatchMenu()
+     }
+ 
+     menu.addItem("open from finder...", ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { chooseFileToOpen(); });
+-    menu.addItem("new patch",           ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { startNewPatch(); });
++    menu.addItem("save as...",          ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { saveAs(nullptr); });
++    menu.addItem("new patch",           ArsNovaUI::ContextMenu::ItemKind::Action, [this]() { leavePatch([this]() { createUntitledPatch(); }); });
+ 
+     menu.placement = ArsNovaUI::ContextMenu::Placement::BelowAnchorRightAligned;
+     menu.anchor    = chevronColumn;
+@@ -143,15 +154,123 @@ void PatchControls::chooseFileToOpen()
+     });
+ }
+ 
+-void PatchControls::openPatch(const juce::File& chosen)
++void PatchControls::createUntitledPatch()
+ {
+-    juce::MemoryBlock incomingState;
++    const juce::File untitledPatch = processor.document.claimUntitledPatch();
++
++    const juce::String untitledName = untitledPatch.getFileNameWithoutExtension();
++    const juce::String untitledPath = untitledPatch.getFullPathName();
++
++    PatchProperties patchProperties(patch);
++
++    patchProperties.patchName.setValue(untitledName, nullptr);
++    patchProperties.patchFile.setValue(untitledPath, nullptr);
++
++    resetPatch();
++}
++
++void PatchControls::leavePatch(std::function<void()> proceed)
++{
++    const PatchProperties patchProperties(patch);
++
++    const juce::String patchName = patchProperties.patchName;
++
++    const bool hasChanges = processor.document.unsavedChanges.hasChanges.load();
++
++    const juce::Component::SafePointer<PatchControls> safeThis(this);
++
++    ArsNovaUI::Dialog dialog;
++
++    if (! hasChanges) {
++        proceed();
++
++        return;
++    }
++
++    dialog.title   = "Unsaved changes";
++    dialog.message = "Save the changes to " + patchName + " before leaving it?";
++
++    dialog.addButton("Save", [safeThis, proceed]() {
++        if (safeThis != nullptr) {
++            safeThis->savePatch(proceed);
++        }
++    });
++
++    dialog.addButton("Don't save", [safeThis, proceed]() {
++        if (safeThis != nullptr) {
++            proceed();
++        }
++    });
++
++    dialog.addButton("Save as", [safeThis, proceed]() {
++        if (safeThis != nullptr) {
++            safeThis->saveAs(proceed);
++        }
++    });
++
++    dialog.show(*this);
++}
++
++void PatchControls::savePatch(std::function<void()> proceed)
++{
++    const bool saved = processor.savePatchFile();
++
++    if (! saved) {
++        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not save patch", "The patch file could not be written.");
+ 
++        return;
++    }
++
++    if (proceed) {
++        proceed();
++    }
++}
++
++void PatchControls::saveAs(std::function<void()> proceed)
++{
++    const PatchProperties patchProperties(patch);
++
++    const juce::String currentPath = patchProperties.patchFile;
++
++    const juce::File currentFile(currentPath);
++
++    const int chooserFlags = juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting;
++
++    fileChooser = std::make_unique<juce::FileChooser>("Save patch as", currentFile, juce::String("*") + StateJson::patchExtension);
++
++    fileChooser->launchAsync(chooserFlags, [this, proceed](const juce::FileChooser& chooser) {
++        const juce::File chosen = chooser.getResult();
++
++        if (chosen == juce::File()) {
++            return;
++        }
++
++        const juce::File savedFile = chosen.withFileExtension(StateJson::patchExtension);
++
++        const juce::String savedName = savedFile.getFileNameWithoutExtension();
++        const juce::String savedPath = savedFile.getFullPathName();
++
++        PatchProperties savedProperties(patch);
++
++        savedProperties.patchName.setValue(savedName, nullptr);
++        savedProperties.patchFile.setValue(savedPath, nullptr);
++
++        savePatch(proceed);
++    });
++}
++
++void PatchControls::openPatch(const juce::File& chosen)
++{
+     if (chosen == juce::File()) {
+         return;
+     }
+ 
+-    processor.savePatchFile();
++    leavePatch([this, chosen]() { loadPatch(chosen); });
++}
++
++void PatchControls::loadPatch(const juce::File& chosen)
++{
++    juce::MemoryBlock incomingState;
+ 
+     if (! chosen.loadFileAsData(incomingState)) {
+         return;
+@@ -174,23 +293,8 @@ void PatchControls::openPatch(const juce::File& chosen)
+ 
+     patchProperties.patchName.setValue(chosenName, nullptr);
+     patchProperties.patchFile.setValue(chosenPath, nullptr);
+-}
+-
+-void PatchControls::startNewPatch()
+-{
+-    const juce::File untitledPatch = processor.document.claimUntitledPatch();
+-
+-    const juce::String untitledName = untitledPatch.getFileNameWithoutExtension();
+-    const juce::String untitledPath = untitledPatch.getFullPathName();
+-
+-    PatchProperties patchProperties(patch);
+-
+-    processor.savePatchFile();
+ 
+-    patchProperties.patchName.setValue(untitledName, nullptr);
+-    patchProperties.patchFile.setValue(untitledPath, nullptr);
+-
+-    resetPatch();
++    processor.document.recentPatches.record(chosen);
+ }
+ 
+ void PatchControls::renamePatch()
+@@ -224,11 +328,19 @@ void PatchControls::renamePatch()
+ 
+ void PatchControls::resetPatch()
+ {
++    const PatchProperties patchProperties(patch);
++
++    const juce::String patchPath = patchProperties.patchFile;
++
++    const juce::File patchFile(patchPath);
++
+     processor.setStateInformation(nullptr, 0);
+ 
+     for (juce::AudioProcessorParameter* parameter : processor.getParameters()) {
+         parameter->setValueNotifyingHost(parameter->getDefaultValue());
+     }
++
++    processor.document.unsavedChanges.setHasChanges(patchFile.existsAsFile());
+ }
+ 
+ void PatchControls::confirmReset()
+@@ -251,3 +363,10 @@ void PatchControls::confirmReset()
+     dialog.addButton("Cancel", nullptr);
+     dialog.show(*this);
+ }
++
++void PatchControls::changeListenerCallback(juce::ChangeBroadcaster*)
++{
++    const bool hasChanges = processor.document.unsavedChanges.hasChanges.load();
++
++    saveButton.setEnabled(hasChanges);
++}
+diff --git a/Source/Editor/Bars/PatchControls.h b/Source/Editor/Bars/PatchControls.h
+index d259bd8..59a94f5 100644
+--- a/Source/Editor/Bars/PatchControls.h
++++ b/Source/Editor/Bars/PatchControls.h
+@@ -4,23 +4,30 @@
+ #include <ArsNovaUI/Buttons/IconButton.h>
+ #include <ArsNovaUI/Editors/ValueEditor.h>
+ 
++#include <functional>
+ #include <memory>
+ 
+ /*
+     The controls for the patch, the saved state of the plugin kept in a file: an editor showing
+-    the patch's name, a button that opens the patch menu, and a button that resets the patch.
+-    The name and the file path are the PatchName and PatchFile properties of the patch tree.
+-
+-    Editing the name renames the patch file on disk, adding a number if the new name is taken, and
+-    stores the name the file ended up with. The patch menu hangs below its button, right edges
+-    lined up, with the button drawn pressed while it is open. Opening it saves the open patch and
+-    records it in the document's RecentPatches; it lists those patches, the open one ticked, then
+-    "open from finder..." (a file dialog on the patch folder) and "new patch". Opening a patch
+-    saves the open one with the processor's savePatchFile, which also records it, loads the chosen
+-    file with the processor's setStateInformation and records its name and path. A new patch saves
+-    the open one the same way, gives the patch a fresh Untitled file from
+-    PluginDocument::claimUntitledPatch, then resets. Resetting asks for confirmation, then loads
+-    an empty state and returns every parameter to its default.
++    the patch's name, a save button, a button that opens the patch menu, and a button that resets
++    the patch. The name and the file path are the PatchName and PatchFile properties of the patch
++    tree.
++
++    A patch is written to its file only when the user saves it; nothing saves it on its own. The
++    save button calls the processor's savePatchFile and is enabled only while the document's
++    UnsavedChanges says the patch has changes, which it follows as a ChangeListener. Editing the
++    name renames the patch file on disk, adding a number if the new name is taken, and stores the
++    name the file ended up with. The patch menu hangs below its button, right edges lined up, with
++    the button drawn pressed while it is open. It lists the document's RecentPatches, the open one
++    ticked, then "open from finder..." (a file dialog on the patch folder), "save as..." and
++    "new patch". Opening a patch, starting a new one and picking from the menu all go through
++    leavePatch: with no changes it goes on at once, with changes it asks to Save, Don't save or
++    Save as. Save as is a file dialog that stores the chosen name and path in the patch, then
++    saves; cancelling it leaves the patch where it was. Loading a patch uses the processor's
++    setStateInformation and records the file in RecentPatches; a new patch gets a fresh Untitled
++    file from PluginDocument::claimUntitledPatch, then resets. Resetting asks for confirmation,
++    then loads an empty state and returns every parameter to its default, leaving the patch with
++    changes when its file still holds the earlier state.
+ 
+     Titlebar owns it and asks idealWidth how wide it needs to be. It acts on the processor from
+     the message thread.
+@@ -28,11 +35,12 @@
+ 
+ class SequenceTreeAudioProcessor;
+ 
+-class PatchControls : public juce::Component
++class PatchControls : public juce::Component, private juce::ChangeListener
+ {
+ public:
+ 
+     PatchControls(SequenceTreeAudioProcessor& processor, juce::ValueTree patch, const juce::File& patchFolder);
++    ~PatchControls() override;
+ 
+     void paint  (juce::Graphics& graphics) override;
+     void resized() override;
+@@ -41,15 +49,22 @@ public:
+ 
+ private:
+ 
+-    void showPatchMenu ();
+-    void chooseFileToOpen ();
+-    void openPatch(const juce::File& chosen);
+-    void startNewPatch ();
++    void showPatchMenu       ();
++    void chooseFileToOpen    ();
++    void createUntitledPatch ();
++
++    void leavePatch(std::function<void()> proceed);
++    void savePatch (std::function<void()> proceed);
++    void saveAs    (std::function<void()> proceed);
++    void openPatch (const juce::File& chosen);
++    void loadPatch (const juce::File& chosen);
+ 
+     void renamePatch ();
+     void resetPatch  ();
+     void confirmReset();
+ 
++    void changeListenerCallback(juce::ChangeBroadcaster* source) override;
++
+     static constexpr int nameExtraCharacterCount = 5;
+     static constexpr int separatorGap            = 7;
+     static constexpr int menuGap                 = 2;
+@@ -63,8 +78,10 @@ private:
+     juce::UndoManager     nameUndoManager;
+ 
+     ArsNovaUI::ValueEditor nameEditor;
+-    ArsNovaUI::IconButton  openButton;
+-    ArsNovaUI::IconButton  resetButton;
++
++    ArsNovaUI::IconButton saveButton;
++    ArsNovaUI::IconButton openButton;
++    ArsNovaUI::IconButton resetButton;
+ 
+     std::unique_ptr<juce::FileChooser> fileChooser;
+ };
+diff --git a/Source/Processor/Document/UnsavedChanges.cpp b/Source/Processor/Document/UnsavedChanges.cpp
+new file mode 100644
+index 0000000..97b3619
+--- /dev/null
++++ b/Source/Processor/Document/UnsavedChanges.cpp
+@@ -0,0 +1,44 @@
++#include "UnsavedChanges.h"
++
++UnsavedChanges::~UnsavedChanges()
++{
++    for (juce::ValueTree& tree : watchedTrees) {
++        tree.removeListener(this);
++    }
++}
++
++void UnsavedChanges::watch(juce::ValueTree& tree)
++{
++    tree.addListener(this);
++
++    watchedTrees.push_back(tree);
++}
++
++void UnsavedChanges::setHasChanges(bool changed)
++{
++    const bool hadChanges = hasChanges.exchange(changed);
++
++    if (hadChanges != changed) {
++        sendChangeMessage();
++    }
++}
++
++void UnsavedChanges::valueTreePropertyChanged(juce::ValueTree&, const juce::Identifier&)
++{
++    setHasChanges(true);
++}
++
++void UnsavedChanges::valueTreeChildAdded(juce::ValueTree&, juce::ValueTree&)
++{
++    setHasChanges(true);
++}
++
++void UnsavedChanges::valueTreeChildRemoved(juce::ValueTree&, juce::ValueTree&, int)
++{
++    setHasChanges(true);
++}
++
++void UnsavedChanges::valueTreeChildOrderChanged(juce::ValueTree&, int, int)
++{
++    setHasChanges(true);
++}
+diff --git a/Source/Processor/Document/UnsavedChanges.h b/Source/Processor/Document/UnsavedChanges.h
+new file mode 100644
+index 0000000..8325782
+--- /dev/null
++++ b/Source/Processor/Document/UnsavedChanges.h
+@@ -0,0 +1,41 @@
++#pragma once
++
++#include <juce_data_structures/juce_data_structures.h>
++
++#include <atomic>
++#include <functional>
++#include <vector>
++
++/*
++    Whether the open patch has changed since it was last written to its file or loaded from it.
++    hasChanges turns true when any tree added with watch has a property or child added, removed,
++    moved or changed, and every change from false to true or back sends a change message to the
++    listeners, which is how the patch controls grey their save button. setHasChanges is also how a
++    caller says the document now matches its file (false) or differs from it (true).
++
++    PluginDocument owns one and watches the graph, traversal rules, colour presets and canvas
++    settings. applyRestoredState and savePatchFile set it false after a load or a save. The patch
++    tree is not watched, because renaming a patch moves its file at once, and neither are the host
++    parameters: the audio thread may change them, and a change message allocates.
++*/
++
++class UnsavedChanges : public juce::ValueTree::Listener, public juce::ChangeBroadcaster
++{
++public:
++
++    ~UnsavedChanges() override;
++
++    void watch         (juce::ValueTree& tree);
++    void setHasChanges (bool changed);
++
++    void valueTreePropertyChanged   (juce::ValueTree& tree, const juce::Identifier& property) override;
++    void valueTreeChildAdded        (juce::ValueTree& parent, juce::ValueTree& child) override;
++    void valueTreeChildRemoved      (juce::ValueTree& parent, juce::ValueTree& child, int index) override;
++    void valueTreeChildOrderChanged (juce::ValueTree& parent, int oldIndex, int newIndex) override;
++
++    std::atomic<bool> hasChanges { false };
++
++private:
++
++    std::vector<std::reference_wrapper<juce::ValueTree>> watchedTrees;
++};
+diff --git a/Source/Processor/PluginDocument.cpp b/Source/Processor/PluginDocument.cpp
+index 1aa896d..c62b4ee 100644
+--- a/Source/Processor/PluginDocument.cpp
++++ b/Source/Processor/PluginDocument.cpp
+@@ -62,6 +62,13 @@ PluginDocument::PluginDocument()
+ 
+     ornamentLibraries.load(userFolder.getChildFile("Ornament Libraries"));
+     ornamentLibraries.importLegacyLibraries(applicationSupport.getChildFile(JucePlugin_Name).getChildFile("Ornament Libraries"));
++
++    unsavedChanges.watch(graphState.nodeMap);
++    unsavedChanges.watch(graphState.traversals.map);
++    unsavedChanges.watch(traversalRuleState.rules);
++    unsavedChanges.watch(traversalRuleState.folders);
++    unsavedChanges.watch(colourPresets);
++    unsavedChanges.watch(canvasSettings);
+ }
+ 
+ juce::ValueTree PluginDocument::createState(const juce::ValueTree& parameters) const
+diff --git a/Source/Processor/PluginDocument.h b/Source/Processor/PluginDocument.h
+index 1080964..1b400e3 100644
+--- a/Source/Processor/PluginDocument.h
++++ b/Source/Processor/PluginDocument.h
+@@ -6,6 +6,7 @@
+ #include "Processor/Document/TraversalRuleState.h"
+ #include "Processor/Document/Ornaments/OrnamentLibraries.h"
+ #include "Processor/Document/RecentPatches.h"
++#include "Processor/Document/UnsavedChanges.h"
+ #include "Processor/Document/ValueTreeIdentifiers.h"
+ 
+ class PluginDocument
+@@ -35,6 +36,8 @@ public:
+     juce::ValueTree canvasSettings { ValueTreeIdentifiers::CanvasSettings };
+     juce::ValueTree patch          { ValueTreeIdentifiers::Patch };
+ 
++    UnsavedChanges unsavedChanges;
++
+     juce::File userFolder;
+     juce::File patchFolder;
+ };
+diff --git a/Source/Processor/PluginProcessor.cpp b/Source/Processor/PluginProcessor.cpp
+index 758a6f0..d102f69 100644
+--- a/Source/Processor/PluginProcessor.cpp
++++ b/Source/Processor/PluginProcessor.cpp
+@@ -168,14 +168,8 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
+         applyRestoredState();
+     }
+ 
+-    const PatchProperties patchProperties(document.patch);
+-
+-    const juce::String storedPatchFile = patchProperties.patchFile;
+-
+     const bool stateIsLive = ! pendingRestoreState.isValid();
+ 
+-    const juce::File patchFile(storedPatchFile);
+-
+     juce::ValueTree state;
+ 
+     if (! stateIsLive) {
+@@ -192,10 +186,6 @@ void SequenceTreeAudioProcessor::getStateInformation (juce::MemoryBlock& destDat
+     const juce::String stateText = juce::JSON::toString(StateJson::toVar(*xml));
+ 
+     destData.replaceAll(stateText.toRawUTF8(), stateText.getNumBytesAsUTF8());
+-
+-    if (stateIsLive && (document.graphState.nodeMap.getNumChildren() > 0 || patchFile.existsAsFile())) {
+-        patchFile.replaceWithData(destData.getData(), destData.getSize());
+-    }
+ }
+ 
+ void SequenceTreeAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
+@@ -298,9 +288,11 @@ void SequenceTreeAudioProcessor::applyRestoredState()
+     if (auto* editor = dynamic_cast<SequenceTreeAudioProcessorEditor*>(getActiveEditor())) {
+         editor->nodeCanvas->rebuildFromNodeMap(document.graphState.nodeMap);
+     }
++
++    document.unsavedChanges.setHasChanges(false);
+ }
+ 
+-void SequenceTreeAudioProcessor::savePatchFile()
++bool SequenceTreeAudioProcessor::savePatchFile()
+ {
+     const PatchProperties patchProperties(document.patch);
+ 
+@@ -312,11 +304,17 @@ void SequenceTreeAudioProcessor::savePatchFile()
+ 
+     getStateInformation(patchState);
+ 
+-    if (! patchFile.existsAsFile()) {
+-        patchFile.replaceWithData(patchState.getData(), patchState.getSize());
++    patchFile.getParentDirectory().createDirectory();
++
++    const bool written = patchFile.replaceWithData(patchState.getData(), patchState.getSize());
++
++    if (written) {
++        document.unsavedChanges.setHasChanges(false);
++
++        document.recentPatches.record(patchFile);
+     }
+ 
+-    document.recentPatches.record(patchFile);
++    return written;
+ }
+ 
+ juce::AudioProcessorValueTreeState::ParameterLayout SequenceTreeAudioProcessor::createParameterLayout()
+diff --git a/Source/Processor/PluginProcessor.h b/Source/Processor/PluginProcessor.h
+index e29f33e..1ca8f45 100644
+--- a/Source/Processor/PluginProcessor.h
++++ b/Source/Processor/PluginProcessor.h
+@@ -38,9 +38,11 @@
+     setStateInformation restores the parameters at once, on whichever thread the host calls it
+     from, so the host reads them back straight away; the rest of a load is applied by
+     applyRestoredState, on the message thread only, which rebuilds the audio model and refreshes
+-    an open editor's canvas. savePatchFile writes the open patch to its file even when the patch is
+-    empty, which getStateInformation does not, and records the file in document.recentPatches; the
+-    patch controls call it before they leave a patch, so the patch stays in the recent patches menu.
++    an open editor's canvas. getStateInformation never writes a patch file: the patch file changes
++    only when savePatchFile writes the open patch to it, even when the patch is empty. savePatchFile
++    then clears document.unsavedChanges, records the file in document.recentPatches and returns
++    whether the file could be written; the patch controls call it when the user saves, and
++    applyRestoredState clears document.unsavedChanges too, since a restored state is the baseline.
+     The editor controls playback through the atomics playback.isPlaying
+     and playback.resetRequested.
+ */
+@@ -82,7 +84,8 @@ public:
+     void getStateInformation(juce::MemoryBlock& destData) override;
+     void setStateInformation(const void* data, int sizeInBytes) override;
+     void applyRestoredState ();
+-    void savePatchFile ();
++
++    bool savePatchFile ();
+ 
+     struct BlockScope
+     {

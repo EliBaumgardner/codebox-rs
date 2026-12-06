@@ -1,0 +1,30 @@
+schema_version = "1.4"
+
+[task]
+name = "sequencetree/st-replay-live-debounce"
+description = "Commit-replay functional task (SequenceTree 9a87791 -> 711fd84)"
+
+[metadata]
+level = "functional_commit_replay"
+split = "evolve"
+repo = "SequenceTree"
+parent_commit = "9a87791"
+solution_commit = "711fd84"
+
+[verifier]
+timeout_sec = 420
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 900
+
+[solution]
+timeout_sec = 420
+
+[environment]
+build_timeout_sec = 1800
+cpus = 4
+memory_mb = 8192
+storage_mb = 16384
+workdir = "/workspace/SequenceTree"
+network_mode = "no-network"

@@ -1,0 +1,1429 @@
+diff --git a/Tests/Integration/EditorTests.cpp b/Tests/Integration/EditorTests.cpp
+index dbbe56c..18b1781 100644
+--- a/Tests/Integration/EditorTests.cpp
++++ b/Tests/Integration/EditorTests.cpp
+@@ -4,6 +4,8 @@
+ #include "Editor/PluginEditor.h"
+ #include "Editor/Canvas/NodeCanvas.h"
+ #include "Editor/Ornaments/OrnamentWindow.h"
++
++#include <ArsNovaUI/Editors/FilePage.h>
+ #include "Editor/Rules/TraversalRulesWindow.h"
+ #include "Processor/Document/TraversalRuleState.h"
+ #include "Processor/Document/Graph/GraphState.h"
+@@ -813,3 +815,34 @@ TEST_CASE("a node menu stops listening for node selection when it is destroyed",
+ 
+     CHECK(canvas.nodeManager.nodeSelectedListeners.size() == listenersBefore);
+ }
++
++
++TEST_CASE("the rules window shows a rule's source when it is changed from outside the window", "[editor][rules]")
++{
++    ArsNovaUI::CustomLookAndFeel lookAndFeel;
++    TraversalRuleState           ruleState;
++    juce::UndoManager            undoManager;
++
++    TraversalRulesWindow window(lookAndFeel, ruleState, undoManager);
++
++    const juce::String changedSource = "class Walk { main() { advance(); } }";
++
++    const int ruleId = ruleState.activeRuleId;
++
++    ArsNovaUI::FilePage* shownPage = nullptr;
++
++    window.setSize(TraversalRulesWindow::defaultWidth, TraversalRulesWindow::defaultHeight);
++
++    window.openRule(ruleId);
++
++    ruleState.setRuleSource(ruleId, changedSource, nullptr);
++
++    for (juce::Component* child : window.getChildren()) {
++        if (auto* page = dynamic_cast<ArsNovaUI::FilePage*>(child)) {
++            shownPage = page;
++        }
++    }
++
++    REQUIRE(shownPage != nullptr);
++    CHECK(shownPage->getDocument().getAllContent() == changedSource);
++}
+diff --git a/Tests/Integration/GestureTests.cpp b/Tests/Integration/GestureTests.cpp
+index 57cf5d1..abf9016 100644
+--- a/Tests/Integration/GestureTests.cpp
++++ b/Tests/Integration/GestureTests.cpp
+@@ -149,6 +149,32 @@ TEST_CASE("the note preview tool marks the session as previewing from entering i
+     CHECK_FALSE(previewToolActive.load());
+ }
+ 
++TEST_CASE("closing the editor while the note preview tool is selected leaves the tool, so live playback is no longer held and the preview stops", "[gestures][preview]")
++{
++    GestureCanvas fixture;
++
++    TraversalSession& traversalSession = fixture.processor.playback.traversalSession;
++
++    std::vector<EditorCommands::Preview::Kind> requestKinds;
++
++    auto recordKind = [&requestKinds](const EditorCommands::Preview& request) { requestKinds.push_back(request.kind); };
++
++    {
++        NodeController closingController { fixture.canvas, fixture.document, fixture.notePreview, fixture.processor.document.ornamentLibraries };
++
++        fixture.canvas.setActiveTool(NodeCanvas::CanvasTool::NotePreview);
++
++        REQUIRE(traversalSession.previewToolActive.load());
++    }
++
++    traversalSession.previewRequests.drain(recordKind);
++
++    CHECK_FALSE(traversalSession.previewToolActive.load());
++
++    REQUIRE_FALSE(requestKinds.empty());
++    CHECK(requestKinds.back() == EditorCommands::Preview::Kind::Stop);
++}
++
+ TEST_CASE("deleting the selection removes every selected node in one undo transaction", "[gestures][selection]")
+ {
+     GestureCanvas fixture;
+diff --git a/Tests/Integration/GraphTests.cpp b/Tests/Integration/GraphTests.cpp
+index 7305c1f..37753b1 100644
+--- a/Tests/Integration/GraphTests.cpp
++++ b/Tests/Integration/GraphTests.cpp
+@@ -85,6 +85,60 @@ TEST_CASE("arrow length sets the connection duration, and moving a node retimes
+     CHECK(moved.find(rootId)->findConnection(childId)->duration == 1000);
+ }
+ 
++TEST_CASE("a node the build reaches through its second parent first still takes its first parent as its parent", "[graph]")
++{
++    SequenceTreeAudioProcessor processor;
++    GraphState& graph = processor.document.graphState;
++
++    const int rootId         = createRoot(graph, 0, 0);
++    const int firstParentId  = createChild(graph, rootId, 100, 0);
++    const int secondParentId = createChild(graph, rootId, 100, 200);
++    const int sharedChildId  = createChild(graph, firstParentId, 200, 0);
++
++    graph.connectNodes(secondParentId, sharedChildId, nullptr);
++
++    const GraphSnapshot::NodeMap& built = rebuildAndPublish(processor);
++
++    const int expectedParentId = graph.getNodeParent(sharedChildId).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++    REQUIRE(expectedParentId == firstParentId);
++    REQUIRE(built.find(sharedChildId) != nullptr);
++    CHECK(built.find(sharedChildId)->parentId == firstParentId);
++}
++
++TEST_CASE("moving a node retimes the arrow to its alternative", "[graph]")
++{
++    SequenceTreeAudioProcessor processor;
++    GraphState& graph = processor.document.graphState;
++
++    const int rootId        = createRoot(graph, 0, 0);
++    const int hostId        = createChild(graph, rootId, 100, 0);
++    const int alternativeId = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 100, 150, 25 }).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++    const std::vector<int> movedIds { hostId };
++
++    ArrowInfo::Settings alternativeArrow;
++
++    alternativeArrow.xBinding    = ArrowInfo::Binding::NoBind;
++    alternativeArrow.yBinding    = ArrowInfo::Binding::DurationBind;
++    alternativeArrow.yMultiplier = 1.0;
++
++    ArrowBindingOps::setArrowInfo(graph.getConnection(hostId, alternativeId), alternativeArrow, nullptr);
++
++    const int builtDuration = rebuildAndPublish(processor).find(alternativeId)->alternativeArrowDuration;
++
++    graph.setNodePosition(graph.getNode(hostId), NodeInfo::Position { 100, -150, 25 }, nullptr);
++
++    processor.rtGraphBuilder.updateDurationMaps(movedIds);
++
++    const int movedDuration = processor.snapshots.getPublished()->globalNodes->find(alternativeId)->alternativeArrowDuration;
++
++    const int rebuiltDuration = rebuildAndPublish(processor).find(alternativeId)->alternativeArrowDuration;
++
++    REQUIRE(rebuiltDuration != builtDuration);
++    CHECK(movedDuration == rebuiltDuration);
++}
++
+ TEST_CASE("moving a node retimes the arrow from every one of its parents", "[graph]")
+ {
+     SequenceTreeAudioProcessor processor;
+@@ -125,9 +179,10 @@ TEST_CASE("a child directly below its parent is a chord link and is never steppe
+ 
+     CHECK(nodes.find(rootId)->findConnection(chordId)->duration == 0);
+ 
++    NodeRowSlab    rows(NodeRowSlab::previewRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(rootId, TraversalInfo::Settings {});
+     logic.begin(nodes, rootId, 0);
+ 
+@@ -205,7 +260,9 @@ TEST_CASE("node colours and colour presets survive saving and restoring the plug
+ 
+     original.getStateInformation(savedState);
+ 
+-    restored.setStateInformation(savedState.getData(), static_cast<int>(savedState.getSize()));
++    const int savedStateSize = static_cast<int>(savedState.getSize());
++
++    restored.setStateInformation(savedState.getData(), savedStateSize);
+ 
+     CHECK(restored.document.graphState.getNode(rootId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff993300");
+     REQUIRE(restored.document.colourPresets.getNumChildren() == 1);
+@@ -305,7 +362,9 @@ TEST_CASE("the grid multipliers survive saving and restoring the plugin state",
+ 
+     original.getStateInformation(savedState);
+ 
+-    restored.setStateInformation(savedState.getData(), static_cast<int>(savedState.getSize()));
++    const int savedStateSize = static_cast<int>(savedState.getSize());
++
++    restored.setStateInformation(savedState.getData(), savedStateSize);
+ 
+     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier)) == 3.5);
+     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::OrnamentGridMultiplier)) == 1.5);
+@@ -399,13 +458,17 @@ TEST_CASE("a state saved in the old binary format still restores", "[graph]")
+ 
+     original.getStateInformation(jsonState);
+ 
+-    const std::unique_ptr<juce::XmlElement> element = StateJson::read(jsonState.getData(), static_cast<int>(jsonState.getSize()));
++    const int jsonStateSize = static_cast<int>(jsonState.getSize());
++
++    const std::unique_ptr<juce::XmlElement> element = StateJson::read(jsonState.getData(), jsonStateSize);
+ 
+     REQUIRE(element != nullptr);
+ 
+     LegacyStateWriter::write(*element, binaryState);
+ 
+-    restored.setStateInformation(binaryState.getData(), static_cast<int>(binaryState.getSize()));
++    const int binaryStateSize = static_cast<int>(binaryState.getSize());
++
++    restored.setStateInformation(binaryState.getData(), binaryStateSize);
+ 
+     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::GraphGridMultiplier)) == 3.5);
+     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::OrnamentGridMultiplier)) == 1.5);
+@@ -843,7 +906,9 @@ TEST_CASE("the arrow binding multipliers survive saving and restoring the plugin
+ 
+     original.getStateInformation(savedState);
+ 
+-    restored.setStateInformation(savedState.getData(), static_cast<int>(savedState.getSize()));
++    const int savedStateSize = static_cast<int>(savedState.getSize());
++
++    restored.setStateInformation(savedState.getData(), savedStateSize);
+ 
+     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowXMultiplier)) == 2.5);
+     CHECK(static_cast<double>(restored.document.canvasSettings.getProperty(ValueTreeIdentifiers::ArrowYMultiplier)) == 0.75);
+@@ -935,9 +1000,10 @@ TEST_CASE("a chain built through the graph walks in order and loops", "[graph][t
+ 
+     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+ 
++    NodeRowSlab    rows(NodeRowSlab::previewRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(rootId, TraversalInfo::Settings {});
+     logic.begin(nodes, rootId, 0);
+ 
+@@ -972,9 +1038,10 @@ TEST_CASE("a modulator chain built through the graph walks like a node chain", "
+ 
+     const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
+ 
++    NodeRowSlab    rows(NodeRowSlab::previewRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(rootId, TraversalInfo::Settings {});
+     logic.mod.activate(modulatorRootId, rootId);
+     logic.childSelector.advanceAlternative(nodes, logic.mod.walker, Walk::Modulator, modulatorRootId);
+@@ -1046,6 +1113,30 @@ TEST_CASE("the published graph starts from its first unlinked root, or its first
+     CHECK(rebuildAndPublish(processor).startRootId == secondRootId);
+ }
+ 
++TEST_CASE("a cross root arrow keeps each root's nodes in the published graph once, and the arrow still reaches the other root", "[graph]")
++{
++    SequenceTreeAudioProcessor processor;
++    GraphState& graph = processor.document.graphState;
++
++    const int firstRootId   = createRoot(graph, 0, 0);
++    const int secondRootId  = createRoot(graph, 0, 400);
++    const int firstChildId  = createChild(graph, firstRootId, 100, 0);
++    const int secondChildId = createChild(graph, secondRootId, 100, 400);
++
++    auto sameNodeId = [](const GraphSnapshot::Node& left, const GraphSnapshot::Node& right) { return left.nodeID == right.nodeID; };
++
++    graph.connectNodes(firstChildId, secondRootId, nullptr);
++
++    const GraphSnapshot::NodeMap& published = rebuildAndPublish(processor);
++
++    const GraphSnapshot::Connection* const crossRootConnection = published.find(firstChildId)->findConnection(secondRootId);
++
++    CHECK(std::ranges::adjacent_find(published.sortedById, sameNodeId) == published.sortedById.end());
++    CHECK(published.find(secondChildId) != nullptr);
++    REQUIRE(crossRootConnection != nullptr);
++    CHECK(crossRootConnection->isCrossRoot);
++}
++
+ TEST_CASE("moving a pitch-bound node transposes around the pitch last typed", "[graph][pitch]")
+ {
+     SequenceTreeAudioProcessor processor;
+@@ -1176,6 +1267,105 @@ TEST_CASE("copying a group node brings its members, and copying one member copie
+     CHECK(pastedEncapsulators == 1);
+ }
+ 
++TEST_CASE("a pasted child keeps its own colour instead of taking its parent's", "[graph][clipboard]")
++{
++    SequenceTreeAudioProcessor processor;
++
++    GraphState& graph = processor.document.graphState;
++
++    Clipboard clipboard(graph, processor.document.undoManager);
++
++    const int rootId  = createRoot(graph, 0, 0);
++    const int childId = createChild(graph, rootId, 100, 0);
++
++    const std::vector<int> copiedIds { rootId, childId };
++
++    int pastedChildId = 0;
++
++    graph.setNodeColour(rootId, "ff993300", nullptr);
++    graph.setNodeColour(childId, "ff0033cc", nullptr);
++
++    clipboard.copy(copiedIds);
++
++    const std::vector<int> pastedIds = clipboard.pasteAt({ 600, 600 });
++
++    for (const int pastedId : pastedIds) {
++        if (graph.getNode(pastedId).getType() == ValueTreeIdentifiers::NodeData) {
++            pastedChildId = pastedId;
++        }
++    }
++
++    REQUIRE(pastedChildId != 0);
++    CHECK(graph.getNode(pastedChildId).getProperty(ValueTreeIdentifiers::NodeColour).toString() == "ff0033cc");
++}
++
++TEST_CASE("a pasted node keeps a copied parent when its other copied parent is left out, so it is not made a root", "[graph][clipboard]")
++{
++    SequenceTreeAudioProcessor processor;
++
++    GraphState& graph = processor.document.graphState;
++
++    Clipboard clipboard(graph, processor.document.undoManager);
++
++    const int rootId    = createRoot(graph, 0, 0);
++    const int hostId    = createChild(graph, rootId, 100, 0);
++    const int sharedId  = createChild(graph, rootId, 300, 0);
++    const int optionId  = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++    const std::vector<int> copiedIds { optionId, rootId, sharedId };
++
++    int pastedRoots    = 0;
++    int pastedRootId   = 0;
++    int pastedSharedId = 0;
++
++    graph.connectNodes(optionId, sharedId, nullptr);
++
++    clipboard.copy(copiedIds);
++
++    const std::vector<int> pastedIds = clipboard.pasteAt({ 600, 600 });
++
++    for (const int pastedId : pastedIds) {
++        const juce::Identifier pastedType = graph.getNode(pastedId).getType();
++
++        if (pastedType == ValueTreeIdentifiers::RootNodeData) {
++            ++pastedRoots;
++            pastedRootId = pastedId;
++        }
++
++        if (pastedType == ValueTreeIdentifiers::NodeData) {
++            pastedSharedId = pastedId;
++        }
++    }
++
++    CHECK(pastedRoots == 1);
++    REQUIRE(pastedSharedId != 0);
++    CHECK(graph.getConnection(pastedRootId, pastedSharedId).isValid());
++}
++
++TEST_CASE("a copied cycle of alternatives with no parent that could be a root is left out of the paste", "[graph][clipboard]")
++{
++    SequenceTreeAudioProcessor processor;
++
++    GraphState& graph = processor.document.graphState;
++
++    Clipboard clipboard(graph, processor.document.undoManager);
++
++    const int rootId   = createRoot(graph, 0, 0);
++    const int hostId   = createChild(graph, rootId, 100, 0);
++    const int firstId  = NodeFactory(graph, nullptr).createNode(hostId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 200, 100, 25 }).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++    const int secondId = NodeFactory(graph, nullptr).createNode(firstId, ValueTreeIdentifiers::AlternativeNodeData, NodeInfo::Position { 300, 100, 25 }).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++    const std::vector<int> copiedIds { firstId, secondId };
++
++    graph.connectNodes(secondId, firstId, nullptr);
++
++    clipboard.copy(copiedIds);
++
++    const std::vector<int> pastedIds = clipboard.pasteAt({ 600, 600 });
++
++    CHECK(pastedIds.empty());
++}
++
+ TEST_CASE("undo and redo keep the node index, parent links and published graph in step", "[graph][undo]")
+ {
+     SequenceTreeAudioProcessor processor;
+@@ -1379,9 +1569,10 @@ TEST_CASE("a restored graph indexes, numbers and walks like the one it was saved
+     for (SequenceTreeAudioProcessor* processor : { &original, &restored }) {
+         const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(*processor);
+ 
++        NodeRowSlab    rows(NodeRowSlab::previewRowCapacity);
+         TraversalLogic logic;
+ 
+-        logic.childSelector.nodeState.prepare();
++        logic.childSelector.nodeState.bind(rows, 0);
+         logic.reset(rootId, TraversalInfo::Settings {});
+         logic.begin(nodes, rootId, 0);
+ 
+@@ -1838,7 +2029,9 @@ TEST_CASE("Rule folders are saved with the plugin state and restored", "[rules]"
+ 
+     original.getStateInformation(savedState);
+ 
+-    restored.setStateInformation(savedState.getData(), static_cast<int>(savedState.getSize()));
++    const int savedStateSize = static_cast<int>(savedState.getSize());
++
++    restored.setStateInformation(savedState.getData(), savedStateSize);
+ 
+     REQUIRE(restored.document.traversalRuleState.folders.getNumChildren() == 1);
+     CHECK(restored.document.traversalRuleState.folders.getChild(0).getProperty(ValueTreeIdentifiers::FolderName).toString() == "Walks");
+@@ -1863,7 +2056,7 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
+     GraphState&   graph        = processor.document.graphState;
+     EventManager& eventManager = processor.playback.eventManager;
+ 
+-    TraversalPool pool;
++    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
+ 
+     juce::MidiBuffer midi;
+ 
+@@ -1884,8 +2077,6 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
+ 
+     processor.prepareToPlay(sampleRate, blockSize);
+ 
+-    pool.prepare(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
+-
+     TraversalPool::Instance* const orphanedWalk = pool.acquire(orphanedRunId, rootId, rootNode->traversals.front());
+     TraversalPool::Instance* const keptWalk     = pool.acquire(keptRunId, rootId, rootNode->traversals.front());
+ 
+@@ -1915,6 +2106,376 @@ TEST_CASE("an orphaned note restarts its own walk, not the walk of the note swap
+     CHECK(keptWalk->logic.primary.target == childId);
+ }
+ 
++TEST_CASE("a connection trigger whose target root was deleted is dropped without restarting the walk that fired it", "[audio]")
++{
++    constexpr int childOffset       = 100;
++    constexpr int deletedRootId     = 999;
++    constexpr int runId             = 1;
++    constexpr int poolCapacity      = 4;
++    constexpr int blockSize         = 512;
++    constexpr int expectedStepNotes = 1;
++
++    constexpr double sampleRate        = 48000.0;
++    constexpr double noteLengthSamples = 1.0e9;
++
++    SequenceTreeAudioProcessor processor;
++
++    GraphState&   graph        = processor.document.graphState;
++    EventManager& eventManager = processor.playback.eventManager;
++
++    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
++
++    juce::MidiBuffer midi;
++
++    NoteScheduler::ActiveNote steppingNote;
++    NoteScheduler::ActiveNote connectionTrigger;
++
++    const int rootId  = createRoot(graph, 0, 0);
++    const int childId = createChild(graph, rootId, childOffset, 0);
++
++    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
++
++    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
++
++    const DispatchContext context { nodes, pool, midi, sampleRate };
++
++    auto isStepNoteOfWalk = [](const NoteScheduler::ActiveNote& note) { return note.runId == runId && ! note.isConnectionTrigger; };
++
++    REQUIRE(rootNode != nullptr);
++    REQUIRE(!rootNode->traversals.empty());
++
++    processor.prepareToPlay(sampleRate, blockSize);
++
++    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
++
++    REQUIRE(walk != nullptr);
++
++    walk->logic.primary.target = childId;
++    walk->logic.state          = TraversalLogic::TraversalState::Active;
++
++    steppingNote.runId            = runId;
++    steppingNote.nodeId           = childId;
++    steppingNote.remainingSamples = noteLengthSamples;
++
++    connectionTrigger.runId               = runId;
++    connectionTrigger.nodeId              = deletedRootId;
++    connectionTrigger.nodeType            = NodeInfo::Kind::Root;
++    connectionTrigger.isConnectionTrigger = true;
++    connectionTrigger.remainingSamples    = noteLengthSamples;
++
++    eventManager.scheduler.activeNotes.push_back(steppingNote);
++    eventManager.scheduler.activeNotes.push_back(connectionTrigger);
++
++    eventManager.processEvents(blockSize, context);
++
++    const auto stepNotes = std::ranges::count_if(eventManager.scheduler.activeNotes, isStepNoteOfWalk);
++
++    CHECK(walk->logic.primary.target == childId);
++    CHECK(stepNotes == expectedStepNotes);
++}
++
++TEST_CASE("preparing to play again keeps the per-node counts of the walks that carry on through it", "[playback]")
++{
++    constexpr int blockSize    = 512;
++    constexpr int changedBlock = 256;
++    constexpr int runId        = 1;
++    constexpr int countSoFar   = 3;
++
++    constexpr double sampleRate = 48000.0;
++
++    SequenceTreeAudioProcessor processor;
++
++    GraphState&    graph = processor.document.graphState;
++    TraversalPool& walks = processor.playback.traversalSession.traversals;
++
++    const int rootId  = createRoot(graph, 0, 0);
++    const int childId = createChild(graph, rootId, 100, 0);
++
++    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
++
++    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
++
++    REQUIRE(rootNode != nullptr);
++    REQUIRE(!rootNode->traversals.empty());
++
++    processor.prepareToPlay(sampleRate, blockSize);
++
++    TraversalPool::Instance* const walk = walks.acquire(runId, rootId, rootNode->traversals.front());
++
++    REQUIRE(walk != nullptr);
++
++    walk->logic.childSelector.nodeState.set(NodeStateSlot::Count, childId, countSoFar);
++
++    processor.prepareToPlay(sampleRate, changedBlock);
++
++    REQUIRE(walks.find(runId) == walk);
++    CHECK(walk->logic.childSelector.nodeState.get(NodeStateSlot::Count, childId) == countSoFar);
++}
++
++TEST_CASE("a replay that is not heard leaves the block's MIDI room to the notes that are", "[playback]")
++{
++    constexpr int blockSize = 512;
++
++    constexpr double sampleRate    = 48000.0;
++    constexpr double replaySeconds = 60.0;
++
++    SequenceTreeAudioProcessor processor;
++
++    TraversalSession& session = processor.playback.traversalSession;
++    NoteBudget&       budget  = processor.playback.noteBudget;
++
++    juce::MidiBuffer midi;
++
++    const double replaySamples = replaySeconds * sampleRate;
++
++    addPlayedChain(processor);
++
++    processor.prepareToPlay(sampleRate, blockSize);
++
++    const Snapshot* const snapshot = processor.snapshots.getPublished();
++
++    const DispatchContext context { *snapshot->globalNodes, session.traversals, midi, sampleRate };
++
++    budget.blockBytes        = 0;
++    session.renderingOffline = true;
++
++    session.beginReplay(context, replaySamples);
++    session.continueReplay(context, snapshot->generation, blockSize, true);
++
++    REQUIRE(session.playback == TraversalSession::Playback::Live);
++    CHECK(budget.blockBytes == 0);
++}
++
++TEST_CASE("starting the host after a replay made while it was stopped plays on from the replayed walk without replaying again", "[playback]")
++{
++    constexpr int blockSize = 512;
++
++    constexpr double sampleRate = 48000.0;
++    constexpr double hostBpm    = 120.0;
++    constexpr double jumpedPpq  = 16.0;
++
++    SequenceTreeAudioProcessor processor;
++
++    PlaybackEngine&   playback = processor.playback;
++    TraversalSession& session  = playback.traversalSession;
++
++    HostPlayHead playHead;
++
++    juce::MidiBuffer midi;
++
++    std::vector<int> replayedRunIds;
++    std::vector<int> resumedRunIds;
++
++    const PlaybackEngine::BlockInfo block { .playHead = &playHead, .numSamples = blockSize, .followsHost = true, .syncedToHost = true, .offline = true };
++
++    addPlayedChain(processor);
++
++    processor.prepareToPlay(sampleRate, blockSize);
++
++    playHead.position.setBpm(hostBpm);
++    playHead.position.setIsPlaying(false);
++    playHead.position.setPpqPosition(0.0);
++
++    playback.processBlock(processor.snapshots.getPublished(), midi, block);
++
++    playHead.position.setPpqPosition(jumpedPpq);
++
++    playback.processBlock(processor.snapshots.getPublished(), midi, block);
++
++    for (const auto& [runId, instance] : session.traversals.entries()) {
++        replayedRunIds.push_back(runId);
++    }
++
++    playHead.position.setIsPlaying(true);
++
++    playback.processBlock(processor.snapshots.getPublished(), midi, block);
++
++    for (const auto& [runId, instance] : session.traversals.entries()) {
++        resumedRunIds.push_back(runId);
++    }
++
++    REQUIRE_FALSE(replayedRunIds.empty());
++    CHECK(session.playback == TraversalSession::Playback::Live);
++    CHECK(resumedRunIds == replayedRunIds);
++}
++
++TEST_CASE("a note that finds every note slot taken raises the dropped-notes warning", "[playback]")
++{
++    constexpr int playedNodeId = 1;
++
++    constexpr double sampleRate = 48000.0;
++
++    SequenceTreeAudioProcessor processor;
++
++    NoteScheduler& scheduler = processor.playback.eventManager.scheduler;
++    NoteBudget&    budget    = processor.playback.noteBudget;
++
++    TraversalPool pool(1, 1, NativeTraversalRule::instance());
++
++    juce::MidiBuffer midi;
++
++    GraphSnapshot::NodeMap nodes;
++    GraphSnapshot::Node    node;
++
++    NoteScheduler::ActiveNote  heldNote;
++    NoteScheduler::NoteTiming  timing;
++    NoteScheduler::NoteVoicing voicing;
++
++    const DispatchContext context { nodes, pool, midi, sampleRate };
++
++    const std::size_t noteSlots = scheduler.activeNotes.capacity();
++
++    node.nodeID    = playedNodeId;
++    heldNote.sound = NoteScheduler::Sound::Silent;
++
++    scheduler.activeNotes.assign(noteSlots, heldNote);
++
++    budget.notesDropped = false;
++
++    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, context, voicing);
++
++    CHECK(budget.notesDropped);
++}
++
++TEST_CASE("a script's pitch and velocity reach a node that holds no notes of its own", "[playback]")
++{
++    constexpr int playedNodeId   = 1;
++    constexpr int scriptPitch    = 70;
++    constexpr int scriptVelocity = 90;
++
++    constexpr double sampleRate = 48000.0;
++
++    SequenceTreeAudioProcessor processor;
++
++    NoteScheduler& scheduler = processor.playback.eventManager.scheduler;
++
++    TraversalPool pool(1, 1, NativeTraversalRule::instance());
++
++    juce::MidiBuffer midi;
++
++    GraphSnapshot::NodeMap nodes;
++    GraphSnapshot::Node    node;
++
++    NoteScheduler::NoteTiming  timing;
++    NoteScheduler::NoteVoicing voicing;
++
++    const DispatchContext context { nodes, pool, midi, sampleRate };
++
++    node.nodeID              = playedNodeId;
++    voicing.pitchOverride    = scriptPitch;
++    voicing.velocityOverride = scriptVelocity;
++
++    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, timing, context, voicing);
++
++    REQUIRE_FALSE(scheduler.activeNotes.empty());
++    CHECK(scheduler.activeNotes.back().event.pitch == scriptPitch);
++    CHECK(scheduler.activeNotes.back().event.velocity == scriptVelocity);
++}
++
++TEST_CASE("a walk whose next note finds every note slot taken ends instead of waiting for a note that never sounds", "[playback]")
++{
++    constexpr int runId        = 1;
++    constexpr int poolCapacity = 4;
++    constexpr int blockSize    = 512;
++
++    constexpr double sampleRate = 48000.0;
++
++    SequenceTreeAudioProcessor processor;
++
++    GraphState&   graph        = processor.document.graphState;
++    EventManager& eventManager = processor.playback.eventManager;
++
++    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
++
++    juce::MidiBuffer midi;
++
++    NoteScheduler::ActiveNote heldNote;
++
++    const int rootId = createRoot(graph, 0, 0);
++
++    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
++
++    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
++
++    const DispatchContext context { nodes, pool, midi, sampleRate };
++
++    REQUIRE(rootNode != nullptr);
++    REQUIRE(!rootNode->traversals.empty());
++
++    processor.prepareToPlay(sampleRate, blockSize);
++
++    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
++
++    REQUIRE(walk != nullptr);
++
++    walk->logic.begin(nodes, rootId, rootNode->graphLoopLimit);
++
++    const std::size_t noteSlots = eventManager.scheduler.activeNotes.capacity();
++
++    heldNote.sound = NoteScheduler::Sound::Silent;
++
++    eventManager.scheduler.activeNotes.assign(noteSlots, heldNote);
++
++    eventManager.dispatcher.pushNote(*rootNode, runId, context, 0.0);
++
++    CHECK(pool.find(runId) == nullptr);
++}
++
++TEST_CASE("a note a script played on another node repeats that node, not the node the walk stands on", "[playback]")
++{
++    constexpr int childOffset   = 100;
++    constexpr int runId         = 1;
++    constexpr int poolCapacity  = 4;
++    constexpr int blockSize     = 512;
++    constexpr int repeatedTimes = 2;
++
++    constexpr double sampleRate = 48000.0;
++
++    SequenceTreeAudioProcessor processor;
++
++    GraphState&   graph        = processor.document.graphState;
++    EventManager& eventManager = processor.playback.eventManager;
++
++    TraversalPool pool(poolCapacity, NodeRowSlab::previewRowCapacity, NativeTraversalRule::instance());
++
++    juce::MidiBuffer midi;
++
++    NoteScheduler::ActiveNote playedNote;
++
++    const int rootId     = createRoot(graph, 0, 0);
++    const int standingId = createChild(graph, rootId, childOffset, 0);
++    const int playedId   = createChild(graph, rootId, childOffset, childOffset);
++
++    auto isNoteOfPlayedNode = [playedId](const NoteScheduler::ActiveNote& note) { return note.nodeId == playedId; };
++
++    graph.getNode(playedId).setProperty(ValueTreeIdentifiers::RepeatValue, repeatedTimes, nullptr);
++
++    const GraphSnapshot::NodeMap& nodes = rebuildAndPublish(processor);
++
++    const GraphSnapshot::Node* const rootNode = nodes.find(rootId);
++
++    const DispatchContext context { nodes, pool, midi, sampleRate };
++
++    REQUIRE(rootNode != nullptr);
++    REQUIRE(!rootNode->traversals.empty());
++
++    processor.prepareToPlay(sampleRate, blockSize);
++
++    TraversalPool::Instance* const walk = pool.acquire(runId, rootId, rootNode->traversals.front());
++
++    REQUIRE(walk != nullptr);
++
++    walk->logic.primary.target = standingId;
++    walk->logic.state          = TraversalLogic::TraversalState::Active;
++
++    playedNote.runId  = runId;
++    playedNote.nodeId = playedId;
++
++    eventManager.dispatcher.handleExpiredNote(playedNote, 0.0, context);
++
++    CHECK(std::ranges::any_of(eventManager.scheduler.activeNotes, isNoteOfPlayedNode));
++}
++
+ TEST_CASE("a chord wider than a block's MIDI room drops its extra voices, stays inside the host's reserve and leaves no note sounding", "[playback]")
+ {
+     constexpr double sampleRate       = 48000.0;
+diff --git a/Tests/Integration/OrnamentTests.cpp b/Tests/Integration/OrnamentTests.cpp
+index 2f69d42..1f2a233 100644
+--- a/Tests/Integration/OrnamentTests.cpp
++++ b/Tests/Integration/OrnamentTests.cpp
+@@ -596,3 +596,72 @@ TEST_CASE("a library saved as one .ornaments file converts to a folder once, and
+     CHECK(reloaded.libraries.getNumChildren() == 0);
+     CHECK(legacyFolder.getChildFile("Old.ornaments").existsAsFile());
+ }
++
++TEST_CASE("moving a node in a figure whose chain loops back on itself moves each node once and returns", "[ornament]")
++{
++    TemporaryFolder   temporary;
++    OrnamentLibraries libraries;
++
++    libraries.load(temporary.folder);
++
++    juce::ValueTree       ornament = buildLowerGrace(libraries);
++    const juce::ValueTree figure   = ornament.getChildWithName(ValueTreeIdentifiers::OrnamentFigure);
++    const juce::ValueTree note     = figure.getChild(0);
++
++    juce::ValueTree host = figure.getChild(1);
++
++    juce::ValueTree loopBack { ValueTreeIdentifiers::NodeId };
++
++    const int noteId = note.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++    loopBack.setProperty(ArsNovaUI::CanvasIdentifiers::Id, noteId, nullptr);
++
++    host.getOrCreateChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds, nullptr).addChild(loopBack, -1, nullptr);
++
++    OrnamentFigure::setNodePosition(ornament, noteId, { 50, 0 }, nullptr);
++
++    CHECK(note.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition) == juce::var(50));
++    CHECK(host.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition) == juce::var(150));
++}
++
++TEST_CASE("an ornament file that could not be written keeps its old file as the one to replace, so no stale copy is left behind", "[ornament]")
++{
++    TemporaryFolder   temporary;
++    OrnamentLibraries libraries;
++
++    juce::Array<juce::File> savedFiles;
++    juce::Array<juce::File> remainingFiles;
++
++    const juce::String ornamentPattern = juce::String("*") + OrnamentLibraries::ornamentExtension;
++
++    libraries.load(temporary.folder);
++
++    juce::ValueTree ornament = libraries.addOrnament({}, nullptr);
++
++    ornament.setProperty(ValueTreeIdentifiers::OrnamentName, "First", nullptr);
++
++    libraries.timerCallback();
++
++    temporary.folder.findChildFiles(savedFiles, juce::File::findFiles, true, ornamentPattern);
++
++    REQUIRE(savedFiles.size() == 1);
++
++    const juce::File libraryFolder = savedFiles.getFirst().getParentDirectory();
++
++    libraryFolder.setReadOnly(true);
++
++    ornament.setProperty(ValueTreeIdentifiers::OrnamentName, "Second", nullptr);
++
++    libraries.timerCallback();
++
++    libraryFolder.setReadOnly(false);
++
++    ornament.setProperty(ValueTreeIdentifiers::OrnamentName, "Third", nullptr);
++
++    libraries.timerCallback();
++
++    temporary.folder.findChildFiles(remainingFiles, juce::File::findFiles, true, ornamentPattern);
++
++    REQUIRE(remainingFiles.size() == 1);
++    CHECK(remainingFiles.getFirst().getFileNameWithoutExtension() == "Third");
++}
+diff --git a/Tests/Integration/RealtimeTests.cpp b/Tests/Integration/RealtimeTests.cpp
+index e029395..dfad055 100644
+--- a/Tests/Integration/RealtimeTests.cpp
++++ b/Tests/Integration/RealtimeTests.cpp
+@@ -47,9 +47,7 @@ TEST_CASE("claiming, reading and giving back shared node state rows stays realti
+ 
+     const int rowsAfterErase = nodeTotal * (poolCapacity - 1);
+ 
+-    TraversalPool pool;
+-
+-    pool.prepare(poolCapacity, NodeRowSlab::playbackRowCapacity, NativeTraversalRule::instance());
++    TraversalPool pool(poolCapacity, NodeRowSlab::playbackRowCapacity, NativeTraversalRule::instance());
+ 
+     for (int runId = 1; runId <= poolCapacity; ++runId) {
+         TraversalPool::Instance* const instance = pool.acquire(runId, rootId, TraversalInfo::Settings {});
+diff --git a/Tests/Unit/ScriptCompilerTests.cpp b/Tests/Unit/ScriptCompilerTests.cpp
+index cf84840..0a1ec5c 100644
+--- a/Tests/Unit/ScriptCompilerTests.cpp
++++ b/Tests/Unit/ScriptCompilerTests.cpp
+@@ -37,15 +37,18 @@ static GraphSnapshot::NodeMap twoNodeGraph()
+     return GraphSnapshot::NodeMap { { parent, child } };
+ }
+ 
++static constexpr int testRowCapacity = 1024;
++
+ struct ScriptFixture
+ {
+-    GraphSnapshot::NodeMap        nodes = twoNodeGraph();
+-    NodeStateTable nodeState;
+-    ScriptMembers  members {};
+-    ScriptGlobals  globals;
+-    ScriptRunStack runs;
++    GraphSnapshot::NodeMap nodes = twoNodeGraph();
++    NodeRowSlab            rows  { testRowCapacity };
++    NodeStateTable         nodeState;
++    ScriptMembers          members {};
++    ScriptGlobals          globals;
++    ScriptRunStack         runs;
+ 
+-    ScriptFixture() { nodeState.prepare(); }
++    ScriptFixture() { nodeState.bind(rows, 0); }
+ 
+     ScriptRunContext context(const RTScript& script, ScriptWrites writes, ScriptHost* host)
+     {
+@@ -522,9 +525,10 @@ TEST_CASE("a script compiled at the address of a freed one still starts its memb
+ 
+     ScriptRunStack runs;
+ 
++    NodeRowSlab    rows(testRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+ 
+     logic.script     = &held;
+     logic.scriptRuns = &runs;
+@@ -549,11 +553,12 @@ TEST_CASE("variables outside the class are shared by every traversal and start a
+ 
+     ScriptRunStack runs;
+ 
++    NodeRowSlab    rows(testRowCapacity);
+     TraversalLogic first;
+     TraversalLogic second;
+ 
+-    first.childSelector.nodeState.prepare();
+-    second.childSelector.nodeState.prepare();
++    first.childSelector.nodeState.bind(rows, 0);
++    second.childSelector.nodeState.bind(rows, 1);
+ 
+     first.script  = &compiled.script;
+     second.script = &compiled.script;
+diff --git a/Tests/Unit/TraversalTests.cpp b/Tests/Unit/TraversalTests.cpp
+index a3fff6a..728ee5b 100644
+--- a/Tests/Unit/TraversalTests.cpp
++++ b/Tests/Unit/TraversalTests.cpp
+@@ -10,6 +10,8 @@
+ #include <limits>
+ #include <vector>
+ 
++static constexpr int ownRowCapacity = 1024;
++
+ static GraphSnapshot::Node makeNode(int id, int parentId, NodeInfo::Kind type, int countLimit, const std::vector<int>& childIds)
+ {
+     GraphSnapshot::Node node;
+@@ -76,9 +78,10 @@ static std::vector<int> walkPrimary(const GraphSnapshot::NodeMap& nodes, int roo
+ {
+     ScriptRunStack runs;
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(rootId, TraversalInfo::Settings {});
+     logic.childSelector.rule = &rule;
+     logic.script             = script;
+@@ -111,9 +114,10 @@ static std::vector<int> walkModulator(const GraphSnapshot::NodeMap& nodes, int m
+ 
+     ScriptRunStack runs;
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(hostId, TraversalInfo::Settings {});
+     logic.script     = script;
+     logic.scriptRuns = &runs;
+@@ -145,9 +149,10 @@ static constexpr int maxPreviewSteps = 64;
+ 
+ static std::vector<int> walkPreview(const GraphSnapshot::NodeMap& nodes, int startId, int alternativeId, int visitCount)
+ {
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+     logic.mode              = TraversalMode::Preview;
+     logic.previewVisitCount = visitCount;
+@@ -425,9 +430,10 @@ TEST_CASE("the peeked target is the node the walk enters next", "[traversal]")
+     const int steps = 64;
+ 
+     for (const GraphSnapshot::NodeMap& nodes : { countGap, switchCountShape(), hostHoldWithAlternativeShape(), alternativeShape(3), encapsulationShape() }) {
++        NodeRowSlab    rows(ownRowCapacity);
+         TraversalLogic logic;
+ 
+-        logic.childSelector.nodeState.prepare();
++        logic.childSelector.nodeState.bind(rows, 0);
+         logic.reset(1, TraversalInfo::Settings {});
+         logic.begin(nodes, 1, 0);
+ 
+@@ -481,11 +487,14 @@ TEST_CASE("peeking at the next target leaves the walk unchanged", "[traversal]")
+ 
+     for (const GraphSnapshot::NodeMap& nodes : { countGap, tiedLimits, switchCountShape(),
+                                   alternativeShapeWithTreeJump(10, 1), alternativeShapeWithTreeJump(2, 2) }) {
++        NodeRowSlab    rows(ownRowCapacity);
+         TraversalLogic stepped;
+         TraversalLogic peeked;
+ 
++        int owner = 0;
++
+         for (TraversalLogic* logic : { &stepped, &peeked }) {
+-            logic->childSelector.nodeState.prepare();
++            logic->childSelector.nodeState.bind(rows, owner++);
+             logic->reset(1, TraversalInfo::Settings {});
+             logic->begin(nodes, 1, 0);
+         }
+@@ -533,9 +542,10 @@ TEST_CASE("the graph loop limit ends the traversal", "[traversal]")
+         makeNode(2, 1, NodeInfo::Kind::Node,     1, {})
+     });
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+     logic.begin(nodes, 1, 2);
+ 
+@@ -618,9 +628,10 @@ TEST_CASE("a traversal arrow relocates the walker onto the other tree for good",
+ 
+     CHECK(walkPrimary(nodes, 1, 8, NativeTraversalRule::instance()) == expected);
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+     logic.begin(nodes, 1, 0);
+ 
+@@ -666,9 +677,10 @@ TEST_CASE("a cross root tree connection fires on its count limit and holds for i
+         makeNode(7, 0, NodeInfo::Kind::Root, 1, {})
+     });
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+     logic.begin(nodes, 1, 0);
+ 
+@@ -679,7 +691,10 @@ TEST_CASE("a cross root tree connection fires on its count limit and holds for i
+ 
+     for (int visit = 0; visit < 8; ++visit) {
+         logic.advanceCrossTreeCounts(nodes, spawned);
+-        spawnedPerVisit.push_back(static_cast<int>(spawned.size()));
++
++        const int spawnedThisVisit = static_cast<int>(spawned.size());
++
++        spawnedPerVisit.push_back(spawnedThisVisit);
+ 
+         if (!spawned.empty()) {
+             CHECK(spawned.front() == 5);
+@@ -718,9 +733,10 @@ TEST_CASE("a modulator root starts on its count limit, and an unsynced one is no
+         makeNode(20, 1, NodeInfo::Kind::ModulatorRoot, 2, {})
+     });
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+ 
+     CHECK(logic.mod.findActiveModulatorRoot(synced, logic.childSelector, 1) == -1);
+@@ -751,9 +767,10 @@ TEST_CASE("the modulator walk starts on its host, steps under it and stops outsi
+         makeNode(21, 20, NodeInfo::Kind::Modulator, 1, {})
+     });
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+ 
+     logic.reset(1, TraversalInfo::Settings {});
+ 
+@@ -963,14 +980,17 @@ TEST_CASE("peeking with a scripted advance leaves the walk unchanged", "[travers
+     const int steps = 32;
+ 
+     for (const GraphSnapshot::NodeMap& nodes : { countLimitShape(), weightedShape() }) {
++        NodeRowSlab    rows(ownRowCapacity);
+         TraversalLogic stepped;
+         TraversalLogic peeked;
+ 
+         std::vector<int> steppedWalk;
+         std::vector<int> peekedWalk;
+ 
++        int owner = 0;
++
+         for (TraversalLogic* logic : { &stepped, &peeked }) {
+-            logic->childSelector.nodeState.prepare();
++            logic->childSelector.nodeState.bind(rows, owner++);
+             logic->reset(1, TraversalInfo::Settings {});
+             logic->script = &script;
+             logic->begin(nodes, 1, 0);
+@@ -1004,9 +1024,10 @@ TEST_CASE("advancing two steps skips the node in between without counting it", "
+         makeNode(4, 3, NodeInfo::Kind::Node,     1, {})
+     });
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+     logic.begin(nodes, 1, 0);
+ 
+@@ -1046,9 +1067,10 @@ TEST_CASE("a scripted advance receives the number of steps to take", "[traversal
+ 
+     ScriptRunStack runs;
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+     logic.script     = &script;
+     logic.scriptRuns = &runs;
+@@ -1093,12 +1115,13 @@ TEST_CASE("node ids past the state table size walk like small ones", "[traversal
+ 
+ TEST_CASE("every row of the state table holds its own value when the ids are far apart and every row is taken", "[state]")
+ {
++    NodeRowSlab    rows(ownRowCapacity);
+     NodeStateTable table;
+-    table.prepare();
++    table.bind(rows, 0);
+ 
+-    const int spreadStride = NodeStateTable::ownRowCapacity * NodeRowSlab::bucketsPerRow;
++    const int spreadStride = ownRowCapacity * NodeRowSlab::bucketsPerRow;
+ 
+-    for (int row = 0; row < NodeStateTable::ownRowCapacity; ++row) {
++    for (int row = 0; row < ownRowCapacity; ++row) {
+         const int nodeId = row * spreadStride;
+         const int count  = row + 1;
+ 
+@@ -1108,7 +1131,7 @@ TEST_CASE("every row of the state table holds its own value when the ids are far
+ 
+     int mismatches = 0;
+ 
+-    for (int row = 0; row < NodeStateTable::ownRowCapacity; ++row) {
++    for (int row = 0; row < ownRowCapacity; ++row) {
+         if (table.get(NodeStateSlot::Count, row * spreadStride) != row + 1
+             || table.get(NodeStateSlot::LastNode, row * spreadStride) != row
+             || table.get(NodeStateSlot::Trigger, row * spreadStride) != 0) {
+@@ -1122,10 +1145,11 @@ TEST_CASE("every row of the state table holds its own value when the ids are far
+ 
+ TEST_CASE("clearing the state table restores every default and frees every row", "[state]")
+ {
++    NodeRowSlab    rows(ownRowCapacity);
+     NodeStateTable table;
+-    table.prepare();
++    table.bind(rows, 0);
+ 
+-    for (int nodeId = 0; nodeId < NodeStateTable::ownRowCapacity; ++nodeId) {
++    for (int nodeId = 0; nodeId < ownRowCapacity; ++nodeId) {
+         table.set(NodeStateSlot::Count, nodeId, 5);
+         table.set(NodeStateSlot::ActiveAlternative, nodeId, 9);
+     }
+@@ -1138,12 +1162,14 @@ TEST_CASE("clearing the state table restores every default and frees every row",
+ 
+     const int freshIdOffset = 100000;
+ 
+-    for (int nodeId = 0; nodeId < NodeStateTable::ownRowCapacity; ++nodeId) {
+-        table.increment(NodeStateSlot::Count, nodeId + freshIdOffset);
++    for (int nodeId = 0; nodeId < ownRowCapacity; ++nodeId) {
++        const int freshNodeId = nodeId + freshIdOffset;
++
++        table.increment(NodeStateSlot::Count, freshNodeId);
+     }
+ 
+     CHECK(table.get(NodeStateSlot::Count, freshIdOffset) == 1);
+-    CHECK(table.get(NodeStateSlot::Count, freshIdOffset + NodeStateTable::ownRowCapacity - 1) == 1);
++    CHECK(table.get(NodeStateSlot::Count, freshIdOffset + ownRowCapacity - 1) == 1);
+     CHECK(table.get(NodeStateSlot::Count, 0) == 0);
+ }
+ 
+@@ -1176,19 +1202,20 @@ TEST_CASE("ref on an unaddressable node does not alias between different slots",
+     CHECK(table.get(NodeStateSlot::CrossTreeSwitch, 5) == 0);
+ }
+ 
+-TEST_CASE("calling prepare on an already prepared state table resets it idempotently", "[state]")
++TEST_CASE("binding a state table to a reset slab restores its defaults", "[state]")
+ {
++    NodeRowSlab    rows(ownRowCapacity);
+     NodeStateTable table;
+-    CHECK(!table.isPrepared());
+ 
+-    table.prepare();
+-    CHECK(table.isPrepared());
++    table.set(NodeStateSlot::Count, 10, 50);
++    CHECK(table.get(NodeStateSlot::Count, 10) == 0);
+ 
++    table.bind(rows, 0);
+     table.set(NodeStateSlot::Count, 10, 50);
+     CHECK(table.get(NodeStateSlot::Count, 10) == 50);
+ 
+-    table.prepare();
+-    CHECK(table.isPrepared());
++    rows.resetAll();
++    table.bind(rows, 0);
+     CHECK(table.get(NodeStateSlot::Count, 10) == 0);
+ }
+ 
+@@ -1196,8 +1223,9 @@ TEST_CASE("incrementing a count already at the largest int leaves it there", "[s
+ {
+     constexpr int largestInt = std::numeric_limits<int>::max();
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     NodeStateTable table;
+-    table.prepare();
++    table.bind(rows, 0);
+ 
+     table.set(NodeStateSlot::Count, 10, largestInt);
+ 
+@@ -1209,13 +1237,11 @@ TEST_CASE("a traversal on shared rows keeps a count for every node past 1,024",
+ {
+     const int nodeTotal = 3000;
+ 
+-    NodeRowSlab    rows;
++    NodeRowSlab    rows(NodeRowSlab::previewRowCapacity);
+     NodeStateTable table;
+ 
+     int countedNodes = 0;
+ 
+-    rows.prepare(NodeRowSlab::previewRowCapacity);
+-
+     table.bind(rows, 0);
+ 
+     for (int nodeId = 0; nodeId < nodeTotal; ++nodeId) {
+@@ -1236,12 +1262,10 @@ TEST_CASE("traversals sharing rows keep their own values for one node, and clear
+ {
+     const int nodeId = 7;
+ 
+-    NodeRowSlab    rows;
++    NodeRowSlab    rows(ownRowCapacity);
+     NodeStateTable first;
+     NodeStateTable second;
+ 
+-    rows.prepare(NodeStateTable::ownRowCapacity);
+-
+     first .bind(rows, 0);
+     second.bind(rows, 1);
+ 
+@@ -1266,14 +1290,12 @@ TEST_CASE("giving back one traversal's rows from a full slab keeps every row of
+     const int keptOwner    = 1;
+     const int spreadStride = 7;
+ 
+-    NodeRowSlab    rows;
++    NodeRowSlab    rows(rowCapacity);
+     NodeStateTable released;
+     NodeStateTable kept;
+ 
+     int mismatches = 0;
+ 
+-    rows.prepare(rowCapacity);
+-
+     released.bind(rows, 0);
+     kept    .bind(rows, keptOwner);
+ 
+@@ -1301,7 +1323,7 @@ TEST_CASE("giving back one traversal's rows from a full slab keeps every row of
+     CHECK(rows.rowsInUse == nodesEach);
+ }
+ 
+-TEST_CASE("once every shared row is taken further writes are dropped and the rows already held keep their values", "[state]")
++TEST_CASE("once every shared row is taken further writes are dropped, a count without a row reads as having reached its limit, and the rows already held keep their values", "[state]")
+ {
+     const int rowCapacity  = 4;
+     const int starvedNode  = 9;
+@@ -1311,12 +1333,10 @@ TEST_CASE("once every shared row is taken further writes are dropped and the row
+ 
+     const int lastFilledNode = rowCapacity - 1;
+ 
+-    NodeRowSlab    rows;
++    NodeRowSlab    rows(rowCapacity);
+     NodeStateTable filling;
+     NodeStateTable starved;
+ 
+-    rows.prepare(rowCapacity);
+-
+     filling.bind(rows, 0);
+     starved.bind(rows, 1);
+ 
+@@ -1327,8 +1347,8 @@ TEST_CASE("once every shared row is taken further writes are dropped and the row
+     starved.set(NodeStateSlot::Count, starvedNode, droppedValue);
+     starved.ref(NodeStateSlot::CrossTree, starvedNode) = sinkValue;
+ 
+-    CHECK(starved.get(NodeStateSlot::Count, starvedNode) == 0);
+-    CHECK(starved.ref(NodeStateSlot::CrossTree, starvedNode) == 0);
++    CHECK(starved.get(NodeStateSlot::Count, starvedNode) == NodeStateTable::limitReachedCount);
++    CHECK(starved.ref(NodeStateSlot::CrossTree, starvedNode) == NodeStateTable::limitReachedCount);
+     CHECK(filling.get(NodeStateSlot::Count, lastFilledNode) == heldValue);
+ 
+     filling.clear();
+@@ -1350,9 +1370,7 @@ TEST_CASE("a pool gives a traversal's rows back when it is erased or cleared, an
+     const int erasedCount  = 3;
+     const int endedCount   = 4;
+ 
+-    TraversalPool pool;
+-
+-    pool.prepare(poolCapacity, NodeStateTable::ownRowCapacity, NativeTraversalRule::instance());
++    TraversalPool pool(poolCapacity, ownRowCapacity, NativeTraversalRule::instance());
+ 
+     TraversalPool::Instance* const erased = pool.acquire(erasedRunId, rootId, TraversalInfo::Settings {});
+     TraversalPool::Instance* const ended  = pool.acquire(endedRunId, rootId, TraversalInfo::Settings {});
+@@ -1474,11 +1492,12 @@ TEST_CASE("a scripted advance never lands on an alternative, and alternatives st
+ 
+     ScriptRunStack runs;
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+     bool alternativeVoiced = false;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+     logic.script     = &script;
+     logic.scriptRuns = &runs;
+@@ -1513,9 +1532,10 @@ TEST_CASE("a preview at count N voices the alternative the live walk voices on i
+ {
+     const GraphSnapshot::NodeMap nodes = alternativeShape(1);
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic live;
+ 
+-    live.childSelector.nodeState.prepare();
++    live.childSelector.nodeState.bind(rows, 0);
+     live.reset(1, TraversalInfo::Settings {});
+     live.begin(nodes, 1, 0);
+ 
+@@ -1555,9 +1575,10 @@ TEST_CASE("a preview ends at its leaf and pushes no counts", "[traversal][previe
+     const GraphSnapshot::NodeMap          nodes = chainShape();
+     const std::vector<int> expected { 1, 2, 3 };
+ 
++    NodeRowSlab    rows(ownRowCapacity);
+     TraversalLogic logic;
+ 
+-    logic.childSelector.nodeState.prepare();
++    logic.childSelector.nodeState.bind(rows, 0);
+     logic.reset(1, TraversalInfo::Settings {});
+     logic.mode = TraversalMode::Preview;
+     logic.beginPreview(nodes, 1, -1);
+@@ -1587,10 +1608,11 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
+         const GraphSnapshot::NodeMap          nodes = chainShape();
+         const std::vector<int> expected { 2, 3, 2, 3, 2, 3, 2 };
+ 
++        NodeRowSlab      rows(ownRowCapacity);
+         TraversalLogic   logic;
+         std::vector<int> visited;
+ 
+-        logic.childSelector.nodeState.prepare();
++        logic.childSelector.nodeState.bind(rows, 0);
+         logic.reset(1, TraversalInfo::Settings {});
+         logic.mode = TraversalMode::Preview;
+         logic.beginPreview(nodes, 2, -1);
+@@ -1621,10 +1643,11 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
+         const GraphSnapshot::NodeMap          nodes = makeMap({ root, leaving, foreignRoot, foreignLeaf });
+         const std::vector<int> expected { 2, 5, 6, 2, 5, 6, 2 };
+ 
++        NodeRowSlab      rows(ownRowCapacity);
+         TraversalLogic   logic;
+         std::vector<int> visited;
+ 
+-        logic.childSelector.nodeState.prepare();
++        logic.childSelector.nodeState.bind(rows, 0);
+         logic.reset(1, TraversalInfo::Settings {});
+         logic.mode = TraversalMode::Preview;
+         logic.beginPreview(nodes, 2, -1);
+@@ -1644,10 +1667,11 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
+         const GraphSnapshot::NodeMap          nodes = chainShape();
+         const std::vector<int> expected { 2, 3, 2, 3 };
+ 
++        NodeRowSlab      rows(ownRowCapacity);
+         TraversalLogic   logic;
+         std::vector<int> visited;
+ 
+-        logic.childSelector.nodeState.prepare();
++        logic.childSelector.nodeState.bind(rows, 0);
+         logic.reset(1, TraversalInfo::Settings {});
+         logic.mode = TraversalMode::Preview;
+         logic.beginPreview(nodes, 2, -1);
+@@ -1665,3 +1689,31 @@ TEST_CASE("a repeating preview returns to the node it started on, not to the roo
+         CHECK(visited == expected);
+     }
+ }
++
++TEST_CASE("once every row is taken, a count the table holds no row for reads as having reached its limit, and a node it names still reads as none", "[traversal]")
++{
++    constexpr int onlyRow     = 1;
++    constexpr int rowOwner    = 0;
++    constexpr int keptNodeId  = 1;
++    constexpr int rowlessId   = 2;
++    constexpr int untouchedId = 3;
++    constexpr int noNode      = -1;
++
++    NodeRowSlab    rows(onlyRow);
++    NodeStateTable table;
++
++    table.bind(rows, rowOwner);
++
++    const int keptCount    = table.increment(NodeStateSlot::SubRootCount, keptNodeId);
++    const int rowlessCount = table.increment(NodeStateSlot::SubRootCount, rowlessId);
++
++    CHECK(keptCount == 1);
++    CHECK(rowlessCount == NodeStateTable::limitReachedCount);
++    CHECK(table.get(NodeStateSlot::Trigger, untouchedId) == NodeStateTable::limitReachedCount);
++    CHECK(table.get(NodeStateSlot::LastNode, untouchedId) == noNode);
++    CHECK(table.get(NodeStateSlot::SubRootCount, keptNodeId) == keptCount);
++
++    table.clear();
++
++    CHECK(table.get(NodeStateSlot::Trigger, untouchedId) == 0);
++}

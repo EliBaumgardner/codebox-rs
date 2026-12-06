@@ -1,0 +1,4091 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 494710a..a282d71 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -51,8 +51,13 @@ target_compile_definitions(SequenceTree PUBLIC
+ )
+ 
+ add_library(SequenceTreeCore STATIC
++        Source/Core/Script/Emitter/ScriptCodeWriter.cpp
++        Source/Core/Script/Emitter/ScriptEmitter.cpp
++        Source/Core/Script/Emitter/ScriptExpressionEmitter.cpp
++        Source/Core/Script/Emitter/ScriptStatementEmitter.cpp
++        Source/Core/Script/Emitter/ScriptSymbols.cpp
++        Source/Core/Script/Emitter/ScriptTypes.cpp
+         Source/Core/Script/ScriptCompiler.cpp
+-        Source/Core/Script/ScriptEmitter.cpp
+         Source/Core/Script/ScriptLexer.cpp
+         Source/Core/Script/ScriptParser.cpp
+         Source/Core/Traversal/ChildSelector.cpp
+diff --git a/Source/Core/Model/GraphSnapshot.h b/Source/Core/Model/GraphSnapshot.h
+index ad95382..13d3823 100644
+--- a/Source/Core/Model/GraphSnapshot.h
++++ b/Source/Core/Model/GraphSnapshot.h
+@@ -44,7 +44,7 @@ struct Connection {
+ 
+ struct Node {
+ 
+-    const Connection* findConnection(int childId) const
++    [[nodiscard]] const Connection* findConnection(int childId) const
+     {
+         for (const Connection& connection : connections) {
+             if (connection.childId == childId) {
+@@ -79,17 +79,21 @@ struct Node {
+     int nodeID                   = 0;
+     int parentId                 = 0;
+     int graphID                  = 0;
++    int alternativeRootId        = -1;
++    int encapsulationEntryId     = -1;
++
++    int alternativeArrowDuration = -1;
++    int modulatorPitchOffset     = 0;
++
+     int countLimit               = 0;
+     int triggerLimit             = 0;
+     int switchCountLimit         = 0;
+     int subLoopCountLimit        = 0;
+     int graphLoopLimit           = 0;
++
+     int repeatValue              = 1;
+     int probability              = probabilityScale;
+-    int modulatorPitchOffset     = 0;
+-    int alternativeRootId        = -1;
+-    int alternativeArrowDuration = -1;
+-    int encapsulationEntryId     = -1;
++
+ 
+     TraversalFlag flag;
+ 
+@@ -106,7 +110,7 @@ struct NodeMap {
+ 
+     int startRootId = -1;
+ 
+-    const Node* find(int nodeId) const
++    [[nodiscard]] const Node* find(int nodeId) const
+     {
+         const auto position = std::ranges::lower_bound(sortedById, nodeId, {}, &Node::nodeID);
+ 
+diff --git a/Source/Core/Script/Emitter/ScriptCodeWriter.cpp b/Source/Core/Script/Emitter/ScriptCodeWriter.cpp
+new file mode 100644
+index 0000000..96c9abc
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptCodeWriter.cpp
+@@ -0,0 +1,52 @@
++#include "ScriptCodeWriter.h"
++
++#include <cstddef>
++
++int CodeWriter::here() const { return static_cast<int>(instructions.size()); }
++
++void CodeWriter::patch(int jumpIndex, int target)
++{
++    instructions[static_cast<std::size_t>(jumpIndex)].operand = target;
++}
++
++void CodeWriter::patchLoopFrame(const LoopFrame& frame, int continueTarget, int exitTarget)
++{
++    for (const int jumpIndex : frame.continueJumps) {
++        patch(jumpIndex, continueTarget);
++    }
++
++    for (const int jumpIndex : frame.breakJumps) {
++        patch(jumpIndex, exitTarget);
++    }
++}
++
++int CodeWriter::stackDelta(ScriptOpcode opcode)
++{
++    switch (opcode) {
++        case ScriptOpcode::PushInt:
++        case ScriptOpcode::PushReal:
++        case ScriptOpcode::PushLocal:
++        case ScriptOpcode::PushMember:
++        case ScriptOpcode::PushGlobal:
++        case ScriptOpcode::PushContext:
++        case ScriptOpcode::Call:
++        case ScriptOpcode::Advance:
++        case ScriptOpcode::PlayNote:
++        case ScriptOpcode::CoreRandom:
++            return 1;
++
++        case ScriptOpcode::Halt:
++        case ScriptOpcode::PushNodeField:
++        case ScriptOpcode::Negate:
++        case ScriptOpcode::Convert:
++        case ScriptOpcode::LogicalNot:
++        case ScriptOpcode::Jump:
++            return 0;
++
++        case ScriptOpcode::StoreNodeField:
++            return -2;
++
++        default:
++            return -1;
++    }
++}
+diff --git a/Source/Core/Script/Emitter/ScriptCodeWriter.h b/Source/Core/Script/Emitter/ScriptCodeWriter.h
+new file mode 100644
+index 0000000..9f8547d
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptCodeWriter.h
+@@ -0,0 +1,71 @@
++#pragma once
++
++#include <vector>
++
++#include "Core/Script/RTScript.h"
++
++/*
++    The writer of a compiled script's instructions. It appends each instruction to the script and
++    keeps count of how many values the audio thread's stack will hold at that point, and of the
++    most it ever holds, so the emitter can refuse a function that would not fit. A call takes its
++    arguments off the count and leaves one value. A jump is written before its destination is
++    known and filled in once the emitter reaches it; a loop gathers its break and continue jumps
++    until its exit and its next step are known.
++
++    Emitter owns one for the whole script, writing into the script it compiles, and starts the
++    count afresh for each function.
++*/
++
++struct LoopFrame
++{
++    std::vector<int> breakJumps;
++    std::vector<int> continueJumps;
++};
++
++class CodeWriter
++{
++public:
++
++    explicit CodeWriter(std::vector<ScriptInstruction>& target)
++        : instructions(target) {}
++
++    template <typename Operand = int>
++    int emit(ScriptOpcode opcode, Operand operand = 0, int callArguments = 0);
++
++    [[nodiscard]] int here () const;
++
++    void patch         (int jumpIndex, int target);
++    void patchLoopFrame(const LoopFrame& frame, int continueTarget, int exitTarget);
++
++    struct StackCount
++    {
++        int depth     = 0;
++        int highWater = 0;
++    };
++
++    std::vector<ScriptInstruction>& instructions;
++
++    StackCount stack;
++
++private:
++
++    static int stackDelta(ScriptOpcode opcode);
++};
++
++template <typename Operand>
++int CodeWriter::emit(ScriptOpcode opcode, Operand operand, int callArguments)
++{
++    const int index          = here();
++    const int encodedOperand = static_cast<int>(operand);
++    const int stackChange    = stackDelta(opcode) - callArguments;
++
++    instructions.push_back({ opcode, encodedOperand });
++
++    stack.depth += stackChange;
++
++    if (stack.depth > stack.highWater) {
++        stack.highWater = stack.depth;
++    }
++
++    return index;
++}
+diff --git a/Source/Core/Script/Emitter/ScriptEmitter.cpp b/Source/Core/Script/Emitter/ScriptEmitter.cpp
+new file mode 100644
+index 0000000..8218654
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptEmitter.cpp
+@@ -0,0 +1,227 @@
++#include "ScriptEmitter.h"
++
++#include "ScriptTypes.h"
++
++#include <algorithm>
++#include <cstddef>
++
++void Emitter::run(const ClassDeclaration& declaration)
++{
++    expressions.imports = declaration.imports;
++
++    declareMembers(declaration.globals, symbols.globals, script.globalDefaults, Storage::Global);
++    declareMembers(declaration.members, symbols.members, script.memberDefaults, Storage::Member);
++
++    declareFunctions(declaration);
++
++    for (const FunctionSignature& signature : symbols.functions) {
++        emitFunction(declaration.functions[static_cast<std::size_t>(signature.declaration)], signature);
++    }
++
++    script.globalInitFunction = emitInitializer(declaration.globals, symbols.globals, ScriptOpcode::StoreGlobal);
++    script.memberInitFunction = emitInitializer(declaration.members, symbols.members, ScriptOpcode::StoreMember);
++}
++
++void Emitter::declareMembers(std::span<const MemberDeclaration> declarations, std::vector<LocalBinding>& bindings,
++                             std::vector<double>& defaults, Storage storage)
++{
++    for (const MemberDeclaration& member : declarations) {
++        const char* const reserved = ExpressionEmitter::reservedMessage(member.name, NameUse::Member);
++
++        int defaultValue = 0;
++
++        if (symbols.find(member.name) != nullptr) {
++            diagnostics.push_back({ "'" + member.name + "' is already declared",
++                                    member.line, member.column, member.length });
++
++            continue;
++        }
++
++        if (reserved != nullptr) {
++            diagnostics.push_back({ reserved, member.line, member.column, member.length });
++
++            continue;
++        }
++
++        if (static_cast<int>(bindings.size()) >= RTScript::maxMembers) {
++            diagnostics.push_back({ "too many variables outside the functions",
++                                    member.line, member.column, member.length });
++
++            continue;
++        }
++
++        if (member.type == ValueType::Node) {
++            defaultValue = -1;
++        }
++
++        bindings.push_back({ member.name, static_cast<int>(bindings.size()), member.type, storage });
++        defaults.push_back(defaultValue);
++    }
++}
++
++void Emitter::declareFunctions(const ClassDeclaration& declaration)
++{
++    for (std::size_t index = 0; index < declaration.functions.size(); ++index) {
++        const FunctionDeclaration& function = declaration.functions[index];
++
++        const int functionIndex = static_cast<int>(symbols.functions.size());
++
++        const bool isMain         = function.name == "main";
++        const bool isAdvance      = function.name == "advance";
++        const bool takesOneInt    = function.parameters.size() == 1 && function.parameters.front().type == ValueType::Int;
++        const bool mainMatches    = function.returnType == ValueType::Void && function.parameters.empty();
++        const bool advanceMatches = function.returnType == ValueType::Node && takesOneInt;
++
++        FunctionSignature signature { function.name, function.returnType, {}, functionIndex,
++                                      static_cast<int>(index) };
++
++        if (symbols.findFunction(function.name) != nullptr) {
++            diagnostics.push_back({ "'" + function.name + "' is already a function", function.line, function.column, function.length });
++            continue;
++        }
++
++        if (function.name == "playNote") {
++            diagnostics.push_back({ "'playNote' is built in and cannot be redefined", function.line, function.column, function.length });
++            continue;
++        }
++
++        if (isMain && !mainMatches) {
++            diagnostics.push_back({ "main is written 'void main()'", function.line, function.column, function.length });
++            continue;
++        }
++
++        if (isAdvance && !advanceMatches) {
++            diagnostics.push_back({ "advance is written 'Node advance(int numSteps)'", function.line, function.column, function.length });
++            continue;
++        }
++
++        if (isMain) {
++            script.mainFunction = functionIndex;
++        }
++
++        if (isAdvance) {
++            script.advanceFunction = functionIndex;
++        }
++
++        for (const Parameter& parameter : function.parameters) {
++            signature.parameterTypes.push_back(parameter.type);
++        }
++
++        symbols.functions.push_back(signature);
++    }
++
++    script.functions.resize(symbols.functions.size());
++}
++
++void Emitter::emitFunction(const FunctionDeclaration& declaration, const FunctionSignature& signature)
++{
++    ScriptFunction& function = script.functions[static_cast<std::size_t>(signature.index)];
++
++    int defaultReturn = 0;
++
++    symbols.function           = {};
++    code.stack                 = {};
++    symbols.function.signature = &signature;
++    function.entry             = code.here();
++    function.parameterCount    = static_cast<int>(declaration.parameters.size());
++
++    for (const Parameter& parameter : declaration.parameters) {
++        if (symbols.findScopeLocal(parameter.name) != nullptr) {
++            diagnostics.push_back({ "'" + parameter.name + "' is already a parameter",
++                                    parameter.line, parameter.column, parameter.length });
++        }
++
++        symbols.declareLocal(parameter.name, parameter.type);
++    }
++
++    statements.emitSequence(declaration.body);
++
++    if (signature.returnType == ValueType::Node) {
++        defaultReturn = -1;
++    }
++
++    code.emit(ScriptOpcode::PushInt, defaultReturn);
++    code.emit(ScriptOpcode::Return);
++
++    function.localCount = symbols.function.highWaterSlot;
++
++    if (code.stack.highWater > RTScript::maxStack) {
++        diagnostics.push_back({ "expression nesting is too deep for the traversal stack",
++                                declaration.line, declaration.column, declaration.length });
++    }
++
++    if (symbols.function.highWaterSlot > RTScript::maxLocals) {
++        diagnostics.push_back({ "too many variables for the traversal stack",
++                                declaration.line, declaration.column, declaration.length });
++    }
++
++    symbols.function.signature = nullptr;
++}
++
++int Emitter::emitInitializer(std::span<const MemberDeclaration> declarations, std::span<const LocalBinding> bindings,
++                             ScriptOpcode storeOpcode)
++{
++    const int functionIndex = static_cast<int>(script.functions.size());
++
++    const FunctionSignature signature { "initializer", ValueType::Void, {}, functionIndex, -1 };
++
++    const bool anyInitialValue = std::ranges::any_of(declarations, [] (const MemberDeclaration& variable) { return variable.value != nullptr; });
++
++    ScriptFunction function;
++
++    if (!anyInitialValue) {
++        return -1;
++    }
++
++    symbols.function           = {};
++    code.stack                 = {};
++    symbols.function.signature = &signature;
++    function.entry             = code.here();
++
++    for (const MemberDeclaration& variable : declarations) {
++        const auto binding = std::ranges::find(bindings, variable.name, &LocalBinding::name);
++
++        if (variable.value == nullptr || binding == bindings.end()) {
++            continue;
++        }
++
++        if (! emitInitialValue(variable, binding->slot, storeOpcode)) {
++            code.stack = {};
++        }
++    }
++
++    code.emit(ScriptOpcode::PushInt, 0);
++    code.emit(ScriptOpcode::Return);
++
++    function.localCount        = symbols.function.highWaterSlot;
++    symbols.function.signature = nullptr;
++
++    script.functions.push_back(function);
++
++    return functionIndex;
++}
++
++EmitStatus Emitter::emitInitialValue(const MemberDeclaration& variable, int slot, ScriptOpcode storeOpcode)
++{
++    const Emitted<ValueType> valueType = expressions.emitExpression(*variable.value);
++
++    if (! valueType) {
++        return std::unexpected(valueType.error());
++    }
++
++    if (*valueType == ValueType::Void) {
++        return fail(diagnostics, "this gives no value to store in '" + variable.name + "'", *variable.value);
++    }
++
++    if (!expressions.emitConversion(*valueType, variable.type)) {
++        return fail(diagnostics, "'" + variable.name + "' holds " + ScriptTypes::typeName(variable.type) + ", but this is " + ScriptTypes::typeName(*valueType), *variable.value);
++    }
++
++    code.emit(storeOpcode, slot);
++
++    if (code.stack.highWater > RTScript::maxStack || symbols.function.highWaterSlot > RTScript::maxLocals) {
++        return fail(diagnostics, "this value is nested too deeply for the traversal stack", *variable.value);
++    }
++
++    return {};
++}
+diff --git a/Source/Core/Script/Emitter/ScriptEmitter.h b/Source/Core/Script/Emitter/ScriptEmitter.h
+new file mode 100644
+index 0000000..69df3bc
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptEmitter.h
+@@ -0,0 +1,59 @@
++#pragma once
++
++#include <span>
++#include <vector>
++
++#include "Core/Script/ScriptSyntaxTree.h"
++#include "ScriptCodeWriter.h"
++#include "ScriptExpressionEmitter.h"
++#include "ScriptStatementEmitter.h"
++#include "ScriptSymbols.h"
++
++/*
++    The compiler's last phase: it walks the syntax tree and writes the instructions the audio thread
++    runs. It is also where a script's meaning is checked, which the grammar alone cannot do. It
++    declares the variables outside the class, the class's members and its functions, then writes
++    each function, handing the body to the StatementEmitter, which asks the ExpressionEmitter for
++    every value, and last the functions that give the variables their starting values. Each error
++    is recorded against the text it concerns and writing goes on, so one compile reports several
++    errors. It also measures the deepest stack and most variables each function needs, and rejects
++    a script that would exceed what the audio thread allows.
++
++    It owns the Symbols that keep the names in scope and the CodeWriter that writes the
++    instructions and counts the stack, and both halves share them. Each compile makes one and
++    discards it.
++*/
++
++class Emitter
++{
++public:
++
++    Emitter(RTScript& target, std::vector<ScriptDiagnostic>& diagnosticList)
++        : script     (target),
++          diagnostics(diagnosticList),
++          code       (target.instructions),
++          expressions(code, symbols, diagnosticList, target.constants),
++          statements (expressions, code, symbols, diagnosticList) {}
++
++    void run(const ClassDeclaration& declaration);
++
++private:
++
++    void declareMembers  (std::span<const MemberDeclaration> declarations, std::vector<LocalBinding>& bindings, std::vector<double>& defaults, Storage storage);
++    void declareFunctions(const ClassDeclaration& declaration);
++
++    void emitFunction(const FunctionDeclaration& declaration, const FunctionSignature& signature);
++
++    [[nodiscard]] int emitInitializer(std::span<const MemberDeclaration> declarations, std::span<const LocalBinding> bindings, ScriptOpcode storeOpcode);
++
++    [[nodiscard]] EmitStatus emitInitialValue(const MemberDeclaration& variable, int slot, ScriptOpcode storeOpcode);
++
++    RTScript&                      script;
++    std::vector<ScriptDiagnostic>& diagnostics;
++
++    CodeWriter code;
++    Symbols    symbols;
++
++    ExpressionEmitter expressions;
++    StatementEmitter  statements;
++};
+diff --git a/Source/Core/Script/Emitter/ScriptExpressionEmitter.cpp b/Source/Core/Script/Emitter/ScriptExpressionEmitter.cpp
+new file mode 100644
+index 0000000..023a44f
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptExpressionEmitter.cpp
+@@ -0,0 +1,428 @@
++#include "ScriptExpressionEmitter.h"
++
++#include "ScriptTypes.h"
++
++#include <algorithm>
++#include <cstddef>
++
++std::unexpected<EmitFailure> fail(std::vector<ScriptDiagnostic>& diagnostics, const std::string& message, const Expression& expression)
++{
++    diagnostics.push_back({ message, expression.line, expression.column, expression.length });
++
++    return std::unexpected(EmitFailure{});
++}
++
++std::unexpected<EmitFailure> fail(std::vector<ScriptDiagnostic>& diagnostics, const std::string& message, const Statement& statement)
++{
++    diagnostics.push_back({ message, statement.line, statement.column, statement.length });
++
++    return std::unexpected(EmitFailure{});
++}
++
++Emitted<ValueType> ExpressionEmitter::emitExpression(const Expression& expression)
++{
++    switch (expression.kind) {
++        case ExpressionKind::Literal: {
++            code.emit(ScriptOpcode::PushInt, expression.value);
++            return ValueType::Int;
++        }
++
++        case ExpressionKind::Decimal: {
++            code.emit(ScriptOpcode::PushReal, constants.size());
++            constants.push_back(expression.decimalValue);
++            return ValueType::Double;
++        }
++
++        case ExpressionKind::Boolean: {
++            code.emit(ScriptOpcode::PushInt, expression.value);
++            return ValueType::Bool;
++        }
++
++        case ExpressionKind::None: {
++            code.emit(ScriptOpcode::PushInt, -1);
++            return ValueType::Node;
++        }
++
++        case ExpressionKind::Name:   return emitName(expression);
++        case ExpressionKind::Field:  return emitField(expression);
++        case ExpressionKind::Call:   return emitCall(expression);
++        case ExpressionKind::Unary:  return emitUnary(expression);
++        case ExpressionKind::Binary: return emitBinary(expression);
++    }
++
++    return fail(diagnostics, "expected a value", expression);
++}
++
++const FieldEntry nodeFieldTable[] = {
++    { "id",           ScriptField::Id,           ValueType::Int,  FieldAccess::ReadOnly },
++    { "pitch",        ScriptField::Pitch,        ValueType::Int,  FieldAccess::ReadOnly },
++    { "velocity",     ScriptField::Velocity,     ValueType::Int,  FieldAccess::ReadOnly },
++    { "duration",     ScriptField::Duration,     ValueType::Int,  FieldAccess::ReadOnly },
++    { "count",        ScriptField::Count,        ValueType::Int,  FieldAccess::Writable },
++    { "switchCount",  ScriptField::SwitchCount,  ValueType::Int,  FieldAccess::Writable },
++    { "triggerCount", ScriptField::TriggerCount, ValueType::Int,  FieldAccess::Writable },
++    { "subLoopCount", ScriptField::SubLoopCount, ValueType::Int,  FieldAccess::Writable },
++    { "limit",        ScriptField::CountLimit,   ValueType::Int,  FieldAccess::ReadOnly },
++    { "countLimit",   ScriptField::CountLimit,   ValueType::Int,  FieldAccess::ReadOnly },
++    { "triggerLimit", ScriptField::TriggerLimit, ValueType::Int,  FieldAccess::ReadOnly },
++    { "switchLimit",  ScriptField::SwitchLimit,  ValueType::Int,  FieldAccess::ReadOnly },
++    { "subLoopLimit", ScriptField::SubLoopLimit, ValueType::Int,  FieldAccess::ReadOnly },
++    { "repeat",       ScriptField::Repeat,       ValueType::Int,  FieldAccess::ReadOnly },
++    { "probability",  ScriptField::Probability,  ValueType::Int,  FieldAccess::ReadOnly },
++    { "childCount",   ScriptField::ChildCount,   ValueType::Int,  FieldAccess::ReadOnly },
++    { "lastChild",    ScriptField::LastChild,    ValueType::Node, FieldAccess::ReadOnly },
++    { "parent",       ScriptField::Parent,       ValueType::Node, FieldAccess::ReadOnly },
++    { "eligible",     ScriptField::Eligible,     ValueType::Bool, FieldAccess::ReadOnly },
++    { "traversalId",  ScriptField::TraversalId,  ValueType::Int,  FieldAccess::ReadOnly }
++};
++
++Emitted<const FieldEntry*> ExpressionEmitter::nodeField(const Expression& expression)
++{
++    const char* const reserved = reservedMessage(expression.name, NameUse::Property);
++
++    for (const FieldEntry& entry : nodeFieldTable) {
++        if (expression.name == entry.name) {
++            return &entry;
++        }
++    }
++
++    if (reserved != nullptr) {
++        return fail(diagnostics, reserved, expression);
++    }
++
++    return fail(diagnostics, "a Node has no property '" + expression.name + "'", expression);
++}
++
++bool ExpressionEmitter::emitConversion(ValueType from, ValueType to)
++{
++    if (from == to) {
++        return true;
++    }
++
++    if (ScriptTypes::commonType(from, to) == ValueType::Void) {
++        return false;
++    }
++
++    if (to != ValueType::Double) {
++        code.emit(ScriptOpcode::Convert, ScriptTypes::numberKind(to));
++    }
++
++    return true;
++}
++
++const ReservedUse reservedUseTable[] = {
++    { NameUse::Member,     "current",   "'current' is the node the walk is on and cannot be a member" },
++    { NameUse::Assignment, "current",   "'current' is where the walk is; move it by returning a node from advance" },
++    { NameUse::Member,     "traversal", "'traversal' is the running traversal and cannot be a member" },
++    { NameUse::Value,      "traversal", "'traversal' needs a property, such as 'traversal.random'" },
++    { NameUse::Value,      "children",  "'children' can only be walked, as in 'for child in children { }'" },
++    { NameUse::Property,   "children",  "'children' can only be walked, as in 'for child in node.children { }'" }
++};
++
++const char* ExpressionEmitter::reservedMessage(const std::string& name, NameUse use)
++{
++    for (const ReservedUse& entry : reservedUseTable) {
++        if (name == entry.name && use == entry.use) {
++            return entry.message;
++        }
++    }
++
++    return nullptr;
++}
++
++Emitted<ValueType> ExpressionEmitter::emitName(const Expression& expression)
++{
++    const LocalBinding* const binding  = symbols.find(expression.name);
++    const char*         const reserved = reservedMessage(expression.name, NameUse::Value);
++
++    if (binding != nullptr) {
++        const StorageOpcodes* const opcodes = std::ranges::find(storageOpcodeTable, binding->storage, &StorageOpcodes::storage);
++
++        code.emit(opcodes->load, binding->slot);
++
++        return binding->type;
++    }
++
++    if (expression.name == "current") {
++        code.emit(ScriptOpcode::PushContext, ScriptContextValue::Current);
++
++        return ValueType::Node;
++    }
++
++    if (reserved != nullptr) {
++        return fail(diagnostics, reserved, expression);
++    }
++
++    return fail(diagnostics, "'" + expression.name + "' is not declared", expression);
++}
++
++const ContextEntry traversalContextTable[] = {
++    { "id",       ScriptContextValue::TraversalId },
++    { "random",   ScriptContextValue::TraversalRandom },
++    { "instance", ScriptContextValue::TraversalInstance }
++};
++
++Emitted<ValueType> ExpressionEmitter::emitField(const Expression& expression)
++{
++    const Expression& object = *expression.left;
++
++    const bool namesTraversal = object.kind == ExpressionKind::Name && object.name == "traversal" && symbols.find(object.name) == nullptr;
++
++    if (namesTraversal) {
++        for (const ContextEntry& entry : traversalContextTable) {
++            if (expression.name == entry.name) {
++                code.emit(ScriptOpcode::PushContext, entry.value);
++
++                return ValueType::Int;
++            }
++        }
++
++        return fail(diagnostics, "the traversal has no property '" + expression.name + "'", expression);
++    }
++
++    const Emitted<const FieldEntry*> field = nodeField(expression);
++
++    if (! field) {
++        return std::unexpected(field.error());
++    }
++
++    const Emitted<ValueType> objectType = emitExpression(object);
++
++    if (! objectType) {
++        return std::unexpected(objectType.error());
++    }
++
++    if (*objectType != ValueType::Node) {
++        return fail(diagnostics, "only a Node has properties", object);
++    }
++
++    code.emit(ScriptOpcode::PushNodeField, (*field)->field);
++
++    return (*field)->type;
++}
++
++const BuiltinEntry builtinTable[] = {
++    { "",     "advance",  { ValueType::Int },                                                  ValueType::Node,   ScriptOpcode::Advance,    InsideAdvance::Refused },
++    { "",     "playNote", { ValueType::Node, ValueType::Int, ValueType::Int, ValueType::Int }, ValueType::Void,   ScriptOpcode::PlayNote,   InsideAdvance::Refused },
++    { "core", "random",   { ValueType::Double, ValueType::Double },                            ValueType::Double, ScriptOpcode::CoreRandom, InsideAdvance::Allowed }
++};
++
++Emitted<ValueType> ExpressionEmitter::emitCall(const Expression& expression)
++{
++    const FunctionSignature* const signature = symbols.findFunction(expression.name);
++    const FunctionSignature* const emitting  = symbols.function.signature;
++
++    const BuiltinEntry* const builtin = std::ranges::find_if(builtinTable, [&expression] (const BuiltinEntry& entry) {
++        return expression.scope == entry.scope && expression.name == entry.name;
++    });
++
++    const bool isBuiltin       = builtin != std::ranges::end(builtinTable);
++    const bool isScoped        = !expression.scope.empty();
++    const bool isImported      = std::find(imports.begin(), imports.end(), expression.scope) != imports.end();
++    const bool emittingAdvance = emitting != nullptr && emitting->name == "advance";
++
++    const int argumentCount = static_cast<int>(expression.arguments.size());
++
++    std::vector<ValueType> parameterTypes;
++
++    ValueType returnType = ValueType::Void;
++
++    if (isScoped && !isImported) {
++        return fail(diagnostics, "add 'import " + expression.scope + ";' at the top of the script to use '" + expression.scope + "::" + expression.name + "'", expression);
++    }
++
++    if (isBuiltin) {
++        parameterTypes = builtin->parameterTypes;
++        returnType     = builtin->returnType;
++    }
++    else if (isScoped) {
++        return fail(diagnostics, "'" + expression.scope + "' has no function '" + expression.name + "'", expression);
++    }
++    else if (signature != nullptr) {
++        parameterTypes = signature->parameterTypes;
++        returnType     = signature->returnType;
++    }
++    else {
++        return fail(diagnostics, "'" + expression.name + "' is not a function", expression);
++    }
++
++    if (isBuiltin && builtin->insideAdvance == InsideAdvance::Refused && emittingAdvance) {
++        return fail(diagnostics, "advance only chooses where the walk goes; call '" + expression.name + "' from main", expression);
++    }
++
++    if (expression.arguments.size() != parameterTypes.size()) {
++        return fail(diagnostics, "'" + expression.name + "' takes " + std::to_string(parameterTypes.size()) + " values", expression);
++    }
++
++    for (std::size_t index = 0; index < parameterTypes.size(); ++index) {
++        const Expression& argument = *expression.arguments[index];
++
++        const Emitted<ValueType> argumentType = emitExpression(argument);
++
++        if (! argumentType) {
++            return std::unexpected(argumentType.error());
++        }
++
++        if (!emitConversion(*argumentType, parameterTypes[index])) {
++            return fail(diagnostics, "this should be " + std::string(ScriptTypes::typeName(parameterTypes[index])), argument);
++        }
++    }
++
++    if (isBuiltin) {
++        code.emit(builtin->opcode, 0, argumentCount);
++    }
++    else {
++        code.emit(ScriptOpcode::Call, signature->index, argumentCount);
++    }
++
++    return returnType;
++}
++
++Emitted<ValueType> ExpressionEmitter::emitUnary(const Expression& expression)
++{
++    const Emitted<ValueType> operandType = emitExpression(*expression.left);
++
++    if (! operandType) {
++        return operandType;
++    }
++
++    const ValueType numberType = ScriptTypes::commonType(*operandType, *operandType);
++
++    if (numberType == ValueType::Void) {
++        return fail(diagnostics, "this needs a number", *expression.left);
++    }
++
++    if (expression.op == TokenKind::Minus) {
++        code.emit(ScriptOpcode::Negate, ScriptTypes::numberKind(numberType));
++
++        return numberType;
++    }
++
++    code.emit(ScriptOpcode::LogicalNot, ScriptTypes::numberKind(numberType));
++
++    return ValueType::Bool;
++}
++
++Emitted<ValueType> ExpressionEmitter::emitBinary(const Expression& expression)
++{
++    const bool isLogical         = expression.op == TokenKind::And || expression.op == TokenKind::Or;
++    const bool comparesIdentity  = expression.op == TokenKind::EqualEqual || expression.op == TokenKind::NotEqual;
++
++    const bool producesNumber    = expression.op == TokenKind::Plus || expression.op == TokenKind::Minus
++                                || expression.op == TokenKind::Star || expression.op == TokenKind::Slash
++                                || expression.op == TokenKind::Percent;
++
++    if (isLogical) {
++        return emitLogical(expression);
++    }
++
++    const Emitted<ValueType> leftType = emitExpression(*expression.left);
++
++    if (! leftType) {
++        return leftType;
++    }
++
++    const Emitted<ValueType> rightType = emitExpression(*expression.right);
++
++    if (! rightType) {
++        return rightType;
++    }
++
++    const ValueType numberType = ScriptTypes::commonType(*leftType, *rightType);
++
++    const bool comparesNodes = comparesIdentity && *leftType == ValueType::Node && *rightType == ValueType::Node;
++
++    if (comparesIdentity && !comparesNodes && numberType == ValueType::Void) {
++        return fail(diagnostics, "'==' and '!=' compare two numbers or two Nodes", expression);
++    }
++
++    if (!comparesIdentity && numberType == ValueType::Void) {
++        return fail(diagnostics, "this operator works on numbers; read a number from a Node, such as 'node.count'", expression);
++    }
++
++    if (expression.op == TokenKind::Percent && numberType != ValueType::Int) {
++        return fail(diagnostics, "'%' works on ints; store the value in an int first", expression);
++    }
++
++    const Emitted<ScriptOpcode> opcode = binaryOpcode(expression);
++
++    if (! opcode) {
++        return std::unexpected(opcode.error());
++    }
++
++    code.emit(*opcode, ScriptTypes::numberKind(numberType));
++
++    if (producesNumber) {
++        return numberType;
++    }
++
++    return ValueType::Bool;
++}
++
++Emitted<ValueType> ExpressionEmitter::emitLogical(const Expression& expression)
++{
++    const bool isAnd = expression.op == TokenKind::And;
++
++    ScriptOpcode jumpOpcode = ScriptOpcode::JumpIfTrue;
++
++    int shortCircuitValue = 1;
++
++    const Emitted<ValueType> leftType = emitExpression(*expression.left);
++
++    if (isAnd) {
++        jumpOpcode        = ScriptOpcode::JumpIfFalse;
++        shortCircuitValue = 0;
++    }
++
++    if (! leftType) {
++        return leftType;
++    }
++
++    if (ScriptTypes::commonType(*leftType, *leftType) == ValueType::Void) {
++        return fail(diagnostics, "this operator works on numbers; read a number from a Node, such as 'node.count'", expression);
++    }
++
++    const int shortCircuitJump = code.emit(jumpOpcode);
++
++    const Emitted<ValueType> rightType = emitExpression(*expression.right);
++
++    if (! rightType) {
++        return rightType;
++    }
++
++    if (! emitConversion(*rightType, ValueType::Bool)) {
++        return fail(diagnostics, "this operator works on numbers; read a number from a Node, such as 'node.count'", expression);
++    }
++
++    const int endJump = code.emit(ScriptOpcode::Jump);
++
++    code.patch(shortCircuitJump, code.here());
++
++    --code.stack.depth;
++
++    code.emit(ScriptOpcode::PushInt, shortCircuitValue);
++
++    code.patch(endJump, code.here());
++
++    return ValueType::Bool;
++}
++
++Emitted<ScriptOpcode> ExpressionEmitter::binaryOpcode(const Expression& expression)
++{
++    switch (expression.op) {
++        case TokenKind::Plus:           return ScriptOpcode::Add;
++        case TokenKind::Minus:          return ScriptOpcode::Subtract;
++        case TokenKind::Star:           return ScriptOpcode::Multiply;
++        case TokenKind::Slash:          return ScriptOpcode::Divide;
++        case TokenKind::Percent:        return ScriptOpcode::Modulo;
++        case TokenKind::EqualEqual:     return ScriptOpcode::Equal;
++        case TokenKind::NotEqual:       return ScriptOpcode::NotEqual;
++        case TokenKind::Less:           return ScriptOpcode::Less;
++        case TokenKind::LessOrEqual:    return ScriptOpcode::LessOrEqual;
++        case TokenKind::Greater:        return ScriptOpcode::Greater;
++        case TokenKind::GreaterOrEqual: return ScriptOpcode::GreaterOrEqual;
++        default:                        break;
++    }
++
++    return fail(diagnostics, "this operator cannot be used between two values", expression);
++}
+diff --git a/Source/Core/Script/Emitter/ScriptExpressionEmitter.h b/Source/Core/Script/Emitter/ScriptExpressionEmitter.h
+new file mode 100644
+index 0000000..7f4cd75
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptExpressionEmitter.h
+@@ -0,0 +1,131 @@
++#pragma once
++
++#include <expected>
++#include <string>
++#include <vector>
++
++#include "Core/Script/ScriptSyntaxTree.h"
++#include "ScriptCodeWriter.h"
++#include "ScriptSymbols.h"
++
++/*
++    The part of the compiler that writes a value: a number, a name, a node's property, a call, or an
++    arithmetic, comparison or logic operation, as instructions that leave the value on the audio
++    thread's stack. It checks what the grammar alone cannot: that a name is declared, a property
++    exists, a call has the right arguments and the types agree, converting between number types
++    where that is allowed. An error is recorded against the text it concerns and the value is given
++    up, so the statement holding it is dropped.
++
++    What the language offers by name - a node's properties, what the running traversal tells a
++    script, the built-in functions and the reserved words - is held in tables, so adding one is a
++    row. The way every part of the emitter records an error sits here too, since every part reads
++    this file.
++
++    Emitter owns one beside the StatementEmitter, which asks it for each value a statement needs;
++    both write through the same CodeWriter and read names from the same Symbols.
++*/
++
++enum class FieldAccess   { ReadOnly, Writable };
++enum class InsideAdvance { Allowed, Refused };
++enum class NameUse       { Member, Value, Assignment, Property };
++
++struct FieldEntry
++{
++    const char* name;
++
++    ScriptField field;
++    ValueType   type;
++    FieldAccess access;
++};
++
++struct ContextEntry
++{
++    const char* name;
++
++    ScriptContextValue value;
++};
++
++struct BuiltinEntry
++{
++    const char* scope;
++    const char* name;
++
++    std::vector<ValueType> parameterTypes;
++
++    ValueType returnType;
++
++    ScriptOpcode opcode;
++
++    InsideAdvance insideAdvance;
++};
++
++struct StorageOpcodes
++{
++    Storage storage;
++
++    ScriptOpcode load;
++    ScriptOpcode store;
++};
++
++struct ReservedUse
++{
++    NameUse use;
++
++    const char* name;
++    const char* message;
++};
++
++struct EmitFailure {};
++
++template <typename Value>
++using Emitted = std::expected<Value, EmitFailure>;
++
++using EmitStatus = Emitted<void>;
++
++inline constexpr StorageOpcodes storageOpcodeTable[] = {
++    { Storage::Local,  ScriptOpcode::PushLocal,  ScriptOpcode::StoreLocal },
++    { Storage::Member, ScriptOpcode::PushMember, ScriptOpcode::StoreMember },
++    { Storage::Global, ScriptOpcode::PushGlobal, ScriptOpcode::StoreGlobal }
++};
++
++[[nodiscard]] std::unexpected<EmitFailure> fail(std::vector<ScriptDiagnostic>& diagnostics, const std::string& message, const Expression& expression);
++[[nodiscard]] std::unexpected<EmitFailure> fail(std::vector<ScriptDiagnostic>& diagnostics, const std::string& message, const Statement& statement);
++
++class ExpressionEmitter
++{
++public:
++
++    ExpressionEmitter(CodeWriter& writer, const Symbols& names, std::vector<ScriptDiagnostic>& diagnosticList, std::vector<double>& constantList)
++        : code       (writer),
++          diagnostics(diagnosticList),
++          constants  (constantList),
++          symbols    (names) {}
++
++    [[nodiscard]] Emitted<ValueType> emitExpression(const Expression& expression);
++
++    [[nodiscard]] Emitted<const FieldEntry*> nodeField(const Expression& expression);
++
++    [[nodiscard]] bool emitConversion(ValueType from, ValueType to);
++
++    static const char* reservedMessage(const std::string& name, NameUse use);
++
++    std::vector<std::string> imports;
++
++private:
++
++    [[nodiscard]] Emitted<ValueType> emitName (const Expression& expression);
++    [[nodiscard]] Emitted<ValueType> emitField(const Expression& expression);
++    [[nodiscard]] Emitted<ValueType> emitCall (const Expression& expression);
++
++    [[nodiscard]] Emitted<ValueType> emitUnary  (const Expression& expression);
++    [[nodiscard]] Emitted<ValueType> emitBinary (const Expression& expression);
++    [[nodiscard]] Emitted<ValueType> emitLogical(const Expression& expression);
++
++    [[nodiscard]] Emitted<ScriptOpcode> binaryOpcode(const Expression& expression);
++
++    CodeWriter&                    code;
++    std::vector<ScriptDiagnostic>& diagnostics;
++    std::vector<double>&           constants;
++
++    const Symbols& symbols;
++};
+diff --git a/Source/Core/Script/Emitter/ScriptStatementEmitter.cpp b/Source/Core/Script/Emitter/ScriptStatementEmitter.cpp
+new file mode 100644
+index 0000000..268fdf2
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptStatementEmitter.cpp
+@@ -0,0 +1,426 @@
++#include "ScriptStatementEmitter.h"
++
++#include "ScriptTypes.h"
++
++#include <algorithm>
++#include <utility>
++
++void StatementEmitter::emitSequence(std::span<const StatementPtr> statements)
++{
++    for (const StatementPtr& statement : statements) {
++        const ScopeMark mark { symbols.function.scopeStart, symbols.function.locals.size(), symbols.function.nextSlot };
++
++        if (! emitStatement(*statement)) {
++            symbols.restore(mark);
++
++            code.stack.depth = 0;
++        }
++    }
++}
++
++void StatementEmitter::emitBlock(std::span<const StatementPtr> body)
++{
++    const ScopeMark outer = symbols.openScope();
++
++    emitSequence(body);
++
++    symbols.restore(outer);
++}
++
++EmitStatus StatementEmitter::emitStatement(const Statement& statement)
++{
++    switch (statement.kind) {
++        case StatementKind::Declare:  return emitDeclare(statement);
++        case StatementKind::Assign:   return emitAssign(statement);
++        case StatementKind::If:       return emitIf(statement);
++        case StatementKind::For:      return emitFor(statement);
++        case StatementKind::While:    return emitWhile(statement);
++        case StatementKind::Break:    return emitBreak(statement);
++        case StatementKind::Continue: return emitContinue(statement);
++        case StatementKind::Return:   return emitReturn(statement);
++
++        case StatementKind::Call: {
++            const Emitted<ValueType> calledType = expressions.emitExpression(*statement.value);
++
++            if (! calledType) {
++                return std::unexpected(calledType.error());
++            }
++
++            code.emit(ScriptOpcode::Pop);
++
++            return {};
++        }
++    }
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitDeclare(const Statement& statement)
++{
++    ValueType type = statement.declaredType;
++
++    int defaultValue = 0;
++
++    if (symbols.findScopeLocal(statement.name) != nullptr) {
++        return fail(diagnostics, "'" + statement.name + "' is already declared", statement);
++    }
++
++    if (statement.value == nullptr) {
++        if (type == ValueType::Node) {
++            defaultValue = -1;
++        }
++
++        code.emit(ScriptOpcode::PushInt, defaultValue);
++    }
++    else {
++        const Emitted<ValueType> valueType = expressions.emitExpression(*statement.value);
++
++        if (! valueType) {
++            return std::unexpected(valueType.error());
++        }
++
++        if (*valueType == ValueType::Void) {
++            return fail(diagnostics, "this gives no value to store in '" + statement.name + "'", *statement.value);
++        }
++
++        if (type == ValueType::Inferred) {
++            type = *valueType;
++        }
++
++        if (!expressions.emitConversion(*valueType, type)) {
++            return fail(diagnostics, "'" + statement.name + "' holds " + ScriptTypes::typeName(type) + ", but this is " + ScriptTypes::typeName(*valueType), *statement.value);
++        }
++    }
++
++    code.emit(ScriptOpcode::StoreLocal, symbols.declareLocal(statement.name, type));
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitAssign(const Statement& statement)
++{
++    const Expression& target = *statement.target;
++
++    if (target.kind == ExpressionKind::Field) {
++        return emitAssignField(statement);
++    }
++
++    const LocalBinding* const binding  = symbols.find(target.name);
++    const char*         const reserved = ExpressionEmitter::reservedMessage(target.name, NameUse::Assignment);
++
++    if (binding == nullptr && reserved != nullptr) {
++        return fail(diagnostics, reserved, target);
++    }
++
++    if (binding == nullptr) {
++        return fail(diagnostics, "'" + target.name + "' is not declared; declare it with 'int " + target.name + " = ...;'", target);
++    }
++
++    const StorageOpcodes* const opcodes = std::ranges::find(storageOpcodeTable, binding->storage, &StorageOpcodes::storage);
++
++    const int slot = binding->slot;
++
++    const ValueType type = binding->type;
++
++    if (statement.op != TokenKind::Assign) {
++        if (ScriptTypes::commonType(type, type) == ValueType::Void) {
++            return fail(diagnostics, "only a number can be added to or taken from", target);
++        }
++
++        code.emit(opcodes->load, slot);
++    }
++
++    const Emitted<ValueType> emittedType = expressions.emitExpression(*statement.value);
++
++    if (! emittedType) {
++        return std::unexpected(emittedType.error());
++    }
++
++    ValueType valueType = *emittedType;
++
++    if (statement.op != TokenKind::Assign) {
++        valueType = ScriptTypes::commonType(type, valueType);
++
++        if (valueType == ValueType::Void) {
++            return fail(diagnostics, "only a number can be added to or taken from", *statement.value);
++        }
++    }
++
++    if (statement.op == TokenKind::PlusAssign) {
++        code.emit(ScriptOpcode::Add, ScriptTypes::numberKind(valueType));
++    }
++
++    if (statement.op == TokenKind::MinusAssign) {
++        code.emit(ScriptOpcode::Subtract, ScriptTypes::numberKind(valueType));
++    }
++
++    if (!expressions.emitConversion(valueType, type)) {
++        return fail(diagnostics, "'" + target.name + "' holds " + ScriptTypes::typeName(type) + ", but this is " + ScriptTypes::typeName(valueType), *statement.value);
++    }
++
++    code.emit(opcodes->store, slot);
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitAssignField(const Statement& statement)
++{
++    const Expression& target = *statement.target;
++
++    const Emitted<const FieldEntry*> fieldEntry = expressions.nodeField(target);
++
++    if (! fieldEntry) {
++        return std::unexpected(fieldEntry.error());
++    }
++
++    const FieldEntry& field = **fieldEntry;
++
++    const ScopeMark outer = symbols.openScope();
++
++    const int nodeSlot = symbols.allocateSlot();
++
++    if (field.access == FieldAccess::ReadOnly) {
++        return fail(diagnostics, "'" + target.name + "' can only be read; a played note's values are passed to playNote", target);
++    }
++
++    const Emitted<ValueType> objectType = expressions.emitExpression(*target.left);
++
++    if (! objectType) {
++        return std::unexpected(objectType.error());
++    }
++
++    if (*objectType != ValueType::Node) {
++        return fail(diagnostics, "only a Node has properties", *target.left);
++    }
++
++    code.emit(ScriptOpcode::StoreLocal, nodeSlot);
++    code.emit(ScriptOpcode::PushLocal, nodeSlot);
++
++    if (statement.op != TokenKind::Assign) {
++        code.emit(ScriptOpcode::PushLocal, nodeSlot);
++        code.emit(ScriptOpcode::PushNodeField, field.field);
++    }
++
++    const Emitted<ValueType> emittedType = expressions.emitExpression(*statement.value);
++
++    if (! emittedType) {
++        return std::unexpected(emittedType.error());
++    }
++
++    ValueType valueType = *emittedType;
++
++    if (statement.op != TokenKind::Assign) {
++        valueType = ScriptTypes::commonType(field.type, valueType);
++    }
++
++    if (statement.op == TokenKind::PlusAssign) {
++        code.emit(ScriptOpcode::Add, ScriptTypes::numberKind(valueType));
++    }
++
++    if (statement.op == TokenKind::MinusAssign) {
++        code.emit(ScriptOpcode::Subtract, ScriptTypes::numberKind(valueType));
++    }
++
++    if (!expressions.emitConversion(valueType, field.type)) {
++        return fail(diagnostics, "'" + target.name + "' holds " + ScriptTypes::typeName(field.type), *statement.value);
++    }
++
++    code.emit(ScriptOpcode::StoreNodeField, field.field);
++
++    symbols.restore(outer);
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitIf(const Statement& statement)
++{
++    const Emitted<ValueType> conditionType = expressions.emitExpression(*statement.value);
++
++    if (! conditionType) {
++        return std::unexpected(conditionType.error());
++    }
++
++    if (ScriptTypes::commonType(*conditionType, *conditionType) == ValueType::Void) {
++        return fail(diagnostics, "a condition must be a bool or a number; compare a Node with '==' or '!='", *statement.value);
++    }
++
++    const int falseJump = code.emit(ScriptOpcode::JumpIfFalse);
++
++    emitBlock(statement.body);
++
++    if (!statement.hasElse) {
++        code.patch(falseJump, code.here());
++
++        return {};
++    }
++
++    const int endJump = code.emit(ScriptOpcode::Jump);
++
++    code.patch(falseJump, code.here());
++
++    emitBlock(statement.elseBody);
++
++    code.patch(endJump, code.here());
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitFor(const Statement& statement)
++{
++    const ScopeMark outer = symbols.openScope();
++
++    const int parentSlot = symbols.allocateSlot();
++    const int indexSlot  = symbols.allocateSlot();
++
++    if (statement.target == nullptr) {
++        code.emit(ScriptOpcode::PushContext, ScriptContextValue::Current);
++    }
++    else {
++        const Emitted<ValueType> targetType = expressions.emitExpression(*statement.target);
++
++        if (! targetType) {
++            return std::unexpected(targetType.error());
++        }
++
++        if (*targetType != ValueType::Node) {
++            return fail(diagnostics, "only a Node has children", *statement.target);
++        }
++    }
++
++    code.emit(ScriptOpcode::StoreLocal, parentSlot);
++    code.emit(ScriptOpcode::PushInt, 0);
++    code.emit(ScriptOpcode::StoreLocal, indexSlot);
++
++    const int loopTop = code.here();
++
++    code.emit(ScriptOpcode::PushLocal, indexSlot);
++    code.emit(ScriptOpcode::PushLocal, parentSlot);
++    code.emit(ScriptOpcode::PushNodeField, ScriptField::ChildCount);
++    code.emit(ScriptOpcode::Less);
++
++    const int exitJump = code.emit(ScriptOpcode::JumpIfFalse);
++
++    code.emit(ScriptOpcode::PushLocal, parentSlot);
++    code.emit(ScriptOpcode::PushLocal, indexSlot);
++    code.emit(ScriptOpcode::ChildAt);
++    code.emit(ScriptOpcode::StoreLocal, symbols.declareLocal(statement.name, ValueType::Node));
++
++    loopStack.push_back({});
++
++    emitBlock(statement.body);
++
++    LoopFrame frame = std::move(loopStack.back());
++
++    loopStack.pop_back();
++
++    const int continueTarget = code.here();
++
++    code.emit(ScriptOpcode::PushLocal, indexSlot);
++    code.emit(ScriptOpcode::PushInt, 1);
++    code.emit(ScriptOpcode::Add);
++    code.emit(ScriptOpcode::StoreLocal, indexSlot);
++    code.emit(ScriptOpcode::Jump, loopTop);
++
++    const int exitTarget = code.here();
++
++    code.patch(exitJump, exitTarget);
++
++    symbols.restore(outer);
++
++    code.patchLoopFrame(frame, continueTarget, exitTarget);
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitWhile(const Statement& statement)
++{
++    const int loopTop = code.here();
++
++    const Emitted<ValueType> conditionType = expressions.emitExpression(*statement.value);
++
++    if (! conditionType) {
++        return std::unexpected(conditionType.error());
++    }
++
++    if (ScriptTypes::commonType(*conditionType, *conditionType) == ValueType::Void) {
++        return fail(diagnostics, "a condition must be a bool or a number; compare a Node with '==' or '!='", *statement.value);
++    }
++
++    const int exitJump = code.emit(ScriptOpcode::JumpIfFalse);
++
++    loopStack.push_back({});
++
++    emitBlock(statement.body);
++
++    LoopFrame frame = std::move(loopStack.back());
++
++    loopStack.pop_back();
++
++    code.emit(ScriptOpcode::Jump, loopTop);
++
++    const int exitTarget = code.here();
++
++    code.patch(exitJump, exitTarget);
++
++    code.patchLoopFrame(frame, loopTop, exitTarget);
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitBreak(const Statement& statement)
++{
++    if (loopStack.empty()) {
++        return fail(diagnostics, "'break' is only valid inside a loop", statement);
++    }
++
++    loopStack.back().breakJumps.push_back(code.emit(ScriptOpcode::Jump));
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitContinue(const Statement& statement)
++{
++    if (loopStack.empty()) {
++        return fail(diagnostics, "'continue' is only valid inside a loop", statement);
++    }
++
++    loopStack.back().continueJumps.push_back(code.emit(ScriptOpcode::Jump));
++
++    return {};
++}
++
++EmitStatus StatementEmitter::emitReturn(const Statement& statement)
++{
++    const FunctionSignature& signature = *symbols.function.signature;
++
++    const ValueType returnType = signature.returnType;
++
++    if (statement.value == nullptr) {
++        if (returnType != ValueType::Void) {
++            return fail(diagnostics, "'" + signature.name + "' must return " + ScriptTypes::typeName(returnType), statement);
++        }
++
++        code.emit(ScriptOpcode::PushInt, 0);
++        code.emit(ScriptOpcode::Return);
++
++        return {};
++    }
++
++    if (returnType == ValueType::Void) {
++        return fail(diagnostics, "'" + signature.name + "' gives no value; use 'return;'", *statement.value);
++    }
++
++    const Emitted<ValueType> returnedType = expressions.emitExpression(*statement.value);
++
++    if (! returnedType) {
++        return std::unexpected(returnedType.error());
++    }
++
++    if (!expressions.emitConversion(*returnedType, returnType)) {
++        return fail(diagnostics, "'" + signature.name + "' must return " + ScriptTypes::typeName(returnType), *statement.value);
++    }
++
++    code.emit(ScriptOpcode::Return);
++
++    return {};
++}
+diff --git a/Source/Core/Script/Emitter/ScriptStatementEmitter.h b/Source/Core/Script/Emitter/ScriptStatementEmitter.h
+new file mode 100644
+index 0000000..854c97d
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptStatementEmitter.h
+@@ -0,0 +1,59 @@
++#pragma once
++
++#include <span>
++#include <vector>
++
++#include "Core/Script/ScriptSyntaxTree.h"
++#include "ScriptCodeWriter.h"
++#include "ScriptExpressionEmitter.h"
++#include "ScriptSymbols.h"
++
++/*
++    The part of the compiler that writes a function's body, one statement at a time, as instructions
++    for the audio thread. It declares a block's variables and gives their slots back when the block
++    closes, stores into variables and node properties, and writes the jumps of conditions and
++    loops, filling in each loop's break and continue once the loop's end is known. A statement that
++    fails is dropped together with the variables it declared, and writing goes on with the next, so
++    one compile reports several errors.
++
++    Emitter owns one and hands it each function's body. It asks the ExpressionEmitter for every
++    value a statement needs, and both write through the same CodeWriter and keep names in the same
++    Symbols.
++*/
++
++class StatementEmitter
++{
++public:
++
++    StatementEmitter(ExpressionEmitter& expressionEmitter, CodeWriter& writer, Symbols& names, std::vector<ScriptDiagnostic>& diagnosticList)
++        : expressions(expressionEmitter),
++          code       (writer),
++          symbols    (names),
++          diagnostics(diagnosticList) {}
++
++    void emitSequence(std::span<const StatementPtr> statements);
++
++private:
++
++    void emitBlock(std::span<const StatementPtr> body);
++
++    [[nodiscard]] EmitStatus emitStatement  (const Statement& statement);
++    [[nodiscard]] EmitStatus emitDeclare    (const Statement& statement);
++    [[nodiscard]] EmitStatus emitAssign     (const Statement& statement);
++    [[nodiscard]] EmitStatus emitAssignField(const Statement& statement);
++
++    [[nodiscard]] EmitStatus emitIf   (const Statement& statement);
++    [[nodiscard]] EmitStatus emitFor  (const Statement& statement);
++    [[nodiscard]] EmitStatus emitWhile(const Statement& statement);
++
++    [[nodiscard]] EmitStatus emitBreak   (const Statement& statement);
++    [[nodiscard]] EmitStatus emitContinue(const Statement& statement);
++    [[nodiscard]] EmitStatus emitReturn  (const Statement& statement);
++
++    ExpressionEmitter&             expressions;
++    CodeWriter&                    code;
++    Symbols&                       symbols;
++    std::vector<ScriptDiagnostic>& diagnostics;
++
++    std::vector<LoopFrame> loopStack;
++};
+diff --git a/Source/Core/Script/Emitter/ScriptSymbols.cpp b/Source/Core/Script/Emitter/ScriptSymbols.cpp
+new file mode 100644
+index 0000000..03a2c1f
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptSymbols.cpp
+@@ -0,0 +1,84 @@
++#include "ScriptSymbols.h"
++
++#include <algorithm>
++
++const LocalBinding* Symbols::find(const std::string& name) const
++{
++    const auto member = std::ranges::find(members, name, &LocalBinding::name);
++    const auto global = std::ranges::find(globals, name, &LocalBinding::name);
++
++    for (std::size_t index = function.locals.size(); index > 0; --index) {
++        if (function.locals[index - 1].name == name) {
++            return &function.locals[index - 1];
++        }
++    }
++
++    if (member != members.end()) {
++        return &*member;
++    }
++
++    if (global != globals.end()) {
++        return &*global;
++    }
++
++    return nullptr;
++}
++
++const LocalBinding* Symbols::findScopeLocal(const std::string& name) const
++{
++    for (std::size_t index = function.locals.size(); index > function.scopeStart; --index) {
++        if (function.locals[index - 1].name == name) {
++            return &function.locals[index - 1];
++        }
++    }
++
++    return nullptr;
++}
++
++const FunctionSignature* Symbols::findFunction(const std::string& name) const
++{
++    for (const FunctionSignature& signature : functions) {
++        if (signature.name == name) {
++            return &signature;
++        }
++    }
++
++    return nullptr;
++}
++
++ScopeMark Symbols::openScope()
++{
++    const ScopeMark outer { function.scopeStart, function.locals.size(), function.nextSlot };
++
++    function.scopeStart = function.locals.size();
++
++    return outer;
++}
++
++void Symbols::restore(const ScopeMark& mark)
++{
++    function.locals.resize(mark.localCount);
++
++    function.scopeStart = mark.scopeStart;
++    function.nextSlot   = mark.nextSlot;
++}
++
++int Symbols::declareLocal(const std::string& name, ValueType type)
++{
++    const int slot = allocateSlot();
++
++    function.locals.push_back({ name, slot, type, Storage::Local });
++
++    return slot;
++}
++
++int Symbols::allocateSlot()
++{
++    const int slot = function.nextSlot++;
++
++    if (function.nextSlot > function.highWaterSlot) {
++        function.highWaterSlot = function.nextSlot;
++    }
++
++    return slot;
++}
+diff --git a/Source/Core/Script/Emitter/ScriptSymbols.h b/Source/Core/Script/Emitter/ScriptSymbols.h
+new file mode 100644
+index 0000000..aa70827
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptSymbols.h
+@@ -0,0 +1,89 @@
++#pragma once
++
++#include <cstddef>
++#include <string>
++#include <vector>
++
++#include "Core/Script/ScriptSyntaxTree.h"
++
++/*
++    The table of names a script declares, and where each one's value is kept, while the emitter
++    writes the script. It holds the variables outside the class and the class's members, which every
++    function sees, the functions themselves, and the function being written with its variables. A
++    name resolves the way the language reads it: the function's own variables first, the innermost
++    block before the blocks around it, then the members, then the variables outside the class.
++
++    A function's variables live in numbered slots of its own storage. Opening a block marks where
++    its names and slots begin, and closing it, or abandoning a statement that failed, gives back
++    everything after the mark; the most slots in use at once is how much storage the function asks
++    for. Emitter owns one for the whole script, which its statement and expression halves share,
++    and starts the function's part afresh for each function.
++*/
++
++enum class Storage { Local, Member, Global };
++
++struct LocalBinding
++{
++    std::string name;
++
++    int slot = 0;
++
++    ValueType type = ValueType::Int;
++
++    Storage storage = Storage::Local;
++};
++
++struct FunctionSignature
++{
++    std::string name;
++
++    ValueType returnType = ValueType::Void;
++
++    std::vector<ValueType> parameterTypes;
++
++    int index       = 0;
++    int declaration = 0;
++};
++
++struct ScopeMark
++{
++    std::size_t scopeStart = 0;
++    std::size_t localCount = 0;
++
++    int nextSlot = 0;
++};
++
++class Symbols
++{
++public:
++
++    [[nodiscard]] const LocalBinding*      find          (const std::string& name) const;
++    [[nodiscard]] const LocalBinding*      findScopeLocal(const std::string& name) const;
++    [[nodiscard]] const FunctionSignature* findFunction  (const std::string& name) const;
++
++    [[nodiscard]] ScopeMark openScope ();
++
++    void restore(const ScopeMark& mark);
++
++    int declareLocal(const std::string& name, ValueType type);
++
++    [[nodiscard]] int allocateSlot ();
++
++    struct FunctionScope
++    {
++        const FunctionSignature* signature = nullptr;
++
++        std::vector<LocalBinding> locals;
++
++        std::size_t scopeStart = 0;
++
++        int nextSlot      = 0;
++        int highWaterSlot = 0;
++    };
++
++    std::vector<LocalBinding>      members;
++    std::vector<LocalBinding>      globals;
++    std::vector<FunctionSignature> functions;
++
++    FunctionScope function;
++};
+diff --git a/Source/Core/Script/Emitter/ScriptTypes.cpp b/Source/Core/Script/Emitter/ScriptTypes.cpp
+new file mode 100644
+index 0000000..2aeb497
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptTypes.cpp
+@@ -0,0 +1,43 @@
++#include "ScriptTypes.h"
++
++ValueType ScriptTypes::commonType(ValueType left, ValueType right)
++{
++    const bool leftIsNumber  = left == ValueType::Int || left == ValueType::Float || left == ValueType::Double || left == ValueType::Bool;
++    const bool rightIsNumber = right == ValueType::Int || right == ValueType::Float || right == ValueType::Double || right == ValueType::Bool;
++
++    if (!leftIsNumber || !rightIsNumber) {
++        return ValueType::Void;
++    }
++
++    if (left == ValueType::Double || right == ValueType::Double) {
++        return ValueType::Double;
++    }
++
++    if (left == ValueType::Float || right == ValueType::Float) {
++        return ValueType::Float;
++    }
++
++    return ValueType::Int;
++}
++
++ScriptNumber ScriptTypes::numberKind(ValueType type)
++{
++    switch (type) {
++        case ValueType::Float:  return ScriptNumber::Float;
++        case ValueType::Double: return ScriptNumber::Double;
++        case ValueType::Bool:   return ScriptNumber::Bool;
++        default:                return ScriptNumber::Int;
++    }
++}
++
++const char* ScriptTypes::typeName(ValueType type)
++{
++    switch (type) {
++        case ValueType::Int:    return "an int";
++        case ValueType::Float:  return "a float";
++        case ValueType::Double: return "a double";
++        case ValueType::Bool:   return "a bool";
++        case ValueType::Node:   return "a Node";
++        default:                return "no value";
++    }
++}
+diff --git a/Source/Core/Script/Emitter/ScriptTypes.h b/Source/Core/Script/Emitter/ScriptTypes.h
+new file mode 100644
+index 0000000..402e5ac
+--- /dev/null
++++ b/Source/Core/Script/Emitter/ScriptTypes.h
+@@ -0,0 +1,23 @@
++#pragma once
++
++#include "Core/Script/RTScript.h"
++#include "Core/Script/ScriptSyntaxTree.h"
++
++/*
++    The rules the script language's value types follow, as the emitter checks and converts them.
++    An int, a float, a double and a bool all count as numbers: two numbers combine to the wider one,
++    a double over a float over an int, with a bool combining as an int, and a node or a missing
++    value combines with nothing. The same rules give the kind of number the audio thread's
++    instructions work in and the words an error message uses to name a type.
++
++    They keep no state, so they are plain functions rather than a class.
++*/
++
++namespace ScriptTypes
++{
++    ValueType commonType(ValueType left, ValueType right);
++
++    ScriptNumber numberKind(ValueType type);
++
++    const char* typeName(ValueType type);
++}
+diff --git a/Source/Core/Script/RTScript.h b/Source/Core/Script/RTScript.h
+index 503c256..bd45509 100644
+--- a/Source/Core/Script/RTScript.h
++++ b/Source/Core/Script/RTScript.h
+@@ -151,5 +151,5 @@ struct RTScript
+ 
+     std::uint64_t generation = 0;
+ 
+-    bool isEmpty() const { return instructions.empty(); }
++    [[nodiscard]] bool isEmpty() const { return instructions.empty(); }
+ };
+diff --git a/Source/Core/Script/ScriptCompiler.cpp b/Source/Core/Script/ScriptCompiler.cpp
+index 2994fc4..7e9c813 100644
+--- a/Source/Core/Script/ScriptCompiler.cpp
++++ b/Source/Core/Script/ScriptCompiler.cpp
+@@ -1,6 +1,6 @@
+ #include "ScriptCompiler.h"
+ 
+-#include "ScriptEmitter.h"
++#include "Core/Script/Emitter/ScriptEmitter.h"
+ #include "ScriptLexer.h"
+ #include "ScriptParser.h"
+ 
+diff --git a/Source/Core/Script/ScriptCompiler.h b/Source/Core/Script/ScriptCompiler.h
+index 0c0e52c..3f601ab 100644
+--- a/Source/Core/Script/ScriptCompiler.h
++++ b/Source/Core/Script/ScriptCompiler.h
+@@ -53,7 +53,7 @@ struct ScriptCompileResult
+ 
+     ScriptOutline outline;
+ 
+-    bool succeeded() const { return diagnostics.empty(); }
++    [[nodiscard]] bool succeeded() const { return diagnostics.empty(); }
+ };
+ 
+ ScriptCompileResult compileTraversalScript(const std::string& source);
+diff --git a/Source/Core/Script/ScriptEmitter.cpp b/Source/Core/Script/ScriptEmitter.cpp
+deleted file mode 100644
+index c24b6c8..0000000
+--- a/Source/Core/Script/ScriptEmitter.cpp
++++ /dev/null
+@@ -1,1290 +0,0 @@
+-#include "ScriptEmitter.h"
+-
+-#include <algorithm>
+-#include <cstddef>
+-
+-void Emitter::run(const ClassDeclaration& declaration)
+-{
+-    imports = declaration.imports;
+-
+-    declareMembers(declaration.globals, globals, script.globalDefaults);
+-    declareMembers(declaration.members, members, script.memberDefaults);
+-    declareFunctions(declaration);
+-
+-    for (const FunctionSignature& signature : functions) {
+-        emitFunction(declaration.functions[static_cast<std::size_t>(signature.declaration)], signature);
+-    }
+-
+-    script.globalInitFunction = emitInitializer(declaration.globals, globals, ScriptOpcode::StoreGlobal);
+-    script.memberInitFunction = emitInitializer(declaration.members, members, ScriptOpcode::StoreMember);
+-}
+-
+-void Emitter::declareMembers(std::span<const MemberDeclaration> declarations, std::vector<LocalBinding>& bindings,
+-                             std::vector<double>& defaults)
+-{
+-    for (const MemberDeclaration& member : declarations) {
+-        int defaultValue = 0;
+-
+-        if (findMember(member.name) != nullptr || findGlobal(member.name) != nullptr) {
+-            diagnostics.push_back({ "'" + member.name + "' is already declared",
+-                                    member.line, member.column, member.length });
+-            continue;
+-        }
+-
+-        if (member.name == "current") {
+-            diagnostics.push_back({ "'current' is the node the walk is on and cannot be a member",
+-                                    member.line, member.column, member.length });
+-            continue;
+-        }
+-
+-        if (member.name == "traversal") {
+-            diagnostics.push_back({ "'traversal' is the running traversal and cannot be a member",
+-                                    member.line, member.column, member.length });
+-            continue;
+-        }
+-
+-        if (static_cast<int>(bindings.size()) >= RTScript::maxMembers) {
+-            diagnostics.push_back({ "too many variables outside the functions",
+-                                    member.line, member.column, member.length });
+-            continue;
+-        }
+-
+-        if (member.type == ValueType::Node) {
+-            defaultValue = -1;
+-        }
+-
+-        bindings.push_back({ member.name, static_cast<int>(bindings.size()), member.type });
+-        defaults.push_back(defaultValue);
+-    }
+-}
+-
+-void Emitter::declareFunctions(const ClassDeclaration& declaration)
+-{
+-    for (std::size_t index = 0; index < declaration.functions.size(); ++index) {
+-        const FunctionDeclaration& function = declaration.functions[index];
+-
+-        const int functionIndex = static_cast<int>(functions.size());
+-
+-        const bool isMain    = function.name == "main";
+-        const bool isAdvance = function.name == "advance";
+-
+-        const bool mainMatches    = function.returnType == ValueType::Void && function.parameters.empty();
+-        const bool advanceMatches = function.returnType == ValueType::Node && function.parameters.size() == 1
+-                                    && function.parameters.front().type == ValueType::Int;
+-
+-        FunctionSignature signature { function.name, function.returnType, {}, functionIndex,
+-                                      static_cast<int>(index) };
+-
+-        if (findFunction(function.name) != nullptr) {
+-            diagnostics.push_back({ "'" + function.name + "' is already a function",
+-                                    function.line, function.column, function.length });
+-            continue;
+-        }
+-
+-        if (function.name == "playNote") {
+-            diagnostics.push_back({ "'playNote' is built in and cannot be redefined",
+-                                    function.line, function.column, function.length });
+-            continue;
+-        }
+-
+-        if (isMain && !mainMatches) {
+-            diagnostics.push_back({ "main is written 'void main()'",
+-                                    function.line, function.column, function.length });
+-            continue;
+-        }
+-
+-        if (isAdvance && !advanceMatches) {
+-            diagnostics.push_back({ "advance is written 'Node advance(int numSteps)'",
+-                                    function.line, function.column, function.length });
+-            continue;
+-        }
+-
+-        if (isMain) {
+-            script.mainFunction = functionIndex;
+-        }
+-
+-        if (isAdvance) {
+-            script.advanceFunction = functionIndex;
+-        }
+-
+-        for (const Parameter& parameter : function.parameters) {
+-            signature.parameterTypes.push_back(parameter.type);
+-        }
+-
+-        functions.push_back(signature);
+-    }
+-
+-    script.functions.resize(functions.size());
+-}
+-
+-void Emitter::emitFunction(const FunctionDeclaration& declaration, const FunctionSignature& signature)
+-{
+-    ScriptFunction& function = script.functions[static_cast<std::size_t>(signature.index)];
+-
+-    int defaultReturn = 0;
+-
+-    emitting                = {};
+-    emitting.signature      = &signature;
+-    function.entry          = here();
+-    function.parameterCount = static_cast<int>(declaration.parameters.size());
+-
+-    for (const Parameter& parameter : declaration.parameters) {
+-        if (findLocal(parameter.name) != nullptr) {
+-            diagnostics.push_back({ "'" + parameter.name + "' is already a parameter",
+-                                    parameter.line, parameter.column, parameter.length });
+-        }
+-
+-        declareLocal(parameter.name, parameter.type);
+-    }
+-
+-    emitSequence(declaration.body);
+-
+-    if (signature.returnType == ValueType::Node) {
+-        defaultReturn = -1;
+-    }
+-
+-    emit(ScriptOpcode::PushInt, defaultReturn);
+-    emit(ScriptOpcode::Return);
+-
+-    function.localCount = emitting.highWaterSlot;
+-
+-    if (emitting.highWaterStack > RTScript::maxStack) {
+-        diagnostics.push_back({ "expression nesting is too deep for the traversal stack",
+-                                declaration.line, declaration.column, declaration.length });
+-    }
+-
+-    if (emitting.highWaterSlot > RTScript::maxLocals) {
+-        diagnostics.push_back({ "too many variables for the traversal stack",
+-                                declaration.line, declaration.column, declaration.length });
+-    }
+-
+-    emitting.signature = nullptr;
+-}
+-
+-void Emitter::emitSequence(std::span<const StatementPtr> statements)
+-{
+-    for (const StatementPtr& statement : statements) {
+-        const std::size_t scopeDepth = emitting.scopeMarks.size();
+-        const std::size_t localCount = emitting.locals.size();
+-
+-        const int slotMark = emitting.nextSlot;
+-
+-        if (! emitStatement(*statement)) {
+-            emitting.scopeMarks.resize(scopeDepth);
+-            emitting.slotMarks.resize(scopeDepth);
+-            emitting.locals.resize(localCount);
+-
+-            emitting.nextSlot   = slotMark;
+-            emitting.stackDepth = 0;
+-        }
+-    }
+-}
+-
+-void Emitter::emitBlock(std::span<const StatementPtr> body)
+-{
+-    openScope();
+-
+-    emitSequence(body);
+-
+-    closeScope();
+-}
+-
+-EmitStatus Emitter::emitStatement(const Statement& statement)
+-{
+-    switch (statement.kind) {
+-        case StatementKind::Declare:  return emitDeclare(statement);
+-        case StatementKind::Assign:   return emitAssign(statement);
+-        case StatementKind::If:       return emitIf(statement);
+-        case StatementKind::For:      return emitFor(statement);
+-        case StatementKind::While:    return emitWhile(statement);
+-        case StatementKind::Break:    return emitBreak(statement);
+-        case StatementKind::Continue: return emitContinue(statement);
+-        case StatementKind::Return:   return emitReturn(statement);
+-
+-        case StatementKind::Call: {
+-            const Emitted<ValueType> calledType = emitExpression(*statement.value);
+-
+-            if (! calledType) {
+-                return std::unexpected(calledType.error());
+-            }
+-
+-            emit(ScriptOpcode::Pop);
+-
+-            return {};
+-        }
+-    }
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitDeclare(const Statement& statement)
+-{
+-    ValueType type = statement.declaredType;
+-
+-    int defaultValue = 0;
+-
+-    if (findScopeLocal(statement.name) != nullptr) {
+-        return fail("'" + statement.name + "' is already declared", statement);
+-    }
+-
+-    if (statement.value == nullptr) {
+-        if (type == ValueType::Node) {
+-            defaultValue = -1;
+-        }
+-
+-        emit(ScriptOpcode::PushInt, defaultValue);
+-    }
+-    else {
+-        const Emitted<ValueType> valueType = emitExpression(*statement.value);
+-
+-        if (! valueType) {
+-            return std::unexpected(valueType.error());
+-        }
+-
+-        if (*valueType == ValueType::Void) {
+-            return fail("this gives no value to store in '" + statement.name + "'", *statement.value);
+-        }
+-
+-        if (type == ValueType::Inferred) {
+-            type = *valueType;
+-        }
+-
+-        if (!emitConversion(*valueType, type)) {
+-            return fail("'" + statement.name + "' holds " + typeName(type) + ", but this is " + typeName(*valueType), *statement.value);
+-        }
+-    }
+-
+-    emit(ScriptOpcode::StoreLocal, declareLocal(statement.name, type));
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitAssign(const Statement& statement)
+-{
+-    const Expression& target = *statement.target;
+-
+-    if (target.kind == ExpressionKind::Field) {
+-        return emitAssignField(statement);
+-    }
+-
+-    const LocalBinding* const local  = findLocal(target.name);
+-    const LocalBinding* const member = findMember(target.name);
+-    const LocalBinding* const global = findGlobal(target.name);
+-
+-    ScriptOpcode loadOpcode  = ScriptOpcode::PushLocal;
+-    ScriptOpcode storeOpcode = ScriptOpcode::StoreLocal;
+-
+-    int slot = 0;
+-
+-    ValueType type = ValueType::Int;
+-
+-    if (local != nullptr) {
+-        slot = local->slot;
+-        type = local->type;
+-    }
+-    else if (member != nullptr) {
+-        loadOpcode  = ScriptOpcode::PushMember;
+-        storeOpcode = ScriptOpcode::StoreMember;
+-        slot        = member->slot;
+-        type        = member->type;
+-    }
+-    else if (global != nullptr) {
+-        loadOpcode  = ScriptOpcode::PushGlobal;
+-        storeOpcode = ScriptOpcode::StoreGlobal;
+-        slot        = global->slot;
+-        type        = global->type;
+-    }
+-    else if (target.name == "current") {
+-        return fail("'current' is where the walk is; move it by returning a node from advance", target);
+-    }
+-    else {
+-        return fail("'" + target.name + "' is not declared; declare it with 'int " + target.name + " = ...;'", target);
+-    }
+-
+-    if (statement.op != TokenKind::Assign) {
+-        if (commonType(type, type) == ValueType::Void) {
+-            return fail("only a number can be added to or taken from", target);
+-        }
+-
+-        emit(loadOpcode, slot);
+-    }
+-
+-    const Emitted<ValueType> emittedType = emitExpression(*statement.value);
+-
+-    if (! emittedType) {
+-        return std::unexpected(emittedType.error());
+-    }
+-
+-    ValueType valueType = *emittedType;
+-
+-    if (statement.op != TokenKind::Assign) {
+-        valueType = commonType(type, valueType);
+-
+-        if (valueType == ValueType::Void) {
+-            return fail("only a number can be added to or taken from", *statement.value);
+-        }
+-    }
+-
+-    if (statement.op == TokenKind::PlusAssign) {
+-        emit(ScriptOpcode::Add, numberKind(valueType));
+-    }
+-
+-    if (statement.op == TokenKind::MinusAssign) {
+-        emit(ScriptOpcode::Subtract, numberKind(valueType));
+-    }
+-
+-    if (!emitConversion(valueType, type)) {
+-        return fail("'" + target.name + "' holds " + typeName(type) + ", but this is " + typeName(valueType), *statement.value);
+-    }
+-
+-    emit(storeOpcode, slot);
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitAssignField(const Statement& statement)
+-{
+-    const Expression& target = *statement.target;
+-
+-    const Emitted<const FieldEntry*> fieldEntry = nodeField(target);
+-
+-    if (! fieldEntry) {
+-        return std::unexpected(fieldEntry.error());
+-    }
+-
+-    const FieldEntry& field = **fieldEntry;
+-
+-    const int nodeSlot = allocateSlot();
+-
+-    if (field.access == FieldAccess::ReadOnly) {
+-        return fail("'" + target.name + "' can only be read; a played note's values are passed to playNote", target);
+-    }
+-
+-    const Emitted<ValueType> objectType = emitExpression(*target.left);
+-
+-    if (! objectType) {
+-        return std::unexpected(objectType.error());
+-    }
+-
+-    if (*objectType != ValueType::Node) {
+-        return fail("only a Node has properties", *target.left);
+-    }
+-
+-    emit(ScriptOpcode::StoreLocal, nodeSlot);
+-    emit(ScriptOpcode::PushLocal, nodeSlot);
+-
+-    if (statement.op != TokenKind::Assign) {
+-        emit(ScriptOpcode::PushLocal, nodeSlot);
+-        emit(ScriptOpcode::PushNodeField, field.field);
+-    }
+-
+-    const Emitted<ValueType> emittedType = emitExpression(*statement.value);
+-
+-    if (! emittedType) {
+-        return std::unexpected(emittedType.error());
+-    }
+-
+-    ValueType valueType = *emittedType;
+-
+-    if (statement.op != TokenKind::Assign) {
+-        valueType = commonType(field.type, valueType);
+-    }
+-
+-    if (statement.op == TokenKind::PlusAssign) {
+-        emit(ScriptOpcode::Add, numberKind(valueType));
+-    }
+-
+-    if (statement.op == TokenKind::MinusAssign) {
+-        emit(ScriptOpcode::Subtract, numberKind(valueType));
+-    }
+-
+-    if (!emitConversion(valueType, field.type)) {
+-        return fail("'" + target.name + "' holds " + typeName(field.type), *statement.value);
+-    }
+-
+-    emit(ScriptOpcode::StoreNodeField, field.field);
+-
+-    --emitting.nextSlot;
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitIf(const Statement& statement)
+-{
+-    const Emitted<ValueType> conditionType = emitExpression(*statement.value);
+-
+-    if (! conditionType) {
+-        return std::unexpected(conditionType.error());
+-    }
+-
+-    if (commonType(*conditionType, *conditionType) == ValueType::Void) {
+-        return fail("a condition must be a bool or a number; compare a Node with '==' or '!='", *statement.value);
+-    }
+-
+-    const int falseJump = emit(ScriptOpcode::JumpIfFalse);
+-
+-    emitBlock(statement.body);
+-
+-    if (!statement.hasElse) {
+-        patch(falseJump, here());
+-
+-        return {};
+-    }
+-
+-    const int endJump = emit(ScriptOpcode::Jump);
+-
+-    patch(falseJump, here());
+-
+-    emitBlock(statement.elseBody);
+-
+-    patch(endJump, here());
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitFor(const Statement& statement)
+-{
+-    openScope();
+-
+-    const int parentSlot = allocateSlot();
+-    const int indexSlot  = allocateSlot();
+-
+-    if (statement.target == nullptr) {
+-        emit(ScriptOpcode::PushContext, ScriptContextValue::Current);
+-    }
+-    else {
+-        const Emitted<ValueType> targetType = emitExpression(*statement.target);
+-
+-        if (! targetType) {
+-            return std::unexpected(targetType.error());
+-        }
+-
+-        if (*targetType != ValueType::Node) {
+-            return fail("only a Node has children", *statement.target);
+-        }
+-    }
+-
+-    emit(ScriptOpcode::StoreLocal, parentSlot);
+-    emit(ScriptOpcode::PushInt, 0);
+-    emit(ScriptOpcode::StoreLocal, indexSlot);
+-
+-    const int loopTop = here();
+-
+-    emit(ScriptOpcode::PushLocal, indexSlot);
+-    emit(ScriptOpcode::PushLocal, parentSlot);
+-    emit(ScriptOpcode::PushNodeField, ScriptField::ChildCount);
+-    emit(ScriptOpcode::Less);
+-
+-    const int exitJump = emit(ScriptOpcode::JumpIfFalse);
+-
+-    emit(ScriptOpcode::PushLocal, parentSlot);
+-    emit(ScriptOpcode::PushLocal, indexSlot);
+-    emit(ScriptOpcode::ChildAt);
+-    emit(ScriptOpcode::StoreLocal, declareLocal(statement.name, ValueType::Node));
+-
+-    emitting.loopStack.push_back({});
+-
+-    emitBlock(statement.body);
+-
+-    LoopFrame frame = std::move(emitting.loopStack.back());
+-
+-    emitting.loopStack.pop_back();
+-
+-    const int continueTarget = here();
+-
+-    emit(ScriptOpcode::PushLocal, indexSlot);
+-    emit(ScriptOpcode::PushInt, 1);
+-    emit(ScriptOpcode::Add);
+-    emit(ScriptOpcode::StoreLocal, indexSlot);
+-    emit(ScriptOpcode::Jump, loopTop);
+-
+-    const int exitTarget = here();
+-
+-    patch(exitJump, exitTarget);
+-
+-    closeScope();
+-
+-    patchLoopFrame(frame, continueTarget, exitTarget);
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitWhile(const Statement& statement)
+-{
+-    const int loopTop = here();
+-
+-    const Emitted<ValueType> conditionType = emitExpression(*statement.value);
+-
+-    if (! conditionType) {
+-        return std::unexpected(conditionType.error());
+-    }
+-
+-    if (commonType(*conditionType, *conditionType) == ValueType::Void) {
+-        return fail("a condition must be a bool or a number; compare a Node with '==' or '!='", *statement.value);
+-    }
+-
+-    const int exitJump = emit(ScriptOpcode::JumpIfFalse);
+-
+-    emitting.loopStack.push_back({});
+-
+-    emitBlock(statement.body);
+-
+-    LoopFrame frame = std::move(emitting.loopStack.back());
+-
+-    emitting.loopStack.pop_back();
+-
+-    emit(ScriptOpcode::Jump, loopTop);
+-
+-    const int exitTarget = here();
+-
+-    patch(exitJump, exitTarget);
+-
+-    patchLoopFrame(frame, loopTop, exitTarget);
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitBreak(const Statement& statement)
+-{
+-    if (emitting.loopStack.empty()) {
+-        return fail("'break' is only valid inside a loop", statement);
+-    }
+-
+-    emitting.loopStack.back().breakJumps.push_back(emit(ScriptOpcode::Jump));
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitContinue(const Statement& statement)
+-{
+-    if (emitting.loopStack.empty()) {
+-        return fail("'continue' is only valid inside a loop", statement);
+-    }
+-
+-    emitting.loopStack.back().continueJumps.push_back(emit(ScriptOpcode::Jump));
+-
+-    return {};
+-}
+-
+-EmitStatus Emitter::emitReturn(const Statement& statement)
+-{
+-    const ValueType returnType = emitting.signature->returnType;
+-
+-    if (statement.value == nullptr) {
+-        if (returnType != ValueType::Void) {
+-            return fail("'" + emitting.signature->name + "' must return " + typeName(returnType), statement);
+-        }
+-
+-        emit(ScriptOpcode::PushInt, 0);
+-        emit(ScriptOpcode::Return);
+-
+-        return {};
+-    }
+-
+-    if (returnType == ValueType::Void) {
+-        return fail("'" + emitting.signature->name + "' gives no value; use 'return;'", *statement.value);
+-    }
+-
+-    const Emitted<ValueType> returnedType = emitExpression(*statement.value);
+-
+-    if (! returnedType) {
+-        return std::unexpected(returnedType.error());
+-    }
+-
+-    if (!emitConversion(*returnedType, returnType)) {
+-        return fail("'" + emitting.signature->name + "' must return " + typeName(returnType), *statement.value);
+-    }
+-
+-    emit(ScriptOpcode::Return);
+-
+-    return {};
+-}
+-
+-void Emitter::openScope()
+-{
+-    emitting.scopeMarks.push_back(emitting.locals.size());
+-    emitting.slotMarks.push_back(emitting.nextSlot);
+-}
+-
+-void Emitter::closeScope()
+-{
+-    emitting.locals.resize(emitting.scopeMarks.back());
+-
+-    emitting.nextSlot = emitting.slotMarks.back();
+-
+-    emitting.scopeMarks.pop_back();
+-    emitting.slotMarks.pop_back();
+-}
+-
+-void Emitter::patch(int jumpIndex, int target)
+-{
+-    script.instructions[static_cast<std::size_t>(jumpIndex)].operand = target;
+-}
+-
+-void Emitter::patchLoopFrame(const LoopFrame& frame, int continueTarget, int exitTarget)
+-{
+-    for (const int jumpIndex : frame.continueJumps) {
+-        patch(jumpIndex, continueTarget);
+-    }
+-
+-    for (const int jumpIndex : frame.breakJumps) {
+-        patch(jumpIndex, exitTarget);
+-    }
+-}
+-
+-std::unexpected<EmitFailure> Emitter::fail(const std::string& message, const Expression& expression)
+-{
+-    diagnostics.push_back({ message, expression.line, expression.column, expression.length });
+-
+-    return std::unexpected(EmitFailure{});
+-}
+-
+-std::unexpected<EmitFailure> Emitter::fail(const std::string& message, const Statement& statement)
+-{
+-    diagnostics.push_back({ message, statement.line, statement.column, statement.length });
+-
+-    return std::unexpected(EmitFailure{});
+-}
+-
+-const LocalBinding* Emitter::findMember(const std::string& name) const
+-{
+-    for (const LocalBinding& member : members) {
+-        if (member.name == name) {
+-            return &member;
+-        }
+-    }
+-
+-    return nullptr;
+-}
+-
+-const LocalBinding* Emitter::findGlobal(const std::string& name) const
+-{
+-    for (const LocalBinding& global : globals) {
+-        if (global.name == name) {
+-            return &global;
+-        }
+-    }
+-
+-    return nullptr;
+-}
+-
+-const LocalBinding* Emitter::findLocal(const std::string& name) const
+-{
+-    for (std::size_t index = emitting.locals.size(); index > 0; --index) {
+-        if (emitting.locals[index - 1].name == name) {
+-            return &emitting.locals[index - 1];
+-        }
+-    }
+-
+-    return nullptr;
+-}
+-
+-const LocalBinding* Emitter::findScopeLocal(const std::string& name) const
+-{
+-    std::size_t scopeStart = 0;
+-
+-    if (! emitting.scopeMarks.empty()) {
+-        scopeStart = emitting.scopeMarks.back();
+-    }
+-
+-    for (std::size_t index = emitting.locals.size(); index > scopeStart; --index) {
+-        if (emitting.locals[index - 1].name == name) {
+-            return &emitting.locals[index - 1];
+-        }
+-    }
+-
+-    return nullptr;
+-}
+-
+-const FunctionSignature* Emitter::findFunction(const std::string& name) const
+-{
+-    for (const FunctionSignature& signature : functions) {
+-        if (signature.name == name) {
+-            return &signature;
+-        }
+-    }
+-
+-    return nullptr;
+-}
+-
+-int Emitter::emitInitializer(std::span<const MemberDeclaration> declarations, std::span<const LocalBinding> bindings,
+-                             ScriptOpcode storeOpcode)
+-{
+-    const int functionIndex = static_cast<int>(script.functions.size());
+-
+-    const FunctionSignature signature { "initializer", ValueType::Void, {}, functionIndex, -1 };
+-
+-    const bool anyInitialValue = std::ranges::any_of(declarations, [] (const MemberDeclaration& variable) { return variable.value != nullptr; });
+-
+-    ScriptFunction function;
+-
+-    if (!anyInitialValue) {
+-        return -1;
+-    }
+-
+-    emitting           = {};
+-    emitting.signature = &signature;
+-    function.entry     = here();
+-
+-    for (const MemberDeclaration& variable : declarations) {
+-        const auto binding = std::ranges::find(bindings, variable.name, &LocalBinding::name);
+-
+-        if (variable.value == nullptr || binding == bindings.end()) {
+-            continue;
+-        }
+-
+-        if (! emitInitialValue(variable, binding->slot, storeOpcode)) {
+-            emitting.stackDepth     = 0;
+-            emitting.highWaterStack = 0;
+-        }
+-    }
+-
+-    emit(ScriptOpcode::PushInt, 0);
+-    emit(ScriptOpcode::Return);
+-
+-    function.localCount = emitting.highWaterSlot;
+-    emitting.signature  = nullptr;
+-
+-    script.functions.push_back(function);
+-
+-    return functionIndex;
+-}
+-
+-EmitStatus Emitter::emitInitialValue(const MemberDeclaration& variable, int slot, ScriptOpcode storeOpcode)
+-{
+-    const Emitted<ValueType> valueType = emitExpression(*variable.value);
+-
+-    if (! valueType) {
+-        return std::unexpected(valueType.error());
+-    }
+-
+-    if (*valueType == ValueType::Void) {
+-        return fail("this gives no value to store in '" + variable.name + "'", *variable.value);
+-    }
+-
+-    if (!emitConversion(*valueType, variable.type)) {
+-        return fail("'" + variable.name + "' holds " + typeName(variable.type) + ", but this is " + typeName(*valueType), *variable.value);
+-    }
+-
+-    emit(storeOpcode, slot);
+-
+-    if (emitting.highWaterStack > RTScript::maxStack || emitting.highWaterSlot > RTScript::maxLocals) {
+-        return fail("this value is nested too deeply for the traversal stack", *variable.value);
+-    }
+-
+-    return {};
+-}
+-
+-template <typename Operand>
+-int Emitter::emit(ScriptOpcode opcode, Operand operand)
+-{
+-    const int index          = static_cast<int>(script.instructions.size());
+-    const int encodedOperand = static_cast<int>(operand);
+-
+-    script.instructions.push_back({ opcode, encodedOperand });
+-
+-    emitting.stackDepth += stackDelta(opcode);
+-
+-    if (emitting.stackDepth > emitting.highWaterStack) {
+-        emitting.highWaterStack = emitting.stackDepth;
+-    }
+-
+-    return index;
+-}
+-
+-int Emitter::here() const { return static_cast<int>(script.instructions.size()); }
+-
+-int Emitter::declareLocal(const std::string& name, ValueType type)
+-{
+-    const int slot = allocateSlot();
+-
+-    emitting.locals.push_back({ name, slot, type });
+-
+-    return slot;
+-}
+-
+-int Emitter::allocateSlot()
+-{
+-    const int slot = emitting.nextSlot++;
+-
+-    if (emitting.nextSlot > emitting.highWaterSlot) {
+-        emitting.highWaterSlot = emitting.nextSlot;
+-    }
+-
+-    return slot;
+-}
+-
+-Emitted<ValueType> Emitter::emitExpression(const Expression& expression)
+-{
+-    switch (expression.kind) {
+-        case ExpressionKind::Literal: {
+-            emit(ScriptOpcode::PushInt, expression.value);
+-            return ValueType::Int;
+-        }
+-
+-        case ExpressionKind::Decimal: {
+-            emit(ScriptOpcode::PushReal, script.constants.size());
+-            script.constants.push_back(expression.decimalValue);
+-            return ValueType::Double;
+-        }
+-
+-        case ExpressionKind::Boolean: {
+-            emit(ScriptOpcode::PushInt, expression.value);
+-            return ValueType::Bool;
+-        }
+-
+-        case ExpressionKind::None: {
+-            emit(ScriptOpcode::PushInt, -1);
+-            return ValueType::Node;
+-        }
+-
+-        case ExpressionKind::Name:   return emitName(expression);
+-        case ExpressionKind::Field:  return emitField(expression);
+-        case ExpressionKind::Call:   return emitCall(expression);
+-        case ExpressionKind::Unary:  return emitUnary(expression);
+-        case ExpressionKind::Binary: return emitBinary(expression);
+-    }
+-
+-    return fail("expected a value", expression);
+-}
+-
+-Emitted<ValueType> Emitter::emitName(const Expression& expression)
+-{
+-    const LocalBinding* const local  = findLocal(expression.name);
+-    const LocalBinding* const member = findMember(expression.name);
+-    const LocalBinding* const global = findGlobal(expression.name);
+-
+-    if (local != nullptr) {
+-        emit(ScriptOpcode::PushLocal, local->slot);
+-        return local->type;
+-    }
+-
+-    if (member != nullptr) {
+-        emit(ScriptOpcode::PushMember, member->slot);
+-        return member->type;
+-    }
+-
+-    if (global != nullptr) {
+-        emit(ScriptOpcode::PushGlobal, global->slot);
+-        return global->type;
+-    }
+-
+-    if (expression.name == "current") {
+-        emit(ScriptOpcode::PushContext, ScriptContextValue::Current);
+-        return ValueType::Node;
+-    }
+-
+-    if (expression.name == "children") {
+-        return fail("'children' can only be walked, as in 'for child in children { }'", expression);
+-    }
+-
+-    if (expression.name == "traversal") {
+-        return fail("'traversal' needs a property, such as 'traversal.random'", expression);
+-    }
+-
+-    return fail("'" + expression.name + "' is not declared", expression);
+-}
+-
+-const ContextEntry traversalContextTable[] = {
+-    { "id",       ScriptContextValue::TraversalId },
+-    { "random",   ScriptContextValue::TraversalRandom },
+-    { "instance", ScriptContextValue::TraversalInstance }
+-};
+-
+-Emitted<ValueType> Emitter::emitField(const Expression& expression)
+-{
+-    const Expression& object = *expression.left;
+-
+-    const bool namesTraversal = object.kind == ExpressionKind::Name && object.name == "traversal"
+-                                && findLocal(object.name) == nullptr && findMember(object.name) == nullptr
+-                                && findGlobal(object.name) == nullptr;
+-
+-    if (namesTraversal) {
+-        for (const ContextEntry& entry : traversalContextTable) {
+-            if (expression.name == entry.name) {
+-                emit(ScriptOpcode::PushContext, entry.value);
+-                return ValueType::Int;
+-            }
+-        }
+-
+-        return fail("the traversal has no property '" + expression.name + "'", expression);
+-    }
+-
+-    const Emitted<const FieldEntry*> field = nodeField(expression);
+-
+-    if (! field) {
+-        return std::unexpected(field.error());
+-    }
+-
+-    const Emitted<ValueType> objectType = emitExpression(object);
+-
+-    if (! objectType) {
+-        return std::unexpected(objectType.error());
+-    }
+-
+-    if (*objectType != ValueType::Node) {
+-        return fail("only a Node has properties", object);
+-    }
+-
+-    emit(ScriptOpcode::PushNodeField, (*field)->field);
+-
+-    return (*field)->type;
+-}
+-
+-Emitted<ValueType> Emitter::emitCall(const Expression& expression)
+-{
+-    const FunctionSignature* const signature = findFunction(expression.name);
+-
+-    const bool isScoped      = !expression.scope.empty();
+-    const bool isImported    = std::find(imports.begin(), imports.end(), expression.scope) != imports.end();
+-    const bool isAdvance     = !isScoped && expression.name == "advance";
+-    const bool isPlayNote    = !isScoped && expression.name == "playNote";
+-    const bool isCoreRandom  = isScoped && expression.scope == "core" && expression.name == "random";
+-    const bool insideAdvance = emitting.signature != nullptr && emitting.signature->name == "advance";
+-
+-    std::vector<ValueType> parameterTypes;
+-
+-    ValueType returnType = ValueType::Void;
+-
+-    if (isScoped && !isImported) {
+-        return fail("add 'import " + expression.scope + ";' at the top of the script to use '" + expression.scope + "::" + expression.name + "'", expression);
+-    }
+-
+-    if (isAdvance) {
+-        parameterTypes = { ValueType::Int };
+-        returnType     = ValueType::Node;
+-    }
+-    else if (isPlayNote) {
+-        parameterTypes = { ValueType::Node, ValueType::Int, ValueType::Int, ValueType::Int };
+-    }
+-    else if (isCoreRandom) {
+-        parameterTypes = { ValueType::Double, ValueType::Double };
+-        returnType     = ValueType::Double;
+-    }
+-    else if (isScoped) {
+-        return fail("'" + expression.scope + "' has no function '" + expression.name + "'", expression);
+-    }
+-    else if (signature != nullptr) {
+-        parameterTypes = signature->parameterTypes;
+-        returnType     = signature->returnType;
+-    }
+-    else {
+-        return fail("'" + expression.name + "' is not a function", expression);
+-    }
+-
+-    if ((isAdvance || isPlayNote) && insideAdvance) {
+-        return fail("advance only chooses where the walk goes; call '" + expression.name + "' from main", expression);
+-    }
+-
+-    if (expression.arguments.size() != parameterTypes.size()) {
+-        return fail("'" + expression.name + "' takes " + std::to_string(parameterTypes.size()) + " values", expression);
+-    }
+-
+-    for (std::size_t index = 0; index < parameterTypes.size(); ++index) {
+-        const Expression& argument = *expression.arguments[index];
+-
+-        const Emitted<ValueType> argumentType = emitExpression(argument);
+-
+-        if (! argumentType) {
+-            return std::unexpected(argumentType.error());
+-        }
+-
+-        if (!emitConversion(*argumentType, parameterTypes[index])) {
+-            return fail("this should be " + std::string(typeName(parameterTypes[index])), argument);
+-        }
+-    }
+-
+-    if (isAdvance) {
+-        emit(ScriptOpcode::Advance);
+-    }
+-    else if (isPlayNote) {
+-        emit(ScriptOpcode::PlayNote);
+-    }
+-    else if (isCoreRandom) {
+-        emit(ScriptOpcode::CoreRandom);
+-    }
+-    else {
+-        emitting.stackDepth -= static_cast<int>(parameterTypes.size());
+-
+-        emit(ScriptOpcode::Call, signature->index);
+-    }
+-
+-    return returnType;
+-}
+-
+-Emitted<ValueType> Emitter::emitUnary(const Expression& expression)
+-{
+-    const Emitted<ValueType> operandType = emitExpression(*expression.left);
+-
+-    if (! operandType) {
+-        return operandType;
+-    }
+-
+-    const ValueType numberType = commonType(*operandType, *operandType);
+-
+-    if (numberType == ValueType::Void) {
+-        return fail("this needs a number", *expression.left);
+-    }
+-
+-    if (expression.op == TokenKind::Minus) {
+-        emit(ScriptOpcode::Negate, numberKind(numberType));
+-        return numberType;
+-    }
+-
+-    emit(ScriptOpcode::LogicalNot, numberKind(numberType));
+-
+-    return ValueType::Bool;
+-}
+-
+-Emitted<ValueType> Emitter::emitBinary(const Expression& expression)
+-{
+-    const bool isLogical        = expression.op == TokenKind::And || expression.op == TokenKind::Or;
+-    const bool comparesIdentity = expression.op == TokenKind::EqualEqual || expression.op == TokenKind::NotEqual;
+-
+-    const bool producesNumber = expression.op == TokenKind::Plus || expression.op == TokenKind::Minus
+-                                || expression.op == TokenKind::Star || expression.op == TokenKind::Slash
+-                                || expression.op == TokenKind::Percent;
+-
+-    if (isLogical) {
+-        return emitLogical(expression);
+-    }
+-
+-    const Emitted<ValueType> leftType = emitExpression(*expression.left);
+-
+-    if (! leftType) {
+-        return leftType;
+-    }
+-
+-    const Emitted<ValueType> rightType = emitExpression(*expression.right);
+-
+-    if (! rightType) {
+-        return rightType;
+-    }
+-
+-    const ValueType numberType = commonType(*leftType, *rightType);
+-
+-    const bool comparesNodes = comparesIdentity && *leftType == ValueType::Node && *rightType == ValueType::Node;
+-
+-    if (comparesIdentity && !comparesNodes && numberType == ValueType::Void) {
+-        return fail("'==' and '!=' compare two numbers or two Nodes", expression);
+-    }
+-
+-    if (!comparesIdentity && numberType == ValueType::Void) {
+-        return fail("this operator works on numbers; read a number from a Node, such as 'node.count'", expression);
+-    }
+-
+-    if (expression.op == TokenKind::Percent && numberType != ValueType::Int) {
+-        return fail("'%' works on ints; store the value in an int first", expression);
+-    }
+-
+-    const Emitted<ScriptOpcode> opcode = binaryOpcode(expression);
+-
+-    if (! opcode) {
+-        return std::unexpected(opcode.error());
+-    }
+-
+-    emit(*opcode, numberKind(numberType));
+-
+-    if (producesNumber) {
+-        return numberType;
+-    }
+-
+-    return ValueType::Bool;
+-}
+-
+-Emitted<ValueType> Emitter::emitLogical(const Expression& expression)
+-{
+-    const bool isAnd = expression.op == TokenKind::And;
+-
+-    ScriptOpcode jumpOpcode = ScriptOpcode::JumpIfTrue;
+-
+-    int shortCircuitValue = 1;
+-
+-    const Emitted<ValueType> leftType = emitExpression(*expression.left);
+-
+-    if (isAnd) {
+-        jumpOpcode        = ScriptOpcode::JumpIfFalse;
+-        shortCircuitValue = 0;
+-    }
+-
+-    if (! leftType) {
+-        return leftType;
+-    }
+-
+-    if (commonType(*leftType, *leftType) == ValueType::Void) {
+-        return fail("this operator works on numbers; read a number from a Node, such as 'node.count'", expression);
+-    }
+-
+-    const int shortCircuitJump = emit(jumpOpcode);
+-
+-    const Emitted<ValueType> rightType = emitExpression(*expression.right);
+-
+-    if (! rightType) {
+-        return rightType;
+-    }
+-
+-    if (! emitConversion(*rightType, ValueType::Bool)) {
+-        return fail("this operator works on numbers; read a number from a Node, such as 'node.count'", expression);
+-    }
+-
+-    const int endJump = emit(ScriptOpcode::Jump);
+-
+-    patch(shortCircuitJump, here());
+-
+-    --emitting.stackDepth;
+-
+-    emit(ScriptOpcode::PushInt, shortCircuitValue);
+-
+-    patch(endJump, here());
+-
+-    return ValueType::Bool;
+-}
+-
+-const FieldEntry nodeFieldTable[] = {
+-    { "id",           ScriptField::Id,           ValueType::Int,  FieldAccess::ReadOnly },
+-    { "pitch",        ScriptField::Pitch,        ValueType::Int,  FieldAccess::ReadOnly },
+-    { "velocity",     ScriptField::Velocity,     ValueType::Int,  FieldAccess::ReadOnly },
+-    { "duration",     ScriptField::Duration,     ValueType::Int,  FieldAccess::ReadOnly },
+-    { "count",        ScriptField::Count,        ValueType::Int,  FieldAccess::Writable },
+-    { "switchCount",  ScriptField::SwitchCount,  ValueType::Int,  FieldAccess::Writable },
+-    { "triggerCount", ScriptField::TriggerCount, ValueType::Int,  FieldAccess::Writable },
+-    { "subLoopCount", ScriptField::SubLoopCount, ValueType::Int,  FieldAccess::Writable },
+-    { "limit",        ScriptField::CountLimit,   ValueType::Int,  FieldAccess::ReadOnly },
+-    { "countLimit",   ScriptField::CountLimit,   ValueType::Int,  FieldAccess::ReadOnly },
+-    { "triggerLimit", ScriptField::TriggerLimit, ValueType::Int,  FieldAccess::ReadOnly },
+-    { "switchLimit",  ScriptField::SwitchLimit,  ValueType::Int,  FieldAccess::ReadOnly },
+-    { "subLoopLimit", ScriptField::SubLoopLimit, ValueType::Int,  FieldAccess::ReadOnly },
+-    { "repeat",       ScriptField::Repeat,       ValueType::Int,  FieldAccess::ReadOnly },
+-    { "probability",  ScriptField::Probability,  ValueType::Int,  FieldAccess::ReadOnly },
+-    { "childCount",   ScriptField::ChildCount,   ValueType::Int,  FieldAccess::ReadOnly },
+-    { "lastChild",    ScriptField::LastChild,    ValueType::Node, FieldAccess::ReadOnly },
+-    { "parent",       ScriptField::Parent,       ValueType::Node, FieldAccess::ReadOnly },
+-    { "eligible",     ScriptField::Eligible,     ValueType::Bool, FieldAccess::ReadOnly },
+-    { "traversalId",  ScriptField::TraversalId,  ValueType::Int,  FieldAccess::ReadOnly }
+-};
+-
+-Emitted<const FieldEntry*> Emitter::nodeField(const Expression& expression)
+-{
+-    for (const FieldEntry& entry : nodeFieldTable) {
+-        if (expression.name == entry.name) {
+-            return &entry;
+-        }
+-    }
+-
+-    if (expression.name == "children") {
+-        return fail("'children' can only be walked, as in 'for child in node.children { }'", expression);
+-    }
+-
+-    return fail("a Node has no property '" + expression.name + "'", expression);
+-}
+-
+-Emitted<ScriptOpcode> Emitter::binaryOpcode(const Expression& expression)
+-{
+-    switch (expression.op) {
+-        case TokenKind::Plus:           return ScriptOpcode::Add;
+-        case TokenKind::Minus:          return ScriptOpcode::Subtract;
+-        case TokenKind::Star:           return ScriptOpcode::Multiply;
+-        case TokenKind::Slash:          return ScriptOpcode::Divide;
+-        case TokenKind::Percent:        return ScriptOpcode::Modulo;
+-        case TokenKind::EqualEqual:     return ScriptOpcode::Equal;
+-        case TokenKind::NotEqual:       return ScriptOpcode::NotEqual;
+-        case TokenKind::Less:           return ScriptOpcode::Less;
+-        case TokenKind::LessOrEqual:    return ScriptOpcode::LessOrEqual;
+-        case TokenKind::Greater:        return ScriptOpcode::Greater;
+-        case TokenKind::GreaterOrEqual: return ScriptOpcode::GreaterOrEqual;
+-        default:                        break;
+-    }
+-
+-    return fail("this operator cannot be used between two values", expression);
+-}
+-
+-bool Emitter::emitConversion(ValueType from, ValueType to)
+-{
+-    if (from == to) {
+-        return true;
+-    }
+-
+-    if (commonType(from, to) == ValueType::Void) {
+-        return false;
+-    }
+-
+-    if (to != ValueType::Double) {
+-        emit(ScriptOpcode::Convert, numberKind(to));
+-    }
+-
+-    return true;
+-}
+-
+-int Emitter::stackDelta(ScriptOpcode opcode)
+-{
+-    switch (opcode) {
+-        case ScriptOpcode::PushInt:
+-        case ScriptOpcode::PushReal:
+-        case ScriptOpcode::PushLocal:
+-        case ScriptOpcode::PushMember:
+-        case ScriptOpcode::PushGlobal:
+-        case ScriptOpcode::PushContext:
+-        case ScriptOpcode::Call:
+-            return 1;
+-
+-        case ScriptOpcode::Halt:
+-        case ScriptOpcode::PushNodeField:
+-        case ScriptOpcode::Negate:
+-        case ScriptOpcode::Convert:
+-        case ScriptOpcode::LogicalNot:
+-        case ScriptOpcode::Jump:
+-        case ScriptOpcode::Advance:
+-            return 0;
+-
+-        case ScriptOpcode::StoreNodeField:
+-            return -2;
+-
+-        case ScriptOpcode::PlayNote:
+-            return -3;
+-
+-        default:
+-            return -1;
+-    }
+-}
+-
+-ValueType Emitter::commonType(ValueType left, ValueType right)
+-{
+-    const bool leftIsNumber  = left == ValueType::Int || left == ValueType::Float || left == ValueType::Double || left == ValueType::Bool;
+-    const bool rightIsNumber = right == ValueType::Int || right == ValueType::Float || right == ValueType::Double || right == ValueType::Bool;
+-
+-    if (!leftIsNumber || !rightIsNumber) {
+-        return ValueType::Void;
+-    }
+-
+-    if (left == ValueType::Double || right == ValueType::Double) {
+-        return ValueType::Double;
+-    }
+-
+-    if (left == ValueType::Float || right == ValueType::Float) {
+-        return ValueType::Float;
+-    }
+-
+-    return ValueType::Int;
+-}
+-
+-ScriptNumber Emitter::numberKind(ValueType type)
+-{
+-    switch (type) {
+-        case ValueType::Float:  return ScriptNumber::Float;
+-        case ValueType::Double: return ScriptNumber::Double;
+-        case ValueType::Bool:   return ScriptNumber::Bool;
+-        default:                return ScriptNumber::Int;
+-    }
+-}
+-
+-const char* Emitter::typeName(ValueType type)
+-{
+-    switch (type) {
+-        case ValueType::Int:    return "an int";
+-        case ValueType::Float:  return "a float";
+-        case ValueType::Double: return "a double";
+-        case ValueType::Bool:   return "a bool";
+-        case ValueType::Node:   return "a Node";
+-        default:                return "no value";
+-    }
+-}
+diff --git a/Source/Core/Script/ScriptEmitter.h b/Source/Core/Script/ScriptEmitter.h
+deleted file mode 100644
+index 747e56a..0000000
+--- a/Source/Core/Script/ScriptEmitter.h
++++ /dev/null
+@@ -1,174 +0,0 @@
+-#pragma once
+-
+-#include <cstddef>
+-#include <expected>
+-#include <span>
+-#include <string>
+-#include <vector>
+-
+-#include "ScriptSyntaxTree.h"
+-
+-/*
+-    The compiler's last phase: it walks the syntax tree and writes the instructions the audio thread
+-    runs. It is also where a script's meaning is checked, which the grammar alone cannot do: every
+-    name must be declared, types must agree (converting between number types where that is allowed),
+-    node properties must exist and only writable ones may be assigned, and calls must have the right
+-    arguments. Each error is recorded against the text it concerns, the broken statement is dropped
+-    and writing goes on, so one compile reports several errors. It also measures the deepest stack
+-    and most variables each function needs, and rejects a script that would exceed what the audio
+-    thread allows.
+-
+-    Each compile makes one and discards it.
+-*/
+-
+-/* possible refactor needed, the emitter is over 1k lines, and pre existing libraries could be leveraged as well, like lua. Investigate */
+-
+-struct LoopFrame
+-{
+-    std::vector<int> breakJumps;
+-    std::vector<int> continueJumps;
+-};
+-
+-struct LocalBinding
+-{
+-    std::string name;
+-    int         slot = 0;
+-    ValueType   type = ValueType::Int;
+-};
+-
+-struct FunctionSignature
+-{
+-    std::string            name;
+-    ValueType              returnType = ValueType::Void;
+-    std::vector<ValueType> parameterTypes;
+-    int                    index       = 0;
+-    int                    declaration = 0;
+-};
+-
+-enum class FieldAccess { ReadOnly, Writable };
+-
+-struct FieldEntry
+-{
+-    const char* name;
+-    ScriptField field;
+-    ValueType   type;
+-    FieldAccess access;
+-};
+-
+-struct ContextEntry
+-{
+-    const char*        name;
+-    ScriptContextValue value;
+-};
+-
+-struct EmitFailure {};
+-
+-template <typename Value>
+-using Emitted = std::expected<Value, EmitFailure>;
+-
+-using EmitStatus = Emitted<void>;
+-
+-class Emitter
+-{
+-public:
+-
+-    Emitter(RTScript& target, std::vector<ScriptDiagnostic>& diagnosticList)
+-        : script     (target),
+-          diagnostics(diagnosticList) {}
+-
+-    void run(const ClassDeclaration& declaration);
+-
+-private:
+-
+-    void declareMembers  (std::span<const MemberDeclaration> declarations, std::vector<LocalBinding>& bindings, std::vector<double>& defaults);
+-    void declareFunctions(const ClassDeclaration& declaration);
+-
+-    void emitFunction   (const FunctionDeclaration& declaration, const FunctionSignature& signature);
+-
+-    void emitSequence   (std::span<const StatementPtr> statements);
+-    void emitBlock      (std::span<const StatementPtr> body);
+-
+-    [[nodiscard]] EmitStatus emitStatement  (const Statement& statement);
+-    [[nodiscard]] EmitStatus emitDeclare    (const Statement& statement);
+-    [[nodiscard]] EmitStatus emitAssign     (const Statement& statement);
+-    [[nodiscard]] EmitStatus emitAssignField(const Statement& statement);
+-
+-    [[nodiscard]] EmitStatus emitIf         (const Statement& statement);
+-    [[nodiscard]] EmitStatus emitFor        (const Statement& statement);
+-    [[nodiscard]] EmitStatus emitWhile      (const Statement& statement);
+-
+-    [[nodiscard]] EmitStatus emitBreak      (const Statement& statement);
+-    [[nodiscard]] EmitStatus emitContinue   (const Statement& statement);
+-    [[nodiscard]] EmitStatus emitReturn     (const Statement& statement);
+-
+-    void openScope ();
+-    void closeScope();
+-
+-    void patch          (int jumpIndex, int target);
+-    void patchLoopFrame (const LoopFrame& frame, int continueTarget, int exitTarget);
+-
+-    [[nodiscard]] std::unexpected<EmitFailure> fail(const std::string& message, const Expression& expression);
+-    [[nodiscard]] std::unexpected<EmitFailure> fail(const std::string& message, const Statement& statement);
+-
+-    const LocalBinding*      findMember    (const std::string& name) const;
+-    const LocalBinding*      findGlobal    (const std::string& name) const;
+-    const LocalBinding*      findLocal     (const std::string& name) const;
+-    const LocalBinding*      findScopeLocal(const std::string& name) const;
+-    const FunctionSignature* findFunction  (const std::string& name) const;
+-
+-    int emitInitializer(std::span<const MemberDeclaration> declarations, std::span<const LocalBinding> bindings, ScriptOpcode storeOpcode);
+-
+-    [[nodiscard]] EmitStatus emitInitialValue(const MemberDeclaration& variable, int slot, ScriptOpcode storeOpcode);
+-
+-    template <typename Operand = int>
+-    int emit(ScriptOpcode opcode, Operand operand = 0);
+-    int here() const;
+-
+-    int declareLocal(const std::string& name, ValueType type);
+-    int allocateSlot();
+-
+-    [[nodiscard]] Emitted<ValueType> emitExpression(const Expression& expression);
+-    [[nodiscard]] Emitted<ValueType> emitName      (const Expression& expression);
+-    [[nodiscard]] Emitted<ValueType> emitField     (const Expression& expression);
+-    [[nodiscard]] Emitted<ValueType> emitCall      (const Expression& expression);
+-
+-    [[nodiscard]] Emitted<ValueType> emitUnary  (const Expression& expression);
+-    [[nodiscard]] Emitted<ValueType> emitBinary (const Expression& expression);
+-    [[nodiscard]] Emitted<ValueType> emitLogical(const Expression& expression);
+-
+-    [[nodiscard]] Emitted<const FieldEntry*> nodeField(const Expression& expression);
+-
+-    [[nodiscard]] Emitted<ScriptOpcode> binaryOpcode(const Expression& expression);
+-
+-    bool emitConversion(ValueType from, ValueType to);
+-
+-    static int          stackDelta(ScriptOpcode opcode);
+-    static ValueType    commonType(ValueType left, ValueType right);
+-    static ScriptNumber numberKind(ValueType type);
+-    static const char*  typeName  (ValueType type);
+-
+-    struct EmittingFunction
+-    {
+-        std::vector<LocalBinding> locals;
+-        std::vector<std::size_t>  scopeMarks;
+-        std::vector<int>          slotMarks;
+-        std::vector<LoopFrame>    loopStack;
+-
+-        const FunctionSignature* signature = nullptr;
+-
+-        int nextSlot       = 0;
+-        int highWaterSlot  = 0;
+-        int stackDepth     = 0;
+-        int highWaterStack = 0;
+-    };
+-
+-    RTScript&                      script;
+-    std::vector<ScriptDiagnostic>& diagnostics;
+-
+-    std::vector<std::string>       imports;
+-    std::vector<LocalBinding>      members;
+-    std::vector<LocalBinding>      globals;
+-    std::vector<FunctionSignature> functions;
+-
+-    EmittingFunction emitting;
+-};
+diff --git a/Source/Core/Script/ScriptLexer.h b/Source/Core/Script/ScriptLexer.h
+index cb77445..2cfbec7 100644
+--- a/Source/Core/Script/ScriptLexer.h
++++ b/Source/Core/Script/ScriptLexer.h
+@@ -113,14 +113,14 @@ private:
+     void advance(int count = 1);
+     void report (const std::string& message, const Token& token);
+ 
+-    char peek(std::size_t offset) const;
++    [[nodiscard]] char peek(std::size_t offset) const;
+ 
+-    Token readNumber     ();
+-    Token readIdentifier ();
+-    Token readPunctuation();
++    [[nodiscard]] Token readNumber     ();
++    [[nodiscard]] Token readIdentifier ();
++    [[nodiscard]] Token readPunctuation();
+ 
+-    Token readFixed(TokenKind kind, int length);
+-    Token makeToken(TokenKind kind, int length) const;
++    [[nodiscard]] Token readFixed(TokenKind kind, int length);
++    [[nodiscard]] Token makeToken(TokenKind kind, int length) const;
+ 
+     static bool isIdentifierPart(char c);
+ 
+diff --git a/Source/Core/Script/ScriptParser.h b/Source/Core/Script/ScriptParser.h
+index 18a870e..2df819d 100644
+--- a/Source/Core/Script/ScriptParser.h
++++ b/Source/Core/Script/ScriptParser.h
+@@ -57,7 +57,7 @@ private:
+ 
+     [[nodiscard]] std::unexpected<ParseFailure> fail(const std::string& message);
+ 
+-    const Token& current() const;
++    [[nodiscard]] const Token& current() const;
+ 
+     [[nodiscard]] Parsed<const Token*> expect(TokenKind kind, const char* description);
+ 
+diff --git a/Source/Core/Traversal/ChildSelector.h b/Source/Core/Traversal/ChildSelector.h
+index df6262a..6b2a2ea 100644
+--- a/Source/Core/Traversal/ChildSelector.h
++++ b/Source/Core/Traversal/ChildSelector.h
+@@ -39,10 +39,10 @@ public:
+     void advanceAlternative(const GraphSnapshot::NodeMap& nodes, Walker& walker, Walk walk, int parentId) noexcept [[clang::nonblocking]];
+     void armSubLoop        (Walker& walker, const GraphSnapshot::Node& enteredNode, TraversalMode mode) noexcept [[clang::nonblocking]];
+ 
+-    int chooseChild        (const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeStateSlot countSlot, ChildPredicate isEligible) noexcept [[clang::nonblocking]];
+-    int advanceSubRoot     (const GraphSnapshot::NodeMap& nodes, Walker& walker) noexcept [[clang::nonblocking]];
+-    int selectNextChild    (const GraphSnapshot::NodeMap& nodes, int parentId, int parentCount, ChildPredicate isEligible) const noexcept [[clang::nonblocking]];
+-    int selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, const Walker& walker, const GraphSnapshot::Node& host) const noexcept [[clang::nonblocking]];
++    [[nodiscard]] int chooseChild        (const GraphSnapshot::NodeMap& nodes, Walker& walker, NodeStateSlot countSlot, ChildPredicate isEligible) noexcept [[clang::nonblocking]];
++    [[nodiscard]] int advanceSubRoot     (const GraphSnapshot::NodeMap& nodes, Walker& walker) noexcept [[clang::nonblocking]];
++    [[nodiscard]] int selectNextChild    (const GraphSnapshot::NodeMap& nodes, int parentId, int parentCount, ChildPredicate isEligible) const noexcept [[clang::nonblocking]];
++    [[nodiscard]] int selectTreeJumpChild(const GraphSnapshot::NodeMap& nodes, const Walker& walker, const GraphSnapshot::Node& host) const noexcept [[clang::nonblocking]];
+ 
+     static const GraphSnapshot::Node* subLoopEntryFor(const GraphSnapshot::NodeMap& nodes, const Walker& walker, int leavingNodeId, int chosenNodeId) noexcept [[clang::nonblocking]];
+ 
+@@ -63,7 +63,7 @@ private:
+     void selectSwitchNode(const GraphSnapshot::NodeMap& nodes, int targetId, int& chosenNodeId);
+     void registerTrigger (const GraphSnapshot::NodeMap& nodes, int nodeId);
+ 
+-    int encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, Walker& walker, int leavingNodeId, int chosenNodeId);
++    [[nodiscard]] int encapsulationLoopTarget(const GraphSnapshot::NodeMap& nodes, Walker& walker, int leavingNodeId, int chosenNodeId);
+ 
+     static bool isAlternativeChild         (NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
+     static bool isAlternativeModulatorChild(NodeInfo::Kind kind) noexcept [[clang::nonblocking]];
+diff --git a/Source/Core/Traversal/ModulatorWalk.cpp b/Source/Core/Traversal/ModulatorWalk.cpp
+index 7bb55aa..d8630cc 100644
+--- a/Source/Core/Traversal/ModulatorWalk.cpp
++++ b/Source/Core/Traversal/ModulatorWalk.cpp
+@@ -8,6 +8,7 @@ void ModulatorWalk::activate(int rootId, int hostId)
+     gate.activeRootId = rootId;
+     gate.hostId       = hostId;
+     gate.repeatCount  = 0;
++
+     walker            = { .target = rootId };
+     decidedTarget     = -1;
+     decidedRestart    = false;
+@@ -18,6 +19,7 @@ void ModulatorWalk::deactivate()
+     gate           = {};
+     walker         = {};
+     decidedTarget  = -1;
++
+     decidedRestart = false;
+ }
+ 
+diff --git a/Source/Core/Traversal/ModulatorWalk.h b/Source/Core/Traversal/ModulatorWalk.h
+index 6100edf..0bbc239 100644
+--- a/Source/Core/Traversal/ModulatorWalk.h
++++ b/Source/Core/Traversal/ModulatorWalk.h
+@@ -29,9 +29,10 @@ public:
+ 
+     Change followMainWalk(const GraphSnapshot::NodeMap& nodes, ChildSelector& selector, const GraphSnapshot::Node& enteredNode, bool isPrimaryRepeat) noexcept [[clang::nonblocking]];
+ 
+-    int findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const;
++    [[nodiscard]] int findActiveModulatorRoot(const GraphSnapshot::NodeMap& nodes, const ChildSelector& selector, int regularNodeId) const;
++
++    [[nodiscard]] bool isActive() const noexcept [[clang::nonblocking]];
+ 
+-    bool isActive () const noexcept [[clang::nonblocking]];
+     bool step ();
+     bool tickRepeat(int repeatLimit);
+ 
+@@ -53,7 +54,7 @@ public:
+ 
+ private:
+ 
+-    const GraphSnapshot::Node* eligibleModulatorRoot(const GraphSnapshot::NodeMap& nodes, const TraversalInfo::Key& traversalKey, const GraphSnapshot::Connection& connection, int hostCount) const;
++    [[nodiscard]] const GraphSnapshot::Node* eligibleModulatorRoot(const GraphSnapshot::NodeMap& nodes, const TraversalInfo::Key& traversalKey, const GraphSnapshot::Connection& connection, int hostCount) const;
+ 
+     static bool isDescendantOf(const GraphSnapshot::NodeMap& nodes, int nodeId, int ancestorId);
+ 
+diff --git a/Source/Core/Traversal/NodeRowMap.cpp b/Source/Core/Traversal/NodeRowMap.cpp
+index 9fbcd23..09898fd 100644
+--- a/Source/Core/Traversal/NodeRowMap.cpp
++++ b/Source/Core/Traversal/NodeRowMap.cpp
+@@ -9,7 +9,7 @@ NodeRowMap::NodeRowMap()
+ {
+ }
+ 
+-void NodeRowMap::clear() noexcept
++void NodeRowMap::clear() noexcept [[clang::nonblocking]]
+ {
+     for (int row = 0; row < rowCount; ++row) {
+         const auto slot = static_cast<std::size_t>(keyOfRow[static_cast<std::size_t>(row)]);
+@@ -31,7 +31,7 @@ std::size_t NodeRowMap::findSlot(int nodeId) const noexcept
+     return slot;
+ }
+ 
+-int NodeRowMap::find(int nodeId) const noexcept
++int NodeRowMap::find(int nodeId) const noexcept [[clang::nonblocking]]
+ {
+     if (nodeId < 0) {
+         return -1;
+@@ -42,7 +42,7 @@ int NodeRowMap::find(int nodeId) const noexcept
+     return (keys[slot] == nodeId) ? rowOfKey[slot] : -1;
+ }
+ 
+-int NodeRowMap::claim(int nodeId) noexcept
++int NodeRowMap::claim(int nodeId) noexcept [[clang::nonblocking]]
+ {
+     if (nodeId < 0) {
+         return -1;
+diff --git a/Source/Core/Traversal/NodeStateTable.cpp b/Source/Core/Traversal/NodeStateTable.cpp
+index b56461a..b8202e2 100644
+--- a/Source/Core/Traversal/NodeStateTable.cpp
++++ b/Source/Core/Traversal/NodeStateTable.cpp
+@@ -3,7 +3,7 @@
+ #include <cassert>
+ #include <limits>
+ 
+-void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept
++void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]]
+ {
+     rows            = &sharedRows;
+     owner           = rowOwner;
+@@ -12,7 +12,7 @@ void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept
+     outOfRows       = false;
+ }
+ 
+-void NodeStateTable::clear() noexcept
++void NodeStateTable::clear() noexcept [[clang::nonblocking]]
+ {
+     if (rows == nullptr) {
+         return;
+@@ -25,32 +25,7 @@ void NodeStateTable::clear() noexcept
+     outOfRows       = false;
+ }
+ 
+-int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept
+-{
+-    const auto slotIndex = static_cast<std::size_t>(slot);
+-
+-    if (!isAddressable(nodeId)) {
+-        return defaultValue(slot);
+-    }
+-
+-    const int row = rows->claim(owner, nodeId, firstRow);
+-
+-    if (row < 0) {
+-        outOfRows = true;
+-
+-        return valuesWithoutRow[slotIndex];
+-    }
+-
+-    int& count = rows->values[static_cast<std::size_t>(indexOf(slot, row))];
+-
+-    if (count < std::numeric_limits<int>::max()) {
+-        ++count;
+-    }
+-
+-    return count;
+-}
+-
+-int NodeStateTable::get(NodeStateSlot slot, int nodeId) const noexcept
++int NodeStateTable::get(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]]
+ {
+     if (!isAddressable(nodeId)) {
+         return defaultValue(slot);
+@@ -69,7 +44,7 @@ int NodeStateTable::get(NodeStateSlot slot, int nodeId) const noexcept
+     return rows->values[static_cast<std::size_t>(indexOf(slot, row))];
+ }
+ 
+-int& NodeStateTable::ref(NodeStateSlot slot, int nodeId) noexcept
++int& NodeStateTable::ref(NodeStateSlot slot, int nodeId) noexcept [[clang::nonblocking]]
+ {
+     const auto slotIndex = static_cast<std::size_t>(slot);
+ 
+@@ -92,7 +67,32 @@ int& NodeStateTable::ref(NodeStateSlot slot, int nodeId) noexcept
+     return rows->values[static_cast<std::size_t>(indexOf(slot, row))];
+ }
+ 
+-void NodeStateTable::set(NodeStateSlot slot, int nodeId, int value) noexcept
++int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept [[clang::nonblocking]]
++{
++    const auto slotIndex = static_cast<std::size_t>(slot);
++
++    if (!isAddressable(nodeId)) {
++        return defaultValue(slot);
++    }
++
++    const int row = rows->claim(owner, nodeId, firstRow);
++
++    if (row < 0) {
++        outOfRows = true;
++
++        return valuesWithoutRow[slotIndex];
++    }
++
++    int& count = rows->values[static_cast<std::size_t>(indexOf(slot, row))];
++
++    if (count < std::numeric_limits<int>::max()) {
++        ++count;
++    }
++
++    return count;
++}
++
++void NodeStateTable::set(NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]]
+ {
+     if (!isAddressable(nodeId)) {
+         return;
+diff --git a/Source/Core/Traversal/NodeStateTable.h b/Source/Core/Traversal/NodeStateTable.h
+index 4b05824..0f4f391 100644
+--- a/Source/Core/Traversal/NodeStateTable.h
++++ b/Source/Core/Traversal/NodeStateTable.h
+@@ -36,17 +36,18 @@ public:
+     void bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]];
+     void clear () noexcept [[clang::nonblocking]];
+ 
+-    int                increment(NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
+-    [[nodiscard]] int  get      (NodeStateSlot slot, int nodeId) const      noexcept [[clang::nonblocking]];
+-    [[nodiscard]] int& ref      (NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
+-    void               set      (NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]];
++    [[nodiscard]] int  get(NodeStateSlot slot, int nodeId) const noexcept [[clang::nonblocking]];
++    [[nodiscard]] int& ref(NodeStateSlot slot, int nodeId)       noexcept [[clang::nonblocking]];
+ 
+-    [[nodiscard]] static constexpr int defaultValue(NodeStateSlot slot) noexcept
++    int  increment(NodeStateSlot slot, int nodeId)            noexcept [[clang::nonblocking]];
++    void set      (NodeStateSlot slot, int nodeId, int value) noexcept [[clang::nonblocking]];
++
++    static constexpr int defaultValue(NodeStateSlot slot) noexcept
+     {
+         return NodeRowSlab::defaultRowValues[static_cast<std::size_t>(slot)];
+     }
+ 
+-    [[nodiscard]] static constexpr int indexOf(NodeStateSlot slot, int row) noexcept
++    static constexpr int indexOf(NodeStateSlot slot, int row) noexcept
+     {
+         return row * slotCount + static_cast<int>(slot);
+     }
+diff --git a/Source/Core/Traversal/ScriptRun.h b/Source/Core/Traversal/ScriptRun.h
+index 8b55f72..70e6951 100644
+--- a/Source/Core/Traversal/ScriptRun.h
++++ b/Source/Core/Traversal/ScriptRun.h
+@@ -97,7 +97,7 @@ private:
+ 
+     enum class Progress;
+ 
+-    bool enterFunction(int functionIndex, int returnAddress, int& programCounter);
++    [[nodiscard]] bool enterFunction(int functionIndex, int returnAddress, int& programCounter);
+ 
+     Progress execute          (const ScriptInstruction& instruction, int& programCounter, int& result);
+     Progress popValue         (const ScriptInstruction& instruction, int& programCounter, int& result);
+@@ -105,11 +105,11 @@ private:
+     Progress executeNodeOpcode(const ScriptInstruction& instruction);
+     Progress drawRandom ();
+ 
+-    int readField  (ScriptField field, int nodeId);
+-    int noteValue  (ScriptField field, const GraphSnapshot::Node& node) const;
+-    int readContext(ScriptContextValue value) const;
+-    int readState  (NodeStateSlot slot, int nodeId) const;
+-    int childAt    (int parentId, int childIndex) const;
++    [[nodiscard]] int readField  (ScriptField field, int nodeId);
++    [[nodiscard]] int noteValue  (ScriptField field, const GraphSnapshot::Node& node) const;
++    [[nodiscard]] int readContext(ScriptContextValue value) const;
++    [[nodiscard]] int readState  (NodeStateSlot slot, int nodeId) const;
++    [[nodiscard]] int childAt    (int parentId, int childIndex) const;
+ 
+     void writeField(ScriptField field,  int nodeId, int value);
+     void writeState(NodeStateSlot slot, int nodeId, int value);
+diff --git a/Source/Core/Traversal/TraversalLogic.h b/Source/Core/Traversal/TraversalLogic.h
+index 517d2ab..245304d 100644
+--- a/Source/Core/Traversal/TraversalLogic.h
++++ b/Source/Core/Traversal/TraversalLogic.h
+@@ -43,7 +43,7 @@ public:
+     const GraphSnapshot::Node* peekNextTarget     (const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
+     const GraphSnapshot::Node* decideNextModulator(const GraphSnapshot::NodeMap& nodes) noexcept [[clang::nonblocking]];
+ 
+-    bool shouldTraverse() const noexcept [[clang::nonblocking]];
++    [[nodiscard]] bool shouldTraverse() const noexcept [[clang::nonblocking]];
+ 
+     struct LoopState
+     {
+diff --git a/Source/Core/Traversal/TraversalPool.h b/Source/Core/Traversal/TraversalPool.h
+index adc4652..a3dc8b5 100644
+--- a/Source/Core/Traversal/TraversalPool.h
++++ b/Source/Core/Traversal/TraversalPool.h
+@@ -24,19 +24,17 @@
+ 
+ struct TraversalRuntime
+ {
+-    bool asFlag      = false;
+-    bool asCrossTree = false;
++    bool asFlag         = false;
++    bool asCrossTree    = false;
++    bool pendingRemoval = false;
+ 
+     int sourceNodeId = -1;
+     int originRootId = -1;
+-
+-    bool pendingRemoval = false;
+-
+-    int repeatCount = 0;
++    int repeatCount  = 0;
+ 
+     ScriptNote scriptNote;
+ 
+-    bool isSpawned() const noexcept [[clang::nonblocking]];
++    [[nodiscard]] bool isSpawned() const noexcept [[clang::nonblocking]];
+ };
+ 
+ class TraversalPool
+@@ -45,31 +43,30 @@ public:
+     struct Instance;
+ 
+     TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule);
++    void erase(int runId) noexcept [[clang::nonblocking]];
++    void clear()          noexcept [[clang::nonblocking]];
+ 
+-    auto entries() noexcept
++    [[nodiscard]] auto entries() noexcept
+     {
+         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
+     }
+ 
+-    auto entries() const noexcept
++    [[nodiscard]] constexpr auto entries() const noexcept
+     {
+         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
+     }
+ 
+-    Instance*       find(int runId)       noexcept [[clang::nonblocking]];
+-    const Instance* find(int runId) const noexcept [[clang::nonblocking]];
++    [[nodiscard]] Instance*       find(int runId)       noexcept [[clang::nonblocking]];
++    [[nodiscard]] const Instance* find(int runId) const noexcept [[clang::nonblocking]];
+ 
+-    Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
++    [[nodiscard]] Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
+ 
+-    void erase(int runId) noexcept [[clang::nonblocking]];
+-    void clear()          noexcept [[clang::nonblocking]];
++    [[nodiscard]] bool empty() const noexcept [[clang::nonblocking]];
+ 
+-    bool empty() const noexcept [[clang::nonblocking]];
++    [[nodiscard]] int  findRunFor                (int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
++    [[nodiscard]] bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode)       const noexcept [[clang::nonblocking]];
+ 
+-    int  findRunFor                (int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
+-    bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode)       const noexcept [[clang::nonblocking]];
+-
+-    int nextRunId() noexcept [[clang::nonblocking]];
++    [[nodiscard]] int nextRunId() noexcept [[clang::nonblocking]];
+ 
+     struct Instance
+     {
+@@ -101,8 +98,9 @@ public:
+     int runIdCounter = 0;
+ 
+ private:
+-    int slotCount()          const noexcept [[clang::nonblocking]];
+-    int findSlotIndex(int runId) const noexcept [[clang::nonblocking]];
++
++    [[nodiscard]] int slotCount () const noexcept [[clang::nonblocking]];
++    [[nodiscard]] int findSlotIndex(int runId) const noexcept [[clang::nonblocking]];
+ 
+     std::vector<Slot> slots;
+ 
+diff --git a/Source/Core/Traversal/TraversalRule.h b/Source/Core/Traversal/TraversalRule.h
+index b0edd45..8dd4681 100644
+--- a/Source/Core/Traversal/TraversalRule.h
++++ b/Source/Core/Traversal/TraversalRule.h
+@@ -34,7 +34,7 @@ struct RuleContext
+ 
+     bool allowTreeJumpChildren = false;
+ 
+-    const GraphSnapshot::Node* eligibleChild(int childId) const noexcept [[clang::nonblocking]];
++    [[nodiscard]] const GraphSnapshot::Node* eligibleChild(int childId) const noexcept [[clang::nonblocking]];
+ };
+ 
+ class TraversalRule
+@@ -43,14 +43,14 @@ public:
+ 
+     virtual ~TraversalRule() = default;
+ 
+-    virtual int selectChild (const RuleContext& context) const noexcept [[clang::nonblocking]] = 0;
+-    virtual int selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) const noexcept [[clang::nonblocking]];
++    [[nodiscard]] virtual int selectChild        (const RuleContext& context) const noexcept [[clang::nonblocking]] = 0;
++    [[nodiscard]] virtual int selectDanglingArrow(const GraphSnapshot::Node& node, int count, const TraversalInfo::Key& traversalKey) const noexcept [[clang::nonblocking]];
+ };
+ 
+ class NativeTraversalRule : public TraversalRule
+ {
+ public:
+ 
+-    int selectChild(const RuleContext& context) const noexcept [[clang::nonblocking]] override;
++    [[nodiscard]] int selectChild(const RuleContext& context) const noexcept [[clang::nonblocking]] override;
+     static const NativeTraversalRule& instance ();
+ };
+diff --git a/Source/Core/Traversal/WeightedPick.h b/Source/Core/Traversal/WeightedPick.h
+index 7937dc6..3910cae 100644
+--- a/Source/Core/Traversal/WeightedPick.h
++++ b/Source/Core/Traversal/WeightedPick.h
+@@ -10,9 +10,9 @@
+ 
+ struct WeightedPick
+ {
+-    void tally(int countLimit, int probability)   noexcept [[clang::nonblocking]];
+-    bool draw   (int randomValue)                 noexcept [[clang::nonblocking]];
+-    bool accepts(int countLimit, int probability) noexcept [[clang::nonblocking]];
++    void               tally  (int countLimit, int probability) noexcept [[clang::nonblocking]];
++    [[nodiscard]] bool draw   (int randomValue)                 noexcept [[clang::nonblocking]];
++    bool               accepts(int countLimit, int probability) noexcept [[clang::nonblocking]];
+ 
+     int maxLimit      = 0;
+     int totalWeight   = 0;
+diff --git a/Source/Editor/Canvas/AudioCommandDrainer.h b/Source/Editor/Canvas/AudioCommandDrainer.h
+index 2111568..d44c806 100644
+--- a/Source/Editor/Canvas/AudioCommandDrainer.h
++++ b/Source/Editor/Canvas/AudioCommandDrainer.h
+@@ -31,7 +31,7 @@ private:
+     void drainArrows    ();
+     void drainCounts    ();
+ 
+-    juce::Colour getTraversalColour(int traversalId) const;
++    [[nodiscard]] juce::Colour getTraversalColour(int traversalId) const;
+ 
+     NodeCanvas&    nodeCanvas;
+     AudioUIBridge& bridge;
+diff --git a/Source/Editor/Encapsulation/EncapsulationGestures.h b/Source/Editor/Encapsulation/EncapsulationGestures.h
+index f9014e2..27a01c1 100644
+--- a/Source/Editor/Encapsulation/EncapsulationGestures.h
++++ b/Source/Editor/Encapsulation/EncapsulationGestures.h
+@@ -33,7 +33,7 @@ public:
+ 
+ private:
+ 
+-    juce::MouseCursor spanCursor () const;
++    [[nodiscard]] juce::MouseCursor spanCursor() const;
+ 
+     NodeCanvas&        nodeCanvas;
+     GraphState&        graphState;
+diff --git a/Source/Editor/Encapsulation/EncapsulationView.h b/Source/Editor/Encapsulation/EncapsulationView.h
+index 13b0c21..3057826 100644
+--- a/Source/Editor/Encapsulation/EncapsulationView.h
++++ b/Source/Editor/Encapsulation/EncapsulationView.h
+@@ -32,7 +32,7 @@ public:
+     void syncHighlights() const;
+     void recolourGroup (const Encapsulator& encapsulator) const;
+ 
+-    juce::Point<int> collapsedSpanShift(int nodeId) const;
++    [[nodiscard]] juce::Point<int> collapsedSpanShift(int nodeId) const;
+ 
+ private:
+ 
+diff --git a/Source/Editor/Nodes/TraversalFlagFormat.h b/Source/Editor/Nodes/TraversalFlagFormat.h
+index d3a84fb..aaa4f8a 100644
+--- a/Source/Editor/Nodes/TraversalFlagFormat.h
++++ b/Source/Editor/Nodes/TraversalFlagFormat.h
+@@ -16,9 +16,11 @@ public:
+ 
+     TraversalFlagFormat();
+ 
+-    ArsNovaUI::InputRestrictions restrictions() const override;
+-    juce::String                 text (const ArsNovaUI::ValueBinding& binding, ArsNovaUI::TextPurpose purpose) const override;
+-    ArsNovaUI::ParsedValue       parse(const ArsNovaUI::ValueBinding& binding, const juce::String& enteredText) const override;
++    [[nodiscard]] ArsNovaUI::InputRestrictions restrictions () const override;
++
++    [[nodiscard]] juce::String text (const ArsNovaUI::ValueBinding& binding, ArsNovaUI::TextPurpose purpose) const override;
++
++    [[nodiscard]] ArsNovaUI::ParsedValue parse(const ArsNovaUI::ValueBinding& binding, const juce::String& enteredText) const override;
+ 
+     static std::vector<TraversalInfo::Key> parseKeys(const juce::String& text);
+     static juce::String              describe (const TraversalInfo::Key& key);
+diff --git a/Source/Editor/Paint/ValueField.h b/Source/Editor/Paint/ValueField.h
+index 9fb5305..b139bde 100644
+--- a/Source/Editor/Paint/ValueField.h
++++ b/Source/Editor/Paint/ValueField.h
+@@ -90,10 +90,10 @@ private:
+ 
+     void timerCallback() override;
+ 
+-    juce::Identifier paintLayerValueId() const;
+-    juce::Colour     mapFieldColour   (float factor) const;
++    [[nodiscard]] juce::Identifier paintLayerValueId () const;
++    [[nodiscard]] juce::Colour     mapFieldColour(float factor) const;
+ 
+-    std::optional<float> densityUnderNode(const Node& node) const;
++    [[nodiscard]] std::optional<float> densityUnderNode(const Node& node) const;
+ 
+     struct Stroke
+     {
+diff --git a/Source/Editor/Rules/RuleReorderGestures.h b/Source/Editor/Rules/RuleReorderGestures.h
+index 7263d4a..d23150c 100644
+--- a/Source/Editor/Rules/RuleReorderGestures.h
++++ b/Source/Editor/Rules/RuleReorderGestures.h
+@@ -55,7 +55,7 @@ public:
+ 
+ private:
+ 
+-    int nextSiblingId(std::span<const RuleTreeItem> items, int itemIndex) const;
++    [[nodiscard]] int nextSiblingId(std::span<const RuleTreeItem> items, int itemIndex) const;
+ 
+     TraversalRuleState& traversalRuleState;
+     juce::UndoManager&  undoManager;
+diff --git a/Source/Processor/AudioModel/RTGraphBuilder.h b/Source/Processor/AudioModel/RTGraphBuilder.h
+index 01c9b80..e316284 100644
+--- a/Source/Processor/AudioModel/RTGraphBuilder.h
++++ b/Source/Processor/AudioModel/RTGraphBuilder.h
+@@ -67,11 +67,11 @@ private:
+ 
+     GraphSnapshot::Node makeRTNode(const juce::ValueTree& nodeValueTree, int nodeId);
+ 
+-    static void             collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys);
+-    static void             classifyRootConnection   (const juce::ValueTree& parentValueTree, const juce::ValueTree& childIdTree,
+-                                                      const juce::ValueTree& childValueTree, GraphSnapshot::Connection& connection);
+-    static GraphSnapshot::Connection&    connectionFor            (GraphSnapshot::Node& node, int childId);
+-    static GraphSnapshot::NodeMap          freezeNodes              (NodeBuildMap& source);
++    static void                                     collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys);
++    static void                                     classifyRootConnection   (const juce::ValueTree& parentValueTree, const juce::ValueTree& childIdTree,
++                                                                              const juce::ValueTree& childValueTree, GraphSnapshot::Connection& connection);
++    [[nodiscard]] static GraphSnapshot::Connection& connectionFor            (GraphSnapshot::Node& node, int childId);
++    static GraphSnapshot::NodeMap                   freezeNodes              (NodeBuildMap& source);
+ 
+     struct PendingChanges
+     {
+diff --git a/Source/Processor/Channels/AudioUIBridge.h b/Source/Processor/Channels/AudioUIBridge.h
+index 5dd2141..c7bfbbb 100644
+--- a/Source/Processor/Channels/AudioUIBridge.h
++++ b/Source/Processor/Channels/AudioUIBridge.h
+@@ -62,7 +62,7 @@ private:
+     void send(const BridgeCommands::ArrowCommand&     command) noexcept [[clang::nonblocking]];
+     void send(const BridgeCommands::CountCommand&     command);
+ 
+-    void highlightNode(int nodeId,         BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1) noexcept [[clang::nonblocking]];
++    void highlightNode(int nodeId, BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1) noexcept [[clang::nonblocking]];
+     void highlightNode(const GraphSnapshot::Node& node, BridgeCommands::HighlightKind kind, int runId = -1, int traversalId = -1) noexcept [[clang::nonblocking]];
+     void clearAllHighlights () noexcept [[clang::nonblocking]];
+ 
+diff --git a/Source/Processor/Channels/VirtualMidiOutput.cpp b/Source/Processor/Channels/VirtualMidiOutput.cpp
+index 635df80..ec2aa2e 100644
+--- a/Source/Processor/Channels/VirtualMidiOutput.cpp
++++ b/Source/Processor/Channels/VirtualMidiOutput.cpp
+@@ -40,7 +40,7 @@ VirtualMidiOutput::~VirtualMidiOutput()
+     silenceAllChannels();
+ }
+ 
+-void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const double sampleRate) noexcept
++void VirtualMidiOutput::mirrorBlock(const juce::MidiBuffer& midiMessages, const double sampleRate) noexcept [[clang::nonblocking]]
+ {
+     const double blockStartMs = TRUSTED_NONBLOCKING(juce::Time::getMillisecondCounterHiRes());
+ 
+diff --git a/Source/Processor/Document/Graph/EncapsulationOps.h b/Source/Processor/Document/Graph/EncapsulationOps.h
+index 6fa19fb..80fd78c 100644
+--- a/Source/Processor/Document/Graph/EncapsulationOps.h
++++ b/Source/Processor/Document/Graph/EncapsulationOps.h
+@@ -29,9 +29,9 @@ public:
+     void insertNodeAfter(int nodeId, int siblingNodeId, juce::UndoManager* undoManager);
+     void removeMember   (int nodeId, int encapsulatorId, juce::UndoManager* undoManager);
+ 
+-    std::vector<int> memberIds(int encapsulatorId) const;
++    [[nodiscard]] std::vector<int> memberIds(int encapsulatorId) const;
+ 
+-    int unusedLabel() const;
++    [[nodiscard]] int unusedLabel() const;
+ 
+ private:
+ 
+diff --git a/Source/Processor/Document/Graph/GraphState.h b/Source/Processor/Document/Graph/GraphState.h
+index 5487b70..d5c6be6 100644
+--- a/Source/Processor/Document/Graph/GraphState.h
++++ b/Source/Processor/Document/Graph/GraphState.h
+@@ -56,7 +56,7 @@ public:
+ 
+     bool connectsToOtherTreeRoot(int parentNodeId, int childNodeId) const;
+ 
+-    int allocateNodeId ();
++    [[nodiscard]] int allocateNodeId ();
+ 
+     std::vector<int> nodeIdsBetween(int startNodeId, int endNodeId) const;
+ 
+diff --git a/Source/Processor/Document/Ornaments/OrnamentLibraries.h b/Source/Processor/Document/Ornaments/OrnamentLibraries.h
+index 0406b9e..1db2c77 100644
+--- a/Source/Processor/Document/Ornaments/OrnamentLibraries.h
++++ b/Source/Processor/Document/Ornaments/OrnamentLibraries.h
+@@ -82,9 +82,9 @@ private:
+ 
+     void ensureActiveOrnament();
+ 
+-    static juce::Time      newestChange     (const juce::File& directory);
+-    static juce::ValueTree readLibraryFolder(const juce::File& directory, LibraryFolder& libraryFolder);
+-    static juce::ValueTree readLibraryFile  (const juce::File& file);
++    static juce::Time                    newestChange     (const juce::File& directory);
++    [[nodiscard]] static juce::ValueTree readLibraryFolder(const juce::File& directory, LibraryFolder& libraryFolder);
++    static juce::ValueTree               readLibraryFile  (const juce::File& file);
+ 
+     static constexpr int saveDelayMs = 500;
+ 
+diff --git a/Source/Processor/Document/RecentPatches.h b/Source/Processor/Document/RecentPatches.h
+index f8a83aa..794e079 100644
+--- a/Source/Processor/Document/RecentPatches.h
++++ b/Source/Processor/Document/RecentPatches.h
+@@ -14,7 +14,7 @@ class RecentPatches
+ {
+ public:
+ 
+-    juce::Array<juce::File> files() const;
++    [[nodiscard]] juce::Array<juce::File> files() const;
+ 
+     void record(const juce::File& patchFile) const;
+ 
+diff --git a/Source/Processor/Playback/Dispatch/ChordScheduler.h b/Source/Processor/Playback/Dispatch/ChordScheduler.h
+index 2ec0452..1955bec 100644
+--- a/Source/Processor/Playback/Dispatch/ChordScheduler.h
++++ b/Source/Processor/Playback/Dispatch/ChordScheduler.h
+@@ -31,7 +31,7 @@ public:
+ 
+ private:
+ 
+-    bool markChordVisited(int nodeId);
++    [[nodiscard]] bool markChordVisited(int nodeId);
+ 
+     NoteScheduler& scheduler;
+     AudioUIBridge& bridge;
+diff --git a/Source/Processor/Playback/Dispatch/TraversalDispatcher.h b/Source/Processor/Playback/Dispatch/TraversalDispatcher.h
+index ed5873e..0e4b93a 100644
+--- a/Source/Processor/Playback/Dispatch/TraversalDispatcher.h
++++ b/Source/Processor/Playback/Dispatch/TraversalDispatcher.h
+@@ -33,7 +33,7 @@ public:
+     void pushNote         (const GraphSnapshot::Node& node, int runId, const DispatchContext& context, double sample, bool isPrimaryRepeat = false) noexcept [[clang::nonblocking]];
+     void handleExpiredNote(const NoteScheduler::ActiveNote& expiredNote, double expiryTime, const DispatchContext& context)                         noexcept [[clang::nonblocking]];
+ 
+-    TraversalPool::Instance* prepareTraversal(int runId, int rootId, int startNodeId, const TraversalInfo::Settings& traversal, const DispatchContext& context) noexcept [[clang::nonblocking]];
++    [[nodiscard]] TraversalPool::Instance* prepareTraversal(int runId, int rootId, int startNodeId, const TraversalInfo::Settings& traversal, const DispatchContext& context) noexcept [[clang::nonblocking]];
+ 
+     FlagScheduler flagScheduler;
+ 
+diff --git a/Source/Processor/Playback/PlaybackEngine.cpp b/Source/Processor/Playback/PlaybackEngine.cpp
+index 3c8d976..d361139 100644
+--- a/Source/Processor/Playback/PlaybackEngine.cpp
++++ b/Source/Processor/Playback/PlaybackEngine.cpp
+@@ -16,7 +16,7 @@ void PlaybackEngine::prepare(double sampleRate)
+     tempoInfo.currentSampleRate = sampleRate;
+ }
+ 
+-void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept
++void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept [[clang::nonblocking]]
+ {
+     bool resetHit = resetRequested.exchange(false);
+ 
+diff --git a/Source/Processor/PluginDocument.h b/Source/Processor/PluginDocument.h
+index 459ab96..010de7c 100644
+--- a/Source/Processor/PluginDocument.h
++++ b/Source/Processor/PluginDocument.h
+@@ -30,7 +30,7 @@ public:
+ 
+     juce::ValueTree createState(const juce::ValueTree& parameters) const;
+ 
+-    juce::File claimUntitledPatch() const;
++    [[nodiscard]] juce::File claimUntitledPatch() const;
+ 
+     void restore(const juce::ValueTree& restoredTree);
+ 
+diff --git a/Source/Processor/PluginProcessor.h b/Source/Processor/PluginProcessor.h
+index 2b36ba6..65318ee 100644
+--- a/Source/Processor/PluginProcessor.h
++++ b/Source/Processor/PluginProcessor.h
+@@ -59,18 +59,18 @@ public:
+ 
+     double getTailLengthSeconds() const override;
+ 
+-    int getNumPrograms    ()          override;
+-    int getCurrentProgram ()          override;
++    int getNumPrograms    () override;
++    int getCurrentProgram () override;
+     void setCurrentProgram(int index) override;
+ 
+-    const juce::String getProgramName   (int index) override;
+-    void changeProgramName              (int index, const juce::String& newName) override;
++    const juce::String getProgramName (int index) override;
++    void changeProgramName (int index, const juce::String& newName) override;
+ 
+-    void getStateInformation(juce::MemoryBlock& destData) override;
++    void getStateInformation(juce::MemoryBlock& destData)       override;
+     void setStateInformation(const void* data, int sizeInBytes) override;
+     void applyRestoredState ();
+ 
+-    bool savePatchFile ();
++    [[nodiscard]] bool savePatchFile ();
+ 
+     struct BlockScope
+     {
+diff --git a/documentation/Architecture.md b/documentation/Architecture.md
+index af5095f..4ff3a5d 100644
+--- a/documentation/Architecture.md
++++ b/documentation/Architecture.md
+@@ -162,7 +162,7 @@ The top level follows the two roots, plus the code that uses no JUCE, which both
+ | Folder | Holds | Includes from |
+ |---|---|---|
+ | `Source/Core/Model/` | `GraphSnapshot` (the graph the audio thread reads), `TraversalInfo`, `OrnamentInfo`, `NodeInfo`, `ArrowInfo` | `Core` |
+-| `Source/Core/Script/` | the script compiler and `RTScript` | `Core` |
++| `Source/Core/Script/` | the script compiler and `RTScript`; `Emitter/` holds the emitter and the parts it owns | `Core` |
+ | `Source/Core/Traversal/` | one walk and its state | `Core` |
+ | `Source/Processor/` | `PluginProcessor`, `PluginDocument` | `Core`, `Processor`, and `Editor/PluginEditor.h` for `createEditor` and `applyRestoredState` |
+ | `Source/Processor/Document/` | the document; `Graph/` holds `GraphState` and the parts and operations built on it, `Ornaments/` the ornament libraries, figures and symbols | `Core`, `Processor` |
+diff --git a/documentation/Development.md b/documentation/Development.md
+index 3c1fab5..4d2e753 100644
+--- a/documentation/Development.md
++++ b/documentation/Development.md
+@@ -86,7 +86,7 @@ The model behind the graph (shared traversal, geometry as data, derived duration
+ 
+ **`Source/Core/Script/`** — The traversal scripting language
+ - `RTScript` is the bytecode a traversal rule runs, and the compiler's only output: a stack VM with `maxLocals` 32, `maxStack` 64, and a `stepBudget` of 8192 — the budget is what stops a user-authored loop from hanging the audio thread. It lives here rather than in `Core/Traversal/` because everything that *produces* it is here; `Core/Traversal/` only executes it, through `ScriptTraversalRule`.
+-- The pipeline is one strictly linear pass — `Lexer` (source → tokens) → `Parser` (tokens → AST) → `Emitter` (AST → bytecode) — split across `ScriptLexer`, `ScriptParser` and `ScriptEmitter`, all inside `namespace script`. The syntax tree the parser builds and the emitter reads is in `ScriptSyntaxTree.h`, so the emitter never includes the parser. It never runs on the audio thread; only the compiled bytecode crosses over.
++- The pipeline is one strictly linear pass — `Lexer` (source → tokens) → `Parser` (tokens → AST) → `Emitter` (AST → bytecode) — split across `ScriptLexer`, `ScriptParser` and `ScriptEmitter`, all inside `namespace script`. The syntax tree the parser builds and the emitter reads is in `ScriptSyntaxTree.h`, so the emitter never includes the parser. `Emitter/` holds `ScriptEmitter` and the parts only it uses: `ScriptExpressionEmitter`, `ScriptStatementEmitter`, `ScriptCodeWriter`, `ScriptSymbols` and `ScriptTypes`. It never runs on the audio thread; only the compiled bytecode crosses over.
+ - `ScriptCompiler.{h,cpp}` is the public face: `ScriptDiagnostic`, `ScriptCompileResult`, and a `compileTraversalScript` that constructs each phase locally and destroys it after one `run()`. The phases are deliberately *not* members — a phase never outlives a compile, so stale per-run state stays impossible rather than becoming a reset you have to remember. `ScriptCompiler.h` names none of them, so the AST and the emitter's internals stay out of `PluginProcessor.h`.
+ - The language has `let`, `if` / `else`, `for … in`, `while`, `break`, `continue`, `return`, and `and` / `or` / `not`. Its value types are `int`, `float`, `double` and `bool`, with `true` / `false`; comparisons and `and` / `or` / `not` give a `bool`, a bool counts as 1 or 0 in arithmetic, and any non-zero number stored in a bool becomes `true`, as in C. Statements are terminated by `;`, and a `}` ends a block statement on its own — newlines are whitespace, so an expression may span as many lines as it likes. Comments run from `//` to either a closing `//` or the end of the line. A class member, and a variable declared before or after the class, may take any expression as its starting value (`int steps = base + 1;`); the emitter compiles those into `RTScript::memberInitFunction` / `globalInitFunction`, which `TraversalLogic::makeScriptContext` runs with committed writes and no host. A member belongs to one traversal and starts again when the traversal is reset; a variable outside the class lives in its `TraversalPool`'s `ScriptGlobals`, is shared by every traversal in that pool (the preview pool has its own), starts again when the pool is cleared, and is never written by a trial run. Either one starts again when the script recompiles. Scripts read the graph through fixed field tables — `parent.{id,count,childCount,lastChild}`, `child.{id,eligible,limit,triggerLimit,triggerCount,visits,repeat,pitch,switchLimit,subLoopLimit}`, `children.count`, `traversal.id` — and return a child ID or `-1`.
+ - Failures come back as `ScriptDiagnostic { message, line, column, length }`, so the editor can mark the offending line.

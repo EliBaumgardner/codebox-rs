@@ -1,0 +1,50 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/codebox-guardrails",
+    "crates/codebox-cxx",
+    "crates/codebox-runtime",
+    "crates/codebox-rig-adapter",
+    "crates/codebox-cli",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+async-trait = "0.1.89"
+cargo_metadata = "0.23.1"
+clap = { version = "4.6.7", features = ["derive"] }
+graph-flow = { version = "0.8.1", default-features = false }
+rayon = "1.12.0"
+rig-agent = "0.47"
+rig-basics = "0.47"
+rig-cassette = { version = "0.47", default-features = false }
+rig-core = { version = "0.47", features = ["reqwest"] }
+rig-ecs = "0.47"
+rig-harness = "0.47"
+rig-rmcp = "0.47"
+rig-tools = "0.47"
+rig-tui = "0.47"
+rig-typesafeai = "0.47"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0.154"
+similar = "3.1.2"
+thiserror = "2.0.21"
+tokio = { version = "1.54", features = ["fs", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+tree-sitter = "0.27.2"
+tree-sitter-cpp = "0.23.4"
+
+# Internal workspace crates
+codebox-guardrails = { path = "crates/codebox-guardrails" }
+codebox-cxx = { path = "crates/codebox-cxx" }
+codebox-runtime = { path = "crates/codebox-runtime" }
+codebox-rig-adapter = { path = "crates/codebox-rig-adapter" }

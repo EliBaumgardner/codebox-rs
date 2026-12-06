@@ -1,0 +1,13 @@
+/target
+/eval-train/.venv
+/eval-train/artifacts
+/eval-train/**/__pycache__
+.codebox/workflows
+.codebox/cassettes
+.codebox/traces
+.codebox/bridge
+.DS_Store
+.env
+.eval-queue/
+/eval-train/tasks/heldout/
+/eval-train/tasks/unverified/heldout/

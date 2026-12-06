@@ -1,0 +1,29 @@
+schema_version = "1.4"
+
+[task]
+name = "sequencetree/st-parser-extract-helper"
+description = "Extract an >80-line statement block in ScriptParser into a dedicated helper using refactor.encap."
+
+[metadata]
+split = "evolve"
+repo = "SequenceTree"
+target_file = "Source/Core/Script/ScriptParser.cpp"
+commit = "d33bace21d70085533cf16172a09af1b8bb7c82e"
+
+[verifier]
+timeout_sec = 300
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 600
+
+[solution]
+timeout_sec = 300
+
+[environment]
+build_timeout_sec = 1800
+cpus = 4
+memory_mb = 8192
+storage_mb = 16384
+workdir = "/workspace/SequenceTree"
+network_mode = "no-network"

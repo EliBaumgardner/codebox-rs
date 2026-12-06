@@ -1,0 +1,31 @@
+[package]
+name = "codebox-rig-adapter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Fenced Layer 1 adapter isolating all pre-1.0 rig-harness/rig-ecs/rig-tui/rig-cassette dependencies"
+
+[features]
+default = []
+tui = ["dep:rig-ecs", "dep:rig-harness", "dep:rig-tools", "dep:rig-basics", "dep:rig-tui", "dep:rig-rmcp"]
+cassette = ["dep:rig-cassette"]
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+codebox-cxx = { path = "../codebox-cxx", features = ["native-cxx"] }
+codebox-guardrails.workspace = true
+codebox-runtime.workspace = true
+rig-agent.workspace = true
+rig-basics = { workspace = true, optional = true }
+rig-cassette = { workspace = true, optional = true }
+rig-core.workspace = true
+rig-ecs = { workspace = true, optional = true }
+rig-harness = { workspace = true, optional = true }
+rig-rmcp = { workspace = true, optional = true }
+rig-tools = { workspace = true, optional = true }
+rig-tui = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true

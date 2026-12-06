@@ -1,0 +1,30 @@
+schema_version = "1.4"
+
+[task]
+name = "sequencetree/st-excise-processor-channels"
+description = "FeatureBench-style feature excision task (SequenceTree)"
+
+[metadata]
+level = "functional_feature_excision"
+split = "val"
+repo = "SequenceTree"
+base_commit = "d33bace"
+excised_paths = ["Source/Processor/Channels/AudioUIBridge.h", "Source/Processor/Channels/VirtualMidiOutput.cpp"]
+
+[verifier]
+timeout_sec = 600
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 1200
+
+[solution]
+timeout_sec = 600
+
+[environment]
+build_timeout_sec = 1800
+cpus = 4
+memory_mb = 8192
+storage_mb = 16384
+workdir = "/workspace/SequenceTree"
+network_mode = "no-network"

@@ -1,0 +1,30 @@
+schema_version = "1.4"
+
+[task]
+name = "sequencetree/st-replay-save-on-explicit"
+description = "Commit-replay functional task (SequenceTree 1480ef5 -> 1ef2730)"
+
+[metadata]
+level = "functional_commit_replay"
+split = "val"
+repo = "SequenceTree"
+parent_commit = "1480ef5"
+solution_commit = "1ef2730"
+
+[verifier]
+timeout_sec = 420
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 900
+
+[solution]
+timeout_sec = 420
+
+[environment]
+build_timeout_sec = 1800
+cpus = 4
+memory_mb = 8192
+storage_mb = 16384
+workdir = "/workspace/SequenceTree"
+network_mode = "no-network"

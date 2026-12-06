@@ -1,0 +1,22 @@
+[package]
+name = "codebox-cxx"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Layer 3 pluggable LanguageBackend trait, SubprocessCodeBoxBackend, PythonAstBackend, and Phase 3 NativeCxxBackend scaffold"
+
+[features]
+default = []
+native-cxx = ["dep:tree-sitter", "dep:tree-sitter-cpp", "dep:rayon"]
+
+[dependencies]
+async-trait.workspace = true
+codebox-guardrails.workspace = true
+rayon = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tree-sitter = { workspace = true, optional = true }
+tree-sitter-cpp = { workspace = true, optional = true }

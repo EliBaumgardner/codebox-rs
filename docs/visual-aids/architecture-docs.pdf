@@ -1,0 +1,3610 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Outlines 7 0 R /PageMode /UseOutlines >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [8 0 R 30 0 R 41 0 R 52 0 R 63 0 R 74 0 R 85 0 R 96 0 R] /Count 8 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+7 0 obj
+<< /Type /Outlines /First 10 0 R /Last 98 0 R /Count 8 >>
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 9 0 R /Annots [11 0 R 12 0 R 13 0 R 14 0 R 15 0 R 16 0 R 17 0 R 18 0 R 19 0 R 20 0 R 21 0 R 22 0 R 23 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R] >>
+endobj
+9 0 obj
+<< /Length 10173 >>
+stream
+q
+0.094 0.094 0.106 rg
+BT /F2 16.0 Tf 34.00 569.00 Td (RUST AI CODING & TRAINING ARCHITECTURE) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 8.8 Tf 34.00 555.00 Td (Interactive Reference \(rig + graph-flow + Harbor + GEPA + RL\) -- Click any box to jump.) Tj ET
+Q
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.80 w
+634.56 562.00 123.44 18.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.6 Tf 641.56 568.50 Td (Phase 0-4 Roadmap -> p.8) Tj ET
+Q
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.80 w
+504.12 562.00 123.44 18.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.6 Tf 511.12 568.50 Td (Goals & Decisions -> p.2) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 415.04 568.50 Td (Updated 2026-12-05) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.40 w
+34.00 548.00 m 758.00 548.00 l S
+Q
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.90 w
+34.00 411.00 724.00 128.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+34.00 411.00 4.00 128.00 re
+f
+Q
+q
+0.118 0.227 0.373 rg
+BT /F2 9.6 Tf 46.00 524.00 Td (LAYER 1  |  RUST AGENT HARNESS -- Bevy ECS Loop, Guardrails & CLI \(codebox-rs/\)) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.6 Tf 661.36 524.50 Td (Open Layer 1 -> p.3) Tj ET
+Q
+q
+0.992 0.949 0.957 rg
+0.533 0.075 0.216 RG
+1.10 w
+[4 3] 0 d
+44.00 421.00 206.00 94.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 53.00 501.00 Td (Pre-1.0 Rig Adapter Fence) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 215.00 501.50 Td (p.3 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 488.50 Td (rig-harness, rig-ecs, rig-tui, rig-tools,) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 478.40 Td (rig-cassette. Isolated in codebox-rig-adapter/) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 468.30 Td (via cargo xtask boundary lint.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.118 0.227 0.373 RG
+0.85 w
+260.00 421.00 268.00 94.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 269.00 501.00 Td (Bevy Loop + TurnPolicy + Headless CLI) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 493.00 501.50 Td (p.3 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 269.00 488.50 Td (Enforces Layer 2 TurnProfile via rig-agent TurnPolicy.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 269.00 478.40 Td (Deterministic offline rig-cassette YAML replay +) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 269.00 468.30 Td (MockError::Stalled. Headless codebox-rig -p --json emits) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 269.00 458.20 Td (RunTrace/ATIF.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.160 0.160 0.180 RG
+0.85 w
+538.00 421.00 210.00 94.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 547.00 501.00 Td (Pure-Rust Guardrails) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 713.00 501.50 Td (p.3 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 547.00 488.50 Td (Zero rig deps: GuardVerdict for moved-block \(>=5) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 547.00 478.40 Td (lines\), orphaned-caller, symmetric Tests/ guard,) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 547.00 468.30 Td (and in-memory TurnDiffTracker \(similar\).) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+212.00 409.00 m 212.00 390.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+212.00 387.00 m 208.80 392.00 l 215.20 392.00 l h f
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.5 Tf 220.00 395.00 Td (Jev policy + 5-stage workflow) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+580.00 409.00 m 580.00 390.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+580.00 387.00 m 576.80 392.00 l 583.20 392.00 l h f
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.5 Tf 588.00 395.00 Td (AST / LSP + build & static gates) Tj ET
+Q
+q
+0.965 0.945 0.910 rg
+0.486 0.290 0.059 RG
+0.90 w
+34.00 207.00 336.00 178.00 re
+B
+Q
+q
+0.486 0.290 0.059 rg
+34.00 207.00 4.00 178.00 re
+f
+Q
+q
+0.486 0.290 0.059 rg
+BT /F2 9.4 Tf 46.00 370.00 Td (LAYER 2  |  RUST AGENT RUNTIME \(Policy\)) Tj ET
+Q
+q
+0.486 0.290 0.059 rg
+BT /F4 7.5 Tf 310.50 370.50 Td (Open -> p.4) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.486 0.290 0.059 RG
+0.85 w
+44.00 293.00 316.00 68.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 53.00 347.00 Td (rig-typesafeai & TurnProfile Ratchet) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 325.00 347.50 Td (p.4 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 334.50 Td (Native TypeSafe Jev emits TurnProfile + monotonic SessionToolRatchet +) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 324.40 Td (per-field confidence headroom batch triage. Replaces the Node.js) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 314.30 Td (policy-tree runtime.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.486 0.290 0.059 RG
+0.85 w
+44.00 217.00 316.00 68.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 53.00 271.00 Td (graph-flow Workflow & Typed Subagents) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 325.00 271.50 Td (p.4 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 258.50 Td (Read-only Inquiry/Analyst \(disk quote verify + BlindPositionLedger\) +) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 248.40 Td (5-stage graph-flow \(default-features=false, JSON pause\).) Tj ET
+Q
+q
+0.486 0.290 0.059 RG 1.00 w
+373.00 296.00 m 416.00 296.00 l S
+Q
+q
+0.486 0.290 0.059 rg
+419.00 296.00 m 414.00 299.00 l 414.00 293.00 l h f
+Q
+q
+0.486 0.290 0.059 rg
+BT /F4 7.1 Tf 381.09 308.00 Td (selects) Tj ET
+Q
+q
+0.486 0.290 0.059 rg
+BT /F3 6.9 Tf 373.23 285.00 Td (TurnProfile) Tj ET
+Q
+q
+0.929 0.957 0.937 rg
+0.106 0.302 0.212 RG
+0.90 w
+422.00 207.00 336.00 178.00 re
+B
+Q
+q
+0.106 0.302 0.212 rg
+422.00 207.00 4.00 178.00 re
+f
+Q
+q
+0.106 0.302 0.212 rg
+BT /F2 9.4 Tf 434.00 370.00 Td (LAYER 3  |  LANGUAGE BACKENDS \(codebox-cxx\)) Tj ET
+Q
+q
+0.106 0.302 0.212 rg
+BT /F4 7.5 Tf 698.50 370.50 Td (Open -> p.5) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.106 0.302 0.212 RG
+0.85 w
+432.00 299.00 316.00 62.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 441.00 347.00 Td (LanguageBackend Async Trait) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 713.00 347.50 Td (p.5 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 441.00 334.50 Td (enclosing_symbol\(\), scopes_declaring\(\), verify_build_and_gates\(\),) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 441.00 324.40 Td (refactor_tools\(\). Zero C++ coupling in harness or runtime.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.106 0.302 0.212 RG
+0.85 w
+432.00 217.00 101.33 72.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 441.00 275.00 Td (CodeBox CLI) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 498.33 275.50 Td (p.5 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 441.00 262.50 Td (Ph.1: wraps 22) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 441.00 252.40 Td (refactor.* CLIs.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.106 0.302 0.212 RG
+0.85 w
+539.33 217.00 101.33 72.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 548.33 275.00 Td (Native C++) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 605.67 275.50 Td (p.5 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 548.33 262.50 Td (Ph.3:) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 548.33 252.40 Td (tree-sitter-cpp +) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 548.33 242.30 Td (clangd.) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.85 w
+646.67 217.00 101.33 72.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 655.67 275.00 Td (Python AST) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 713.00 275.50 Td (p.5 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 655.67 262.50 Td (tree-sitter-py,) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 655.67 252.40 Td (ruff, pytest.) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+212.00 205.00 m 212.00 186.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+212.00 183.00 m 208.80 188.00 l 215.20 188.00 l h f
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.5 Tf 220.00 191.00 Td (headless CLI -> RunTrace / ATIF) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+580.00 205.00 m 580.00 186.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+580.00 183.00 m 576.80 188.00 l 583.20 188.00 l h f
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.5 Tf 588.00 191.00 Td (Catch2 + sanitizers + gates) Tj ET
+Q
+q
+0.949 0.937 0.969 rg
+0.275 0.196 0.400 RG
+0.90 w
+34.00 67.00 724.00 114.00 re
+B
+Q
+q
+0.275 0.196 0.400 rg
+34.00 67.00 4.00 114.00 re
+f
+Q
+q
+0.275 0.196 0.400 rg
+BT /F2 9.6 Tf 46.00 166.00 Td (LAYER 4  |  EVALUATION, EVOLUTION & RL TRAINING -- Decoupled Over RunTrace / ATIF) Tj ET
+Q
+q
+0.275 0.196 0.400 rg
+BT /F4 7.5 Tf 649.00 166.50 Td (Harbor p.6 | Train p.7) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.275 0.196 0.400 RG
+0.85 w
+44.00 77.00 216.00 80.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 53.00 143.00 Td (Harbor + Inspect AI) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 225.00 143.50 Td (p.6 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 130.50 Td (Containerized SequenceTree tasks \(Evolve | Val |) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 120.40 Td (Held-Out\), Catch2 + gates, multi-arm standard) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 53.00 110.30 Td (errors.) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+262.00 117.00 m 273.00 117.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+276.00 117.00 m 271.00 120.00 l 271.00 114.00 l h f
+Q
+q
+1.000 1.000 1.000 rg
+0.275 0.196 0.400 RG
+0.85 w
+278.00 77.00 224.00 80.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 287.00 143.00 Td (GEPA / gepars + RRSI) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 467.00 143.50 Td (p.7 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 287.00 130.50 Td (Pareto reflective prompt/policy evolution + bounded) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 287.00 120.40 Td (analyst/proposer/critic harness code edits.) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+504.00 117.00 m 515.00 117.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+518.00 117.00 m 513.00 120.00 l 513.00 114.00 l h f
+Q
+q
+1.000 1.000 1.000 rg
+0.160 0.160 0.180 RG
+0.85 w
+520.00 77.00 228.00 80.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 9.0 Tf 529.00 143.00 Td (TRL AsyncGRPO Adapters) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 713.00 143.50 Td (p.7 ->) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 529.00 130.50 Td (In-harness RLVR LoRAs via OpenEnv + Harbor -> GGUF) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 529.00 120.40 Td (for local llama.cpp + optional SWE-Critix.) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.160 0.160 0.180 RG
+0.80 w
+34.00 33.00 724.00 24.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 44.00 42.00 Td (Status: Phase 0 Rust + Harbor/GEPA Blueprint Finalized - Ready for Phase 1 codebox-rs Spike  |  Rebuild: ./build-pdf.sh) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.6 Tf 615.76 42.00 Td (Open Phase 0-4 Roadmap -> p.8) Tj ET
+Q
+endstream
+endobj
+10 0 obj
+<< /Title (1. Interactive Architecture Map) /Parent 7 0 R /Next 32 0 R /Dest [8 0 R /Fit] >>
+endobj
+11 0 obj
+<< /Type /Annot /Subtype /Link /Rect [634.56 562.00 758.00 580.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+12 0 obj
+<< /Type /Annot /Subtype /Link /Rect [504.12 562.00 627.56 580.00] /Border [0 0 0] /Dest [30 0 R /Fit] >>
+endobj
+13 0 obj
+<< /Type /Annot /Subtype /Link /Rect [648.00 520.00 753.00 536.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+14 0 obj
+<< /Type /Annot /Subtype /Link /Rect [44.00 421.00 250.00 515.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+15 0 obj
+<< /Type /Annot /Subtype /Link /Rect [260.00 421.00 528.00 515.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+16 0 obj
+<< /Type /Annot /Subtype /Link /Rect [538.00 421.00 748.00 515.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+17 0 obj
+<< /Type /Annot /Subtype /Link /Rect [298.00 366.00 366.00 382.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+18 0 obj
+<< /Type /Annot /Subtype /Link /Rect [44.00 293.00 360.00 361.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+19 0 obj
+<< /Type /Annot /Subtype /Link /Rect [44.00 217.00 360.00 285.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+20 0 obj
+<< /Type /Annot /Subtype /Link /Rect [686.00 366.00 754.00 382.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+21 0 obj
+<< /Type /Annot /Subtype /Link /Rect [432.00 299.00 748.00 361.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+22 0 obj
+<< /Type /Annot /Subtype /Link /Rect [432.00 217.00 533.33 289.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+23 0 obj
+<< /Type /Annot /Subtype /Link /Rect [539.33 217.00 640.67 289.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+24 0 obj
+<< /Type /Annot /Subtype /Link /Rect [646.67 217.00 748.00 289.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+25 0 obj
+<< /Type /Annot /Subtype /Link /Rect [633.00 162.00 753.00 178.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+26 0 obj
+<< /Type /Annot /Subtype /Link /Rect [44.00 77.00 260.00 157.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+27 0 obj
+<< /Type /Annot /Subtype /Link /Rect [278.00 77.00 502.00 157.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+28 0 obj
+<< /Type /Annot /Subtype /Link /Rect [520.00 77.00 748.00 157.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+29 0 obj
+<< /Type /Annot /Subtype /Link /Rect [593.00 33.00 758.00 57.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+30 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 31 0 R /Annots [33 0 R 34 0 R 35 0 R 36 0 R 37 0 R 38 0 R 39 0 R 40 0 R] >>
+endobj
+31 0 obj
+<< /Length 9149 >>
+stream
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.90 w
+34.00 565.00 114.00 19.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.8 Tf 42.00 571.50 Td (<- Architecture Map) Tj ET
+Q
+q
+0.160 0.160 0.180 rg
+0.160 0.160 0.180 RG
+0.70 w
+188.00 565.00 78.00 19.00 re
+B
+Q
+q
+1.000 1.000 1.000 rg
+BT /F4 7.6 Tf 206.48 571.50 Td (p.2 Goals) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+270.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 283.92 571.50 Td (p.3 Harness) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+352.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 365.92 571.50 Td (p.4 Runtime) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+434.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 447.92 571.50 Td (p.5 Backend) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+516.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 532.20 571.50 Td (p.6 Harbor) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+598.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 616.48 571.50 Td (p.7 Train) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+680.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 693.92 571.50 Td (p.8 Roadmap) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.20 w
+34.00 559.00 m 758.00 559.00 l S
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 14.0 Tf 34.00 538.00 Td (Goals, Engineering Directives & Red-Teamed Decisions) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.0 Tf 604.40 539.00 Td (Source: RustMigration/context.md) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+34.00 314.00 355.00 212.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 511.00 Td (Owner Mandate & Zero Sunk-Cost Directives) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 315.16 511.50 Td (Non-Negotiable) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 505.00 m 379.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 45.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 492.00 Td (Rust-First Harness & Runtime: Move Layers 1-3 to Rust \(rig + graph-flow +) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 481.00 Td (rig-typesafeai + phased native tree-sitter-cpp\) for compile-time safety,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 470.00 Td (millisecond startup, and rig-cassette offline testing.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 45.00 455.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 455.50 Td (Zero Sunk-Cost Inertia: Legacy Python/TS plumbing is never a reason to stay) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 444.50 Td (on a weaker runtime; even C++ refactoring tools can be cleanly rewritten in) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 433.50 Td (native Rust.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 45.00 419.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 419.00 Td (Keep Legacy Intact & Switchable: Preserve Claude Code + CodeBox hooks + the) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 408.00 Td (Pydantic prototype until sealed held-out Harbor benchmarks prove superiority) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 397.00 Td (\(CODEBOX_ENGINE=legacy|rust|pydantic\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 45.00 382.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 382.50 Td (Closed-Loop Training Stack: Separate harness unit tests, verifiable) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 371.50 Td (Harbor/Inspect benchmarking, GEPA/RRSI evolution, and RLVR Harness Adapter) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 360.50 Td (training.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+403.00 314.00 355.00 212.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 414.00 511.00 Td (Maintenance Protocol \(Zero Drift\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 697.84 511.50 Td (Living Spec) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+413.00 505.00 m 748.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 414.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 492.00 Td (Four Synced Sources: Update context.md, rust-integration-analysis.md,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 481.00 Td (evaluation-and-training-plan.md, and visual aids/build-pdf.py together) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 470.00 Td (whenever decisions or status change.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 414.00 455.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 455.50 Td (Instant Zero-Dep Rebuild: Run ./build-pdf.sh \(<0.1s, Python 3 stdlib only\)) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 444.50 Td (to regenerate architecture-docs.pdf with clickable links and outline) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 433.50 Td (bookmarks.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 414.00 419.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 419.00 Td (Verify Live Crates First: rig is pre-1.0 \(0.45-0.47+, Rust >=1.97.1\). Always) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 408.00 Td (verify live Cargo versions and feature flags before editing codebox-rs/.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 414.00 393.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 393.50 Td (Anti-Leakage Rule: Never inspect or tune against the Sealed Held-Out Harbor) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 382.50 Td (task split during GEPA, RRSI, or manual prompt iteration.) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.80 w
+34.00 28.00 724.00 274.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 287.00 Td (Red-Teamed Decisions Log \(Verified 2026-12-05\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 675.04 287.50 Td (Causal Mechanics) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 281.00 m 748.00 281.00 l S
+Q
+q
+0.933 0.953 0.973 rg
+0.820 0.820 0.840 RG
+0.60 w
+44.00 266.00 704.00 15.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 48.00 270.50 Td (DECISION) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 196.00 270.50 Td (MECHANISM) Tj ET
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.5 Tf 490.00 270.50 Td (FAILURE MODE PREVENTED) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 236.00 m 748.00 236.00 l S
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 7.9 Tf 48.00 258.00 Td (Fence Pre-1.0 Rig Churn) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 258.00 Td (Confine rig-harness/rig-ecs/rig-tui/rig-tools to) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 248.00 Td (crates/codebox-rig-adapter/ enforced by cargo xtask check-boundaries.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 258.00 Td (Prevents pre-1.0 API breaks from cascading into guardrails,) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 248.00 Td (runtime, or C++ backend.) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 209.00 m 748.00 209.00 l S
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 7.9 Tf 48.00 231.00 Td (Decouple graph-flow) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 231.00 Td (Use graph-flow with default-features=false \(no postgres, no rig) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 221.00 Td (feature\) + local JSON/SQLite SessionStorage.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 231.00 Td (Avoids rig-core crate version skew and removes Postgres) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 221.00 Td (dependency for local CLI runs.) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 182.00 m 748.00 182.00 l S
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 7.9 Tf 48.00 204.00 Td (Phased Native C++) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 204.00 Td (Phase 1 SubprocessCodeBoxBackend \(22 CLIs\) -> Phase 3 NativeCxxBackend) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 194.00 Td (\(tree-sitter-cpp + rayon + async clangd\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 204.00 Td (Ships Rust harness immediately while allowing verified 1-for-1) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 194.00 Td (native Rust C++ migration.) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 155.00 m 748.00 155.00 l S
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 7.9 Tf 48.00 177.00 Td (Black-Box RunTrace/ATIF) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 177.00 Td (Headless codebox-rig -p --json emits RunTrace/ATIF; zero embedded) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 167.00 Td (libpython/PyO3 inside Rust binary.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 177.00 Td (Keeps single native binary while unlocking Harbor, Inspect AI,) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 167.00 Td (GEPA, and TRL RL.) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 128.00 m 748.00 128.00 l S
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 7.9 Tf 48.00 150.00 Td (3-Way Split + RLVR) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 150.00 Td (Split tasks into Evolve | Val | Sealed Held-Out; use AsyncGRPO RLVR) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 196.00 140.00 Td (\(not plain SFT\) for local GGUF LoRAs.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 150.00 Td (Eliminates benchmark overfitting and prevents SFT multi-file) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 490.00 140.00 Td (generalization drops.) Tj ET
+Q
+endstream
+endobj
+32 0 obj
+<< /Title (2. Goals, Principles & Decisions Log) /Parent 7 0 R /Prev 10 0 R /Next 43 0 R /Dest [30 0 R /Fit] >>
+endobj
+33 0 obj
+<< /Type /Annot /Subtype /Link /Rect [34.00 565.00 148.00 584.00] /Border [0 0 0] /Dest [8 0 R /Fit] >>
+endobj
+34 0 obj
+<< /Type /Annot /Subtype /Link /Rect [188.00 565.00 266.00 584.00] /Border [0 0 0] /Dest [30 0 R /Fit] >>
+endobj
+35 0 obj
+<< /Type /Annot /Subtype /Link /Rect [270.00 565.00 348.00 584.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+36 0 obj
+<< /Type /Annot /Subtype /Link /Rect [352.00 565.00 430.00 584.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+37 0 obj
+<< /Type /Annot /Subtype /Link /Rect [434.00 565.00 512.00 584.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+38 0 obj
+<< /Type /Annot /Subtype /Link /Rect [516.00 565.00 594.00 584.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+39 0 obj
+<< /Type /Annot /Subtype /Link /Rect [598.00 565.00 676.00 584.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+40 0 obj
+<< /Type /Annot /Subtype /Link /Rect [680.00 565.00 758.00 584.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+41 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 42 0 R /Annots [44 0 R 45 0 R 46 0 R 47 0 R 48 0 R 49 0 R 50 0 R 51 0 R] >>
+endobj
+42 0 obj
+<< /Length 7506 >>
+stream
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.90 w
+34.00 565.00 114.00 19.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.8 Tf 42.00 571.50 Td (<- Architecture Map) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+188.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 206.48 571.50 Td (p.2 Goals) Tj ET
+Q
+q
+0.160 0.160 0.180 rg
+0.160 0.160 0.180 RG
+0.70 w
+270.00 565.00 78.00 19.00 re
+B
+Q
+q
+1.000 1.000 1.000 rg
+BT /F4 7.6 Tf 283.92 571.50 Td (p.3 Harness) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+352.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 365.92 571.50 Td (p.4 Runtime) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+434.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 447.92 571.50 Td (p.5 Backend) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+516.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 532.20 571.50 Td (p.6 Harbor) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+598.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 616.48 571.50 Td (p.7 Train) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+680.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 693.92 571.50 Td (p.8 Roadmap) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.20 w
+34.00 559.00 m 758.00 559.00 l S
+Q
+q
+0.118 0.227 0.373 rg
+BT /F2 13.8 Tf 34.00 538.00 Td (Layer 1: Rust Agent Harness -- Bevy Loop, Guardrails & Replay Testing) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.0 Tf 618.80 539.00 Td (Workspace: codebox-rs/crates/) Tj ET
+Q
+q
+0.992 0.949 0.957 rg
+0.533 0.075 0.216 RG
+1.00 w
+[4 3] 0 d
+34.00 302.00 355.00 224.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 511.00 Td (Pre-1.0 Rig Adapter Fence) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 287.80 511.50 Td (codebox-rig-adapter/) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 505.00 m 379.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 492.00 Td (Isolated Crates: ONLY workspace crate permitted to depend on rig-harness,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 480.70 Td (rig-ecs, rig-tui, rig-tools, rig-basics, and rig-rmcp \(Rust >= 1.97.1\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 465.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 465.40 Td (Bevy ECS Modularity: Agents, turns, and tool calls are Bevy entities; TUI,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 454.10 Td (compaction, approvals, checkpoints, and search are individually toggleable) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 442.80 Td (plugins.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 427.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 427.50 Td (Boundary Lint: cargo xtask check-boundaries parses cargo metadata in CI) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 416.20 Td (and fails if any rig-harness/ecs/tui dependency leaks into runtime,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 404.90 Td (guardrails, or cxx.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 389.60 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 389.60 Td (Crash & Secret Safety: Resumable in-flight tool steps, atomic token) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 378.30 Td (refresh, and automatic secret redaction across logs, spill files, and) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 367.00 Td (cassettes.) Tj ET
+Q
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.80 w
+403.00 302.00 355.00 224.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 414.00 511.00 Td (TurnPolicy, Offline Replay & Headless CLI) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 693.28 511.50 Td (codebox-cli/) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+413.00 505.00 m 748.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 492.00 Td (TurnPolicy Enforcement: Translates Layer 2 TurnProfile into rig-agent) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 480.70 Td (TurnPolicy \(tool choice, executable tools, output tool\) before every turn.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 465.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 465.40 Td (rig-cassette Replay: Records real Anthropic/Gemini/Jev/llama.cpp HTTP) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 454.10 Td (sessions to YAML and replays them offline in cargo test \(<1s, 0 tokens\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 438.80 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 438.80 Td (Fault Injection: test-utils MockError::Stalled tests mid-turn timeouts,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 427.50 Td (crash recovery, and clean worktree/process cleanup deterministically.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 412.20 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 412.20 Td (Headless Trace Mode: codebox-rig -p '<prompt>' --json --trace-out <path>) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 400.90 Td (emits RunTrace/ATIF JSONL + OpenTelemetry GenAI spans for Harbor & GEPA.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 385.60 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 385.60 Td (Engine Switcher: CODEBOX_ENGINE=legacy|rust|pydantic lets you switch) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 374.30 Td (cleanly without touching legacy Claude Code hooks.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+34.00 28.00 724.00 262.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+34.00 28.00 3.20 262.00 re
+f
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 275.00 Td (Pure-Rust Guardrails \(Zero rig Dependencies -> GuardVerdict\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 629.44 275.50 Td (crates/codebox-guardrails/) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 269.00 m 748.00 269.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 256.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 256.00 Td (Moved-Block Check \(replaces refactor-gate.sh\): When an edit adds a new C++ member definition with >=5 consecutive non-trivial existing lines ->) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 244.40 Td (GuardVerdict::RetryWithFeedback\('Use refactor_encap'\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 227.30 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 227.30 Td (Orphaned-Caller Check \(replaces refactor-gate.sh decap\): Before removing a non-virtual definition, queries LanguageBackend caller lookup ->) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 215.70 Td (RetryWithFeedback\('Use refactor_decap'\) if callers remain.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 198.60 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 198.60 Td (Symmetric Tests/ Delegation Guard \(replaces delegate-gate.py\): Primary agent: blocked on delegate-owned source files, NEVER blocked on Tests/ \(writes failing) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 187.00 Td (tests first\). Delegate agent: ALWAYS blocked on Tests/.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 169.90 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 169.90 Td (In-Memory TurnDiffTracker \(replaces turn-scope.sh\): Uses the `similar` diff crate to record pre/post file contents per turn, emitting exact touched/added line) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 158.30 Td (maps to static gates with zero /tmp sidecar files.) Tj ET
+Q
+endstream
+endobj
+43 0 obj
+<< /Title (3. Layer 1: Rust Agent Harness) /Parent 7 0 R /Prev 32 0 R /Next 54 0 R /Dest [41 0 R /Fit] >>
+endobj
+44 0 obj
+<< /Type /Annot /Subtype /Link /Rect [34.00 565.00 148.00 584.00] /Border [0 0 0] /Dest [8 0 R /Fit] >>
+endobj
+45 0 obj
+<< /Type /Annot /Subtype /Link /Rect [188.00 565.00 266.00 584.00] /Border [0 0 0] /Dest [30 0 R /Fit] >>
+endobj
+46 0 obj
+<< /Type /Annot /Subtype /Link /Rect [270.00 565.00 348.00 584.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+47 0 obj
+<< /Type /Annot /Subtype /Link /Rect [352.00 565.00 430.00 584.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+48 0 obj
+<< /Type /Annot /Subtype /Link /Rect [434.00 565.00 512.00 584.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+49 0 obj
+<< /Type /Annot /Subtype /Link /Rect [516.00 565.00 594.00 584.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+50 0 obj
+<< /Type /Annot /Subtype /Link /Rect [598.00 565.00 676.00 584.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+51 0 obj
+<< /Type /Annot /Subtype /Link /Rect [680.00 565.00 758.00 584.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+52 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 53 0 R /Annots [55 0 R 56 0 R 57 0 R 58 0 R 59 0 R 60 0 R 61 0 R 62 0 R] >>
+endobj
+53 0 obj
+<< /Length 9148 >>
+stream
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.90 w
+34.00 565.00 114.00 19.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.8 Tf 42.00 571.50 Td (<- Architecture Map) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+188.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 206.48 571.50 Td (p.2 Goals) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+270.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 283.92 571.50 Td (p.3 Harness) Tj ET
+Q
+q
+0.160 0.160 0.180 rg
+0.160 0.160 0.180 RG
+0.70 w
+352.00 565.00 78.00 19.00 re
+B
+Q
+q
+1.000 1.000 1.000 rg
+BT /F4 7.6 Tf 365.92 571.50 Td (p.4 Runtime) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+434.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 447.92 571.50 Td (p.5 Backend) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+516.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 532.20 571.50 Td (p.6 Harbor) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+598.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 616.48 571.50 Td (p.7 Train) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+680.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 693.92 571.50 Td (p.8 Roadmap) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.20 w
+34.00 559.00 m 758.00 559.00 l S
+Q
+q
+0.486 0.290 0.059 rg
+BT /F2 13.8 Tf 34.00 538.00 Td (Layer 2: Rust Agent Runtime -- rig-typesafeai, Subagents & graph-flow) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.0 Tf 494.00 539.00 Td (crates/codebox-runtime/ | Replaces Node.js policy trees) Tj ET
+Q
+q
+0.965 0.945 0.910 rg
+0.486 0.290 0.059 RG
+0.80 w
+34.00 292.00 355.00 234.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 511.00 Td (Native Decision Models & TurnProfile) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 274.12 511.50 Td (runtime/turn_profile.rs) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 505.00 m 379.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 492.00 Td (Native TypeSafe Jev: rig-typesafeai executes default_policy,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 480.70 Td (inquiry_route, and batch unit triage directly in Rust -- eliminating the) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 469.40 Td (Node.js runtime & MCP IPC.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 454.10 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 454.10 Td (TurnProfile + Monotonic Ratchet: Emits TurnProfile\(mode, active_backend,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 442.80 Td (tool_tier, subagent_route, active_guardrails\). SessionToolRatchet keeps) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 431.50 Td (tool_tier append-only per session so KV prompt caches never bust.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 416.20 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 416.20 Td (Calibrated Batch Triage: Enforces per-field confidence floors + minimum) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 404.90 Td (headroom \(score[k] - floor[k]\) across batch items, with zero silent) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 393.60 Td (fallback inside workers.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 378.30 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 378.30 Td (Explicit Escalation: Only uncertain/unfillable interactive routes escalate) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 367.00 Td (to frontier models \(Claude/Gemini\).) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+403.00 292.00 355.00 234.00 re
+B
+Q
+q
+0.486 0.290 0.059 rg
+403.00 292.00 3.20 234.00 re
+f
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 414.00 511.00 Td (Typed Read-Only Subagent Runtime) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 656.80 511.50 Td (runtime/subagents.rs) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+413.00 505.00 m 748.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 492.00 Td (Typed Output + Disk Verification: InquiryResult & AnalysisResult run) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 480.70 Td (verify_claims_on_disk\(\) in-turn, returning exact failing quote diffs while) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 469.40 Td (files remain in KV cache.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 454.10 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 454.10 Td (Physical Read-Only Toolsets: Child inquiry/analyst agents receive) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 442.80 Td (ReadOnlyFsTools \(zero write/edit tools in schema\), eliminating post-hoc) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 431.50 Td (git status write-guard failures.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 416.20 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 416.20 Td (Blind Position Ledger: BlindPositionLedger validates orchestrator) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 404.90 Td (PositionSpec quotes on disk before spawning analyst and withholds position) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 393.60 Td (from child prompt.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 378.30 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 378.30 Td (Bounded Parallel Fan-Out: Multi-folder inquiry fans out via) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 367.00 Td (tokio::task::JoinSet with bounded concurrency, returning compact typed) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 355.70 Td (InquiryResults to parent.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+34.00 28.00 724.00 252.00 re
+B
+Q
+q
+0.486 0.290 0.059 rg
+34.00 28.00 3.20 252.00 re
+f
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 265.00 Td (graph-flow: 5-Stage Outer Workflow & Dependent Multi-Hop Trees) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 638.56 265.50 Td (default-features = false) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 259.00 m 748.00 259.00 l S
+Q
+q
+0.965 0.945 0.910 rg
+0.486 0.290 0.059 RG
+0.90 w
+46.00 228.00 59.60 20.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F4 7.6 Tf 53.00 235.00 Td (1. Analyze) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+107.60 238.00 m 115.60 238.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+118.60 238.00 m 113.60 241.00 l 113.60 235.00 l h f
+Q
+q
+0.965 0.945 0.910 rg
+0.486 0.290 0.059 RG
+0.90 w
+120.60 228.00 55.04 20.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F4 7.6 Tf 127.60 235.00 Td (2. Review) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+177.64 238.00 m 185.64 238.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+188.64 238.00 m 183.64 241.00 l 183.64 235.00 l h f
+Q
+q
+0.965 0.945 0.910 rg
+0.486 0.290 0.059 RG
+0.90 w
+190.64 228.00 77.84 20.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F4 7.6 Tf 197.64 235.00 Td (3. 2nd Opinion) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+270.48 238.00 m 278.48 238.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+281.48 238.00 m 276.48 241.00 l 276.48 235.00 l h f
+Q
+q
+0.965 0.945 0.910 rg
+0.486 0.290 0.059 RG
+0.90 w
+283.48 228.00 59.60 20.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F4 7.6 Tf 290.48 235.00 Td (4. Propose) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+345.08 238.00 m 353.08 238.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+356.08 238.00 m 351.08 241.00 l 351.08 235.00 l h f
+Q
+q
+0.992 0.949 0.957 rg
+0.533 0.075 0.216 RG
+0.90 w
+[4 3] 0 d
+358.08 228.00 68.72 20.00 re
+B
+Q
+q
+0.533 0.075 0.216 rg
+BT /F4 7.6 Tf 365.08 235.00 Td (WaitForInput) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+428.80 238.00 m 436.80 238.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+439.80 238.00 m 434.80 241.00 l 434.80 235.00 l h f
+Q
+q
+0.965 0.945 0.910 rg
+0.486 0.290 0.059 RG
+0.90 w
+441.80 228.00 68.72 20.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F4 7.6 Tf 448.80 235.00 Td (5. Implement) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.00 w
+512.52 238.00 m 520.52 238.00 l S
+Q
+q
+0.160 0.160 0.180 rg
+523.52 238.00 m 518.52 241.00 l 518.52 235.00 l h f
+Q
+q
+0.965 0.945 0.910 rg
+0.486 0.290 0.059 RG
+0.90 w
+525.52 228.00 55.04 20.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F4 7.6 Tf 532.52 235.00 Td (6. Verify) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 215.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 215.00 Td (Decoupled From rig-core & Postgres: Enable graph-flow with default-features=false \(no postgres, no rig feature\). Store only serializable domain WorkflowState in) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 203.70 Td (a local JsonFileSessionStorage / SqliteSessionStorage under .codebox/workflows/<run_id>.json.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 187.90 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 187.90 Td (Safety & Concurrency Guards: Uses optimistic-locking SessionConflict checks, with_task_timeout, and with_max_execution_steps; WaitingForInput parks cleanly for) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 176.60 Td (human approval before Implement.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 160.80 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 160.80 Td (Strict Scope Boundary: Open-ended repository editing stays inside Layer 1's flexible Bevy Coder loop -- never over-constrained as a rigid static graph.) Tj ET
+Q
+endstream
+endobj
+54 0 obj
+<< /Title (4. Layer 2: Rust Agent Runtime) /Parent 7 0 R /Prev 43 0 R /Next 65 0 R /Dest [52 0 R /Fit] >>
+endobj
+55 0 obj
+<< /Type /Annot /Subtype /Link /Rect [34.00 565.00 148.00 584.00] /Border [0 0 0] /Dest [8 0 R /Fit] >>
+endobj
+56 0 obj
+<< /Type /Annot /Subtype /Link /Rect [188.00 565.00 266.00 584.00] /Border [0 0 0] /Dest [30 0 R /Fit] >>
+endobj
+57 0 obj
+<< /Type /Annot /Subtype /Link /Rect [270.00 565.00 348.00 584.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+58 0 obj
+<< /Type /Annot /Subtype /Link /Rect [352.00 565.00 430.00 584.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+59 0 obj
+<< /Type /Annot /Subtype /Link /Rect [434.00 565.00 512.00 584.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+60 0 obj
+<< /Type /Annot /Subtype /Link /Rect [516.00 565.00 594.00 584.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+61 0 obj
+<< /Type /Annot /Subtype /Link /Rect [598.00 565.00 676.00 584.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+62 0 obj
+<< /Type /Annot /Subtype /Link /Rect [680.00 565.00 758.00 584.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+63 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 64 0 R /Annots [66 0 R 67 0 R 68 0 R 69 0 R 70 0 R 71 0 R 72 0 R 73 0 R] >>
+endobj
+64 0 obj
+<< /Length 8021 >>
+stream
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.90 w
+34.00 565.00 114.00 19.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.8 Tf 42.00 571.50 Td (<- Architecture Map) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+188.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 206.48 571.50 Td (p.2 Goals) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+270.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 283.92 571.50 Td (p.3 Harness) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+352.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 365.92 571.50 Td (p.4 Runtime) Tj ET
+Q
+q
+0.160 0.160 0.180 rg
+0.160 0.160 0.180 RG
+0.70 w
+434.00 565.00 78.00 19.00 re
+B
+Q
+q
+1.000 1.000 1.000 rg
+BT /F4 7.6 Tf 447.92 571.50 Td (p.5 Backend) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+516.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 532.20 571.50 Td (p.6 Harbor) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+598.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 616.48 571.50 Td (p.7 Train) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+680.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 693.92 571.50 Td (p.8 Roadmap) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.20 w
+34.00 559.00 m 758.00 559.00 l S
+Q
+q
+0.106 0.302 0.212 rg
+BT /F2 13.8 Tf 34.00 538.00 Td (Layer 3: Pluggable LanguageBackend & Phased Native Rust C++) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.0 Tf 575.60 539.00 Td (crates/codebox-cxx/ | Zero C++ Leakage) Tj ET
+Q
+q
+0.929 0.957 0.937 rg
+0.106 0.302 0.212 RG
+0.80 w
+34.00 336.00 724.00 190.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 511.00 Td (LanguageBackend Async Trait \(Shared Across All Languages\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 615.76 511.50 Td (crates/codebox-cxx/src/lib.rs) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 505.00 m 748.00 505.00 l S
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 45.00 492.00 Td (Quote grounding, search-ambiguity detection, and git/container isolation are language-agnostic. All language-specific AST, LSP, and build checks sit behind four) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 45.00 480.80 Td (async methods:) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.106 0.302 0.212 RG
+0.60 w
+44.00 458.00 704.00 15.00 re
+B
+Q
+q
+0.106 0.302 0.212 rg
+BT /F4 7.5 Tf 48.00 462.50 Td (TRAIT METHOD) Tj ET
+Q
+q
+0.106 0.302 0.212 rg
+BT /F4 7.5 Tf 286.00 462.50 Td (RESPONSIBILITY) Tj ET
+Q
+q
+0.106 0.302 0.212 rg
+BT /F4 7.5 Tf 530.00 462.50 Td (CONSUMERS) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 428.00 m 748.00 428.00 l S
+Q
+q
+0.106 0.302 0.212 rg
+BT /F3 7.7 Tf 48.00 445.00 Td (enclosing_symbol\(file, line\) -> Option<String>) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 286.00 445.00 Td (Returns enclosing function, method, or class for line N.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 530.00 445.00 Td (verify_claims_on_disk, audit checks) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 402.00 m 748.00 402.00 l S
+Q
+q
+0.106 0.302 0.212 rg
+BT /F3 7.7 Tf 48.00 419.00 Td (scopes_declaring\(name\) -> Vec<String>) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 286.00 419.00 Td (Lists every class/module/namespace declaring identifier) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 286.00 409.10 Td (name.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 530.00 419.00 Td (SearchAmbiguity checks, orphaned-caller guard) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 376.00 m 748.00 376.00 l S
+Q
+q
+0.106 0.302 0.212 rg
+BT /F3 7.7 Tf 48.00 393.00 Td (verify_build_and_gates\(wt, lines\) -> GateResult) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 286.00 393.00 Td (Compiles worktree, runs tests, and checks) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 286.00 383.10 Td (design/readability on touched lines.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 530.00 393.00 Td (Layer 1 settle loop, Harbor verifier) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.50 w
+44.00 350.00 m 748.00 350.00 l S
+Q
+q
+0.106 0.302 0.212 rg
+BT /F3 7.7 Tf 48.00 367.00 Td (refactor_tools\(\) -> Vec<ToolSpec>) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 286.00 367.00 Td (Exposes deterministic AST/LSP refactoring tools for this) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 7.8 Tf 286.00 357.10 Td (language.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F1 7.8 Tf 530.00 367.00 Td (Layer 1 Bevy loop \(unlocked in Implement\)) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+34.00 28.00 355.00 296.00 re
+B
+Q
+q
+0.106 0.302 0.212 rg
+34.00 28.00 3.20 296.00 re
+f
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 309.00 Td (Phase 1: SubprocessCodeBoxBackend \(Fast Path\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 296.92 309.50 Td (Immediate Delivery) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 303.00 m 379.00 303.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 290.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 290.00 Td (Zero Blocking Rewrite: Wraps the 22 existing CodeBox/refactor/ CLIs and) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 278.70 Td (bin/{design-rules,readability}.sh behind LanguageBackend so Phase 1 ships) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 267.40 Td (immediately.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 251.60 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 251.60 Td (Clean Diff Passing: Passes in-memory TurnDiffTracker line maps via) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 240.30 Td (--touched-lines <file> and CODEBOX_PROJECT_DIR \(zero /tmp hook state\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 224.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 224.50 Td (Parity Oracle: Existing CodeBox pytest suites \(refactor/tests, bin/tests\)) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 213.20 Td (serve as the golden regression oracle for Phase 3's native rewrite.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 197.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 197.40 Td (PythonAstBackend: Ships alongside in Phase 1 \(tree-sitter-python + ruff +) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 186.10 Td (pytest\) to prove zero C++ assumptions leak into Layers 1, 2, or 4.) Tj ET
+Q
+q
+0.929 0.957 0.937 rg
+0.106 0.302 0.212 RG
+0.80 w
+403.00 28.00 355.00 296.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 414.00 309.00 Td (Phase 3: NativeCxxBackend) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 638.56 309.50 Td (tree-sitter-cpp + clangd) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+413.00 303.00 m 748.00 303.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 414.00 290.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 290.00 Td (Native tree-sitter-cpp + rayon: Replaces Python/awk scanners \(cxx-scan.awk,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 278.70 Td (readability checks, header ordering, moved-block detection\) with zero-GIL) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 267.40 Td (parallel Rust.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 414.00 251.60 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 251.60 Td (Warm Async clangd LSP Client: Maintains a persistent async JSON-RPC clangd) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 240.30 Td (session per workspace for millisecond symbol, caller, and rename queries.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 414.00 224.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 224.50 Td (clang-sys Where Needed: Uses libclang bindings only for exact Clang AST) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 213.20 Td (semantic checks \(smell, encap, decap, replace\) where tree-sitter lacks type) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 201.90 Td (resolution.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 414.00 186.10 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 186.10 Td (Cutover Gate: Replaces SubprocessCodeBoxBackend only after passing 100%) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 423.00 174.80 Td (parity against CodeBox's existing test fixtures.) Tj ET
+Q
+endstream
+endobj
+65 0 obj
+<< /Title (5. Layer 3: Pluggable LanguageBackend) /Parent 7 0 R /Prev 54 0 R /Next 76 0 R /Dest [63 0 R /Fit] >>
+endobj
+66 0 obj
+<< /Type /Annot /Subtype /Link /Rect [34.00 565.00 148.00 584.00] /Border [0 0 0] /Dest [8 0 R /Fit] >>
+endobj
+67 0 obj
+<< /Type /Annot /Subtype /Link /Rect [188.00 565.00 266.00 584.00] /Border [0 0 0] /Dest [30 0 R /Fit] >>
+endobj
+68 0 obj
+<< /Type /Annot /Subtype /Link /Rect [270.00 565.00 348.00 584.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+69 0 obj
+<< /Type /Annot /Subtype /Link /Rect [352.00 565.00 430.00 584.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+70 0 obj
+<< /Type /Annot /Subtype /Link /Rect [434.00 565.00 512.00 584.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+71 0 obj
+<< /Type /Annot /Subtype /Link /Rect [516.00 565.00 594.00 584.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+72 0 obj
+<< /Type /Annot /Subtype /Link /Rect [598.00 565.00 676.00 584.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+73 0 obj
+<< /Type /Annot /Subtype /Link /Rect [680.00 565.00 758.00 584.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+74 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 75 0 R /Annots [77 0 R 78 0 R 79 0 R 80 0 R 81 0 R 82 0 R 83 0 R 84 0 R] >>
+endobj
+75 0 obj
+<< /Length 8284 >>
+stream
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.90 w
+34.00 565.00 114.00 19.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.8 Tf 42.00 571.50 Td (<- Architecture Map) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+188.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 206.48 571.50 Td (p.2 Goals) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+270.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 283.92 571.50 Td (p.3 Harness) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+352.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 365.92 571.50 Td (p.4 Runtime) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+434.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 447.92 571.50 Td (p.5 Backend) Tj ET
+Q
+q
+0.160 0.160 0.180 rg
+0.160 0.160 0.180 RG
+0.70 w
+516.00 565.00 78.00 19.00 re
+B
+Q
+q
+1.000 1.000 1.000 rg
+BT /F4 7.6 Tf 532.20 571.50 Td (p.6 Harbor) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+598.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 616.48 571.50 Td (p.7 Train) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+680.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 693.92 571.50 Td (p.8 Roadmap) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.20 w
+34.00 559.00 m 758.00 559.00 l S
+Q
+q
+0.275 0.196 0.400 rg
+BT /F2 13.8 Tf 34.00 538.00 Td (Layer 4A: Verifiable Benchmarking -- Harbor + Inspect AI Over RunTrace) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.0 Tf 551.60 539.00 Td (eval-train/ | Black-Box CLI + ATIF Contract) Tj ET
+Q
+q
+0.949 0.937 0.969 rg
+0.275 0.196 0.400 RG
+0.80 w
+34.00 298.00 355.00 228.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 511.00 Td (Harbor Containerized SequenceTree Tasks) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 269.56 511.50 Td (eval-train/harbor_tasks/) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 505.00 m 379.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 492.00 Td (Deterministic Sandbox: Each task bundles task.toml, instruction.md, slim) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 480.70 Td (CMake/Ninja/LLVM/Catch2 Dockerfile, solution/solve.sh, and tests/test.sh.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 465.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 465.40 Td (Verified Before Entry: Every task must pass `harbor tasks test <task>) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 454.10 Td (--solution` before entering any split \(zero broken verifiers\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 438.80 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 438.80 Td (Anti-Tampering Verifier: tests/test.sh verifies checksums of protected) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 427.50 Td (Tests/ & -fsanitize=realtime flags, compiles, runs Catch2, checks) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 416.20 Td (touched-line design/readability gates, and verifies disk quotes.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 400.90 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 400.90 Td (Local + Cloud Scaling: Runs locally via Docker \(1-4 concurrent\) or bursts) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 389.60 Td (to Daytona / Modal \(--n-concurrent 32-100\) for large sweeps.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+403.00 298.00 355.00 228.00 re
+B
+Q
+q
+0.275 0.196 0.400 rg
+403.00 298.00 3.20 228.00 re
+f
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 414.00 511.00 Td (Inspect AI Statistical Grading & Multi-Arm Parity) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 679.60 511.50 Td (RunTrace / ATIF) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+413.00 505.00 m 748.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 492.00 Td (True Cross-Arm Neutrality: codebox-rig -p --json, claude-code, pi, and) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 480.70 Td (pydantic-codebox-harness all run inside identical Harbor containers and) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 469.40 Td (emit normalized ATIF / RunTrace JSONL.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 454.10 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 454.10 Td (Statistical Rigor: Run >=3 repeats per task and compute standard errors) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 442.80 Td (with Inspect AI before promoting any prompt, guardrail, or harness change.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 427.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 427.50 Td (Zero-Token Re-Grading: Saved RunTrace/ATIF archives allow re-scoring) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 416.20 Td (updated evaluators or grounding checks offline without paying LLM tokens) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 404.90 Td (again.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 389.60 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 389.60 Td (Replaces treeval/ Bloat: Retires ~160 KB of bespoke CodeBox/treeval/) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 378.30 Td (runner/scoring plumbing while keeping git/container isolation and) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 367.00 Td (quote/search checks.) Tj ET
+Q
+q
+0.992 0.949 0.957 rg
+0.533 0.075 0.216 RG
+1.00 w
+[4 3] 0 d
+34.00 28.00 724.00 258.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 271.00 Td (Strict 3-Way Anti-Leakage Data Split \(Non-Negotiable\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 611.20 271.50 Td (Prevents Benchmark Overfitting) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 265.00 m 748.00 265.00 l S
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+46.00 40.00 226.67 216.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 57.00 241.00 Td (1. Evolve Split \(40-50%\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 221.63 241.50 Td (6-8 Tasks) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+56.00 235.00 m 262.67 235.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.1 Tf 56.00 224.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 65.00 224.00 Td (Used for minibatch rollouts and failure-trace) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 65.00 213.20 Td (reflection in GEPA and RRSI.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.1 Tf 56.00 198.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 65.00 198.40 Td (Full compiler/test/quote logs fed as Actionable) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 65.00 187.60 Td (Side Information.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+282.67 40.00 226.67 216.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 293.67 241.00 Td (2. Val / Pareto Split \(25-30%\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 458.29 241.50 Td (3-5 Tasks) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+292.67 235.00 m 499.33 235.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.1 Tf 292.67 224.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 301.67 224.00 Td (Used strictly for GEPA Pareto selection and) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 301.67 213.20 Td (RRSI candidate acceptance.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.1 Tf 292.67 198.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 301.67 198.40 Td (Candidates must beat baseline by >1.5x standard) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 301.67 187.60 Td (error.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.533 0.075 0.216 RG
+0.80 w
+519.33 40.00 226.67 216.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 530.33 241.00 Td (3. Sealed Held-Out \(25-30%\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 694.96 241.50 Td (3-5 Tasks) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+529.33 235.00 m 736.00 235.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.1 Tf 529.33 224.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 538.33 224.00 Td (NEVER read by GEPA, RRSI proposers, or manual) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 538.33 213.20 Td (prompt authors.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.1 Tf 529.33 198.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 538.33 198.40 Td (Evaluated only at formal Phase 2/3/4 promotion) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.1 Tf 538.33 187.60 Td (gates; refreshed periodically.) Tj ET
+Q
+endstream
+endobj
+76 0 obj
+<< /Title (6. Layer 4A: Harbor & Inspect AI Benchmarking) /Parent 7 0 R /Prev 65 0 R /Next 87 0 R /Dest [74 0 R /Fit] >>
+endobj
+77 0 obj
+<< /Type /Annot /Subtype /Link /Rect [34.00 565.00 148.00 584.00] /Border [0 0 0] /Dest [8 0 R /Fit] >>
+endobj
+78 0 obj
+<< /Type /Annot /Subtype /Link /Rect [188.00 565.00 266.00 584.00] /Border [0 0 0] /Dest [30 0 R /Fit] >>
+endobj
+79 0 obj
+<< /Type /Annot /Subtype /Link /Rect [270.00 565.00 348.00 584.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+80 0 obj
+<< /Type /Annot /Subtype /Link /Rect [352.00 565.00 430.00 584.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+81 0 obj
+<< /Type /Annot /Subtype /Link /Rect [434.00 565.00 512.00 584.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+82 0 obj
+<< /Type /Annot /Subtype /Link /Rect [516.00 565.00 594.00 584.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+83 0 obj
+<< /Type /Annot /Subtype /Link /Rect [598.00 565.00 676.00 584.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+84 0 obj
+<< /Type /Annot /Subtype /Link /Rect [680.00 565.00 758.00 584.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+85 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 86 0 R /Annots [88 0 R 89 0 R 90 0 R 91 0 R 92 0 R 93 0 R 94 0 R 95 0 R] >>
+endobj
+86 0 obj
+<< /Length 7111 >>
+stream
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.90 w
+34.00 565.00 114.00 19.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.8 Tf 42.00 571.50 Td (<- Architecture Map) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+188.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 206.48 571.50 Td (p.2 Goals) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+270.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 283.92 571.50 Td (p.3 Harness) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+352.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 365.92 571.50 Td (p.4 Runtime) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+434.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 447.92 571.50 Td (p.5 Backend) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+516.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 532.20 571.50 Td (p.6 Harbor) Tj ET
+Q
+q
+0.160 0.160 0.180 rg
+0.160 0.160 0.180 RG
+0.70 w
+598.00 565.00 78.00 19.00 re
+B
+Q
+q
+1.000 1.000 1.000 rg
+BT /F4 7.6 Tf 616.48 571.50 Td (p.7 Train) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+680.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 693.92 571.50 Td (p.8 Roadmap) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.20 w
+34.00 559.00 m 758.00 559.00 l S
+Q
+q
+0.275 0.196 0.400 rg
+BT /F2 13.8 Tf 34.00 538.00 Td (Layer 4B: Closed-Loop Harness Evolution & In-Harness RL Training) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.0 Tf 503.60 539.00 Td (Source: RustMigration/evaluation-and-training-plan.md) Tj ET
+Q
+q
+0.949 0.937 0.969 rg
+0.275 0.196 0.400 RG
+0.80 w
+34.00 294.00 355.00 232.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 511.00 Td (Loop 3A: GEPA / gepars \(Prompts & Policy\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 255.88 511.50 Td (eval-train/gepa_optimize.py) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 505.00 m 379.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 492.00 Td (What It Evolves: TurnProfile classifier instructions, inquiry/analyst) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 480.70 Td (prompts, tool descriptions, and GuardVerdict retry phrasing.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 465.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 465.40 Td (Actionable Side Info: Harbor tests/test.sh logs exact compiler errors,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 454.10 Td (failing Catch2 lines, and bad quote diffs into oa.log\(\) for reflective) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 442.80 Td (mutation.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 427.50 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 427.50 Td (Multi-Objective Pareto: Optimizes \(pass@1, grounding, design_gate,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 416.20 Td (token_efficiency\) jointly so prompts never pass by burning 3x tokens.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 45.00 400.90 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 400.90 Td (Strict Budgets: Capped max_metric_calls \(60-150\), Evolve+Val only; Rust) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 54.00 389.60 Td (Epistates/gepars available for native JSON-serializable runs.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.820 0.820 0.840 RG
+0.80 w
+403.00 294.00 355.00 232.00 re
+B
+Q
+q
+0.275 0.196 0.400 rg
+403.00 294.00 3.20 232.00 re
+f
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 414.00 511.00 Td (Loop 3B: Meta-Harness / RRSI \(Harness Code\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 643.12 511.50 Td (eval-train/rrsi_loop.py) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+413.00 505.00 m 748.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 492.00 Td (Analyst -> Proposer -> Critic: Mirrors CodeBox's own review discipline,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 480.70 Td (pointed at codebox-rs/ crates using failed Evolve RunTraces.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 465.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 465.40 Td (Hard Regularizers: Strict max files/LOC per iteration; forbids) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 454.10 Td (task-specific branching or weakening verifiers/boundary lints.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 438.80 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 438.80 Td (3-Stage Acceptance: \(1\) cargo test + rig-cassette + boundary lint green,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 427.50 Td (\(2\) Val Harbor gain > noise floor, \(3\) human/critic review.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.5 Tf 414.00 412.20 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 412.20 Td (Order of Operations: Always stabilize Loop 3 \(harness + prompts\) BEFORE) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.5 Tf 423.00 400.90 Td (running Loop 4 RL weight training.) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.160 0.160 0.180 RG
+0.80 w
+34.00 28.00 724.00 254.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 267.00 Td (Loop 4: In-Harness RL Harness Adapters \(TRL AsyncGRPO + OpenEnv + Harbor -> GGUF\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 629.44 267.50 Td (For Local llama.cpp Models) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 261.00 m 748.00 261.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 248.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 248.00 Td (Why RLVR Beats Plain SFT \(HPO, arXiv:2610.22791\): Plain SFT overfits to teacher imitation and drops multi-file resolve rates. Training a LoRA via asynchronous) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 236.60 Td (GRPO *inside* live codebox-rig teaches the model our exact tools and guardrails while cutting token usage.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 220.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 220.40 Td (Anti-Reward-Hacking Verifiable Reward: Primary +1.0 ONLY when anti-tamper checksum + compile + Catch2 + -fsanitize=realtime pass. Secondary shaping \(+0.15 static) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 209.00 Td (gates, +0.10 quote grounding, bounded efficiency\) unlocks ONLY when primary == 1.0.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 192.80 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 192.80 Td (Hardware & Export Path: Run AsyncGRPOTrainer + OpenEnv + Harbor on cloud GPU burst \(HF Jobs / Modal + Daytona sandboxes\) for 27B-30B models; export merged/LoRA) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 181.40 Td (weights to GGUF for local 12GB/36GB llama.cpp inference.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.4 Tf 45.00 165.20 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 165.20 Td (Optional SWE-Critix Trajectory Verifier: Only after deterministic verifiers saturate, post-train a compact verifier \(small annotated SFT + outcome RL\) evaluated) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.4 Tf 54.00 153.80 Td (explicitly on failed-trajectory recall.) Tj ET
+Q
+endstream
+endobj
+87 0 obj
+<< /Title (7. Layer 4B: GEPA, RRSI & RL Harness Adapters) /Parent 7 0 R /Prev 76 0 R /Next 98 0 R /Dest [85 0 R /Fit] >>
+endobj
+88 0 obj
+<< /Type /Annot /Subtype /Link /Rect [34.00 565.00 148.00 584.00] /Border [0 0 0] /Dest [8 0 R /Fit] >>
+endobj
+89 0 obj
+<< /Type /Annot /Subtype /Link /Rect [188.00 565.00 266.00 584.00] /Border [0 0 0] /Dest [30 0 R /Fit] >>
+endobj
+90 0 obj
+<< /Type /Annot /Subtype /Link /Rect [270.00 565.00 348.00 584.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+91 0 obj
+<< /Type /Annot /Subtype /Link /Rect [352.00 565.00 430.00 584.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+92 0 obj
+<< /Type /Annot /Subtype /Link /Rect [434.00 565.00 512.00 584.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+93 0 obj
+<< /Type /Annot /Subtype /Link /Rect [516.00 565.00 594.00 584.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+94 0 obj
+<< /Type /Annot /Subtype /Link /Rect [598.00 565.00 676.00 584.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+95 0 obj
+<< /Type /Annot /Subtype /Link /Rect [680.00 565.00 758.00 584.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+96 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 97 0 R /Annots [99 0 R 100 0 R 101 0 R 102 0 R 103 0 R 104 0 R 105 0 R 106 0 R] >>
+endobj
+97 0 obj
+<< /Length 7786 >>
+stream
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.90 w
+34.00 565.00 114.00 19.00 re
+B
+Q
+q
+0.118 0.227 0.373 rg
+BT /F4 7.8 Tf 42.00 571.50 Td (<- Architecture Map) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+188.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 206.48 571.50 Td (p.2 Goals) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+270.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 283.92 571.50 Td (p.3 Harness) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+352.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 365.92 571.50 Td (p.4 Runtime) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+434.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 447.92 571.50 Td (p.5 Backend) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+516.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 532.20 571.50 Td (p.6 Harbor) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.820 0.820 0.840 RG
+0.70 w
+598.00 565.00 78.00 19.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F3 7.6 Tf 616.48 571.50 Td (p.7 Train) Tj ET
+Q
+q
+0.160 0.160 0.180 rg
+0.160 0.160 0.180 RG
+0.70 w
+680.00 565.00 78.00 19.00 re
+B
+Q
+q
+1.000 1.000 1.000 rg
+BT /F4 7.6 Tf 693.92 571.50 Td (p.8 Roadmap) Tj ET
+Q
+q
+0.160 0.160 0.180 RG 1.20 w
+34.00 559.00 m 758.00 559.00 l S
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 14.0 Tf 34.00 538.00 Td (Phased Implementation Roadmap & Legacy Cutover Gates) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.0 Tf 494.00 539.00 Td (Target Repo: SequenceTree | Legacy Intact Until Phase 4) Tj ET
+Q
+q
+0.933 0.953 0.973 rg
+0.118 0.227 0.373 RG
+0.80 w
+34.00 284.00 355.00 242.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 511.00 Td (Phase 1 -- Vertical Spike \(codebox-rs + Harbor Smoke\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 337.96 511.50 Td (Next Step) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 505.00 m 379.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 45.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 492.00 Td (1. Minimal CodeBox Hygiene: Add --touched-lines and CODEBOX_PROJECT_DIR to) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 481.00 Td (CodeBox/lib/gates.sh & bin/{design-rules,readability}.sh \(zero breaking) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 470.00 Td (changes\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 45.00 455.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 455.00 Td (2. Scaffold codebox-rs/: Implement codebox-guardrails, codebox-runtime) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 444.00 Td (\(rig-typesafeai + graph-flow local JSON\), codebox-cxx) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 433.00 Td (\(SubprocessCodeBoxBackend + PythonAstBackend\), codebox-rig-adapter,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 422.00 Td (codebox-cli, and xtask boundary lint.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 45.00 407.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 407.00 Td (3. Deterministic Cassette Gate: Commit rig-cassette YAML fixtures +) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 396.00 Td (MockError::Stalled + guardrail + pause/resume tests passing in cargo test.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 45.00 381.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 381.00 Td (4. Harbor Smoke Gate: Author 3 SequenceTree Harbor tasks \(harbor tasks test) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 54.00 370.00 Td (--solution passing\) + verify codebox-rig -p --json RunTrace/ATIF output.) Tj ET
+Q
+q
+0.949 0.937 0.969 rg
+0.275 0.196 0.400 RG
+0.80 w
+403.00 284.00 355.00 242.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 414.00 511.00 Td (Phase 2 -- Multi-Arm Benchmark & GEPA/RRSI) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 684.16 511.50 Td (Promotion Gate) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+413.00 505.00 m 748.00 505.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 414.00 492.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 492.00 Td (Locked 12-18 Task Suite: Partition SequenceTree Harbor tasks into Evolve) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 481.00 Td (\(6-8\), Val/Pareto \(3-5\), and Sealed Held-Out \(3-5\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 414.00 466.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 466.00 Td (Multi-Arm Baseline: Run >=3 repeats with Inspect AI standard errors across) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 455.00 Td (Claude Code \(legacy\), Pi/Pydantic reference, and codebox-rig.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 414.00 440.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 440.00 Td (Closed-Loop Evolution: Run GEPA on TurnProfile + inquiry/analyst prompts and) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 429.00 Td (bounded RRSI on harness middleware \(Evolve + Val only\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.3 Tf 414.00 414.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 414.00 Td (Sealed Held-Out Gate: Verify codebox-rig matches or beats Claude Code on) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.3 Tf 423.00 403.00 Td (Catch2 + -fsanitize=realtime + static gates + >=95% grounding.) Tj ET
+Q
+q
+0.973 0.969 0.957 rg
+0.160 0.160 0.180 RG
+0.80 w
+34.00 28.00 724.00 244.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 45.00 257.00 Td (Phase 3 \(Native C++ + RL Adapters\) & Phase 4 \(Legacy Debt Retirement\)) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 611.20 257.50 Td (Execute Only After Sealed Gate) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+44.00 251.00 m 748.00 251.00 l S
+Q
+q
+1.000 1.000 1.000 rg
+0.106 0.302 0.212 RG
+0.80 w
+46.00 40.00 344.00 202.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 57.00 227.00 Td (Phase 3: Native Rust C++ & Harness Adapters) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 325.28 227.50 Td (Optimization) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+56.00 221.00 m 380.00 221.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.2 Tf 56.00 210.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 65.00 210.00 Td (NativeCxxBackend: Port hot-path AST/LSP/gate operations to tree-sitter-cpp) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 65.00 199.20 Td (+ rayon + async clangd + clang-sys with 100% CodeBox pytest parity.) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.2 Tf 56.00 184.40 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 65.00 184.40 Td (RL Harness Adapter LoRA: Run TRL AsyncGRPOTrainer + OpenEnv + Harbor on) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 65.00 173.60 Td (cloud GPU burst; export GGUF LoRA for local llama.cpp and verify on sealed) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 65.00 162.80 Td (held-out split.) Tj ET
+Q
+q
+1.000 1.000 1.000 rg
+0.533 0.075 0.216 RG
+0.80 w
+402.00 40.00 344.00 202.00 re
+B
+Q
+q
+0.094 0.094 0.106 rg
+BT /F2 10.0 Tf 413.00 227.00 Td (Phase 4: Legacy Retirement Checklist) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 7.6 Tf 676.72 227.50 Td (Clean Cutover) Tj ET
+Q
+q
+0.820 0.820 0.840 RG 0.60 w
+412.00 221.00 m 736.00 221.00 l S
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.2 Tf 412.00 210.00 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 421.00 210.00 Td (Retire Hooks & Node.js Runtime: Delete CodeBox/hooks/hooks.json,) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 421.00 199.20 Td (delegate-gate.py, refactor-gate.sh, turn-scope.sh, the Node.js flow) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 421.00 188.40 Td (runtime, and MCP configs \(keep Electron canvas offline only\).) Tj ET
+Q
+q
+0.340 0.340 0.380 rg
+BT /F3 8.2 Tf 412.00 173.60 Td (-) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 421.00 173.60 Td (Retire Legacy treeval/: Delete ~160 KB of CodeBox/treeval/ once all) Tj ET
+Q
+q
+0.094 0.094 0.106 rg
+BT /F1 8.2 Tf 421.00 162.80 Td (regression suites run in Harbor + Inspect AI.) Tj ET
+Q
+endstream
+endobj
+98 0 obj
+<< /Title (8. Phase 0-4 Implementation Roadmap) /Parent 7 0 R /Prev 87 0 R /Dest [96 0 R /Fit] >>
+endobj
+99 0 obj
+<< /Type /Annot /Subtype /Link /Rect [34.00 565.00 148.00 584.00] /Border [0 0 0] /Dest [8 0 R /Fit] >>
+endobj
+100 0 obj
+<< /Type /Annot /Subtype /Link /Rect [188.00 565.00 266.00 584.00] /Border [0 0 0] /Dest [30 0 R /Fit] >>
+endobj
+101 0 obj
+<< /Type /Annot /Subtype /Link /Rect [270.00 565.00 348.00 584.00] /Border [0 0 0] /Dest [41 0 R /Fit] >>
+endobj
+102 0 obj
+<< /Type /Annot /Subtype /Link /Rect [352.00 565.00 430.00 584.00] /Border [0 0 0] /Dest [52 0 R /Fit] >>
+endobj
+103 0 obj
+<< /Type /Annot /Subtype /Link /Rect [434.00 565.00 512.00 584.00] /Border [0 0 0] /Dest [63 0 R /Fit] >>
+endobj
+104 0 obj
+<< /Type /Annot /Subtype /Link /Rect [516.00 565.00 594.00 584.00] /Border [0 0 0] /Dest [74 0 R /Fit] >>
+endobj
+105 0 obj
+<< /Type /Annot /Subtype /Link /Rect [598.00 565.00 676.00 584.00] /Border [0 0 0] /Dest [85 0 R /Fit] >>
+endobj
+106 0 obj
+<< /Type /Annot /Subtype /Link /Rect [680.00 565.00 758.00 584.00] /Border [0 0 0] /Dest [96 0 R /Fit] >>
+endobj
+xref
+0 107
+0000000000 65535 f 
+0000000015 00000 n 
+0000000103 00000 n 
+0000000209 00000 n 
+0000000279 00000 n 
+0000000354 00000 n 
+0000000422 00000 n 
+0000000495 00000 n 
+0000000568 00000 n 
+0000000867 00000 n 
+0000011092 00000 n 
+0000011201 00000 n 
+0000011323 00000 n 
+0000011445 00000 n 
+0000011567 00000 n 
+0000011688 00000 n 
+0000011810 00000 n 
+0000011932 00000 n 
+0000012054 00000 n 
+0000012175 00000 n 
+0000012296 00000 n 
+0000012418 00000 n 
+0000012540 00000 n 
+0000012662 00000 n 
+0000012784 00000 n 
+0000012906 00000 n 
+0000013028 00000 n 
+0000013148 00000 n 
+0000013269 00000 n 
+0000013390 00000 n 
+0000013510 00000 n 
+0000013734 00000 n 
+0000022935 00000 n 
+0000023063 00000 n 
+0000023183 00000 n 
+0000023305 00000 n 
+0000023427 00000 n 
+0000023549 00000 n 
+0000023671 00000 n 
+0000023793 00000 n 
+0000023915 00000 n 
+0000024037 00000 n 
+0000024261 00000 n 
+0000031819 00000 n 
+0000031941 00000 n 
+0000032061 00000 n 
+0000032183 00000 n 
+0000032305 00000 n 
+0000032427 00000 n 
+0000032549 00000 n 
+0000032671 00000 n 
+0000032793 00000 n 
+0000032915 00000 n 
+0000033139 00000 n 
+0000042339 00000 n 
+0000042461 00000 n 
+0000042581 00000 n 
+0000042703 00000 n 
+0000042825 00000 n 
+0000042947 00000 n 
+0000043069 00000 n 
+0000043191 00000 n 
+0000043313 00000 n 
+0000043435 00000 n 
+0000043659 00000 n 
+0000051732 00000 n 
+0000051861 00000 n 
+0000051981 00000 n 
+0000052103 00000 n 
+0000052225 00000 n 
+0000052347 00000 n 
+0000052469 00000 n 
+0000052591 00000 n 
+0000052713 00000 n 
+0000052835 00000 n 
+0000053059 00000 n 
+0000061395 00000 n 
+0000061532 00000 n 
+0000061652 00000 n 
+0000061774 00000 n 
+0000061896 00000 n 
+0000062018 00000 n 
+0000062140 00000 n 
+0000062262 00000 n 
+0000062384 00000 n 
+0000062506 00000 n 
+0000062730 00000 n 
+0000069893 00000 n 
+0000070030 00000 n 
+0000070150 00000 n 
+0000070272 00000 n 
+0000070394 00000 n 
+0000070516 00000 n 
+0000070638 00000 n 
+0000070760 00000 n 
+0000070882 00000 n 
+0000071004 00000 n 
+0000071235 00000 n 
+0000079073 00000 n 
+0000079187 00000 n 
+0000079307 00000 n 
+0000079430 00000 n 
+0000079553 00000 n 
+0000079676 00000 n 
+0000079799 00000 n 
+0000079922 00000 n 
+0000080045 00000 n 
+trailer
+<< /Size 107 /Root 1 0 R >>
+startxref
+80168
+%%EOF
