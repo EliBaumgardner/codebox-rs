@@ -1,0 +1,29 @@
+schema_version = "1.4"
+
+[task]
+name = "sequencetree/st-encapsulator-readability"
+description = "Fix readability and access-section grouping issues in Encapsulator without altering UI behavior."
+
+[metadata]
+split = "val"
+repo = "SequenceTree"
+target_file = "Source/Editor/Encapsulation/Encapsulator.cpp"
+commit = "d33bace21d70085533cf16172a09af1b8bb7c82e"
+
+[verifier]
+timeout_sec = 300
+environment_mode = "shared"
+
+[agent]
+timeout_sec = 600
+
+[solution]
+timeout_sec = 300
+
+[environment]
+build_timeout_sec = 1800
+cpus = 4
+memory_mb = 8192
+storage_mb = 16384
+workdir = "/workspace/SequenceTree"
+network_mode = "no-network"

@@ -1,0 +1,827 @@
+mod tui;
+
+use anyhow::Result;
+use clap::{Parser, Subcommand, ValueEnum};
+use codebox_cxx::{LanguageBackend, NativeCxxBackend, PythonAstBackend, SubprocessCodeBoxBackend};
+use codebox_guardrails::TouchedLinesMap;
+use codebox_rig_adapter::{
+    FailureCapsule, FailureLedger, HarnessConfig, HarnessRunner, InteractiveSession,
+    ModelProviderConfig, SessionStore,
+};
+use codebox_runtime::{PermissionMode, WorkflowController};
+use std::ffi::OsString;
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::path::{Path, PathBuf};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum BackendChoice {
+    Subprocess,
+    NativeCxx,
+    Python,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ModeChoice {
+    Readonly,
+    Write,
+}
+
+impl From<ModeChoice> for PermissionMode {
+    fn from(m: ModeChoice) -> Self {
+        match m {
+            ModeChoice::Readonly => PermissionMode::ReadOnly,
+            ModeChoice::Write => PermissionMode::WorkspaceWrite,
+        }
+    }
+}
+
+#[derive(Parser)]
+#[command(
+    name = "codebox-rig",
+    version,
+    about = "Rust 4-layer CodeBox coding agent harness (coexists with legacy CODEBOX_ENGINE=legacy)"
+)]
+struct Cli {
+    /// Headless single-prompt execution (used by Harbor, Inspect AI, GEPA, and TRL)
+    #[arg(short = 'p', long = "prompt")]
+    prompt: Option<String>,
+
+    /// Emit structured JSON output on stdout
+    #[arg(long)]
+    json: bool,
+
+    /// Write canonical RunTrace JSONL events (converted to Harbor ATIF-v1.8)
+    #[arg(long = "trace-out")]
+    trace_out: Option<PathBuf>,
+
+    /// Disable automatic interactive session recording & Dropbox archiving
+    #[arg(long = "no-session-log")]
+    no_session_log: bool,
+
+    #[arg(long = "resume", hide = true)]
+    resume: Option<PathBuf>,
+
+    /// Passive secret-scrubbed effect log JSONL path (rig-cassette compatible)
+    #[arg(long = "cassette-out")]
+    cassette_out: Option<PathBuf>,
+
+    /// Optional TurnProfile TOML override (for GEPA optimization trials)
+    #[arg(long = "turn-profile")]
+    turn_profile: Option<PathBuf>,
+
+    /// Optional inquiry system prompt override
+    #[arg(long = "inquiry-prompt")]
+    inquiry_prompt: Option<PathBuf>,
+
+    /// Optional analyst system prompt override
+    #[arg(long = "analyst-prompt")]
+    analyst_prompt: Option<PathBuf>,
+
+    /// Model provider override (claude-cli, agy-cli, bridge, gemini-cli, codex-cli, anthropic, gemini, openai)
+    #[arg(long = "provider")]
+    provider: Option<String>,
+
+    /// Model name/alias override (e.g. sonnet, gemini-4-neon, gemini-4-hydrogen-high, gemini-2.5-flash)
+    #[arg(long = "model")]
+    model: Option<String>,
+
+    /// Explicit session permission mode (readonly | write)
+    #[arg(long = "mode", value_enum)]
+    mode: Option<ModeChoice>,
+
+    /// Use plain line-buffered REPL instead of the full-screen ratatui TUI
+    #[arg(long)]
+    plain: bool,
+
+    /// Target project directory (defaults to current working directory)
+    #[arg(long = "project-dir")]
+    project_dir: Option<PathBuf>,
+
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Run design-rules and readability gates using subprocess, native-cxx, or python backend
+    Gates {
+        #[arg(long = "backend", value_enum, default_value_t = BackendChoice::NativeCxx)]
+        backend: BackendChoice,
+        #[arg(long = "codebox-dir", default_value = "/Users/elibaumgardner/Documents/GitHub/CodeBox")]
+        codebox_dir: PathBuf,
+    },
+    /// Benchmark native Rust tree-sitter-cpp + rayon scanning vs legacy subprocess gates
+    Benchmark {
+        #[arg(long = "codebox-dir", default_value = "/Users/elibaumgardner/Documents/GitHub/CodeBox")]
+        codebox_dir: PathBuf,
+    },
+    /// Manage outer 5-stage graph-flow workflows persisted in .codebox/workflows/<run_id>.json
+    Workflow {
+        #[command(subcommand)]
+        action: WorkflowAction,
+    },
+    /// Append-only git-backed failure-capsule ledger (.codebox/eval-ledger/capsules/<id>.json)
+    Ledger {
+        #[command(subcommand)]
+        action: LedgerAction,
+    },
+    /// Review, sync (Dropbox), and handpick recorded interactive sessions into eval capsules
+    Sessions {
+        #[command(subcommand)]
+        action: SessionsAction,
+    },
+    /// Print active CODEBOX_ENGINE routing status
+    Engine,
+}
+
+#[derive(Subcommand)]
+enum SessionsAction {
+    /// List recorded sessions across local staging, local archive, and Dropbox
+    List {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show the conversation transcript of a recorded session (pass --full for untruncated tool output)
+    Show {
+        id: String,
+        #[arg(long)]
+        full: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Handpick a session turn into .codebox/eval-ledger/capsules/ (defaults to split=evolve)
+    Promote {
+        id: String,
+        /// 1-indexed user prompt number (defaults to the last user prompt)
+        #[arg(long)]
+        turn: Option<usize>,
+        #[arg(long)]
+        subject: String,
+        #[arg(long)]
+        cause: String,
+        #[arg(long, default_value = "evolve")]
+        split: String,
+        /// Explicitly allow promoting into sealed heldout split
+        #[arg(long = "allow-heldout")]
+        allow_heldout: bool,
+    },
+    /// Archive pending local sessions into Dropbox and enforce local disk caps
+    Sync,
+}
+
+#[derive(Subcommand)]
+enum WorkflowAction {
+    /// Start a new outer workflow run (pauses at Propose for human approval)
+    Start {
+        #[arg(long)]
+        run_id: String,
+        #[arg(long)]
+        topic: String,
+    },
+    /// Resume a paused workflow run (pass --approve to advance past Propose)
+    Resume {
+        #[arg(long)]
+        run_id: String,
+        #[arg(long)]
+        approve: bool,
+    },
+    /// Inspect persisted status and state of a workflow run
+    Status {
+        #[arg(long)]
+        run_id: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum LedgerAction {
+    /// Record a secret-scrubbed failure capsule (never mutates harness code or prompts)
+    Record {
+        #[arg(long)]
+        id: Option<String>,
+        #[arg(long, default_value = "SequenceTree")]
+        repo: String,
+        #[arg(long, default_value = "HEAD")]
+        commit: String,
+        #[arg(long)]
+        diff_path: Option<String>,
+        #[arg(long)]
+        prompt: String,
+        #[arg(long, default_value = "code")]
+        turn_profile: String,
+        #[arg(long)]
+        trace_path: Option<String>,
+        #[arg(long)]
+        subject: String,
+        #[arg(long)]
+        cause: String,
+        #[arg(long, default_value = "auto")]
+        split: String,
+    },
+    /// List recorded failure capsules in .codebox/eval-ledger/capsules/
+    List {
+        #[arg(long)]
+        split: Option<String>,
+    },
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .with_writer(std::io::stderr)
+        .init();
+
+    let cli = Cli::parse();
+    let project_dir = cli
+        .project_dir
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+
+    if let Some(cmd) = cli.command {
+        match cmd {
+            Commands::Engine => {
+                let engine = std::env::var("CODEBOX_ENGINE").unwrap_or_else(|_| "rust".into());
+                println!("{{\"active_engine\":\"{engine}\",\"binary\":\"codebox-rig\"}}");
+                return Ok(());
+            }
+            Commands::Workflow { action } => {
+                let controller = WorkflowController::for_project(&project_dir)?;
+                let report = match action {
+                    WorkflowAction::Start { run_id, topic } => {
+                        controller.start(&run_id, &topic).await?
+                    }
+                    WorkflowAction::Resume { run_id, approve } => {
+                        controller.resume(&run_id, approve).await?
+                    }
+                    WorkflowAction::Status { run_id } => controller.status(&run_id).await?,
+                };
+                println!("{}", serde_json::to_string_pretty(&report)?);
+                return Ok(());
+            }
+            Commands::Ledger { action } => {
+                let ledger = FailureLedger::for_project(&project_dir);
+                match action {
+                    LedgerAction::Record {
+                        id,
+                        repo,
+                        commit,
+                        diff_path,
+                        prompt,
+                        turn_profile,
+                        trace_path,
+                        subject,
+                        cause,
+                        split,
+                    } => {
+                        let ts = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .map(|d| d.as_secs())
+                            .unwrap_or(0);
+                        let cap_id = id.unwrap_or_else(|| format!("cap-{ts}"));
+                        let path = ledger.record(FailureCapsule {
+                            id: cap_id.clone(),
+                            timestamp: ts,
+                            repo,
+                            commit,
+                            diff_path,
+                            prompt,
+                            turn_profile,
+                            trace_path,
+                            subject,
+                            cause,
+                            split,
+                        })?;
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&serde_json::json!({
+                                "status": "recorded",
+                                "id": cap_id,
+                                "path": path
+                            }))?
+                        );
+                    }
+                    LedgerAction::List { split } => {
+                        let mut capsules = ledger.list()?;
+                        if let Some(sp) = split {
+                            capsules.retain(|c| c.split == sp);
+                        }
+                        println!("{}", serde_json::to_string_pretty(&capsules)?);
+                    }
+                }
+                return Ok(());
+            }
+            Commands::Sessions { action } => {
+                let store = SessionStore::from_env();
+                match action {
+                    SessionsAction::List { json } => {
+                        let sessions = store.list_sessions()?;
+                        if json {
+                            println!("{}", serde_json::to_string_pretty(&sessions)?);
+                        } else if sessions.is_empty() {
+                            println!("No recorded sessions found.");
+                            if let Some(dbx) = store.config().dropbox_sessions_dir() {
+                                println!("Dropbox sessions folder: {}", dbx.display());
+                            }
+                        } else {
+                            println!(
+                                "{:<28} {:<13} {:<20} {:>7} {:>8}  {}",
+                                "SESSION ID", "STORAGE", "PROVIDER/MODEL", "PROMPTS", "BYTES", "FIRST PROMPT"
+                            );
+                            for s in &sessions {
+                                let pm = if s.model.is_empty() {
+                                    s.provider.clone()
+                                } else {
+                                    format!("{}/{}", s.provider, s.model)
+                                };
+                                println!(
+                                    "{:<28} {:<13} {:<20} {:>7} {:>8}  {}",
+                                    s.session_id,
+                                    s.storage_tier,
+                                    pm,
+                                    s.prompts_completed,
+                                    s.size_bytes,
+                                    s.first_prompt_preview
+                                );
+                            }
+                        }
+                    }
+                    SessionsAction::Show { id, full, json } => {
+                        let (path, events) = store.read_session(&id)?;
+                        if json {
+                            println!("{}", serde_json::to_string_pretty(&events)?);
+                        } else {
+                            println!("Session trace: {} ({} events)\n", path.display(), events.len());
+                            let mut user_turn = 0usize;
+                            for ev in &events {
+                                if ev.source == "user" {
+                                    user_turn += 1;
+                                    println!("=== [Turn {user_turn}] USER ===");
+                                    println!("{}\n", ev.message);
+                                } else {
+                                    println!("--- AGENT ---");
+                                    if !ev.message.is_empty() {
+                                        println!("{}", ev.message);
+                                    }
+                                    for tc in &ev.tool_calls {
+                                        println!("  [tool_call {}] {}({})", tc.id, tc.name, tc.arguments);
+                                    }
+                                    for ob in &ev.observations {
+                                        let body = if full {
+                                            ob.full_content.as_deref().unwrap_or(&ob.content)
+                                        } else {
+                                            &ob.content
+                                        };
+                                        let tag = if ob.full_content.is_some() && !full {
+                                            " (truncated; pass --full for complete output)"
+                                        } else if ob.full_content.is_some() && full {
+                                            " (full untruncated)"
+                                        } else {
+                                            ""
+                                        };
+                                        println!("  [observation {}{tag}]\n{}\n", ob.call_id, body);
+                                    }
+                                    println!();
+                                }
+                            }
+                        }
+                    }
+                    SessionsAction::Promote {
+                        id,
+                        turn,
+                        subject,
+                        cause,
+                        split,
+                        allow_heldout,
+                    } => {
+                        let cap_path = store.promote_to_capsule(
+                            &id,
+                            turn,
+                            &subject,
+                            &cause,
+                            &split,
+                            allow_heldout,
+                            &project_dir,
+                        )?;
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&serde_json::json!({
+                                "status": "promoted",
+                                "session": id,
+                                "split": split,
+                                "capsule_path": cap_path,
+                            }))?
+                        );
+                    }
+                    SessionsAction::Sync => {
+                        let report = store.sync_pending()?;
+                        println!("{}", serde_json::to_string_pretty(&report)?);
+                    }
+                }
+                return Ok(());
+            }
+            Commands::Gates {
+                backend,
+                codebox_dir,
+            } => {
+                let touched = TouchedLinesMap::new();
+                let report = match backend {
+                    BackendChoice::Subprocess => {
+                        SubprocessCodeBoxBackend::new(&codebox_dir, &project_dir)
+                            .verify_build_and_gates(&project_dir, &touched)
+                            .await?
+                    }
+                    BackendChoice::NativeCxx => {
+                        NativeCxxBackend::new(&project_dir)
+                            .verify_build_and_gates(&project_dir, &touched)
+                            .await?
+                    }
+                    BackendChoice::Python => {
+                        PythonAstBackend
+                            .verify_build_and_gates(&project_dir, &touched)
+                            .await?
+                    }
+                };
+                println!("{}", serde_json::to_string_pretty(&report)?);
+                return Ok(());
+            }
+            Commands::Benchmark { codebox_dir } => {
+                let touched = TouchedLinesMap::new();
+
+                let t0 = Instant::now();
+                let native = NativeCxxBackend::new(&project_dir);
+                let native_report = native
+                    .verify_build_and_gates(&project_dir, &touched)
+                    .await?;
+                let native_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+                let t1 = Instant::now();
+                let sub = SubprocessCodeBoxBackend::new(&codebox_dir, &project_dir);
+                let sub_report = sub
+                    .verify_build_and_gates(&project_dir, &touched)
+                    .await?;
+                let sub_ms = t1.elapsed().as_secs_f64() * 1000.0;
+
+                let speedup = if native_ms > 0.0 {
+                    sub_ms / native_ms
+                } else {
+                    0.0
+                };
+                let summary = serde_json::json!({
+                    "project_dir": project_dir,
+                    "native_cxx_ms": (native_ms * 100.0).round() / 100.0,
+                    "subprocess_codebox_ms": (sub_ms * 100.0).round() / 100.0,
+                    "speedup_x": (speedup * 100.0).round() / 100.0,
+                    "native_checks": native_report.checks.len(),
+                    "subprocess_checks": sub_report.checks.len(),
+                });
+                println!("{}", serde_json::to_string_pretty(&summary)?);
+                return Ok(());
+            }
+        }
+    }
+
+    let mut config = HarnessConfig::for_project(&project_dir).with_overrides(
+        cli.turn_profile.as_deref(),
+        cli.inquiry_prompt.as_deref(),
+        cli.analyst_prompt.as_deref(),
+    )?;
+    if let Some(provider) = cli.provider {
+        let normalized = provider.to_lowercase();
+        if cli.model.is_none() && std::env::var("CODEBOX_MODEL").is_err() {
+            config.provider.model = ModelProviderConfig::default_model_for(&normalized);
+        }
+        config.provider.provider = normalized;
+    } else if cli.prompt.is_none() && !config.provider.is_live_configured() {
+        config.provider.provider = "claude-cli".to_string();
+        if cli.model.is_none() && std::env::var("CODEBOX_MODEL").is_err() {
+            config.provider.model = ModelProviderConfig::default_model_for("claude-cli");
+        }
+    }
+    if let Some(model) = cli.model {
+        config.provider.model =
+            ModelProviderConfig::normalize_model_for(&config.provider.provider, &model);
+    }
+    if let Some(mode) = cli.mode {
+        config.turn_profile_override.permission_mode = Some(mode.into());
+    } else if cli.prompt.is_none() && config.turn_profile_override.permission_mode.is_none() {
+        config.turn_profile_override.permission_mode = Some(PermissionMode::WorkspaceWrite);
+    }
+    config.cassette_out = cli.cassette_out.clone();
+
+    if let Some(prompt) = cli.prompt {
+        let mut runner = HarnessRunner::new();
+        let output = runner
+            .execute_headless_configured(
+                "codebox-rig-headless",
+                &prompt,
+                "general",
+                config,
+                cli.trace_out.as_deref(),
+            )
+            .await?;
+
+        if cli.json {
+            println!("{}", serde_json::to_string_pretty(&output)?);
+        } else {
+            println!("{}", output.response);
+        }
+        return Ok(());
+    }
+
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let session_id = format!("codebox-rig-repl-{ts}");
+    let session_store = SessionStore::from_env();
+    let auto_archive = cli.trace_out.is_none() && !cli.no_session_log;
+    let effective_trace_out = if auto_archive {
+        Some(session_store.active_trace_path(&session_id))
+    } else {
+        cli.trace_out
+    };
+    let restored = cli.resume.as_deref().map(tui::RestartState::load).transpose()?;
+    let (mut session, transcript) = match restored {
+        Some(state) => (
+            InteractiveSession::from_snapshot(state.session, config),
+            Some(state.transcript),
+        ),
+        None => (
+            InteractiveSession::new(session_id.clone(), config, effective_trace_out),
+            None,
+        ),
+    };
+
+    if !cli.plain && io::stdin().is_terminal() && io::stdout().is_terminal() {
+        let tui_dir = session.project_dir().to_path_buf();
+        let meta = match tui::run_tui(session, tui_dir, transcript).await? {
+            tui::TuiExit::Quit(meta) => meta,
+            tui::TuiExit::Restart(state_path) => return Err(reopen_rebuilt_rig(&state_path)),
+        };
+        if auto_archive && meta.prompts_completed > 0 {
+            let sid = meta.session_id.clone();
+            if let Ok(rep) = session_store.finalize_session(&sid, meta)
+                && rep.archived
+                && let Some(p) = rep.archive_path
+            {
+                eprintln!(
+                    "[session archived -> {} ({}, {} bytes)]",
+                    p.display(),
+                    rep.storage_tier,
+                    rep.size_bytes
+                );
+            }
+        }
+        return Ok(());
+    }
+
+    println!(
+        "codebox-rig interactive REPL | dir: {} | mode: {} | provider: {} ({}) | session_log: {}",
+        session.project_dir().display(),
+        session.permission_mode().as_str(),
+        session.config().provider.provider,
+        session.config().provider.model,
+        if auto_archive {
+            if session_store.config().dropbox_sessions_dir().is_some() {
+                "on (staging -> Dropbox)"
+            } else {
+                "on (local bounded archive)"
+            }
+        } else {
+            "custom/off"
+        }
+    );
+    println!("Commands: /cd <path>, /mode <readonly|write>, /provider <name> [model], /sessions, /capsule <subject> <cause>, /gates, /status, /clear, /help, /exit");
+
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
+    let mut reader = stdin.lock();
+    let mut line = String::new();
+
+    loop {
+        print!("\ncodebox-rig> ");
+        stdout.flush()?;
+        line.clear();
+        let bytes = reader.read_line(&mut line)?;
+        if bytes == 0 {
+            println!();
+            break;
+        }
+        let input = line.trim();
+        if input.is_empty() {
+            continue;
+        }
+        if let Some(rest) = input.strip_prefix("/cd ") {
+            match session.set_project_dir(rest.trim()) {
+                Ok(new_dir) => println!("Moved session directory to {}", new_dir.display()),
+                Err(e) => eprintln!("error: {e}"),
+            }
+            continue;
+        }
+        if let Some(rest) = input.strip_prefix("/mode ") {
+            match rest.trim().to_lowercase().as_str() {
+                "readonly" | "read_only" | "ro" => {
+                    session.set_permission_mode(PermissionMode::ReadOnly);
+                    println!("Switched permission mode to read_only.");
+                }
+                "write" | "workspace_write" | "rw" => {
+                    session.set_permission_mode(PermissionMode::WorkspaceWrite);
+                    println!("Switched permission mode to workspace_write.");
+                }
+                other => eprintln!("Unknown mode `{other}` (use `readonly` or `write`)."),
+            }
+            continue;
+        }
+        if let Some(rest) = input.strip_prefix("/provider ") {
+            let trimmed = rest.trim();
+            let mut parts = trimmed.splitn(2, char::is_whitespace);
+            if let Some(prov) = parts.next().filter(|s| !s.is_empty()) {
+                let model = parts.next().map(str::trim).filter(|s| !s.is_empty());
+                session.set_provider(prov, model);
+                println!(
+                    "Switched provider to {} ({})",
+                    session.config().provider.provider,
+                    session.config().provider.model
+                );
+            }
+            continue;
+        }
+        if let Some(rest) = input.strip_prefix("/capsule ") {
+            let mut parts = rest.trim().splitn(2, char::is_whitespace);
+            let subject = parts.next().unwrap_or("").trim();
+            let cause = parts.next().unwrap_or("").trim();
+            if subject.is_empty() || cause.is_empty() {
+                eprintln!("Usage: /capsule <subject> <cause>");
+            } else {
+                match session_store.promote_to_capsule(
+                    session.session_id(),
+                    None,
+                    subject,
+                    cause,
+                    "evolve",
+                    false,
+                    session.project_dir(),
+                ) {
+                    Ok(path) => println!("Promoted last prompt to failure capsule: {}", path.display()),
+                    Err(e) => eprintln!("error: {e}"),
+                }
+            }
+            continue;
+        }
+        match input {
+            "/exit" | "/quit" => break,
+            "/sessions" => {
+                match session_store.list_sessions() {
+                    Ok(list) if list.is_empty() => println!("No recorded sessions yet."),
+                    Ok(list) => {
+                        for s in list.iter().take(15) {
+                            println!(
+                                "  {} [{}] {}/{} prompts={} — {}",
+                                s.session_id,
+                                s.storage_tier,
+                                s.provider,
+                                s.model,
+                                s.prompts_completed,
+                                s.first_prompt_preview
+                            );
+                        }
+                    }
+                    Err(e) => eprintln!("error: {e}"),
+                }
+                continue;
+            }
+            "/help" => {
+                println!("/cd <path>                Move active session directory (supports relative, absolute, or ~)");
+                println!("/mode <readonly|write>    Switch explicit session permission mode");
+                println!("/provider <name> [model]  Switch CLI/API provider mid-session (e.g. /provider agy-cli gemini-4-hydrogen-high)");
+                println!("/sessions                 List recent recorded sessions (active, local archive, Dropbox)");
+                println!("/capsule <subj> <cause>   Handpick last prompt into .codebox/eval-ledger/capsules/ (evolve)");
+                println!("/gates                    Run native-cxx design-rules & readability gates");
+                println!("/status                   Show dir, mode, provider, model, history length, and touched files");
+                println!("/clear                    Reset conversation history");
+                println!("/exit                     Quit interactive session and archive to Dropbox");
+                continue;
+            }
+            "/clear" => {
+                session.clear_history();
+                println!("Conversation history cleared.");
+                continue;
+            }
+            "/status" => {
+                println!(
+                    "dir={} mode={} provider={} model={} prompts={} history_msgs={} guardrail_interventions={} touched_files={:?}",
+                    session.project_dir().display(),
+                    session.permission_mode().as_str(),
+                    session.config().provider.provider,
+                    session.config().provider.model,
+                    session.prompts_completed,
+                    session.history_len(),
+                    session.total_guardrail_interventions,
+                    session.touched_files
+                );
+                continue;
+            }
+            "/gates" => {
+                let dir = session.project_dir().to_path_buf();
+                let touched = TouchedLinesMap::new();
+                let report = NativeCxxBackend::new(&dir)
+                    .verify_build_and_gates(&dir, &touched)
+                    .await?;
+                println!("{}", serde_json::to_string_pretty(&report)?);
+                continue;
+            }
+            _ => {}
+        }
+
+        match session.send(input).await {
+            Ok(out) => {
+                println!("\n{}", out.response);
+                eprintln!(
+                    "[dir={} perm={} turns={} guardrails={} touched={}]",
+                    out.project_dir.display(),
+                    out.policy.permission_mode.as_str(),
+                    out.turns_executed,
+                    out.guardrail_interventions,
+                    out.touched_files.len()
+                );
+            }
+            Err(err) => {
+                eprintln!("error: {err:#}");
+            }
+        }
+    }
+
+    if auto_archive && session.prompts_completed > 0 {
+        let meta = session.build_metadata();
+        if let Ok(rep) = session_store.finalize_session(session.session_id(), meta)
+            && rep.archived
+            && let Some(p) = rep.archive_path
+        {
+            eprintln!(
+                "[session archived -> {} ({}, {} bytes)]",
+                p.display(),
+                rep.storage_tier,
+                rep.size_bytes
+            );
+        }
+    }
+    Ok(())
+}
+
+fn reopen_rebuilt_rig(state_path: &Path) -> anyhow::Error {
+    use std::os::unix::process::CommandExt;
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(err) => return anyhow::Error::new(err).context("could not find the codebox-rig binary"),
+    };
+    let err = std::process::Command::new(exe)
+        .args(restart_args(std::env::args_os().skip(1), state_path))
+        .exec();
+    anyhow::Error::new(err).context(format!(
+        "could not reopen codebox-rig; the session is saved, resume it with `codebox-rig --resume {}`",
+        state_path.display()
+    ))
+}
+
+fn restart_args(args: impl Iterator<Item = OsString>, state_path: &Path) -> Vec<OsString> {
+    let mut kept = Vec::new();
+    let mut skip_value = false;
+    for arg in args {
+        if skip_value {
+            skip_value = false;
+            continue;
+        }
+        if arg == "--resume" {
+            skip_value = true;
+            continue;
+        }
+        if arg.to_str().is_some_and(|text| text.starts_with("--resume=")) {
+            continue;
+        }
+        kept.push(arg);
+    }
+    kept.push(OsString::from("--resume"));
+    kept.push(state_path.as_os_str().to_owned());
+    kept
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn os(args: &[&str]) -> Vec<OsString> {
+        args.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn restart_args_keep_the_original_arguments_and_add_resume() {
+        let args = restart_args(os(&["--provider", "bridge", "--model", "gemini-4-neon"]).into_iter(), Path::new("/tmp/r.json"));
+        assert_eq!(args, os(&["--provider", "bridge", "--model", "gemini-4-neon", "--resume", "/tmp/r.json"]));
+    }
+
+    #[test]
+    fn restart_args_replace_an_earlier_resume() {
+        let args = restart_args(os(&["--resume", "/tmp/old.json", "--plain-ish", "--resume=/tmp/older.json"]).into_iter(), Path::new("/tmp/new.json"));
+        assert_eq!(args, os(&["--plain-ish", "--resume", "/tmp/new.json"]));
+    }
+}

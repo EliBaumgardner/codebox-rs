@@ -1,0 +1,120 @@
+{
+  "repo": "/Users/elibaumgardner/Documents/GitHub/SequenceTree",
+  "split_counts": {
+    "evolve": 5,
+    "val": 3,
+    "heldout": 3
+  },
+  "tasks": [
+    {
+      "task_id": "st-replay-emitter-split",
+      "split": "evolve",
+      "kind": "commit_replay",
+      "parent_commit": "94b4e80",
+      "solution_commit": "d33bace",
+      "anti_tamper_sha256": "1a8f04ef4bdb1d0bd473141298d481b074098049afa9b09e04f1ff4f05905268",
+      "has_hidden_test_patch": true,
+      "path": "tasks/evolve/st-replay-emitter-split"
+    },
+    {
+      "task_id": "st-replay-dispatch-split",
+      "split": "evolve",
+      "kind": "commit_replay",
+      "parent_commit": "dad93ea",
+      "solution_commit": "94b4e80",
+      "anti_tamper_sha256": "518a26a41789ee428f8fc2d9ae9340c2a36f5dac74a781b4b3f8dfade655613c",
+      "has_hidden_test_patch": true,
+      "path": "tasks/evolve/st-replay-dispatch-split"
+    },
+    {
+      "task_id": "st-replay-prealloc-ctor",
+      "split": "evolve",
+      "kind": "commit_replay",
+      "parent_commit": "b133ab6",
+      "solution_commit": "dad93ea",
+      "anti_tamper_sha256": "8f12ede838744d77d658516390397bd4cab4020c25c7cf629ebfdb5022772980",
+      "has_hidden_test_patch": true,
+      "path": "tasks/evolve/st-replay-prealloc-ctor"
+    },
+    {
+      "task_id": "st-replay-save-on-explicit",
+      "split": "val",
+      "kind": "commit_replay",
+      "parent_commit": "1480ef5",
+      "solution_commit": "1ef2730",
+      "anti_tamper_sha256": "37a584dbd96c136e3ead45c511aef93229051b132a3d6218ec53d0c91d20f2c4",
+      "has_hidden_test_patch": true,
+      "path": "tasks/val/st-replay-save-on-explicit"
+    },
+    {
+      "task_id": "st-replay-recent-patches",
+      "split": "heldout",
+      "kind": "commit_replay",
+      "parent_commit": "12e18bc",
+      "solution_commit": "6f3e81f",
+      "anti_tamper_sha256": "71268ef6a5b67a7ff58263a55ce9d14d7b88dc1f0e5aa20a2db32e7349cc748f",
+      "has_hidden_test_patch": true,
+      "path": "tasks/heldout/st-replay-recent-patches"
+    },
+    {
+      "task_id": "st-excise-core-traversal",
+      "split": "evolve",
+      "kind": "feature_excision",
+      "base_commit": "d33bace",
+      "excised_paths": [
+        "Source/Core/Traversal/WeightedPick.h",
+        "Source/Core/Traversal/NodeRowMap.cpp"
+      ],
+      "anti_tamper_sha256": "ac3195340edd40a7f70abba89e94042c59f955386570851eaf97dd563a7d6901",
+      "path": "tasks/evolve/st-excise-core-traversal"
+    },
+    {
+      "task_id": "st-excise-processor-channels",
+      "split": "val",
+      "kind": "feature_excision",
+      "base_commit": "d33bace",
+      "excised_paths": [
+        "Source/Processor/Channels/AudioUIBridge.h",
+        "Source/Processor/Channels/VirtualMidiOutput.cpp"
+      ],
+      "anti_tamper_sha256": "ac3195340edd40a7f70abba89e94042c59f955386570851eaf97dd563a7d6901",
+      "path": "tasks/val/st-excise-processor-channels"
+    },
+    {
+      "task_id": "st-excise-core-script",
+      "split": "heldout",
+      "kind": "feature_excision",
+      "base_commit": "d33bace",
+      "excised_paths": [
+        "Source/Core/Script/Emitter/ScriptCodeWriter.h",
+        "Source/Core/Script/Emitter/ScriptCodeWriter.cpp"
+      ],
+      "anti_tamper_sha256": "ac3195340edd40a7f70abba89e94042c59f955386570851eaf97dd563a7d6901",
+      "path": "tasks/heldout/st-excise-core-script"
+    },
+    {
+      "task_id": "st-maintain-prealloc-chain",
+      "split": "evolve",
+      "kind": "swe_maintain_episode",
+      "task_prev_id": "st-replay-prealloc-ctor",
+      "task_next_id": "st-replay-dispatch-split",
+      "human_base_commit": "dad93ea"
+    },
+    {
+      "task_id": "st-maintain-dispatch-chain",
+      "split": "val",
+      "kind": "swe_maintain_episode",
+      "task_prev_id": "st-replay-dispatch-split",
+      "task_next_id": "st-replay-emitter-split",
+      "human_base_commit": "94b4e80"
+    },
+    {
+      "task_id": "st-maintain-save-chain",
+      "split": "heldout",
+      "kind": "swe_maintain_episode",
+      "task_prev_id": "st-replay-recent-patches",
+      "task_next_id": "st-replay-save-on-explicit",
+      "human_base_commit": "1480ef5"
+    }
+  ]
+}

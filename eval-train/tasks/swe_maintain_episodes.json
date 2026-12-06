@@ -1,0 +1,26 @@
+[
+  {
+    "split": "evolve",
+    "episode_id": "st-maintain-prealloc-chain",
+    "task_prev_id": "st-replay-prealloc-ctor",
+    "task_next_id": "st-replay-dispatch-split",
+    "human_base_commit": "dad93ea",
+    "task_next_instruction": "Follow-up maintenance episode: split the traversal dispatcher into the Dispatch/ components on top of the constructor-time pre-allocation and compare maintenance LOC ratio between human history (control) and agent history (treatment)."
+  },
+  {
+    "split": "val",
+    "episode_id": "st-maintain-dispatch-chain",
+    "task_prev_id": "st-replay-dispatch-split",
+    "task_next_id": "st-replay-emitter-split",
+    "human_base_commit": "94b4e80",
+    "task_next_instruction": "Follow-up maintenance episode: apply modular script emitter refactoring on top of the traversal dispatcher split and measure SWE-Maintain architectural debt."
+  },
+  {
+    "split": "heldout",
+    "episode_id": "st-maintain-save-chain",
+    "task_prev_id": "st-replay-recent-patches",
+    "task_next_id": "st-replay-save-on-explicit",
+    "human_base_commit": "1480ef5",
+    "task_next_instruction": "Sealed held-out SWE-Maintain episode: write the patch file only on an explicit save, with Save / Save As, on top of the recent patches dropdown."
+  }
+]

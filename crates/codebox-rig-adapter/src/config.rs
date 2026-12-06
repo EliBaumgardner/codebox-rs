@@ -1,0 +1,311 @@
+//! Configuration & prompt override loading for `codebox-rig` (supports GEPA/RRSI trials).
+
+use anyhow::{Context, Result};
+use codebox_guardrails::AgentRole;
+use codebox_runtime::{PermissionMode, SubagentRoute, TurnMode, TurnProfile};
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// Parsed from `--turn-profile <toml>` so GEPA/RRSI can vary policies without recompiling.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TurnProfileOverride {
+    #[serde(default = "default_max_turns")]
+    pub max_turns: usize,
+    #[serde(default = "default_read_only_inquiry_turns")]
+    pub read_only_inquiry_turns: usize,
+    #[serde(default)]
+    pub mode: Option<TurnMode>,
+    #[serde(default)]
+    pub permission_mode: Option<PermissionMode>,
+    #[serde(default)]
+    pub subagent_route: Option<SubagentRoute>,
+    #[serde(default)]
+    pub active_guardrails: Option<Vec<String>>,
+}
+
+fn default_max_turns() -> usize {
+    24
+}
+
+fn default_read_only_inquiry_turns() -> usize {
+    4
+}
+
+impl Default for TurnProfileOverride {
+    fn default() -> Self {
+        Self {
+            max_turns: default_max_turns(),
+            read_only_inquiry_turns: default_read_only_inquiry_turns(),
+            mode: None,
+            permission_mode: None,
+            subagent_route: None,
+            active_guardrails: None,
+        }
+    }
+}
+
+impl TurnProfileOverride {
+    /// Minimal zero-dependency parser for flat `turn_profile.toml` key/value files.
+    pub fn from_toml_str(raw: &str) -> Result<Self> {
+        let mut cfg = Self::default();
+        for (idx, line) in raw.lines().enumerate() {
+            let trimmed = line.split('#').next().unwrap_or("").trim();
+            if trimmed.is_empty() || trimmed.starts_with('[') {
+                continue;
+            }
+            let Some((k, v)) = trimmed.split_once('=') else {
+                anyhow::bail!("invalid TOML syntax at line {}: `{trimmed}`", idx + 1);
+            };
+            let key = k.trim();
+            let val = v.trim();
+            let unquote = |s: &str| s.trim_matches('"').trim_matches('\'').to_string();
+            match key {
+                "max_turns" => {
+                    cfg.max_turns = val
+                        .parse()
+                        .with_context(|| format!("invalid max_turns `{val}`"))?;
+                }
+                "read_only_inquiry_turns" => {
+                    cfg.read_only_inquiry_turns = val
+                        .parse()
+                        .with_context(|| format!("invalid read_only_inquiry_turns `{val}`"))?;
+                }
+                "mode" => {
+                    let s = unquote(val);
+                    cfg.mode = Some(
+                        serde_json::from_value(serde_json::Value::String(s.clone()))
+                            .with_context(|| format!("invalid TurnMode `{s}`"))?,
+                    );
+                }
+                "permission_mode" => {
+                    let s = unquote(val);
+                    cfg.permission_mode = Some(
+                        serde_json::from_value(serde_json::Value::String(s.clone()))
+                            .with_context(|| format!("invalid PermissionMode `{s}`"))?,
+                    );
+                }
+                "subagent_route" => {
+                    let s = unquote(val);
+                    cfg.subagent_route = Some(
+                        serde_json::from_value(serde_json::Value::String(s.clone()))
+                            .with_context(|| format!("invalid SubagentRoute `{s}`"))?,
+                    );
+                }
+                "active_guardrails" => {
+                    let inner = val.trim_start_matches('[').trim_end_matches(']');
+                    let items: Vec<String> = inner
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(unquote)
+                        .collect();
+                    cfg.active_guardrails = Some(items);
+                }
+                _ => {}
+            }
+        }
+        Ok(cfg)
+    }
+
+    pub fn from_file(path: &Path) -> Result<Self> {
+        let raw = fs::read_to_string(path)
+            .with_context(|| format!("failed to read turn profile `{}`", path.display()))?;
+        Self::from_toml_str(&raw)
+    }
+
+    pub fn apply_to(&self, mut profile: TurnProfile) -> TurnProfile {
+        if let Some(m) = self.mode {
+            profile.mode = m;
+        }
+        if let Some(pm) = self.permission_mode {
+            profile.permission_mode = pm;
+        }
+        if let Some(r) = self.subagent_route {
+            profile.subagent_route = r;
+        }
+        if let Some(g) = &self.active_guardrails {
+            profile.active_guardrails = g.clone();
+        }
+        profile
+    }
+}
+
+/// Provider endpoint & credential settings resolved from environment or CLI overrides.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelProviderConfig {
+    pub provider: String,
+    pub model: String,
+    pub base_url: Option<String>,
+    #[serde(skip_serializing)]
+    pub api_key: Option<String>,
+}
+
+impl ModelProviderConfig {
+    pub fn from_env() -> Self {
+        let provider = std::env::var("CODEBOX_PROVIDER")
+            .unwrap_or_else(|_| "openai".to_string())
+            .to_lowercase();
+        let base_url = std::env::var("CODEBOX_BASE_URL")
+            .or_else(|_| std::env::var("OPENAI_BASE_URL"))
+            .ok()
+            .filter(|s| !s.trim().is_empty());
+        let api_key = std::env::var("CODEBOX_API_KEY")
+            .or_else(|_| std::env::var("OPENAI_API_KEY"))
+            .or_else(|_| std::env::var("ANTHROPIC_API_KEY"))
+            .or_else(|_| std::env::var("GEMINI_API_KEY"))
+            .ok()
+            .filter(|s| !s.trim().is_empty());
+        let model = std::env::var("CODEBOX_MODEL")
+            .map(|m| Self::normalize_model_for(&provider, &m))
+            .unwrap_or_else(|_| Self::default_model_for(&provider));
+
+        Self {
+            provider,
+            model,
+            base_url,
+            api_key,
+        }
+    }
+
+    pub fn default_model_for(provider: &str) -> String {
+        match provider.to_lowercase().as_str() {
+            "claude-cli" | "claude_cli" | "claude-code" => "sonnet".to_string(),
+            "agy-cli" | "agy" | "antigravity" | "gemini-pro" => {
+                "gemini-4-hydrogen-high".to_string()
+            }
+            "gemini-cli" | "gemini_cli" | "codex-cli" | "codex" | "codex_cli" => String::new(),
+            "bridge" | "desktop-bridge" | "http-bridge" => "gemini-4-neon".to_string(),
+            "anthropic" => "claude-sonnet-4-6".to_string(),
+            "gemini" => "gemini-2.5-flash".to_string(),
+            _ => "gpt-5-mini".to_string(),
+        }
+    }
+
+    /// Normalizes friendly display names or shorthand aliases into valid provider model IDs.
+    /// In particular, `agy` requires kebab-case model slugs (e.g. `gemini-4-neon`,
+    /// `gemini-4-hydrogen-high`) and rejects display strings like `"Gemini 4 Neon"`.
+    pub fn normalize_model_for(provider: &str, raw_model: &str) -> String {
+        let trimmed = raw_model.trim();
+        if trimmed.is_empty() {
+            return String::new();
+        }
+        match provider.to_lowercase().as_str() {
+            "agy-cli" | "agy" | "antigravity" | "gemini-pro" => {
+                let slug = trimmed
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join("-")
+                    .to_lowercase();
+                match slug.as_str() {
+                    "neon" | "gemini-4-neon" => "gemini-4-neon".to_string(),
+                    "hydrogen" | "hydrogen-high" | "gemini-4-hydrogen" | "gemini-4-hydrogen-high" => {
+                        "gemini-4-hydrogen-high".to_string()
+                    }
+                    "hydrogen-low" | "gemini-4-hydrogen-low" => "gemini-4-hydrogen-low".to_string(),
+                    "hydrogen-medium" | "gemini-4-hydrogen-medium" => {
+                        "gemini-4-hydrogen-medium".to_string()
+                    }
+                    "hydrogen-xhigh" | "gemini-4-hydrogen-xhigh" => {
+                        "gemini-4-hydrogen-xhigh".to_string()
+                    }
+                    "carbon" | "gemini-4-carbon" => "gemini-4-carbon".to_string(),
+                    "argon" | "gemini-4-argon" => "gemini-4-argon".to_string(),
+                    _ if trimmed.contains(char::is_whitespace) => slug,
+                    _ => trimmed.to_string(),
+                }
+            }
+            _ => trimmed.to_string(),
+        }
+    }
+
+    pub fn is_claude_cli(&self) -> bool {
+        matches!(
+            self.provider.as_str(),
+            "claude-cli" | "claude_cli" | "claude-code"
+        )
+    }
+
+    pub fn is_cli_driver(&self) -> bool {
+        matches!(
+            self.provider.as_str(),
+            "claude-cli"
+                | "claude_cli"
+                | "claude-code"
+                | "agy-cli"
+                | "agy"
+                | "antigravity"
+                | "gemini-pro"
+                | "gemini-cli"
+                | "gemini_cli"
+                | "codex-cli"
+                | "codex"
+                | "codex_cli"
+        )
+    }
+
+    pub fn is_bridge(&self) -> bool {
+        matches!(
+            self.provider.as_str(),
+            "bridge" | "desktop-bridge" | "http-bridge"
+        )
+    }
+
+    pub fn is_live_configured(&self) -> bool {
+        self.is_cli_driver() || self.is_bridge() || self.api_key.is_some() || self.base_url.is_some()
+    }
+}
+
+/// Full runtime configuration passed into `HarnessRunner`.
+#[derive(Debug, Clone)]
+pub struct HarnessConfig {
+    pub project_dir: PathBuf,
+    pub codebox_dir: PathBuf,
+    pub turn_profile_override: TurnProfileOverride,
+    pub inquiry_prompt: Option<String>,
+    pub analyst_prompt: Option<String>,
+    pub provider: ModelProviderConfig,
+    pub cassette_out: Option<PathBuf>,
+    pub agent_role: AgentRole,
+    pub delegate_owned_paths: Vec<PathBuf>,
+}
+
+impl HarnessConfig {
+    pub fn for_project(project_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            project_dir: project_dir.into(),
+            codebox_dir: PathBuf::from("/Users/elibaumgardner/Documents/GitHub/CodeBox"),
+            turn_profile_override: TurnProfileOverride::default(),
+            inquiry_prompt: None,
+            analyst_prompt: None,
+            provider: ModelProviderConfig::from_env(),
+            cassette_out: None,
+            agent_role: AgentRole::Primary,
+            delegate_owned_paths: Vec::new(),
+        }
+    }
+
+    pub fn with_overrides(
+        mut self,
+        turn_profile_path: Option<&Path>,
+        inquiry_prompt_path: Option<&Path>,
+        analyst_prompt_path: Option<&Path>,
+    ) -> Result<Self> {
+        if let Some(p) = turn_profile_path {
+            self.turn_profile_override = TurnProfileOverride::from_file(p)?;
+        }
+        if let Some(p) = inquiry_prompt_path {
+            self.inquiry_prompt = Some(
+                fs::read_to_string(p)
+                    .with_context(|| format!("failed to read inquiry prompt `{}`", p.display()))?,
+            );
+        }
+        if let Some(p) = analyst_prompt_path {
+            self.analyst_prompt = Some(
+                fs::read_to_string(p)
+                    .with_context(|| format!("failed to read analyst prompt `{}`", p.display()))?,
+            );
+        }
+        Ok(self)
+    }
+}

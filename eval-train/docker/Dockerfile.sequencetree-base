@@ -1,0 +1,67 @@
+# Pre-warmed SequenceTree CMake/Ninja/Clang/Catch2 base image for Harbor evaluations.
+# Build once, from the codebox-rs root, giving SequenceTree's git directory as a named context:
+#   docker build -f eval-train/docker/Dockerfile.sequencetree-base \
+#     --build-context sequencetree-git=/Users/elibaumgardner/Documents/GitHub/SequenceTree/.git \
+#     -t codebox-sequencetree-base:latest eval-train/docker
+# Task images then run `st-prepare <commit> [excised paths...]` on top of it.
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    ninja-build \
+    clang \
+    clangd \
+    clang-tidy \
+    lld \
+    libc++-18-dev \
+    libc++abi-18-dev \
+    git \
+    python3 \
+    python3-pip \
+    ca-certificates \
+    curl \
+    pkg-config \
+    libasound2-dev \
+    libfreetype6-dev \
+    libfontconfig1-dev \
+    libgl-dev \
+    libx11-dev \
+    libxrandr-dev \
+    libxinerama-dev \
+    libxcursor-dev \
+    xvfb \
+    xauth \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:${PATH}"
+
+ENV CC=clang
+ENV CXX=clang++
+ENV CMAKE_GENERATOR=Ninja
+
+COPY --from=sequencetree-git . /workspace/SequenceTree/.git
+WORKDIR /workspace/SequenceTree
+
+RUN git config --global --add safe.directory '*' \
+    && git config core.bare false \
+    && git config core.ignorecase false \
+    && git config core.precomposeunicode false \
+    && git config core.hooksPath /dev/null \
+    && for m in JUCE Catch2 ArsNovaUI; do git config submodule.$m.url /workspace/SequenceTree/.git/modules/$m; done
+
+# std::expected needs libc++ under clang 18 (libstdc++ 13 hides it from clang).
+ARG SEQUENCETREE_WARM_COMMIT=d33bace
+RUN git checkout -q -f ${SEQUENCETREE_WARM_COMMIT} \
+    && git submodule update --init -q \
+    && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+       -DCMAKE_CXX_FLAGS=-stdlib=libc++ \
+       -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++ \
+       -DCMAKE_SHARED_LINKER_FLAGS=-stdlib=libc++ \
+       -DCMAKE_MODULE_LINKER_FLAGS=-stdlib=libc++ \
+    && cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests
+
+COPY st-prepare.sh /usr/local/bin/st-prepare
+RUN chmod +x /usr/local/bin/st-prepare

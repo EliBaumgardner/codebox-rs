@@ -1,0 +1,14 @@
+# Deterministic rig-cassette YAML fixture for offline CI replay
+version: 1
+name: chat_routing_no_tools
+interactions:
+  - request:
+      role: user
+      content: "Explain the 4-layer codebox-rs architecture briefly."
+    expected_turn_profile:
+      mode: chat
+      tool_tier: none
+      allow_writes: false
+    response:
+      role: assistant
+      content: "Layer 1 is the fenced Rig harness + pure guardrails, Layer 2 is TurnProfile + graph-flow, Layer 3 is LanguageBackend, and Layer 4 is decoupled Harbor/Inspect/GEPA/TRL."

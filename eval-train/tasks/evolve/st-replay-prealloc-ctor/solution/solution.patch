@@ -1,0 +1,2195 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b3557b3..002f34d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -62,6 +62,7 @@ add_library(SequenceTreeCore STATIC
+         Source/Core/Traversal/NodeStateTable.cpp
+         Source/Core/Traversal/ScriptRun.cpp
+         Source/Core/Traversal/TraversalLogic.cpp
++        Source/Core/Traversal/TraversalPool.cpp
+         Source/Core/Traversal/TraversalRule.cpp
+         Source/Core/Traversal/WeightedPick.cpp
+ )
+@@ -81,7 +82,7 @@ target_link_libraries(SequenceTreeCore PRIVATE
+         juce::juce_recommended_lto_flags
+ )
+ 
+-target_sources(SequenceTree PRIVATE
++set(SEQUENCETREE_SOURCES
+         Source/Processor/PluginProcessor.cpp
+         Source/Processor/PluginDocument.cpp
+         Source/Processor/Document/RecentPatches.cpp
+@@ -168,6 +169,8 @@ target_sources(SequenceTree PRIVATE
+         Source/Editor/Rules/TraversalRulesWindow.cpp
+ )
+ 
++target_sources(SequenceTree PRIVATE ${SEQUENCETREE_SOURCES})
++
+ target_include_directories(SequenceTree PRIVATE Source)
+ 
+ target_sources(SequenceTree_Standalone PRIVATE
+@@ -238,7 +241,7 @@ target_link_libraries(SequenceTree_GraphTests PRIVATE SequenceTree Catch2::Catch
+ catch_discover_tests(SequenceTree_GraphTests DISCOVERY_MODE PRE_TEST)
+ 
+ if(SEQUENCETREE_REALTIME_SANITIZER)
+-    target_compile_options(SequenceTree     PRIVATE -Werror=function-effects)
++    set_source_files_properties(${SEQUENCETREE_SOURCES} PROPERTIES COMPILE_OPTIONS "-Werror=function-effects")
+     target_compile_options(SequenceTreeCore PRIVATE -Werror=function-effects)
+ 
+     add_executable(SequenceTree_RealtimeTests
+diff --git a/Source/Core/Model/ArrowInfo.h b/Source/Core/Model/ArrowInfo.h
+index fb24398..2ef1cb9 100644
+--- a/Source/Core/Model/ArrowInfo.h
++++ b/Source/Core/Model/ArrowInfo.h
+@@ -19,18 +19,20 @@
+ namespace ArrowInfo
+ {
+ 
+-enum class Type    { Node   = 0, Traversal    = 2, CrossRootTree = 3, StepIntoTree = 4 };
+-enum class Binding { NoBind = 0, PitchBind  = 1, DurationBind = 2 };
+-
+-inline constexpr int    noDurationOverride             = -1;
+-inline constexpr float  pixelsPerGridSpace             = 50.0f;
+-inline constexpr double millisecondsPerGridSpace       = 250.0;
+-inline constexpr double semitonesPerGridSpace          = 1.0;
+-inline constexpr double maximumDurationMs              = 3600000.0;
+-inline constexpr double millisecondsPerSecond          = 1000.0;
+-inline constexpr int    millisecondsPerDurationPercent = 10;
+-inline constexpr int    maximumDurationPercent         = 100;
+-inline constexpr double maximumSemitoneOffset          = 127.0;
++enum class Type    { Node   = 0, Traversal = 2, CrossRootTree = 3, StepIntoTree = 4 };
++enum class Binding { NoBind = 0, PitchBind = 1, DurationBind  = 2 };
++
++inline constexpr double millisecondsPerGridSpace = 250.0;
++inline constexpr double semitonesPerGridSpace    = 1.0;
++inline constexpr double maximumDurationMs        = 3600000.0;
++inline constexpr double millisecondsPerSecond    = 1000.0;
++inline constexpr double maximumSemitoneOffset    = 127.0;
++
++inline constexpr int noDurationOverride             = -1;
++inline constexpr int millisecondsPerDurationPercent = 10;
++inline constexpr int maximumDurationPercent         = 100;
++
++inline constexpr float pixelsPerGridSpace = 50.0f;
+ 
+ struct Settings {
+     Type type = Type::Node;
+@@ -49,18 +51,18 @@ struct Settings {
+     {
+         return info.xBinding == binding || info.yBinding == binding;
+     }
+-    //template maybe
++
+     static int durationFromDelta(const Settings& info, int deltaX, int deltaY)
+     {
+         const double offsetX = deltaX;
+         const double offsetY = deltaY;
+ 
++        double gridSpaces = 0.0;
++
+         if (info.durationOverride != noDurationOverride) {
+             return info.durationOverride;
+         }
+ 
+-        double gridSpaces = 0.0;
+-
+         if (info.xBinding == Binding::DurationBind) {
+             gridSpaces += std::abs(offsetX) * info.xMultiplier / pixelsPerGridSpace;
+         }
+diff --git a/Source/Core/Traversal/NodeRowMap.cpp b/Source/Core/Traversal/NodeRowMap.cpp
+index 84664b1..9fbcd23 100644
+--- a/Source/Core/Traversal/NodeRowMap.cpp
++++ b/Source/Core/Traversal/NodeRowMap.cpp
+@@ -2,19 +2,11 @@
+ 
+ #include <cstdint>
+ 
+-void NodeRowMap::prepare()
++NodeRowMap::NodeRowMap()
++    : keys    (keyCapacity, emptyKey),
++      rowOfKey(keyCapacity, 0),
++      keyOfRow(maxRows, 0)
+ {
+-    if (keys.size() == static_cast<std::size_t>(keyCapacity)) {
+-        clear();
+-
+-        return;
+-    }
+-
+-    keys    .assign(keyCapacity, emptyKey);
+-    rowOfKey.assign(keyCapacity, 0);
+-    keyOfRow.assign(maxRows, 0);
+-
+-    rowCount = 0;
+ }
+ 
+ void NodeRowMap::clear() noexcept
+@@ -41,7 +33,7 @@ std::size_t NodeRowMap::findSlot(int nodeId) const noexcept
+ 
+ int NodeRowMap::find(int nodeId) const noexcept
+ {
+-    if (nodeId < 0 || keys.empty()) {
++    if (nodeId < 0) {
+         return -1;
+     }
+ 
+@@ -52,7 +44,7 @@ int NodeRowMap::find(int nodeId) const noexcept
+ 
+ int NodeRowMap::claim(int nodeId) noexcept
+ {
+-    if (nodeId < 0 || keys.empty()) {
++    if (nodeId < 0) {
+         return -1;
+     }
+ 
+diff --git a/Source/Core/Traversal/NodeRowMap.h b/Source/Core/Traversal/NodeRowMap.h
+index bd4f7c7..a97f3bf 100644
+--- a/Source/Core/Traversal/NodeRowMap.h
++++ b/Source/Core/Traversal/NodeRowMap.h
+@@ -5,7 +5,7 @@
+ #include <vector>
+ 
+ /*
+-    A set of node ids reserved before playback, so adding to it never allocates while audio plays.
++    A set of node ids sized when it is made, so adding to it never allocates while audio plays.
+     TraversalDispatcher uses it to remember which nodes one chord has reached.
+ 
+     Each member has a row number: the first id added is row 0, the next new id is row 1, and so on,
+@@ -21,15 +21,15 @@ public:
+     static constexpr int keyCapacity = maxRows * 2;
+     static constexpr int emptyKey    = -1;
+ 
+-    void prepare();
+-    void clear  () noexcept [[clang::nonblocking]];
++    NodeRowMap();
++
++    void clear() noexcept [[clang::nonblocking]];
+ 
+     [[nodiscard]] int  find    (int nodeId) const noexcept [[clang::nonblocking]];
+     [[nodiscard]] int  claim   (int nodeId) noexcept [[clang::nonblocking]];
+     [[nodiscard]] bool contains(int nodeId) const noexcept { return find(nodeId) >= 0; }
+ 
+-    [[nodiscard]] int  getRowCount() const noexcept { return rowCount; }
+-    [[nodiscard]] bool isPrepared () const noexcept { return !keys.empty(); }
++    [[nodiscard]] int getRowCount() const noexcept { return rowCount; }
+ 
+ private:
+ 
+diff --git a/Source/Core/Traversal/NodeRowSlab.cpp b/Source/Core/Traversal/NodeRowSlab.cpp
+index 847cab4..bbef366 100644
+--- a/Source/Core/Traversal/NodeRowSlab.cpp
++++ b/Source/Core/Traversal/NodeRowSlab.cpp
+@@ -2,19 +2,16 @@
+ 
+ #include <algorithm>
+ #include <bit>
++#include <cassert>
+ 
+-void NodeRowSlab::prepare(int capacity)
++NodeRowSlab::NodeRowSlab(int capacity)
+ {
++    assert(capacity > 0);
++
+     const std::size_t rowTotal    = static_cast<std::size_t>(capacity);
+     const std::size_t bucketTotal = std::bit_ceil(rowTotal * bucketsPerRow);
+     const std::size_t valueTotal  = rowTotal * slotCount;
+ 
+-    if (ownerOfRow.size() == rowTotal) {
+-        resetAll();
+-
+-        return;
+-    }
+-
+     values     .assign(valueTotal, 0);
+     rowOfBucket.assign(bucketTotal, noRow);
+     ownerOfRow .assign(rowTotal, noRow);
+@@ -53,7 +50,7 @@ void NodeRowSlab::resetAll() noexcept [[clang::nonblocking]]
+ {
+     const int lastRow = static_cast<int>(nextRow.size()) - 1;
+ 
+-    const bool alreadyEmpty = nextRow.empty() || (rowsInUse == 0 && firstFreeRow != noRow);
++    const bool alreadyEmpty = rowsInUse == 0 && firstFreeRow != noRow;
+ 
+     if (alreadyEmpty) {
+         return;
+@@ -73,20 +70,12 @@ void NodeRowSlab::resetAll() noexcept [[clang::nonblocking]]
+ 
+ int NodeRowSlab::find(int owner, int nodeId) const noexcept [[clang::nonblocking]]
+ {
+-    if (rowOfBucket.empty()) {
+-        return noRow;
+-    }
+-
+     const std::size_t bucket = findBucket(owner, nodeId);
+-
+     return rowOfBucket[bucket];
+ }
+ 
+ int NodeRowSlab::claim(int owner, int nodeId, int& firstRow) noexcept [[clang::nonblocking]]
+ {
+-    if (rowOfBucket.empty()) {
+-        return noRow;
+-    }
+ 
+     const std::size_t bucket = findBucket(owner, nodeId);
+ 
+diff --git a/Source/Core/Traversal/NodeRowSlab.h b/Source/Core/Traversal/NodeRowSlab.h
+index f7f734a..851ec87 100644
+--- a/Source/Core/Traversal/NodeRowSlab.h
++++ b/Source/Core/Traversal/NodeRowSlab.h
+@@ -3,18 +3,19 @@
+ #include <array>
+ #include <cstddef>
+ #include <cstdint>
++#include <print>
+ #include <vector>
+ 
+ /*
+     The memory the traversals of one pool share for what they remember about nodes: a row of counts
+-    for each node a traversal has written to, taken from a block reserved before playback, so
+-    handing rows out and taking them back never allocates while audio plays. A row is found by the
+-    traversal that holds it and the node it belongs to, so any node id works and one traversal can
+-    hold as many nodes as the block has rows. Each traversal's rows are chained together, so all of
+-    them go back at once when it is removed, and a row handed out again starts from the defaults.
+-    Once every row is taken, nothing more is handed out.
+-
+-    TraversalPool owns one, sizes it before playback and binds each of its NodeStateTables to it;
++    for each node a traversal has written to, taken from a block sized when it is made, so handing
++    rows out and taking them back never allocates while audio plays. A row is found by the traversal
++    that holds it and the node it belongs to, so any node id works and one traversal can hold as
++    many nodes as the block has rows. Each traversal's rows are chained together, so all of them go
++    back at once when it is removed, and a row handed out again starts from the defaults. Once every
++    row is taken, nothing more is handed out.
++
++    TraversalPool owns one, sizes it when it is made and binds each of its NodeStateTables to it;
+     they read and write through it on the audio thread.
+ */
+ 
+@@ -34,34 +35,11 @@ enum class NodeStateSlot
+     Total
+ };
+ 
+-[[nodiscard]] constexpr int defaultNodeStateSlotValue(NodeStateSlot slot) noexcept
+-{
+-    switch (slot) {
+-        case NodeStateSlot::ActiveAlternative:
+-        case NodeStateSlot::LastNode:
+-        case NodeStateSlot::SwitchCandidate:
+-            return -1;
+-
+-        case NodeStateSlot::Count:
+-        case NodeStateSlot::SwitchCount:
+-        case NodeStateSlot::SubRootCount:
+-        case NodeStateSlot::ModulatorCount:
+-        case NodeStateSlot::Trigger:
+-        case NodeStateSlot::Chord:
+-        case NodeStateSlot::CrossTree:
+-        case NodeStateSlot::CrossTreeSwitch:
+-        case NodeStateSlot::Total:
+-            return 0;
+-    }
+-
+-    return 0;
+-}
+-
+ class NodeRowSlab
+ {
+ public:
+ 
+-    void prepare(int capacity);
++    explicit NodeRowSlab(int capacity);
+     void release(int owner, int firstRow) noexcept [[clang::nonblocking]];
+     void resetAll ()                      noexcept [[clang::nonblocking]];
+ 
+@@ -69,19 +47,21 @@ public:
+     [[nodiscard]] int claim(int owner, int nodeId, int& firstRow) noexcept [[clang::nonblocking]];
+ 
+     static constexpr int slotCount           = static_cast<int>(NodeStateSlot::Total);
++
+     static constexpr int bucketsPerRow       = 2;
+     static constexpr int noRow               = -1;
+     static constexpr int playbackRowCapacity = 32768;
+     static constexpr int previewRowCapacity  = 4096;
+ 
+     static constexpr std::array<int, slotCount> defaultRowValues = [] {
++        const int noNode = -1;
++
+         std::array<int, slotCount> defaults {};
+-        for (int slot = 0; slot < slotCount; ++slot) {
+-            const std::size_t   slotIndex = static_cast<std::size_t>(slot);
+-            const NodeStateSlot slotKind  = static_cast<NodeStateSlot>(slot);
+ 
+-            defaults[slotIndex] = defaultNodeStateSlotValue(slotKind);
+-        }
++        defaults[static_cast<std::size_t>(NodeStateSlot::ActiveAlternative)] = noNode;
++        defaults[static_cast<std::size_t>(NodeStateSlot::LastNode)]          = noNode;
++        defaults[static_cast<std::size_t>(NodeStateSlot::SwitchCandidate)]   = noNode;
++
+         return defaults;
+     }();
+ 
+diff --git a/Source/Core/Traversal/NodeStateTable.cpp b/Source/Core/Traversal/NodeStateTable.cpp
+index 8dd5767..b56461a 100644
+--- a/Source/Core/Traversal/NodeStateTable.cpp
++++ b/Source/Core/Traversal/NodeStateTable.cpp
+@@ -3,19 +3,13 @@
+ #include <cassert>
+ #include <limits>
+ 
+-void NodeStateTable::prepare()
+-{
+-    ownRows.prepare(ownRowCapacity);
+-
+-    bind(ownRows, 0);
+-}
+-
+ void NodeStateTable::bind(NodeRowSlab& sharedRows, int rowOwner) noexcept
+ {
+     rows            = &sharedRows;
+     owner           = rowOwner;
+     firstRow        = NodeRowSlab::noRow;
+     outOfRangeSinks = NodeRowSlab::defaultRowValues;
++    outOfRows       = false;
+ }
+ 
+ void NodeStateTable::clear() noexcept
+@@ -28,10 +22,13 @@ void NodeStateTable::clear() noexcept
+ 
+     firstRow        = NodeRowSlab::noRow;
+     outOfRangeSinks = NodeRowSlab::defaultRowValues;
++    outOfRows       = false;
+ }
+ 
+ int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept
+ {
++    const auto slotIndex = static_cast<std::size_t>(slot);
++
+     if (!isAddressable(nodeId)) {
+         return defaultValue(slot);
+     }
+@@ -39,7 +36,9 @@ int NodeStateTable::increment(NodeStateSlot slot, int nodeId) noexcept
+     const int row = rows->claim(owner, nodeId, firstRow);
+ 
+     if (row < 0) {
+-        return defaultValue(slot);
++        outOfRows = true;
++
++        return valuesWithoutRow[slotIndex];
+     }
+ 
+     int& count = rows->values[static_cast<std::size_t>(indexOf(slot, row))];
+@@ -59,6 +58,10 @@ int NodeStateTable::get(NodeStateSlot slot, int nodeId) const noexcept
+ 
+     const int row = rows->find(owner, nodeId);
+ 
++    if (row < 0 && outOfRows) {
++        return valuesWithoutRow[static_cast<std::size_t>(slot)];
++    }
++
+     if (row < 0) {
+         return defaultValue(slot);
+     }
+@@ -79,7 +82,9 @@ int& NodeStateTable::ref(NodeStateSlot slot, int nodeId) noexcept
+     const int row = rows->claim(owner, nodeId, firstRow);
+ 
+     if (row < 0) {
+-        outOfRangeSinks[slotIndex] = defaultValue(slot);
++        outOfRows = true;
++
++        outOfRangeSinks[slotIndex] = valuesWithoutRow[slotIndex];
+ 
+         return outOfRangeSinks[slotIndex];
+     }
+@@ -96,6 +101,8 @@ void NodeStateTable::set(NodeStateSlot slot, int nodeId, int value) noexcept
+     const int row = rows->claim(owner, nodeId, firstRow);
+ 
+     if (row < 0) {
++        outOfRows = true;
++
+         return;
+     }
+ 
+diff --git a/Source/Core/Traversal/NodeStateTable.h b/Source/Core/Traversal/NodeStateTable.h
+index 84567a6..4b05824 100644
+--- a/Source/Core/Traversal/NodeStateTable.h
++++ b/Source/Core/Traversal/NodeStateTable.h
+@@ -4,6 +4,7 @@
+ 
+ #include <array>
+ #include <cstddef>
++#include <limits>
+ 
+ /*
+     Everything one traversal remembers about the nodes it has passed through: for each node, how
+@@ -11,13 +12,14 @@
+     alternative is playing and which child it chose last. Those counts decide which children the
+     traversal may take next, so each traversal keeps its own table and clears it when it restarts.
+ 
+-    The values sit in rows of a block of memory reserved before playback, a row per node and a
++    The values sit in rows of a block of memory sized when its pool is made, a row per node and a
+     column per kind of count, so reading and writing never allocates. The block belongs to the pool
+     the traversal runs in and is shared by all its traversals, so one traversal can remember as
+-    many nodes as the pool has rows; a table used on its own keeps a smaller block of its own. A
+-    node never written reads as none or zero, writes made once every row is taken are dropped, and
+-    clearing the table gives its rows back. A table is never copied, since a copy would share the
+-    original's rows.
++    many nodes as the pool has rows. A node never written reads as none or zero, and clearing the
++    table gives its rows back. Writes
++    made once every row is taken are dropped, and from then until the table is cleared a count it
++    holds no row for reads as having reached its limit, so a loop that counts still ends. A table
++    is never copied, since a copy would share the original's rows.
+ 
+     TraversalLogic owns one. The built-in rule and scripts read it, and scripts can change it.
+ */
+@@ -31,7 +33,6 @@ public:
+ 
+     NodeStateTable& operator=(const NodeStateTable&) = delete;
+ 
+-    void prepare ();
+     void bind(NodeRowSlab& sharedRows, int rowOwner) noexcept [[clang::nonblocking]];
+     void clear () noexcept [[clang::nonblocking]];
+ 
+@@ -50,22 +51,33 @@ public:
+         return row * slotCount + static_cast<int>(slot);
+     }
+ 
+-    [[nodiscard]] bool isPrepared() const noexcept { return rows != nullptr; }
++    static constexpr int hostPlays         = -2;
++    static constexpr int slotCount         = NodeRowSlab::slotCount;
++    static constexpr int limitReachedCount = std::numeric_limits<int>::max() - 1;
+ 
+-    static constexpr int hostPlays      = -2;
+-    static constexpr int slotCount      = NodeRowSlab::slotCount;
+-    static constexpr int ownRowCapacity = 1024;
++    static constexpr std::array<int, slotCount> valuesWithoutRow = [] {
++        const std::array countSlots { NodeStateSlot::Count, NodeStateSlot::SwitchCount, NodeStateSlot::SubRootCount, NodeStateSlot::ModulatorCount,
++                                      NodeStateSlot::Trigger, NodeStateSlot::Chord, NodeStateSlot::CrossTree, NodeStateSlot::CrossTreeSwitch };
++
++        std::array<int, slotCount> values = NodeRowSlab::defaultRowValues;
++
++        for (const NodeStateSlot countSlot : countSlots) {
++            values[static_cast<std::size_t>(countSlot)] = limitReachedCount;
++        }
++
++        return values;
++    }();
+ 
+ private:
+ 
+     [[nodiscard]] bool isAddressable(int nodeId) const noexcept;
+ 
+-    NodeRowSlab ownRows;
+-
+     NodeRowSlab* rows = nullptr;
+ 
+     int owner    = 0;
+     int firstRow = NodeRowSlab::noRow;
+ 
++    bool outOfRows = false;
++
+     std::array<int, slotCount> outOfRangeSinks = NodeRowSlab::defaultRowValues;
+ };
+diff --git a/Source/Core/Traversal/TraversalPool.cpp b/Source/Core/Traversal/TraversalPool.cpp
+new file mode 100644
+index 0000000..59554c4
+--- /dev/null
++++ b/Source/Core/Traversal/TraversalPool.cpp
+@@ -0,0 +1,164 @@
++#include "TraversalPool.h"
++
++#include <cassert>
++
++bool TraversalRuntime::isSpawned() const noexcept [[clang::nonblocking]]
++{
++    return asFlag || asCrossTree;
++}
++
++TraversalPool::TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule)
++    : nodeStateRows(rowCapacity),
++      slots(static_cast<std::size_t>(capacity))
++{
++    assert(capacity > 0);
++
++    for (int owner = 0; owner < capacity; ++owner) {
++        Slot& slot = slots[static_cast<std::size_t>(owner)];
++
++        slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
++
++        slot.entry.second.logic.childSelector.rule = &rule;
++    }
++}
++
++TraversalPool::Instance* TraversalPool::find(int runId) noexcept [[clang::nonblocking]]
++{
++    const int index = findSlotIndex(runId);
++
++    if (index == -1) {
++        return nullptr;
++    }
++
++    return &slots[static_cast<std::size_t>(index)].entry.second;
++}
++
++const TraversalPool::Instance* TraversalPool::find(int runId) const noexcept [[clang::nonblocking]]
++{
++    const int index = findSlotIndex(runId);
++
++    if (index == -1) {
++        return nullptr;
++    }
++
++    return &slots[static_cast<std::size_t>(index)].entry.second;
++}
++
++TraversalPool::Instance* TraversalPool::acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]]
++{
++    for (auto& slot : slots) {
++        if (slot.active) {
++            continue;
++        }
++
++        slot.active      = true;
++        slot.entry.first = runId;
++
++        slot.entry.second.logic.reset(rootId, traversal);
++        slot.entry.second.logic.mode = mode;
++
++        slot.entry.second.runtime = {};
++
++        slot.entry.second.logic.previewVisitCount = previewVisitCount;
++        slot.entry.second.logic.script            = script;
++        slot.entry.second.logic.sharedGlobals     = &globals;
++        slot.entry.second.logic.scriptRuns        = &scriptRuns;
++
++        ++activeCount;
++        ++epoch;
++
++        return &slot.entry.second;
++    }
++
++    return nullptr;
++}
++
++void TraversalPool::erase(int runId) noexcept [[clang::nonblocking]]
++{
++    const int index = findSlotIndex(runId);
++
++    if (index == -1) {
++        return;
++    }
++
++    Slot& slot = slots[static_cast<std::size_t>(index)];
++
++    slot.entry.second.logic.childSelector.nodeState.clear();
++
++    slot.active = false;
++    --activeCount;
++    ++epoch;
++}
++
++void TraversalPool::clear() noexcept [[clang::nonblocking]]
++{
++    nodeStateRows.resetAll();
++
++    for (int owner = 0; owner < slotCount(); ++owner) {
++        Slot& slot = slots[static_cast<std::size_t>(owner)];
++
++        slot.active = false;
++
++        slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
++    }
++
++    activeCount        = 0;
++    globals.generation = 0;
++    ++epoch;
++}
++
++bool TraversalPool::empty() const noexcept [[clang::nonblocking]]
++{
++    return activeCount == 0;
++}
++
++int TraversalPool::findRunFor(int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]]
++{
++    for (const auto& [runId, instance] : entries()) {
++        if (instance.logic.rootId == rootId && instance.logic.traversal.key == key) {
++            return runId;
++        }
++    }
++
++    return -1;
++}
++
++bool TraversalPool::hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode) const noexcept [[clang::nonblocking]]
++{
++    for (const TraversalInfo::Settings& registered : rootNode.traversals) {
++        const int runId = findRunFor(rootNode.nodeID, registered.key);
++
++        if (runId == -1) {
++            return false;
++        }
++
++        const Instance* const instance = find(runId);
++
++        if (instance == nullptr || !instance->logic.shouldTraverse()) {
++            return false;
++        }
++    }
++
++    return true;
++}
++
++int TraversalPool::nextRunId() noexcept [[clang::nonblocking]]
++{
++    return ++runIdCounter;
++}
++
++int TraversalPool::slotCount() const noexcept [[clang::nonblocking]]
++{
++    return static_cast<int>(slots.size());
++}
++
++int TraversalPool::findSlotIndex(int runId) const noexcept [[clang::nonblocking]]
++{
++    for (std::size_t i = 0; i < slots.size(); ++i) {
++        if (slots[i].active && slots[i].entry.first == runId) {
++            return static_cast<int>(i);
++        }
++    }
++
++    return -1;
++}
+diff --git a/Source/Core/Traversal/TraversalPool.h b/Source/Core/Traversal/TraversalPool.h
+index 6cfbdd9..adc4652 100644
+--- a/Source/Core/Traversal/TraversalPool.h
++++ b/Source/Core/Traversal/TraversalPool.h
+@@ -9,13 +9,13 @@
+ #include <vector>
+ 
+ /*
+-    A container for the traversals that are running, with a fixed number of slots reserved before
+-    playback so a traversal can start during playback without allocating. Each traversal is filed
+-    under a run id, beside a record of whether a traversal flag or a jump from another tree started
+-    it, where it came from, and whether it is waiting to be removed. A counter that changes whenever
+-    a traversal starts or stops lets the session skip its work when nothing changed, and the pool
++    A container for the traversals that are running, with a fixed number of slots sized when it is
++    made so a traversal can start during playback without allocating. Each traversal is filed under
++    a run id, beside a record of whether a traversal flag or a jump from another tree started it,
++    where it came from, and whether it is waiting to be removed. A counter that changes whenever a
++    traversal starts or stops lets the session skip its work when nothing changed, and the pool
+     keeps the script variables its traversals share. Its traversals also share one block of memory,
+-    sized before playback, for what each remembers about the nodes it passes: a traversal's part is
++    sized when it is made, for what each remembers about the nodes it passes: a traversal's part is
+     given back when it is removed or the pool is cleared, while one that has ended keeps it, since
+     it can resume with its counts.
+ 
+@@ -36,7 +36,7 @@ struct TraversalRuntime
+ 
+     ScriptNote scriptNote;
+ 
+-    bool isSpawned() const { return asFlag || asCrossTree; }
++    bool isSpawned() const noexcept [[clang::nonblocking]];
+ };
+ 
+ class TraversalPool
+@@ -44,158 +44,32 @@ class TraversalPool
+ public:
+     struct Instance;
+ 
+-    void prepare(int capacity, int rowCapacity, const TraversalRule& rule)
+-    {
+-        if (slotCount() != capacity) {
+-            const std::size_t slotTotal = static_cast<std::size_t>(capacity);
+-
+-            slots = std::vector<Slot>(slotTotal);
+-
+-            activeCount = 0;
+-            ++epoch;
+-        }
+-
+-        nodeStateRows.prepare(rowCapacity);
+-
+-        for (int owner = 0; owner < capacity; ++owner) {
+-            Slot& slot = slots[static_cast<std::size_t>(owner)];
+-
+-            slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
+-
+-            slot.entry.second.logic.childSelector.rule = &rule;
+-        }
+-    }
++    TraversalPool(int capacity, int rowCapacity, const TraversalRule& rule);
+ 
+-    auto entries()
++    auto entries() noexcept
+     {
+         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
+     }
+ 
+-    auto entries() const
++    auto entries() const noexcept
+     {
+         return slots | std::views::filter(&Slot::active) | std::views::transform(&Slot::entry);
+     }
+ 
+-    Instance* find(int runId)
+-    {
+-        const int index = findSlotIndex(runId);
+-
+-        if (index == -1) {
+-            return nullptr;
+-        }
+-
+-        return &slots[static_cast<std::size_t>(index)].entry.second;
+-    }
+-
+-    const Instance* find(int runId) const
+-    {
+-        const int index = findSlotIndex(runId);
+-
+-        if (index == -1) {
+-            return nullptr;
+-        }
+-
+-        return &slots[static_cast<std::size_t>(index)].entry.second;
+-    }
+-
+-    Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal)
+-    {
+-        for (auto& slot : slots) {
+-            if (slot.active) {
+-                continue;
+-            }
+-
+-            slot.active      = true;
+-            slot.entry.first = runId;
+-
+-            slot.entry.second.logic.reset(rootId, traversal);
+-            slot.entry.second.logic.mode              = mode;
+-
+-            slot.entry.second.runtime = {};
+-
+-            slot.entry.second.logic.previewVisitCount = previewVisitCount;
+-            slot.entry.second.logic.script            = script;
+-            slot.entry.second.logic.sharedGlobals     = &globals;
+-            slot.entry.second.logic.scriptRuns        = &scriptRuns;
+-            ++activeCount;
+-            ++epoch;
+-
+-            return &slot.entry.second;
+-        }
+-
+-        return nullptr;
+-    }
+-
+-    void erase(int runId)
+-    {
+-        const int index = findSlotIndex(runId);
+-
+-        if (index == -1) {
+-            return;
+-        }
+-
+-        Slot& slot = slots[static_cast<std::size_t>(index)];
+-
+-        slot.entry.second.logic.childSelector.nodeState.clear();
+-
+-        slot.active = false;
+-        --activeCount;
+-        ++epoch;
+-    }
+-
+-    void clear()
+-    {
+-        nodeStateRows.resetAll();
++    Instance*       find(int runId)       noexcept [[clang::nonblocking]];
++    const Instance* find(int runId) const noexcept [[clang::nonblocking]];
+ 
+-        for (int owner = 0; owner < slotCount(); ++owner) {
+-            Slot& slot = slots[static_cast<std::size_t>(owner)];
++    Instance* acquire(int runId, int rootId, const TraversalInfo::Settings& traversal) noexcept [[clang::nonblocking]];
+ 
+-            slot.active = false;
++    void erase(int runId) noexcept [[clang::nonblocking]];
++    void clear()          noexcept [[clang::nonblocking]];
+ 
+-            slot.entry.second.logic.childSelector.nodeState.bind(nodeStateRows, owner);
+-        }
++    bool empty() const noexcept [[clang::nonblocking]];
+ 
+-        activeCount        = 0;
+-        globals.generation = 0;
+-        ++epoch;
+-    }
++    int  findRunFor                (int rootId, const TraversalInfo::Key& key) const noexcept [[clang::nonblocking]];
++    bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode)       const noexcept [[clang::nonblocking]];
+ 
+-    constexpr bool empty() const
+-    {
+-        return activeCount == 0;
+-    }
+-
+-    int findRunFor(int rootId, const TraversalInfo::Key& key) const
+-    {
+-        for (const auto& [runId, instance] : entries()) {
+-            if (instance.logic.rootId == rootId && instance.logic.traversal.key == key) {
+-                return runId;
+-            }
+-        }
+-
+-        return -1;
+-    }
+-
+-    bool hasAllRegisteredRunsOnTree(const GraphSnapshot::Node& rootNode) const
+-    {
+-        for (const TraversalInfo::Settings& registered : rootNode.traversals) {
+-            const int runId = findRunFor(rootNode.nodeID, registered.key);
+-
+-            if (runId == -1) {
+-                return false;
+-            }
+-
+-            const Instance* const instance = find(runId);
+-
+-            if (instance == nullptr || !instance->logic.shouldTraverse()) {
+-                return false;
+-            }
+-        }
+-
+-        return true;
+-    }
+-
+-    int nextRunId() { return ++runIdCounter; }
++    int nextRunId() noexcept [[clang::nonblocking]];
+ 
+     struct Instance
+     {
+@@ -205,7 +79,6 @@ public:
+ 
+     using Entry = std::pair<int, Instance>;
+ 
+-
+     struct Slot
+     {
+         Entry entry;
+@@ -215,7 +88,6 @@ public:
+ 
+     std::uint64_t epoch = 0;
+ 
+-
+     TraversalMode mode = TraversalMode::Live;
+ 
+     int previewVisitCount = 1;
+@@ -229,21 +101,8 @@ public:
+     int runIdCounter = 0;
+ 
+ private:
+-    constexpr int slotCount() const
+-    {
+-        return static_cast<int>(slots.size());
+-    }
+-
+-    int findSlotIndex(int runId) const
+-    {
+-        for (std::size_t i = 0; i < slots.size(); ++i) {
+-            if (slots[i].active && slots[i].entry.first == runId) {
+-                return static_cast<int>(i);
+-            }
+-        }
+-
+-        return -1;
+-    }
++    int slotCount()          const noexcept [[clang::nonblocking]];
++    int findSlotIndex(int runId) const noexcept [[clang::nonblocking]];
+ 
+     std::vector<Slot> slots;
+ 
+diff --git a/Source/Editor/Bars/PatchControls.cpp b/Source/Editor/Bars/PatchControls.cpp
+index ea5e55b..a29efe5 100644
+--- a/Source/Editor/Bars/PatchControls.cpp
++++ b/Source/Editor/Bars/PatchControls.cpp
+@@ -208,19 +208,21 @@ void PatchControls::createUntitledPatch()
+     resetPatch();
+ }
+ 
+-void PatchControls::savePatch(std::function<void()> proceed)
++bool PatchControls::savePatch(std::function<void()> proceed)
+ {
+     const bool saved = processor.savePatchFile();
+ 
+     if (! saved) {
+         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Could not save patch", "The patch file could not be written.");
+ 
+-        return;
++        return false;
+     }
+ 
+     if (proceed) {
+         proceed();
+     }
++
++    return true;
+ }
+ 
+ void PatchControls::saveAs(std::function<void()> proceed)
+@@ -244,15 +246,20 @@ void PatchControls::saveAs(std::function<void()> proceed)
+ 
+         const juce::File savedFile = chosen.withFileExtension(StateJson::patchExtension);
+ 
+-        const juce::String savedName = savedFile.getFileNameWithoutExtension();
+-        const juce::String savedPath = savedFile.getFullPathName();
+-
+         PatchProperties savedProperties(patch);
+ 
++        const juce::String savedName    = savedFile.getFileNameWithoutExtension();
++        const juce::String savedPath    = savedFile.getFullPathName();
++        const juce::String previousName = savedProperties.patchName;
++        const juce::String previousPath = savedProperties.patchFile;
++
+         savedProperties.patchName.setValue(savedName, nullptr);
+         savedProperties.patchFile.setValue(savedPath, nullptr);
+ 
+-        savePatch(proceed);
++        if (! savePatch(proceed)) {
++            savedProperties.patchName.setValue(previousName, nullptr);
++            savedProperties.patchFile.setValue(previousPath, nullptr);
++        }
+     });
+ }
+ 
+diff --git a/Source/Editor/Bars/PatchControls.h b/Source/Editor/Bars/PatchControls.h
+index 9389f1f..b2cb093 100644
+--- a/Source/Editor/Bars/PatchControls.h
++++ b/Source/Editor/Bars/PatchControls.h
+@@ -40,7 +40,8 @@ private:
+     void chooseFileToOpen    ();
+     void createUntitledPatch ();
+ 
+-    void savePatch(std::function<void()> proceed);
++    bool savePatch(std::function<void()> proceed);
++
+     void saveAs   (std::function<void()> proceed);
+     void openPatch(const juce::File& chosen);
+     void loadPatch(const juce::File& chosen);
+diff --git a/Source/Editor/Canvas/NodeController.cpp b/Source/Editor/Canvas/NodeController.cpp
+index 6223def..0e0cf6a 100644
+--- a/Source/Editor/Canvas/NodeController.cpp
++++ b/Source/Editor/Canvas/NodeController.cpp
+@@ -27,6 +27,10 @@ NodeController::NodeController(NodeCanvas& nodeCanvas, GraphDocument& graphDocum
+ 
+ NodeController::~NodeController()
+ {
++    if (nodeCanvas.activeToolHandler != nullptr) {
++        nodeCanvas.activeToolHandler->switchTool(nodeCanvas, CanvasToolHandler::ToolSwitch::Left);
++    }
++
+     nodeCanvas.toolHandlers.clear();
+ 
+     nodeCanvas.activeToolHandler = nullptr;
+diff --git a/Source/Editor/Rules/TraversalRulesWindow.cpp b/Source/Editor/Rules/TraversalRulesWindow.cpp
+index eb37ab4..641b624 100644
+--- a/Source/Editor/Rules/TraversalRulesWindow.cpp
++++ b/Source/Editor/Rules/TraversalRulesWindow.cpp
+@@ -546,8 +546,22 @@ void TraversalRulesWindow::valueTreeChildOrderChanged(juce::ValueTree& parent, i
+ 
+ void TraversalRulesWindow::valueTreePropertyChanged(juce::ValueTree& tree, const juce::Identifier& property)
+ {
++    const int ruleId = tree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++    const juce::String source = tree.getProperty(ValueTreeIdentifiers::RuleSource).toString();
++
++    const auto match = filePages.find(ruleId);
++
+     if (property != ValueTreeIdentifiers::RuleSource) {
+         triggerAsyncUpdate();
++
++        return;
++    }
++
++    if (match != filePages.end() && match->second->getDocument().getAllContent() != source) {
++        const juce::ScopedValueSetter<bool> silence(match->second->suppressTextChanged, true);
++
++        match->second->loadContent(source);
+     }
+ }
+ 
+diff --git a/Source/Processor/AudioModel/RTGraphBuilder.cpp b/Source/Processor/AudioModel/RTGraphBuilder.cpp
+index b521785..8b43a0c 100644
+--- a/Source/Processor/AudioModel/RTGraphBuilder.cpp
++++ b/Source/Processor/AudioModel/RTGraphBuilder.cpp
+@@ -159,11 +159,25 @@ void RTGraphBuilder::updateDurationMaps(std::span<const int> nodeIds)
+     durationRefreshScratch.clear();
+ 
+     for (int nodeId : nodeIds) {
++        const juce::ValueTree childIds = graphState.getNode(nodeId).getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
++
++        const auto parents = graphState.parentIdsOf.find(nodeId);
++
+         if (std::ranges::find(durationRefreshScratch, nodeId) == durationRefreshScratch.end()) {
+             durationRefreshScratch.push_back(nodeId);
+         }
+ 
+-        const auto parents = graphState.parentIdsOf.find(nodeId);
++        for (const juce::ValueTree& childIdTree : childIds) {
++            const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++            const juce::ValueTree childTree = graphState.getNode(childId);
++
++            const bool isAlternativeChild = childTree.isValid() && NodeInfo::kindTraits[static_cast<int>(GraphState::kindOf(childTree))].isAlternative;
++
++            if (isAlternativeChild && std::ranges::find(durationRefreshScratch, childId) == durationRefreshScratch.end()) {
++                durationRefreshScratch.push_back(childId);
++            }
++        }
+ 
+         if (parents == graphState.parentIdsOf.end()) {
+             continue;
+@@ -256,7 +270,6 @@ void RTGraphBuilder::handleAsyncUpdate()
+     publishQueuedGraphs();
+ }
+ 
+-
+ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
+ {
+     if (!nodeValueTree.isValid()) {
+@@ -296,6 +309,7 @@ void RTGraphBuilder::makeRTGraph(const juce::ValueTree& nodeValueTree)
+     NodeBuildMap builtNodes;
+ 
+     createRTNodes(rootNodeValueTree, builtNodes, tempNodeMap);
++    linkRTNodeParents(builtNodes, tempNodeMap);
+     createRTNodeConnections(builtNodes, tempNodeMap);
+ 
+     builtGraphIds.insert(rootNodeId);
+@@ -369,6 +383,8 @@ void RTGraphBuilder::publishQueuedGraphs()
+ void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap) {
+     std::vector<juce::ValueTree> stack = {rootNodeValueTree};
+ 
++    const int builtRootId = rootNodeValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
+     while(!stack.empty()) {
+ 
+         juce::ValueTree currentValueTree = stack.back();
+@@ -381,113 +397,78 @@ void RTGraphBuilder::createRTNodes(juce::ValueTree rootNodeValueTree, NodeBuildM
+             continue;
+         }
+ 
+-        const NodeProperties properties(currentValueTree);
+-
+-        const juce::String ornamentUid = properties.ornamentUid;
++        GraphSnapshot::Node rtNode = makeRTNode(currentValueTree, nodeId);
+ 
+-        juce::ValueTree nodeValueTreeChildren   = currentValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+-        juce::ValueTree nodeValueTreeTraversals = currentValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
+-        juce::ValueTree nodeMidiNotes           = currentValueTree.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
+-        juce::ValueTree publishedFigure         = ornamentLibraries.findOrnament(ornamentUid).getChildWithName(ValueTreeIdentifiers::PublishedFigure);
++        juce::ValueTree nodeValueTreeChildren = currentValueTree.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+ 
+-        int loopLimit = properties.loopLimit;
++        tempNodeMap[nodeId] = currentValueTree;
+ 
+-        GraphSnapshot::Node rtNode;
++        if (rtNode.nodeType != NodeInfo::Kind::TraversalFlag) {
++            for (const juce::ValueTree& childIdTree : nodeValueTreeChildren) {
++                const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+ 
+-        tempNodeMap[nodeId]      = currentValueTree;
+-        rtNode.graphID           = properties.rootNodeId;
+-        rtNode.nodeID            = nodeId;
+-        rtNode.nodeType          = GraphState::kindOf(currentValueTree);
+-        rtNode.countLimit        = properties.countLimit;
+-        rtNode.triggerLimit      = properties.triggerLimit;
+-        rtNode.switchCountLimit  = properties.switchCountLimit;
+-        rtNode.subLoopCountLimit = properties.subLoopCountLimit;
+-        rtNode.repeatValue       = properties.repeatValue;
+-        rtNode.probability       = properties.probability;
++                const juce::ValueTree childDataTree = graphState.getNode(childId);
+ 
+-        const bool isAlternative = NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isAlternative;
+-
+-        if (rtNode.nodeType == NodeInfo::Kind::Root) {
+-            rtNode.subLoopCountLimit = loopLimit;
+-            rtNode.graphLoopLimit    = loopLimit;
+-        }
+-
+-        if (isAlternative) {
+-            rtNode.subLoopCountLimit = GraphState::defaultSubLoopCountLimit;
+-        }
+-
+-        if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isModulator) {
+-            rtNode.modulatorPitchOffset = properties.modAmount;
+-        }
++                const bool isOtherRoot = childDataTree.getType() == ValueTreeIdentifiers::RootNodeData && childId != builtRootId;
+ 
+-        for (int i = 0; i < nodeValueTreeTraversals.getNumChildren(); i++) {
+-            const TraversalReferenceProperties reference(nodeValueTreeTraversals.getChild(i));
+-
+-            const TraversalInfo::Key key { reference.traversalId, reference.traversalInstance };
++                if (!childDataTree.isValid() || isOtherRoot) {
++                    continue;
++                }
+ 
+-            rtNode.traversals.push_back(graphState.traversals.settingsFor(key));
++                stack.push_back(childDataTree);
++            }
+         }
+ 
+-        juce::ValueTree parentValueTree = graphState.getNodeParent(rtNode.nodeID);
++        builtNodes[nodeId] = std::move(rtNode);
++    }
++}
+ 
+-        if (parentValueTree.isValid()) {
+-            const int parentId = parentValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++void RTGraphBuilder::linkRTNodeParents(NodeBuildMap& builtNodes, const std::unordered_map<int, juce::ValueTree>& tempNodeMap)
++{
++    const int maximumChainSteps = static_cast<int>(builtNodes.size());
+ 
+-            auto parentIt = builtNodes.find(parentId);
++    auto isAlternative = [](const GraphSnapshot::Node& node) { return NodeInfo::kindTraits[static_cast<int>(node.nodeType)].isAlternative; };
+ 
+-            if (parentIt != builtNodes.end()) {
+-                GraphSnapshot::Node& parentNode = parentIt->second;
++    for (auto& [nodeId, rtNode] : builtNodes) {
++        const juce::ValueTree parentValueTree = graphState.getNodeParent(nodeId);
+ 
+-                rtNode.parentId = parentId;
++        const int parentId = parentValueTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+ 
+-                if (isAlternative && !NodeInfo::kindTraits[static_cast<int>(parentNode.nodeType)].isAlternative) {
+-                    parentNode.alternativeRootId = rtNode.nodeID;
+-                    rtNode.alternativeRootId     = rtNode.nodeID;
+-                }
+-                else if (isAlternative) {
+-                    rtNode.alternativeRootId = parentNode.alternativeRootId;
+-                }
+-            }
++        if (parentValueTree.isValid() && builtNodes.count(parentId) > 0) {
++            rtNode.parentId = parentId;
+         }
++    }
+ 
+-        fillDurationMap(currentValueTree, rtNode);
+-        fillEncapsulation(currentValueTree, rtNode);
++    for (auto& [nodeId, rtNode] : builtNodes) {
++        int firstAlternativeId = nodeId;
+ 
+-        if (rtNode.nodeType == NodeInfo::Kind::TraversalFlag) {
+-            fillTraversalFlag(currentValueTree, rtNode);
++        if (!isAlternative(rtNode) || builtNodes.count(rtNode.parentId) == 0) {
++            continue;
+         }
+-        else {
+-            for (int i = 0; i < nodeValueTreeChildren.getNumChildren(); i++) {
+-                juce::ValueTree childIdTree = nodeValueTreeChildren.getChild(i);
+-                int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+-                juce::ValueTree childDataTree = graphState.getNode(childId);
+ 
+-                if (!childDataTree.isValid()) {
+-                    continue;
+-                }
++        for (int step = 0; step < maximumChainSteps; ++step) {
++            const auto parent = builtNodes.find(builtNodes.at(firstAlternativeId).parentId);
+ 
+-                stack.push_back(childDataTree);
++            if (parent == builtNodes.end() || !isAlternative(parent->second)) {
++                break;
+             }
+-        }
+-
+-        for (int i = 0; i < nodeMidiNotes.getNumChildren(); i++) {
+-            const NoteProperties note(nodeMidiNotes.getChild(i));
+ 
+-            const int storedChannel = note.midiChannel;
++            firstAlternativeId = parent->first;
++        }
+ 
+-            GraphSnapshot::Note rtNote;
++        const auto host = builtNodes.find(builtNodes.at(firstAlternativeId).parentId);
+ 
+-            rtNote.pitch       = note.midiPitch;
+-            rtNote.velocity    = note.midiVelocity;
+-            rtNote.duration    = note.midiDuration;
+-            rtNote.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, storedChannel);
++        rtNode.alternativeRootId = firstAlternativeId;
+ 
+-            rtNode.notes.push_back(std::move(rtNote));
++        if (host != builtNodes.end() && !isAlternative(host->second)) {
++            host->second.alternativeRootId = firstAlternativeId;
+         }
++    }
+ 
+-        rtNode.ornament = OrnamentFigure::steps(publishedFigure);
+-
+-        builtNodes[nodeId] = std::move(rtNode);
++    for (auto& [nodeId, rtNode] : builtNodes) {
++        if (rtNode.nodeType == NodeInfo::Kind::TraversalFlag) {
++            fillTraversalFlag(tempNodeMap.at(nodeId), rtNode);
++        }
+     }
+ }
+ 
+@@ -700,6 +681,74 @@ void RTGraphBuilder::rememberOwners(juce::ValueTree graphOwner, const juce::Valu
+     triggerAsyncUpdate();
+ }
+ 
++GraphSnapshot::Node RTGraphBuilder::makeRTNode(const juce::ValueTree& nodeValueTree, int nodeId)
++{
++    const NodeProperties properties(nodeValueTree);
++
++    const juce::String ornamentUid = properties.ornamentUid;
++
++    juce::ValueTree nodeValueTreeTraversals = nodeValueTree.getChildWithName(ValueTreeIdentifiers::TraversalChildrenIds);
++    juce::ValueTree nodeMidiNotes           = nodeValueTree.getChildWithName(ValueTreeIdentifiers::MidiNotesData);
++    juce::ValueTree publishedFigure         = ornamentLibraries.findOrnament(ornamentUid).getChildWithName(ValueTreeIdentifiers::PublishedFigure);
++
++    int loopLimit = properties.loopLimit;
++
++    GraphSnapshot::Node rtNode;
++
++    rtNode.graphID           = properties.rootNodeId;
++    rtNode.nodeID            = nodeId;
++    rtNode.nodeType          = GraphState::kindOf(nodeValueTree);
++    rtNode.countLimit        = properties.countLimit;
++    rtNode.triggerLimit      = properties.triggerLimit;
++    rtNode.switchCountLimit  = properties.switchCountLimit;
++    rtNode.subLoopCountLimit = properties.subLoopCountLimit;
++    rtNode.repeatValue       = properties.repeatValue;
++    rtNode.probability       = properties.probability;
++
++    if (rtNode.nodeType == NodeInfo::Kind::Root) {
++        rtNode.subLoopCountLimit = loopLimit;
++        rtNode.graphLoopLimit    = loopLimit;
++    }
++
++    if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isAlternative) {
++        rtNode.subLoopCountLimit = GraphState::defaultSubLoopCountLimit;
++    }
++
++    if (NodeInfo::kindTraits[static_cast<int>(rtNode.nodeType)].isModulator) {
++        rtNode.modulatorPitchOffset = properties.modAmount;
++    }
++
++    for (int i = 0; i < nodeValueTreeTraversals.getNumChildren(); i++) {
++        const TraversalReferenceProperties reference(nodeValueTreeTraversals.getChild(i));
++
++        const TraversalInfo::Key key { reference.traversalId, reference.traversalInstance };
++
++        rtNode.traversals.push_back(graphState.traversals.settingsFor(key));
++    }
++
++    fillDurationMap(nodeValueTree, rtNode);
++    fillEncapsulation(nodeValueTree, rtNode);
++
++    for (int i = 0; i < nodeMidiNotes.getNumChildren(); i++) {
++        const NoteProperties note(nodeMidiNotes.getChild(i));
++
++        const int storedChannel = note.midiChannel;
++
++        GraphSnapshot::Note rtNote;
++
++        rtNote.pitch       = note.midiPitch;
++        rtNote.velocity    = note.midiVelocity;
++        rtNote.duration    = note.midiDuration;
++        rtNote.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, storedChannel);
++
++        rtNode.notes.push_back(std::move(rtNote));
++    }
++
++    rtNode.ornament = OrnamentFigure::steps(publishedFigure);
++
++    return rtNode;
++}
++
+ void RTGraphBuilder::collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys)
+ {
+     juce::ValueTree disabledTraversals = owner.getChildWithName(ValueTreeIdentifiers::DisabledTraversalIds);
+diff --git a/Source/Processor/AudioModel/RTGraphBuilder.h b/Source/Processor/AudioModel/RTGraphBuilder.h
+index 1d9c96c..01c9b80 100644
+--- a/Source/Processor/AudioModel/RTGraphBuilder.h
++++ b/Source/Processor/AudioModel/RTGraphBuilder.h
+@@ -55,6 +55,7 @@ private:
+     void publishQueuedGraphs ();
+ 
+     void createRTNodes          (juce::ValueTree rootNodeValueTree, NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap);
++    void linkRTNodeParents      (NodeBuildMap& builtNodes, const std::unordered_map<int, juce::ValueTree>& tempNodeMap);
+     void createRTNodeConnections(NodeBuildMap& builtNodes, std::unordered_map<int, juce::ValueTree>& tempNodeMap);
+ 
+     void fillDurationMap  (const juce::ValueTree& nodeValueTree, GraphSnapshot::Node& rtNode);
+@@ -64,6 +65,8 @@ private:
+     void rememberStructureChange(const juce::ValueTree& parent, const juce::ValueTree& child);
+     void rememberOwners         (juce::ValueTree graphOwner, const juce::ValueTree& reshapedNode);
+ 
++    GraphSnapshot::Node makeRTNode(const juce::ValueTree& nodeValueTree, int nodeId);
++
+     static void             collectDisabledTraversals(const juce::ValueTree& owner, std::vector<TraversalInfo::Key>& disabledKeys);
+     static void             classifyRootConnection   (const juce::ValueTree& parentValueTree, const juce::ValueTree& childIdTree,
+                                                       const juce::ValueTree& childValueTree, GraphSnapshot::Connection& connection);
+diff --git a/Source/Processor/Document/Graph/Clipboard.cpp b/Source/Processor/Document/Graph/Clipboard.cpp
+index 8a07ddd..936912c 100644
+--- a/Source/Processor/Document/Graph/Clipboard.cpp
++++ b/Source/Processor/Document/Graph/Clipboard.cpp
+@@ -128,8 +128,21 @@ void Clipboard::connectClipboardNodes(const PasteLayout& layout) const
+             const auto copiedChild        = layout.idMap.find(originalChildId);
+ 
+             if (copiedChild != layout.idMap.end()) {
++                const juce::ValueTree copiedChildNode = contents.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, originalChildId);
++
++                const NodeProperties copiedChildProperties(copiedChildNode);
++
++                NodeProperties pastedChildProperties(graphState.getNode(copiedChild->second));
++
+                 graphState.connectNodes(parentId, copiedChild->second, &undoManager);
+ 
++                if (copiedChildProperties.nodeColour.isUsingDefault()) {
++                    pastedChildProperties.nodeColour.resetToDefault(&undoManager);
++                }
++                else {
++                    pastedChildProperties.nodeColour.setValue(copiedChildProperties.nodeColour, &undoManager);
++                }
++
+                 juce::ValueTree pastedArrow = graphState.getConnection(parentId, copiedChild->second);
+ 
+                 const juce::ValueTree disabledTraversals = childId.getChildWithName(ValueTreeIdentifiers::DisabledTraversalIds);
+@@ -292,15 +305,16 @@ Clipboard::PasteLayout Clipboard::buildPasteLayout() const
+ {
+     PasteLayout layout;
+ 
+-    layout.parentOf  = mapClipboardParents();
+-    layout.discarded = findDiscardedOrphans(layout.parentOf);
++    auto isDiscarded = [&layout](int nodeId) { return layout.discarded.count(nodeId) > 0; };
+ 
+-    for (auto link = layout.parentOf.begin(); link != layout.parentOf.end(); ) {
+-        const bool linksDiscarded = layout.discarded.count(link->first)  > 0
+-                                 || layout.discarded.count(link->second) > 0;
++    layout.parentsOf = mapClipboardParents();
++    layout.discarded = findDiscardedOrphans(layout.parentsOf);
+ 
+-        if (linksDiscarded) {
+-            link = layout.parentOf.erase(link);
++    for (auto link = layout.parentsOf.begin(); link != layout.parentsOf.end(); ) {
++        std::erase_if(link->second, isDiscarded);
++
++        if (isDiscarded(link->first) || link->second.empty()) {
++            link = layout.parentsOf.erase(link);
+         }
+         else {
+             link = std::next(link);
+@@ -309,12 +323,14 @@ Clipboard::PasteLayout Clipboard::buildPasteLayout() const
+ 
+     layout.promotedToRoot = findOrphansToPromote(layout);
+ 
+-    for (const int head : findRootlessHeads(layout)) {
+-        layout.promotedToRoot.insert(head);
++    for (std::set<int> heads = findRootlessHeads(layout); ! heads.empty(); heads = findRootlessHeads(layout)) {
++        layout.promotedToRoot.merge(heads);
+     }
+ 
+-    layout.idMap          = allocatePastedIds(layout);
+-    layout.rootIdOf       = resolvePastedRootIds(layout);
++    layout.discarded.merge(findUnreachedNodes(layout));
++
++    layout.idMap    = allocatePastedIds(layout);
++    layout.rootIdOf = resolvePastedRootIds(layout);
+ 
+     return layout;
+ }
+@@ -500,34 +516,37 @@ std::vector<juce::ValueTree> Clipboard::pastedSources(const PasteLayout& layout)
+     return sources;
+ }
+ 
+-std::map<int,int> Clipboard::mapClipboardParents() const
++std::map<int, std::set<int>> Clipboard::mapClipboardParents() const
+ {
+     const std::vector<juce::ValueTree> nodes = clipboardNodes();
+ 
+-    std::set<int> clipboardIds;
++    std::map<int, std::set<int>> parentsOf;
++
++    std::set<int> nonRootIds;
++
+     for (const juce::ValueTree& node : nodes) {
+         const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+ 
+-        clipboardIds.insert(nodeId);
++        if (! isRootNodeType(node)) {
++            nonRootIds.insert(nodeId);
++        }
+     }
+ 
+-    std::map<int,int> parentOf;
+-
+     for (const juce::ValueTree& parent : nodes) {
+         const int parentId = parent.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+ 
+         const juce::ValueTree childrenIds = parent.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds);
+ 
+-        for (int child = 0; child < childrenIds.getNumChildren(); ++child) {
+-            const int childId = childrenIds.getChild(child).getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++        for (const juce::ValueTree& childIdTree : childrenIds) {
++            const int childId = childIdTree.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+ 
+-            if (clipboardIds.count(childId) > 0 && parentOf.count(childId) == 0) {
+-                parentOf[childId] = parentId;
++            if (nonRootIds.count(childId) > 0) {
++                parentsOf[childId].insert(parentId);
+             }
+         }
+     }
+ 
+-    return parentOf;
++    return parentsOf;
+ }
+ 
+ std::map<int,int> Clipboard::allocatePastedIds(const PasteLayout& layout) const
+@@ -550,40 +569,41 @@ std::map<int,int> Clipboard::resolvePastedRootIds(const PasteLayout& layout) con
+     for (const juce::ValueTree& node : pastedSources(layout)) {
+         const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
+ 
+-        juce::ValueTree ancestor = node;
+-        std::set<int>   visited;
+-
+-        while (true) {
+-            const int ancestorId = ancestor.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++        std::vector<int> ancestorIds { nodeId };
+ 
+-            if (isRootNodeType(ancestor) || layout.promotedToRoot.count(ancestorId) > 0) {
+-                rootIdOf[nodeId] = layout.idMap.at(ancestorId);
+-                break;
+-            }
++        std::set<int> visited { nodeId };
+ 
+-            const auto parent = layout.parentOf.find(ancestorId);
++        for (std::size_t next = 0; next < ancestorIds.size() && rootIdOf.count(nodeId) == 0; ++next) {
++            const int ancestorId = ancestorIds[next];
+ 
+-            if (parent == layout.parentOf.end() || !visited.insert(ancestorId).second) {
+-                const NodeProperties ancestorProperties(ancestor);
++            const juce::ValueTree ancestor = contents.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, ancestorId);
+ 
+-                rootIdOf[nodeId] = ancestorProperties.rootNodeId;
++            const auto parents = layout.parentsOf.find(ancestorId);
+ 
+-                break;
++            if (isRootNodeType(ancestor) || layout.promotedToRoot.count(ancestorId) > 0) {
++                rootIdOf[nodeId] = layout.idMap.at(ancestorId);
++            }
++            else if (parents != layout.parentsOf.end()) {
++                for (const int parentId : parents->second) {
++                    if (visited.insert(parentId).second) {
++                        ancestorIds.push_back(parentId);
++                    }
++                }
+             }
+-
+-            ancestor = contents.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, parent->second);
+         }
+     }
+ 
+     return rootIdOf;
+ }
+ 
+-std::set<int> Clipboard::findDiscardedOrphans(const std::map<int,int>& parentOf) const
++std::set<int> Clipboard::findDiscardedOrphans(const std::map<int, std::set<int>>& parentsOf) const
+ {
+     const std::vector<juce::ValueTree> nodes = clipboardNodes();
+ 
+     std::set<int> discarded;
+ 
++    auto isDiscarded = [&discarded](int nodeId) { return discarded.count(nodeId) > 0; };
++
+     for (bool foundMore = true; foundMore; ) {
+         foundMore = false;
+ 
+@@ -594,8 +614,8 @@ std::set<int> Clipboard::findDiscardedOrphans(const std::map<int,int>& parentOf)
+                 continue;
+             }
+ 
+-            const auto parent = parentOf.find(nodeId);
+-            const bool orphaned = parent == parentOf.end() || discarded.count(parent->second) > 0;
++            const auto parents  = parentsOf.find(nodeId);
++            const bool orphaned = parents == parentsOf.end() || std::ranges::all_of(parents->second, isDiscarded);
+ 
+             if (orphaned && (!canBecomeRoot(node) || copiedChordMemberIds.count(nodeId) > 0)) {
+                 discarded.insert(nodeId);
+@@ -618,7 +638,7 @@ std::set<int> Clipboard::findOrphansToPromote(const PasteLayout& layout) const
+             continue;
+         }
+ 
+-        if (layout.parentOf.count(nodeId) == 0) {
++        if (layout.parentsOf.count(nodeId) == 0) {
+             promoted.insert(nodeId);
+         }
+     }
+@@ -628,48 +648,42 @@ std::set<int> Clipboard::findOrphansToPromote(const PasteLayout& layout) const
+ 
+ std::set<int> Clipboard::findRootlessHeads(const PasteLayout& layout) const
+ {
+-    std::map<int, std::vector<int>> adjacency;
++    const std::set<int> unreached = findUnreachedNodes(layout);
+ 
+-    for (const auto& [childId, parentId] : layout.parentOf) {
+-        adjacency[childId].push_back(parentId);
+-        adjacency[parentId].push_back(childId);
+-    }
++    std::map<int, std::vector<int>> adjacency;
+ 
+     std::set<int> visited;
+     std::set<int> heads;
+ 
+-    for (const juce::ValueTree& node : pastedSources(layout)) {
+-        const int startId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++    for (const auto& [childId, parentIds] : layout.parentsOf) {
++        for (const int parentId : parentIds) {
++            adjacency[childId].push_back(parentId);
++            adjacency[parentId].push_back(childId);
++        }
++    }
+ 
+-        if (!visited.insert(startId).second) {
++    for (const int startId : unreached) {
++        if (! visited.insert(startId).second) {
+             continue;
+         }
+ 
+         std::set<int>    component { startId };
+         std::vector<int> frontier  { startId };
+ 
+-        while (!frontier.empty()) {
++        while (! frontier.empty()) {
+             const int current = frontier.back();
++
+             frontier.pop_back();
+ 
+             for (const int neighbour : adjacency[current]) {
+-                if (visited.insert(neighbour).second) {
++                if (unreached.count(neighbour) > 0 && visited.insert(neighbour).second) {
+                     component.insert(neighbour);
++
+                     frontier.push_back(neighbour);
+                 }
+             }
+         }
+ 
+-        const bool alreadyRooted = std::ranges::any_of(component,
+-            [this, &layout](int memberId) {
+-                return layout.promotedToRoot.count(memberId) > 0
+-                    || isRootNodeType(contents.getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, memberId));
+-            });
+-
+-        if (alreadyRooted) {
+-            continue;
+-        }
+-
+         const int head = chooseComponentHead(layout, component);
+ 
+         if (head >= 0) {
+@@ -679,3 +693,51 @@ std::set<int> Clipboard::findRootlessHeads(const PasteLayout& layout) const
+ 
+     return heads;
+ }
++
++std::set<int> Clipboard::findUnreachedNodes(const PasteLayout& layout) const
++{
++    std::map<int, std::vector<int>> childrenOf;
++
++    std::set<int> reached;
++    std::set<int> unreached;
++
++    std::vector<int> frontier;
++
++    for (const auto& [childId, parentIds] : layout.parentsOf) {
++        for (const int parentId : parentIds) {
++            childrenOf[parentId].push_back(childId);
++        }
++    }
++
++    for (const juce::ValueTree& node : pastedSources(layout)) {
++        const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++        if (isRootNodeType(node) || layout.promotedToRoot.count(nodeId) > 0) {
++            reached.insert(nodeId);
++
++            frontier.push_back(nodeId);
++        }
++    }
++
++    while (! frontier.empty()) {
++        const int current = frontier.back();
++
++        frontier.pop_back();
++
++        for (const int childId : childrenOf[current]) {
++            if (reached.insert(childId).second) {
++                frontier.push_back(childId);
++            }
++        }
++    }
++
++    for (const juce::ValueTree& node : pastedSources(layout)) {
++        const int nodeId = node.getProperty(ArsNovaUI::CanvasIdentifiers::Id);
++
++        if (reached.count(nodeId) == 0) {
++            unreached.insert(nodeId);
++        }
++    }
++
++    return unreached;
++}
+diff --git a/Source/Processor/Document/Graph/Clipboard.h b/Source/Processor/Document/Graph/Clipboard.h
+index 017e476..8aaa672 100644
+--- a/Source/Processor/Document/Graph/Clipboard.h
++++ b/Source/Processor/Document/Graph/Clipboard.h
+@@ -11,9 +11,11 @@
+ /*
+     The copy-and-paste buffer for nodes. Copying records the chosen nodes with their notes and
+     arrows, and any group whose members were all copied. Pasting is most of the work: each node gets
+-    a new id, its arrows are reconnected to the new ids, a node whose parent was not copied becomes
+-    a root (or is left out when it cannot be one or was part of a chord), and groups are rebuilt
+-    around their new members. A paste is centred on a point and is one undo step.
++    a new id, its arrows are reconnected to the new ids and it keeps its own colour, a node none of
++    whose parents was copied becomes a root (or is left out when it cannot be one or was part of a
++    chord), copied nodes that no root reaches get one of their own or are left out when none of them
++    can be one, and groups are rebuilt around their new members. A paste is centred on a point and
++    is one undo step.
+ 
+     SelectionGestures owns it. It works on the graph only, never on the canvas.
+ */
+@@ -62,21 +64,24 @@ private:
+     std::vector<juce::ValueTree> clipboardNodes       () const;
+     std::vector<juce::ValueTree> pastedSources        (const PasteLayout& layout) const;
+ 
+-    std::map<int,int> mapClipboardParents () const;
++    std::map<int, std::set<int>> mapClipboardParents() const;
++
+     std::map<int,int> allocatePastedIds   (const PasteLayout& layout) const;
+     std::map<int,int> resolvePastedRootIds(const PasteLayout& layout) const;
+ 
+-    std::set<int> findDiscardedOrphans(const std::map<int,int>& parentOf) const;
++    std::set<int> findDiscardedOrphans(const std::map<int, std::set<int>>& parentsOf) const;
+     std::set<int> findOrphansToPromote(const PasteLayout& layout) const;
+     std::set<int> findRootlessHeads   (const PasteLayout& layout) const;
++    std::set<int> findUnreachedNodes  (const PasteLayout& layout) const;
+ 
+     struct PasteLayout
+     {
+-        std::map<int,int> parentOf;
+-        std::set<int>     discarded;
+-        std::set<int>     promotedToRoot;
+-        std::map<int,int> idMap;
+-        std::map<int,int> rootIdOf;
++        std::map<int, std::set<int>> parentsOf;
++        std::map<int,int>            idMap;
++        std::map<int,int>            rootIdOf;
++
++        std::set<int> discarded;
++        std::set<int> promotedToRoot;
+     };
+ 
+     GraphState&        graphState;
+diff --git a/Source/Processor/Document/Ornaments/OrnamentFigure.cpp b/Source/Processor/Document/Ornaments/OrnamentFigure.cpp
+index b31efcc..ee42543 100644
+--- a/Source/Processor/Document/Ornaments/OrnamentFigure.cpp
++++ b/Source/Processor/Document/Ornaments/OrnamentFigure.cpp
+@@ -49,7 +49,7 @@ void OrnamentFigure::setNodePosition(juce::ValueTree ornament, int nodeId, juce:
+         clearDurationOverride(candidate.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getChildWithProperty(ArsNovaUI::CanvasIdentifiers::Id, nodeId));
+     }
+ 
+-    while (moved.isValid()) {
++    for (int visited = 0; moved.isValid() && visited < figure.getNumChildren(); ++visited) {
+         const juce::ValueTree outgoing = moved.getChildWithName(ArsNovaUI::CanvasIdentifiers::NodeChildrenIds).getChild(0);
+ 
+         const juce::Point<int> movedFrom { moved.getProperty(ArsNovaUI::CanvasIdentifiers::XPosition), moved.getProperty(ArsNovaUI::CanvasIdentifiers::YPosition) };
+diff --git a/Source/Processor/Document/Ornaments/OrnamentLibraries.cpp b/Source/Processor/Document/Ornaments/OrnamentLibraries.cpp
+index 4d54e36..e905673 100644
+--- a/Source/Processor/Document/Ornaments/OrnamentLibraries.cpp
++++ b/Source/Processor/Document/Ornaments/OrnamentLibraries.cpp
+@@ -394,11 +394,13 @@ void OrnamentLibraries::saveLibrary(const juce::ValueTree& library, LibraryFolde
+         const juce::File renamed = folder.getNonexistentChildFile(folderName, "", false);
+ 
+         if (libraryFolder.folder.moveFileTo(renamed)) {
+-            libraryFolder.folder = renamed;
++            libraryFolder.folder    = renamed;
++            libraryFolder.savedName = libraryName;
+         }
+     }
+-
+-    libraryFolder.savedName = libraryName;
++    else {
++        libraryFolder.savedName = libraryName;
++    }
+ 
+     if (! libraryFolder.folder.createDirectory().wasOk()) {
+         return;
+@@ -421,27 +423,37 @@ void OrnamentLibraries::saveLibrary(const juce::ValueTree& library, LibraryFolde
+         const juce::String ornamentUid  = ornamentInfo.ornamentUid;
+         const juce::String ornamentName = ornamentInfo.ornamentName;
+ 
+-        juce::String                            fileName     = juce::File::createLegalFileName(ornamentName.trim());
+-        OrnamentFile&                           ornamentFile = libraryFolder.ornamentFiles[ornamentUid];
+-        const juce::String                      previousName = ornamentFile.fileName;
+-        const std::unique_ptr<juce::XmlElement> xml          = ornament.createXml();
++        OrnamentFile& ornamentFile = libraryFolder.ornamentFiles[ornamentUid];
++
++        const juce::String previousName = ornamentFile.fileName;
++
++        juce::String fileName   = juce::File::createLegalFileName(ornamentName.trim());
++        juce::String targetName = previousName;
++
++        const std::unique_ptr<juce::XmlElement> xml = ornament.createXml();
+ 
+         if (fileName.isEmpty()) {
+             fileName = "Ornament";
+         }
+ 
+         if (previousName.isEmpty() || ornamentFile.savedName != ornamentName) {
+-            ornamentFile.fileName = libraryFolder.folder.getNonexistentChildFile(fileName, ornamentExtension, false).getFileName();
++            targetName = libraryFolder.folder.getNonexistentChildFile(fileName, ornamentExtension, false).getFileName();
+         }
+ 
+-        ornamentFile.savedName = ornamentName;
+-
+         xml->setAttribute(ValueTreeIdentifiers::OrnamentIndex, index);
+ 
+-        const juce::TemporaryFile temporaryFile(libraryFolder.folder.getChildFile(ornamentFile.fileName));
++        const juce::TemporaryFile temporaryFile(libraryFolder.folder.getChildFile(targetName));
++
++        const bool written = xml->writeTo(temporaryFile.getFile()) && temporaryFile.overwriteTargetFileWithTemporary();
++
++        if (! written) {
++            continue;
++        }
++
++        ornamentFile.fileName  = targetName;
++        ornamentFile.savedName = ornamentName;
+ 
+-        if (xml->writeTo(temporaryFile.getFile()) && temporaryFile.overwriteTargetFileWithTemporary()
+-            && previousName.isNotEmpty() && previousName != ornamentFile.fileName) {
++        if (previousName.isNotEmpty() && previousName != targetName) {
+             libraryFolder.folder.getChildFile(previousName).deleteFile();
+         }
+     }
+diff --git a/Source/Processor/Playback/EventManager.cpp b/Source/Processor/Playback/EventManager.cpp
+index de347c7..d8bdc80 100644
+--- a/Source/Processor/Playback/EventManager.cpp
++++ b/Source/Processor/Playback/EventManager.cpp
+@@ -87,6 +87,8 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
+ 
+         const NoteScheduler::NoteRole orphanedRole = activeNote.role;
+ 
++        const bool orphanedConnectionTrigger = activeNote.isConnectionTrigger;
++
+         if (context.nodes.find(activeNote.nodeId) != nullptr) {
+             continue;
+         }
+@@ -95,7 +97,7 @@ void EventManager::handleOrphanNotes(const DispatchContext& context)
+ 
+         scheduler.removeNote(i);
+ 
+-        if (orphanedRole == NoteScheduler::NoteRole::ChordVoice) {
++        if (orphanedRole == NoteScheduler::NoteRole::ChordVoice || orphanedConnectionTrigger) {
+             continue;
+         }
+ 
+diff --git a/Source/Processor/Playback/NoteScheduler.cpp b/Source/Processor/Playback/NoteScheduler.cpp
+index 50893b0..44b0728 100644
+--- a/Source/Processor/Playback/NoteScheduler.cpp
++++ b/Source/Processor/Playback/NoteScheduler.cpp
+@@ -9,10 +9,11 @@ NoteScheduler::NoteScheduler(NoteBudget& budget) : budget(budget)
+     activeNotes.reserve(maxExpectedActiveNotes);
+ }
+ 
+-void NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
++bool NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
+                                  const NoteVoicing& voicing) noexcept [[clang::nonblocking]]
+ {
+     const bool isConnectionTrigger = trigger == NoteTrigger::Connection;
++    const bool isHeard             = context.output == NoteOutput::Heard;
+ 
+     const double durationSamples = timing.duration / ArrowInfo::millisecondsPerSecond * context.sampleRate / timing.tempoMultiplier;
+     const double lengthInSamples = juce::jmax(1.0, durationSamples);
+@@ -22,7 +23,11 @@ void NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role,
+     ActiveNote newNote;
+ 
+     if (activeNotes.size() >= activeNotes.capacity()) {
+-        return;
++        if (isHeard) {
++            budget.notesDropped = true;
++        }
++
++        return false;
+     }
+ 
+     newNote.runId               = timing.runId;
+@@ -51,15 +56,23 @@ void NoteScheduler::scheduleNote(const GraphSnapshot::Node& node, NoteRole role,
+     }
+ 
+     sendNoteOn(activeNotes.back(), context, noteOnSample);
++
++    return true;
+ }
+ 
+ void NoteScheduler::continueOrnament(ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]]
+ {
+     const int noteOnSample = static_cast<int>(sample);
+ 
++    const bool isHeard = context.output == NoteOutput::Heard;
++
+     std::span<const OrnamentInfo::Step> figure;
+ 
+     if (activeNotes.size() >= activeNotes.capacity()) {
++        if (isHeard) {
++            budget.notesDropped = true;
++        }
++
+         return;
+     }
+ 
+@@ -194,24 +207,27 @@ bool NoteScheduler::isNodeAudible(NodeInfo::Kind nodeType) noexcept [[clang::non
+ 
+ void NoteScheduler::applyVoicing(ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing)
+ {
+-    if (!note.isConnectionTrigger && !node.notes.empty()) {
++    const bool takesVoicing = !note.isConnectionTrigger;
++    const bool hasNoteData  = takesVoicing && !node.notes.empty();
++
++    if (hasNoteData) {
+         const GraphSnapshot::Note& noteData = node.notes[0];
+ 
+         note.event.pitch       = noteData.pitch;
+         note.event.velocity    = noteData.velocity;
+         note.event.midiChannel = juce::jlimit(NodeInfo::minimumMidiChannel, NodeInfo::maximumMidiChannel, noteData.midiChannel);
++    }
+ 
+-        if (voicing.pitchOverride >= 0) {
+-            note.event.pitch = voicing.pitchOverride;
+-        }
++    if (takesVoicing && voicing.pitchOverride >= 0) {
++        note.event.pitch = voicing.pitchOverride;
++    }
+ 
+-        if (voicing.velocityOverride >= 0) {
+-            note.event.velocity = voicing.velocityOverride;
+-        }
++    if (takesVoicing && voicing.velocityOverride >= 0) {
++        note.event.velocity = voicing.velocityOverride;
++    }
+ 
+-        if (note.event.velocity <= 0) {
+-            note.event.velocity = GraphSnapshot::Note::fallbackValue;
+-        }
++    if (takesVoicing && note.event.velocity <= 0) {
++        note.event.velocity = GraphSnapshot::Note::fallbackValue;
+     }
+ 
+     if (voicing.channel >= 1) {
+diff --git a/Source/Processor/Playback/NoteScheduler.h b/Source/Processor/Playback/NoteScheduler.h
+index 573dfd6..8bee49a 100644
+--- a/Source/Processor/Playback/NoteScheduler.h
++++ b/Source/Processor/Playback/NoteScheduler.h
+@@ -34,7 +34,7 @@ public:
+ 
+     explicit NoteScheduler(NoteBudget& budget);
+ 
+-    void scheduleNote (const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
++    bool scheduleNote (const GraphSnapshot::Node& node, NoteRole role, NoteTrigger trigger, const NoteTiming& timing, const DispatchContext& context,
+                        const NoteVoicing& voicing)  noexcept [[clang::nonblocking]];
+ 
+     void continueOrnament (ActiveNote note, const GraphSnapshot::Node* node, const DispatchContext& context, double sample) noexcept [[clang::nonblocking]];
+@@ -116,6 +116,8 @@ public:
+ 
+     std::vector<ActiveNote> activeNotes;
+ 
++    NoteBudget& budget;
++
+ private:
+ 
+     static void applyVoicing     (ActiveNote& note, const GraphSnapshot::Node& node, const NoteVoicing& voicing);
+@@ -123,8 +125,6 @@ private:
+ 
+     static constexpr double velocityPercentScale = 100.0;
+ 
+-    NoteBudget& budget;
+-
+     std::size_t orderedNotes = 0;
+ };
+ 
+diff --git a/Source/Processor/Playback/PlaybackEngine.cpp b/Source/Processor/Playback/PlaybackEngine.cpp
+index cb8f7df..229f914 100644
+--- a/Source/Processor/Playback/PlaybackEngine.cpp
++++ b/Source/Processor/Playback/PlaybackEngine.cpp
+@@ -14,8 +14,6 @@ PlaybackEngine::PlaybackEngine(AudioUIBridge& bridge)
+ void PlaybackEngine::prepare(double sampleRate)
+ {
+     tempoInfo.currentSampleRate = sampleRate;
+-
+-    traversalSession.prepare();
+ }
+ 
+ void PlaybackEngine::processBlock(const Snapshot* snap, juce::MidiBuffer& midiMessages, const BlockInfo& block) noexcept
+@@ -202,6 +200,10 @@ void PlaybackEngine::driveWalk(const Snapshot& snap, juce::MidiBuffer& midiMessa
+         traversalSession.resumeSuspendedNotes(context);
+     }
+ 
++    if (traversalSession.playback == TraversalSession::Playback::Cued) {
++        traversalSession.playback = TraversalSession::Playback::Live;
++    }
++
+     if (request.resetHit) {
+         traversalSession.restartActiveTraversals(context);
+     }
+diff --git a/Source/Processor/Playback/TraversalDispatcher.cpp b/Source/Processor/Playback/TraversalDispatcher.cpp
+index e7aa057..41a0bde 100644
+--- a/Source/Processor/Playback/TraversalDispatcher.cpp
++++ b/Source/Processor/Playback/TraversalDispatcher.cpp
+@@ -12,8 +12,6 @@ TraversalDispatcher::TraversalDispatcher(NoteScheduler& s, AudioUIBridge& b)
+ {
+     const int chordFrontierCapacity = NodeRowMap::maxRows + 1;
+ 
+-    chordVisits.prepare();
+-
+     chordFrontier   .reserve(chordFrontierCapacity);
+     crossTreeScratch.reserve(TraversalLogic::maxCrossTreeTargets);
+ }
+@@ -139,7 +137,15 @@ void TraversalDispatcher::pushNote(const GraphSnapshot::Node& node, int runId,
+ 
+     const NoteScheduler::NoteTiming stepTiming { .runId = runId, .duration = plan.duration, .sample = sample, .tempoMultiplier = plan.tempoMultiplier };
+ 
+-    scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, stepTiming, context, plan.voicing);
++    const bool scheduled = scheduler.scheduleNote(node, NoteScheduler::NoteRole::Stepping, NoteScheduler::NoteTrigger::Step, stepTiming, context, plan.voicing);
++
++    if (! scheduled) {
++        removeWalk(traversalLogic, node.nodeID, runId, context);
++
++        --dispatchDepth;
++
++        return;
++    }
+ 
+     if (plan.voicing.sound == NoteScheduler::Sound::Audible) {
+         pushChordNotes(dispatch, context, plan.nodeCount, chordTranspose);
+@@ -173,22 +179,7 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
+     TraversalRuntime& runtime   = traversalInstance->runtime;
+ 
+     if (runtime.pendingRemoval) {
+-        const int removedTypeId = traversal.traversal.key.typeId;
+-
+-        bridge.highlightNode(expiredNote.nodeId, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
+-
+-        if (traversal.primary.alternativeTarget != -1) {
+-            bridge.highlightNode(traversal.primary.alternativeTarget, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
+-        }
+-
+-        if (traversal.mod.isActive()) {
+-            hideModulatorHighlight(traversal.mod.walker, runId, removedTypeId);
+-        }
+-
+-        bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
+-        bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
+-
+-        context.traversalMap.erase(runId);
++        removeWalk(traversal, expiredNote.nodeId, runId, context);
+ 
+         return;
+     }
+@@ -205,7 +196,7 @@ void TraversalDispatcher::handleExpiredNote(const NoteScheduler::ActiveNote& exp
+         }
+     }
+     else if (type == NodeInfo::Kind::Root|| type == NodeInfo::Kind::Node) {
+-        const GraphSnapshot::Node* currentEntry = nodes.find(traversal.primary.target);
++        const GraphSnapshot::Node* currentEntry = nodes.find(expiredNote.nodeId);
+ 
+         int repeatValue = 1;
+ 
+@@ -402,6 +393,26 @@ void TraversalDispatcher::stepTraversal(TraversalPool::Instance& instance, int r
+     }
+ }
+ 
++void TraversalDispatcher::removeWalk(const TraversalLogic& traversal, int shownNodeId, int runId, const DispatchContext& context) noexcept [[clang::nonblocking]]
++{
++    const int removedTypeId = traversal.traversal.key.typeId;
++
++    bridge.highlightNode(shownNodeId, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
++
++    if (traversal.primary.alternativeTarget != -1) {
++        bridge.highlightNode(traversal.primary.alternativeTarget, BridgeCommands::HighlightKind::Hide, runId, removedTypeId);
++    }
++
++    if (traversal.mod.isActive()) {
++        hideModulatorHighlight(traversal.mod.walker, runId, removedTypeId);
++    }
++
++    bridge.pushArrowReset(BridgeCommands::primaryTrail(runId));
++    bridge.pushArrowReset(BridgeCommands::modulatorTrail(runId));
++
++    context.traversalMap.erase(runId);
++}
++
+ void TraversalDispatcher::dispatchModulator(const GraphSnapshot::Node& node, int runId, const DispatchContext& context,
+                                             TraversalLogic& traversalLogic, const GraphSnapshot::Node*& modulatorNode,
+                                             bool isPrimaryRepeat)
+diff --git a/Source/Processor/Playback/TraversalDispatcher.h b/Source/Processor/Playback/TraversalDispatcher.h
+index 5a1f33a..6c08522 100644
+--- a/Source/Processor/Playback/TraversalDispatcher.h
++++ b/Source/Processor/Playback/TraversalDispatcher.h
+@@ -46,6 +46,7 @@ private:
+     void applyStepResult(const TraversalLogic::StepResult& step, const GraphSnapshot::NodeMap& nodes, int runId, int typeId);
+     void applyTreeJump  (const TraversalLogic::StepResult& step, TraversalLogic& traversal, TraversalRuntime& runtime, const DispatchContext& context);
+     void stepTraversal  (TraversalPool::Instance& instance, int runId, const DispatchContext& context, double expiryTime);
++    void removeWalk     (const TraversalLogic& traversal, int shownNodeId, int runId, const DispatchContext& context) noexcept [[clang::nonblocking]];
+ 
+     void dispatchModulator(const GraphSnapshot::Node& node, int runId, const DispatchContext& context, TraversalLogic& traversalLogic, const GraphSnapshot::Node*& modulatorNode,
+                            bool isPrimaryRepeat);
+diff --git a/Source/Processor/Playback/TraversalSession.cpp b/Source/Processor/Playback/TraversalSession.cpp
+index 56d8c11..8fbd7e9 100644
+--- a/Source/Processor/Playback/TraversalSession.cpp
++++ b/Source/Processor/Playback/TraversalSession.cpp
+@@ -6,9 +6,14 @@
+ #include <algorithm>
+ 
+ TraversalSession::TraversalSession(EventManager& eventManager, EventManager& previewEventManager)
+-    : eventManager       (eventManager),
++    : traversals         (maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity, NativeTraversalRule::instance()),
++      previewTraversals  (maxPreviewTraversals,    NodeRowSlab::previewRowCapacity,  NativeTraversalRule::instance()),
++      eventManager       (eventManager),
+       previewEventManager(previewEventManager)
+ {
++    previewTraversals.mode         = TraversalMode::Preview;
++    previewTraversals.runIdCounter = previewRunIdBase;
++
+     activeRootIdScratch.reserve(scratchCapacity);
+     restartRootScratch .reserve(scratchCapacity);
+     removedRunIdScratch.reserve(maxConcurrentTraversals);
+@@ -16,20 +21,6 @@ TraversalSession::TraversalSession(EventManager& eventManager, EventManager& pre
+     replayMidi.ensureSize(replayMidiCapacityBytes);
+ }
+ 
+-void TraversalSession::prepare()
+-{
+-    const TraversalRule& rule = NativeTraversalRule::instance();
+-
+-    syncedGraphGeneration = 0;
+-    syncedPoolEpoch       = 0;
+-
+-    traversals       .prepare(maxConcurrentTraversals, NodeRowSlab::playbackRowCapacity, rule);
+-    previewTraversals.prepare(maxPreviewTraversals,    NodeRowSlab::previewRowCapacity,  rule);
+-
+-    previewTraversals.mode         = TraversalMode::Preview;
+-    previewTraversals.runIdCounter = juce::jmax(previewTraversals.runIdCounter, previewRunIdBase);
+-}
+-
+ void TraversalSession::clearTraversals() noexcept [[clang::nonblocking]]
+ {
+     eventManager.dispatcher.flagScheduler.clear();
+@@ -70,7 +61,7 @@ void TraversalSession::silenceAllNotes(juce::MidiBuffer& midiMessages) noexcept
+ 
+     eventManager.scheduler.clear();
+ 
+-    if (playback == Playback::Suspended) {
++    if (playback == Playback::Suspended || playback == Playback::Cued) {
+         playback = Playback::Live;
+     }
+ }
+@@ -97,8 +88,7 @@ void TraversalSession::resumeSuspendedNotes(const DispatchContext& context) noex
+     playback = Playback::Live;
+ }
+ 
+-namespace {
+-int homeRootId(const TraversalPool::Instance& instance)
++int TraversalSession::homeRootId(const TraversalPool::Instance& instance) noexcept [[clang::nonblocking]]
+ {
+     if (instance.runtime.originRootId != -1) {
+         return instance.runtime.originRootId;
+@@ -106,7 +96,6 @@ int homeRootId(const TraversalPool::Instance& instance)
+ 
+     return instance.logic.rootId;
+ }
+-}
+ 
+ void TraversalSession::restartActiveTraversals(const DispatchContext& context) noexcept [[clang::nonblocking]]
+ {
+@@ -228,7 +217,13 @@ void TraversalSession::beginReplay(const DispatchContext& context, double target
+ 
+     TRUSTED_NONBLOCKING(replayMidi.clear());
+ 
++    const int heardBlockBytes = eventManager.scheduler.budget.blockBytes;
++
+     startTraversalsFromFirstRoot(replayContext);
++
++    if (!heardAtOnce) {
++        eventManager.scheduler.budget.blockBytes = heardBlockBytes;
++    }
+ }
+ 
+ bool TraversalSession::startTraversalsFromFirstRoot(const DispatchContext& context) noexcept [[clang::nonblocking]]
+@@ -254,6 +249,8 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
+ {
+     const bool heardAtOnce = playing && replayRemainingSamples < 1.0;
+ 
++    const int heardBlockBytes = eventManager.scheduler.budget.blockBytes;
++
+     NoteOutput replayOutput = NoteOutput::Discarded;
+ 
+     if (heardAtOnce) {
+@@ -281,6 +278,8 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
+ 
+         TRUSTED_NONBLOCKING(replayMidi.clear());
+ 
++        eventManager.scheduler.budget.blockBytes = heardBlockBytes;
++
+         replayRemainingSamples -= chunkSamples;
+         eventManager.bridge.recordClockMs += ArrowInfo::millisecondsPerSecond * chunkSamples / context.sampleRate;
+     }
+@@ -301,9 +300,13 @@ TraversalSession::Playback TraversalSession::continueReplay(const DispatchContex
+ 
+     TRUSTED_NONBLOCKING(replayMidi.clear());
+ 
+-    playback = Playback::Live;
++    playback = Playback::Cued;
++
++    if (playing) {
++        playback = Playback::Live;
++    }
+ 
+-    return Playback::Live;
++    return playback;
+ }
+ 
+ void TraversalSession::syncActiveTraversals(const GraphSnapshot::NodeMap& nodes)
+diff --git a/Source/Processor/Playback/TraversalSession.h b/Source/Processor/Playback/TraversalSession.h
+index f4c73cd..f85ce05 100644
+--- a/Source/Processor/Playback/TraversalSession.h
++++ b/Source/Processor/Playback/TraversalSession.h
+@@ -16,6 +16,8 @@
+     those whose root or assignment was deleted, and silences, suspends or resumes their notes as
+     playback stops and resumes. When the host jumps to a new position, it runs the walks forward silently
+     to that point, a share of each  block at a time (all at once when rendering offline), before playing live again.
++    A jump made while the host is stopped leaves the walks waiting at the new point, so starting the host plays
++    on from there. The notes of a silent run never count against the room the host's MIDI buffer has.
+     Note preview runs beside it in a set of traversals of its own, and while the preview tool is in use the live
+     traversals stand still, so only the previewed part is heard.
+ 
+@@ -33,7 +35,6 @@ public:
+ 
+     TraversalSession(EventManager& eventManager, EventManager& previewEventManager);
+ 
+-    void prepare ();
+     void clearTraversals ()                         noexcept [[clang::nonblocking]];
+     void setTraversalScript(const RTScript* script) noexcept [[clang::nonblocking]];
+ 
+@@ -51,7 +52,7 @@ public:
+ 
+     Playback continueReplay(const DispatchContext& context, std::uint64_t graphGeneration, int numSamples, bool playing) noexcept [[clang::nonblocking]];
+ 
+-    enum class Playback { Live, Suspended, Replaying };
++    enum class Playback { Live, Suspended, Replaying, Cued };
+ 
+     TraversalPool traversals;
+     TraversalPool previewTraversals;
+@@ -81,6 +82,8 @@ private:
+     void startPreview(const EditorCommands::Preview& request, const DispatchContext& context);
+     void stopPreview (juce::MidiBuffer& midiMessages);
+ 
++    static int homeRootId(const TraversalPool::Instance& instance) noexcept [[clang::nonblocking]];
++
+     EventManager& eventManager;
+     EventManager& previewEventManager;
+ 

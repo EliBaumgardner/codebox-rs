@@ -1,0 +1,12 @@
+[package]
+name = "codebox-guardrails"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Pure-Rust guardrails and in-memory turn diff tracking for codebox-rs (zero rig dependencies)"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+thiserror.workspace = true
