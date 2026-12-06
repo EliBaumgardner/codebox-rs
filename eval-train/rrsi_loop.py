@@ -1,6 +1,6 @@
 """Phase E — Two-Speed Offline Realignment & Bounded RRSI Loop.
 
-Enforces the strict 4-step verification order from `EVALUATION_IMPLEMENTATION_PLAN.md`:
+Enforces a strict 4-step verification order:
   0. Group unaligned failure capsules from `.codebox/eval-ledger/capsules/` by `(subject, cause)`
   1. Targeted test: candidate patch on an isolated branch fixes the targeted failure class (stop immediately if not)
   2. Non-regression (`val`): `cargo test --workspace` + `cargo xtask check-boundaries` + `pass^k` + `SWE-Maintain`

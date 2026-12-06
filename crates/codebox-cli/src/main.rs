@@ -40,7 +40,7 @@ impl From<ModeChoice> for PermissionMode {
 #[command(
     name = "codebox-rig",
     version,
-    about = "Rust 4-layer CodeBox coding agent harness (coexists with legacy CODEBOX_ENGINE=legacy)"
+    about = "Coding-agent harness with deterministic guardrails, C++ code analysis and recorded sessions"
 )]
 struct Cli {
     /// Headless single-prompt execution (used by Harbor, Inspect AI, GEPA, and TRL)

@@ -11,3 +11,6 @@
 .eval-queue/
 /eval-train/tasks/heldout/
 /eval-train/tasks/unverified/heldout/
+/docs/*
+!/docs/BRIDGE_NEON_PROMPT.md
+!/docs/EVALUATION_METHODOLOGY.md
