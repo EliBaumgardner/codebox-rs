@@ -6,8 +6,6 @@ It builds to a single binary with no Python or Node runtime behind it.
 
 ## How it is put together
 
-People use "framework", "harness" and "runtime" loosely when they talk about agents. In this project each word names a separate piece of code with its own job.
-
 **Framework: [`rig`](https://crates.io/crates/rig).** A third-party Rust library that supplies the building blocks for talking to language models: message and tool-call types, model clients, and streaming. It doesn't decide anything about how the agent behaves. `rig` is still pre-1.0 and its API changes between releases, so only one crate here is allowed to import it. `cargo xtask check-boundaries` fails the build if another crate does, which means a `rig` upgrade touches one crate instead of the whole workspace.
 
 **Harness: `crates/codebox-rig-adapter`.** The harness runs the agent loop. It sends the conversation to the model, carries out the tool calls the model asks for, and feeds the results back until the turn is done. Guardrails are applied here, at the moment a tool call would change something on disk. The harness also holds the provider drivers (subscription CLIs, direct APIs and the desktop bridge), counts tokens, and writes the session record.
