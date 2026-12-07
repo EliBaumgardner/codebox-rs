@@ -13,6 +13,8 @@ pub mod compaction;
 pub mod config;
 pub mod directives;
 pub mod flow_gate;
+#[cfg(feature = "tui")]
+pub mod kernel_flow;
 pub mod ledger;
 pub mod session_store;
 pub mod workflow_runner;
