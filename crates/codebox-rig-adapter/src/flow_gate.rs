@@ -51,8 +51,8 @@ pub fn flow_tool_event(call: &TraceToolCall, project_dir: &Path) -> (String, Val
 }
 
 /// The agent's most recent reply in the session's history, which a turn tree may read.
-fn last_reply(history: &[Message]) -> Option<String> {
-    history.iter().rev().find_map(|message| {
+pub(crate) fn last_reply<'a>(history: impl DoubleEndedIterator<Item = &'a Message>) -> Option<String> {
+    history.rev().find_map(|message| {
         let Message::Assistant(assistant) = message else { return None };
         let parts: Vec<&str> = assistant
             .content
@@ -83,7 +83,7 @@ impl FlowTurn {
         let Some(harness) = FlowHarness::discover(project_dir, session_id).map_err(|failure| anyhow!("the project's flow could not start: {failure}"))? else {
             return Ok(None);
         };
-        let start = harness.turn_start(prompt, last_reply(history).as_deref()).await.map_err(|failure| anyhow!("the project's flow failed: {failure}"))?;
+        let start = harness.turn_start(prompt, last_reply(history.iter()).as_deref()).await.map_err(|failure| anyhow!("the project's flow failed: {failure}"))?;
         let reports = Mutex::new(start.reports.clone());
         Ok(Some(FlowTurn { harness, start, holds: 0, reports }))
     }

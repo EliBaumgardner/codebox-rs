@@ -102,7 +102,7 @@ Where each mechanic is in Rig 0.47.2:
 
 - **The plan says which layer decides a mechanic, and that comes before the table.** The policy chooses a turn's guardrails, tool set and backend (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:35`, "guardrails and lazy `clangd` still toggle per turn"), in place of a "Static always-on" hook layer (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:59`). On the kernel each of them is therefore a system that acts on what the turn's profile switched on, never a gate that always runs (`ongoing-issues/guardrails-chosen-by-permission-mode-not-per-turn.md`).
 - The table was read at 0.47.2 and is a starting point, not a substitute for step 2. When the Rig version changes, re-read `PLUGINS.md` and `CHANGELOG.md` of `rig-harness` and correct the table in the same change.
-- The harness does not run on the kernel yet. `ongoing-issues/loop-hand-written-where-rig-provides.md` holds the inventory, the verified example (`docs/spikes/rig-flow-gate/`) and the order of work.
+- The agent people run is still the hand-written loop. The first part on the kernel is the project's flow (`crates/codebox-rig-adapter/src/kernel_flow.rs`, behind the `tui` feature), and it is the worked example of a plugin with async decisions: a hold on the effect, the question on the kernel's tokio runtime, the answer applied in the stage. `ongoing-issues/loop-hand-written-where-rig-provides.md` holds the inventory and the order of work.
 - Before adding a mechanic to the hand-written loop, terminal view or daemon, check the table. When the kernel has it, the addition is built as a plugin, or the reason it cannot be yet is written in that issue file.
 
 ## The project's decisions run inside the harness
@@ -118,7 +118,7 @@ codebox-rs took over the job TreeJev and the CodeBox hooks did for a project (th
   - *Framework first* above is the procedure for the framework half. The trees' Jev calls go through `rig-typesafeai` for this reason; the hand-written HTTP client that copied TreeJev's wire was removed.
   - Before porting a TreeJev or CodeBox mechanism, say what it is for, then ask whether a harness that owns the loop reaches that purpose more directly. Port the decision, not the workaround. Examples already settled: a flow failure is an error the loop stops on, not a "repair mode" that asks the agent to fix its own gates; a tree handed to the agent and not run is a retry with feedback, not a halted session; a tree's inputs are declared in the flow and read from what the harness holds, not gathered by a shell command reading another agent's transcript; turn records sit with the harness's session data, not in `~/.treejev`.
   - What carries over unchanged is what was tuned or measured: the tree files, their thresholds and wordings, the flow document that says which tree decides at which point, and the labelled data. A departure from the originals in those needs a measurement, as *Decision values are measured, not chosen* says.
-  - A decision shaped for the loop uses the framework's vocabulary. The flow's decisions (`TurnStart`, `ToolGate`, `ToolNote`, `TurnEnd` in `codebox-runtime/src/flow/harness.rs`) map onto the kernel's stages: a turn start is a `Prepare` edit, a tool gate is a `Gate` decision, a tool note is a `Review` edit of the result, and a turn end is a held or carried-on `TurnOutcome`. The tool gate is verified as a plugin in `docs/spikes/rig-flow-gate/`; the other three are traced, not run.
+  - A decision shaped for the loop uses the framework's vocabulary. The flow's decisions (`TurnStart`, `ToolGate`, `ToolNote`, `TurnEnd` in `codebox-runtime/src/flow/harness.rs`) run at the kernel's stages in `crates/codebox-rig-adapter/src/kernel_flow.rs`: a turn start holds the user's message at `Gate` and adds the directive to it, a tool gate is a `Gate` decision, a tool note is a `Review` edit of the result, and a turn end holds the turn's proposed `TurnOutcome` and sends feedback as the turn's next step. All four are verified by `tests/kernel_flow.rs`, each with a control.
 - **Inventory, not impression.** Whether parity holds is answered from a row per flow step, per owed check and per tree (what it does, the codebox-rs code that does it, the live path that reaches it), gathered by search, never by recalling what was built.
 
 ## Logging an issue
@@ -148,6 +148,7 @@ Run all of these before reporting work done, and report their results exactly:
 
 ```bash
 cargo test --workspace
+cargo test -p codebox-rig-adapter --features tui --test kernel_flow
 cargo xtask check-boundaries
 cargo clippy -p codebox-guardrails -p codebox-runtime -p codebox-cxx -p codebox-rig-adapter --all-targets
 cargo clippy -p codebox-cli --all-targets

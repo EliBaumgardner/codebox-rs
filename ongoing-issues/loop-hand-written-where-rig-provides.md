@@ -1,8 +1,8 @@
 # The harness is hand-written where Rig's harness crates provide it
 
-- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Investigated the same day; nothing has moved onto Rig yet.
+- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Step 1 of the order of work is built and verified (the flow as a plugin on the kernel). The agent people run still uses the hand-written loop.
 - **Priority:** P1. The plan put the loop on Rig's kernel, the manifests and documents say it is there, and it is not. Each feature added to the hand-written loop is one more thing to move.
-- **Confidence:** Verified for what is imported, for what Rig ships and for the flow's tool gate running as a Rig plugin (a run, below). Traced, not run, for the other three flow points. Not measured: behaviour of the agent on Rig's tools and prompt, binary size, start-up time.
+- **Confidence:** Verified for what is imported, for what Rig ships and for the flow running as a Rig plugin at all four of its points (runs with controls, below). Not measured: behaviour of the agent on Rig's tools and prompt, binary size, start-up time.
 - **Found:** 2026-12-07 at `c149f0d`; re-read and extended 2026-12-07 at `475003e`, Rig 0.47.2; checked against the plan 2026-12-07 at `aef581f` after the owner's correction that guardrails are applied per turn.
 - **Related:** the plan, [`../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md); [`guardrails-chosen-by-permission-mode-not-per-turn.md`](guardrails-chosen-by-permission-mode-not-per-turn.md); [`decision-runtime-connections-open.md`](decision-runtime-connections-open.md); *Framework first* in [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md).
 
@@ -22,7 +22,7 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 
 **What codebox-rs uses.**
 - `crates/codebox-rig-adapter/Cargo.toml:11`, quote: `tui = ["dep:rig-ecs", "dep:rig-harness", "dep:rig-tools", "dep:rig-basics", "dep:rig-tui", "dep:rig-rmcp"]`.
-- measured: `grep -rlE '\brig_(tools|basics|harness|ecs|tui|rmcp|agent|memory|cassette)\b' crates --include='*.rs'` returns 0 files.
+- measured at `aef581f`: `grep -rlE '\brig_(tools|basics|harness|ecs|tui|rmcp|agent|memory|cassette)\b' crates --include='*.rs'` returned 0 files. Since step 1, `kernel_flow.rs` and its test import `rig_ecs`, `rig_harness` and `rig_memory`; `rig-tools`, `rig-basics`, `rig-tui` and `rig-rmcp` are still imported nowhere.
 - measured: 13 files name `rig_core` (message and tool-definition types, one provider) and 2 name `rig_typesafeai`.
 - `xtask/src/main.rs:5-11` fences `rig-harness`, `rig-ecs`, `rig-tui`, `rig-tools` and `rig-basics` inside the adapter. With no import anywhere, `cargo xtask check-boundaries` passes without checking anything that exists.
 - measured: `cargo build -p codebox-rig-adapter --features tui` succeeds (1m 09s, 245 crates compiled), so the declared set builds on this toolchain.
@@ -37,13 +37,23 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 - Work off the main thread is a `Running` task that ends as a `Done` component (`src/tasks.rs:93`, `:215`), and the harness keeps a tokio runtime for plugins (`rig-harness-0.47.2/src/services.rs:222`, `TokioRuntime`).
 - An inquiry worker's inventory of the same crates (2026-12-07, kept in the session scratchpad, not in the repository) lists the exported plugins: 2 in `rig-ecs`, 13 and 2 plugin groups in `rig-harness`, 35 in `rig-basics`, 8 in `rig-tui`. 14 of them were checked against the source at the lines it gave and all 14 hold; the counts themselves are the worker's and are not re-measured.
 
-## The flow's tool gate runs as a Rig plugin (verified)
+## Step 1 is built: the flow runs as a plugin on the kernel (verified)
 
-A scratch crate, kept in `docs/spikes/rig-flow-gate/` (ignored), builds a kernel app with a scripted model. The model asks for `write_file` then `read_file`. A `Gate` system holds each call, runs `FlowHarness::before_tool` on tokio, and turns the gate tree's verdict into the call's decision.
+`crates/codebox-rig-adapter/src/kernel_flow.rs` (`FlowPlugin`, behind the `tui` feature) runs a project's flow at the kernel's stages. Each question to the flow is async, so it runs on the kernel's tokio runtime behind a hold on the effect it is about.
 
-- Result: the test passes. The write never runs, the read runs once, the model receives `[FLOW_DENIED] no writes with Write`, and the turn ends answered.
-- Control: with the system that applies the verdict removed, the test fails with "the denied write never ran", left 1, right 0.
-- Run it: `cd docs/spikes/rig-flow-gate && CARGO_TARGET_DIR=../../../target cargo test --offline`.
+| Flow point | Kernel stage | What the plugin does |
+|---|---|---|
+| Turn start | `Gate`, on the user's message | Holds the message while the turn tree decides. The directive is added to the message as a further text part, and the decision is put on the agent (`FlowTurn`). A turn the flow does not start is the message's refusal, and no model call is made. |
+| Before a tool | `Gate`, on the tool call | Holds the call while the flow is asked. A denial is the call's answer, so the model reads the reason. |
+| After a tool | `Review`, on the call's result | Holds the result while the flow notes it, then adds the notes to the result text. |
+| Turn end | `Review`, on the turn's proposed ending | Holds the ending while the flow judges the reply. Feedback goes to the agent as a queued message, which the kernel takes as the turn's next step, so the same turn carries on. |
+
+- Verified by a run: `crates/codebox-rig-adapter/tests/kernel_flow.rs`, on a kernel app with a scripted model. `a_turn_runs_under_the_flow_at_each_of_its_four_points` checks all four in one turn (the directive in the user's message, the denied write that never ran, the note on the shell result, one turn that ended after being sent back once, 3 model requests). `a_message_the_flow_refuses_never_reaches_the_model` checks the refusal (0 model requests).
+- Controls: each of the five behaviours was removed in turn (the directive, the denial, the note, the feedback, the refusal). Each time the test that covers it failed at that behaviour's assertion, and both pass with the file restored.
+- Run it: `cargo test -p codebox-rig-adapter --features tui --test kernel_flow`. The default `cargo test --workspace` does not build the `tui` feature, so it does not run these.
+- Departures from the first sketch: the turn start is a hold at `Gate` and an edit of the message before it starts, the way `rig_basics::redact` edits one (`rig-basics-0.47.2/src/redact.rs:664`), since a `Prepare` edit runs once at admission and cannot wait for the flow. The scratch crate that proved the tool gate is deleted, as its content is in the module and its test.
+- Not covered by a run: the flow's stop decisions at each point (the code refuses the effect or fails the turn with the reason); a note on a result that is an error (the result is left as it is); a flow that fails while being asked.
+- Not built: no kernel system reads `FlowTurn` yet. The turn's write permission and guardrails are step 2. The app in the test has no real tools, model or front, so this is not yet an agent a person can use.
 
 ## Where each hand-written part would come from
 
@@ -69,7 +79,6 @@ A scratch crate, kept in `docs/spikes/rig-flow-gate/` (ignored), builds a kernel
 
 ## Not established
 
-- **Three flow points.** Turn start (a `Prepare` system on the incoming message or the model request), after a tool (a `Review` edit of the result) and turn end (holding or carrying on a `TurnOutcome`) are traced in Rig's docs and not run.
 - **Behaviour.** Evaluation results so far were measured on the hand-written loop. Rig's tool names, tool descriptions, system prompt and compaction change what the model sees, so each is a decision value and is re-measured before the hand-written part is removed.
 - **Launcher assumptions.** Rig's harness expects its launcher's layout (`RIG_HOME`, `settings.toml`). `Invoked` is inserted "unless the app inserted one before" (`rig-harness/src/host/launcher.rs:57`), but what else a codebox binary must provide is not read.
 - **Weight.** Binary size and start-up time with Bevy are not measured.
@@ -83,7 +92,7 @@ It named `rig-agent`'s runner and `AgentHook` as the target, and `AGENT_PROCEDUR
 
 Each step lands with its measurement, and the hand-written part it replaces is deleted only after the comparison.
 
-1. The flow as a plugin: all four points on a kernel app with a scripted model, in the adapter behind the `tui` feature.
+1. Done 2026-12-07: the flow as a plugin, all four points on a kernel app with a scripted model, in the adapter behind the `tui` feature.
 2. Guardrails as systems the turn's profile switches on, with the flow's turn-tree action choosing them, and the C++ tools as plugins on the same app.
 3. The model drivers as providers.
 4. A headless front that writes the evaluation suite's trace format, then the same task set run on both loops.
@@ -94,6 +103,6 @@ The flow's remaining connections (the turn tree's owed trees and checks, in `dec
 
 ## What would settle it
 
-- Step 1 passing with the three untested flow points covered and a mutation check for each.
+- Done: step 1 passing with all four flow points covered and a control for each.
 - The step 4 comparison on the evaluation suite's task set, with the selection rule written first.
 - The six `tui` feature dependencies in use, and `cargo xtask check-boundaries` fencing imports that exist.
