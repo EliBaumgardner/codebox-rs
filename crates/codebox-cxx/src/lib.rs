@@ -365,7 +365,8 @@ pub mod native_cxx;
 
 #[cfg(feature = "native-cxx")]
 pub use native_cxx::{
-    find_enclosing_cxx_symbol, scan_cxx_design_and_readability, NativeCxxBackend, NativeCxxConfig,
+    defined_function_names, find_call_sites_in_source, find_enclosing_cxx_symbol,
+    scan_cxx_design_and_readability, NativeCxxBackend, NativeCxxConfig,
 };
 
 #[cfg(test)]

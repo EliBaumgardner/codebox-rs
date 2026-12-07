@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TurnMode {
     Chat,
@@ -46,6 +46,16 @@ pub enum SubagentRoute {
     SecondOpinionFresh,
 }
 
+/// Names of the checks a profile's `active_guardrails` switches on. The harness runs a check only
+/// when its name is in the list, so a `--turn-profile` TOML can vary them per trial.
+pub const GUARD_MOVED_BLOCK: &str = "moved_block";
+pub const GUARD_ORPHANED_CALLER: &str = "orphaned_caller";
+pub const GUARD_TESTS_DELEGATION: &str = "tests_delegation";
+pub const GUARD_SHELL_WRITES: &str = "shell_writes";
+pub const GUARD_POST_EDIT_CHECKS: &str = "post_edit_checks";
+pub const GUARD_STOP_GATES: &str = "stop_gates";
+pub const GUARD_REPLY_PATHS: &str = "reply_paths";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnProfile {
     pub mode: TurnMode,
@@ -55,7 +65,40 @@ pub struct TurnProfile {
     pub active_guardrails: Vec<String>,
 }
 
+/// Returns true when `word` appears as a whole alphanumeric token in `lower`
+/// (prevents substring false positives like `"fix"` matching `"prefix"` or `"fixture"`).
+fn contains_word(lower: &str, word: &str) -> bool {
+    lower
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_' && c != '-')
+        .any(|tok| tok == word)
+}
+
 impl TurnProfile {
+    /// The checks a turn runs by default under a permission mode. Every write-capable turn gets
+    /// the full write set whatever its `TurnMode`, so a permission override can never leave
+    /// writes unguarded; read-only turns still have their cited paths checked at Stop.
+    pub fn default_guardrails(permission_mode: PermissionMode) -> Vec<String> {
+        match permission_mode {
+            PermissionMode::ReadOnly => vec![GUARD_REPLY_PATHS.into()],
+            PermissionMode::WorkspaceWrite => [
+                GUARD_MOVED_BLOCK,
+                GUARD_ORPHANED_CALLER,
+                GUARD_TESTS_DELEGATION,
+                GUARD_SHELL_WRITES,
+                GUARD_POST_EDIT_CHECKS,
+                GUARD_STOP_GATES,
+                GUARD_REPLY_PATHS,
+            ]
+            .into_iter()
+            .map(String::from)
+            .collect(),
+        }
+    }
+
+    pub fn guard_active(&self, name: &str) -> bool {
+        self.active_guardrails.iter().any(|g| g == name)
+    }
+
     /// Constructs a profile with an explicit `PermissionMode` (no keyword guessing).
     pub fn for_mode(permission_mode: PermissionMode, active_backend: impl Into<String>) -> Self {
         let backend = active_backend.into();
@@ -65,18 +108,14 @@ impl TurnProfile {
                 active_backend: backend,
                 permission_mode,
                 subagent_route: SubagentRoute::Direct,
-                active_guardrails: vec![],
+                active_guardrails: Self::default_guardrails(permission_mode),
             },
             PermissionMode::WorkspaceWrite => Self {
                 mode: TurnMode::Code,
                 active_backend: backend,
                 permission_mode,
                 subagent_route: SubagentRoute::Direct,
-                active_guardrails: vec![
-                    "moved_block".into(),
-                    "orphaned_caller".into(),
-                    "tests_delegation".into(),
-                ],
+                active_guardrails: Self::default_guardrails(permission_mode),
             },
         }
     }
@@ -87,41 +126,65 @@ impl TurnProfile {
         let lower = prompt.to_lowercase();
         let backend = active_backend.into();
 
-        if lower.contains("-deep") || lower.contains("audit") || lower.contains("refactor") {
+        let requests_write = contains_word(&lower, "implement")
+            || contains_word(&lower, "fix")
+            || contains_word(&lower, "edit")
+            || contains_word(&lower, "refactor")
+            || contains_word(&lower, "rewrite")
+            || contains_word(&lower, "patch");
+
+        let is_deep = contains_word(&lower, "-deep") || contains_word(&lower, "refactor");
+        let is_audit = contains_word(&lower, "audit") || contains_word(&lower, "review");
+
+        if is_deep {
+            let permission_mode = if requests_write {
+                PermissionMode::WorkspaceWrite
+            } else {
+                PermissionMode::ReadOnly
+            };
             return Self {
                 mode: TurnMode::Deep,
                 active_backend: backend,
-                permission_mode: PermissionMode::WorkspaceWrite,
+                permission_mode,
                 subagent_route: SubagentRoute::IndependentAnalyst,
-                active_guardrails: vec![
-                    "moved_block".into(),
-                    "orphaned_caller".into(),
-                    "tests_delegation".into(),
-                ],
+                active_guardrails: Self::default_guardrails(permission_mode),
             };
         }
 
-        if lower.contains("implement") || lower.contains("fix") || lower.contains("edit") {
+        if is_audit && !requests_write {
+            return Self {
+                mode: TurnMode::Analysis,
+                active_backend: backend,
+                permission_mode: PermissionMode::ReadOnly,
+                subagent_route: SubagentRoute::IndependentAnalyst,
+                active_guardrails: Self::default_guardrails(PermissionMode::ReadOnly),
+            };
+        }
+
+        if requests_write {
             return Self {
                 mode: TurnMode::Code,
                 active_backend: backend,
                 permission_mode: PermissionMode::WorkspaceWrite,
-                subagent_route: SubagentRoute::Direct,
-                active_guardrails: vec![
-                    "moved_block".into(),
-                    "orphaned_caller".into(),
-                    "tests_delegation".into(),
-                ],
+                subagent_route: if is_audit {
+                    SubagentRoute::IndependentAnalyst
+                } else {
+                    SubagentRoute::Direct
+                },
+                active_guardrails: Self::default_guardrails(PermissionMode::WorkspaceWrite),
             };
         }
 
-        if lower.contains("find") || lower.contains("where") || lower.contains("search") {
+        if contains_word(&lower, "find")
+            || contains_word(&lower, "where")
+            || contains_word(&lower, "search")
+        {
             return Self {
                 mode: TurnMode::Inquiry,
                 active_backend: backend,
                 permission_mode: PermissionMode::ReadOnly,
                 subagent_route: SubagentRoute::InquiryFanOut,
-                active_guardrails: vec![],
+                active_guardrails: Self::default_guardrails(PermissionMode::ReadOnly),
             };
         }
 
@@ -130,7 +193,7 @@ impl TurnProfile {
             active_backend: backend,
             permission_mode: PermissionMode::ReadOnly,
             subagent_route: SubagentRoute::Direct,
-            active_guardrails: vec![],
+            active_guardrails: Self::default_guardrails(PermissionMode::ReadOnly),
         }
     }
 }
@@ -231,5 +294,37 @@ mod tests {
             }
             other => panic!("expected Escalate, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn audit_routes_readonly_and_substrings_do_not_escalate_to_write() {
+        let audit =
+            TurnProfile::classify_heuristic("audit crates/codebox-runtime/src/profile.rs", "general");
+        assert_eq!(audit.mode, TurnMode::Analysis);
+        assert_eq!(audit.permission_mode, PermissionMode::ReadOnly);
+        assert_eq!(audit.subagent_route, SubagentRoute::IndependentAnalyst);
+
+        for benign in [
+            "explain the prefix cache behavior",
+            "check the suffix handling in parser",
+            "inspect the test fixture layout",
+            "how does credit accounting work?",
+        ] {
+            let p = TurnProfile::classify_heuristic(benign, "general");
+            assert_eq!(
+                p.permission_mode,
+                PermissionMode::ReadOnly,
+                "prompt `{benign}` should remain ReadOnly"
+            );
+        }
+
+        let audit_and_fix =
+            TurnProfile::classify_heuristic("audit and fix the bug in Engine.cpp", "cxx");
+        assert_eq!(audit_and_fix.permission_mode, PermissionMode::WorkspaceWrite);
+        assert_eq!(audit_and_fix.subagent_route, SubagentRoute::IndependentAnalyst);
+
+        let refactor = TurnProfile::classify_heuristic("refactor TraversalDispatcher", "cxx");
+        assert_eq!(refactor.mode, TurnMode::Deep);
+        assert_eq!(refactor.permission_mode, PermissionMode::WorkspaceWrite);
     }
 }

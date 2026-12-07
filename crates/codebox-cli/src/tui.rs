@@ -1,16 +1,15 @@
-//! Native `ratatui` + `crossterm` interactive TUI wrapping `InteractiveSession`.
+//! Native `ratatui` + `crossterm` interactive TUI client.
 //!
-//! Pure UI frontend: executes the exact same `InteractiveSession::send` / `run_multi_turn_agent`
-//! / `codebox-guardrails` / `SubprocessCliDriver` pipeline as headless `-p` runs.
+//! Connects to the persistent `codebox-rig` daemon over a Unix domain socket so
+//! visual/UI changes in `codebox-cli` can be rebuilt and hot-reloaded live without
+//! restarting `InteractiveSession`, dropping history, or interrupting active turns.
 
-use anyhow::Result;
-use codebox_cxx::{LanguageBackend, NativeCxxBackend};
-use codebox_guardrails::TouchedLinesMap;
-use codebox_rig_adapter::{
-    context_window_for_model, expand_user_path, run_nudge_command, HeadlessRunOutput,
-    InteractiveSession, SessionMetadata, SessionSnapshot, SessionStore, DEFAULT_MACOS_NOTIFY_CMD,
+use crate::daemon::{
+    format_compact_tokens, source_fingerprint, ChatEntry, ClientCommand, DaemonClient, DaemonEvent,
+    DaemonSnapshot, EntryKind, SessionStatusSnapshot, UiDraftState, DAEMON_FINGERPRINT,
 };
-use codebox_runtime::PermissionMode;
+use anyhow::Result;
+use codebox_rig_adapter::{context_window_for_model, expand_user_path};
 use crossterm::{
     event::{
         self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
@@ -28,18 +27,19 @@ use ratatui::{
     widgets::{Block, Borders, Clear, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
     Frame, Terminal,
 };
-use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
-use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 const SPINNER: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const SELECTION_STYLE: Style = Style::new().bg(Color::Blue).fg(Color::White);
+/// How long `crates/codebox-cli` must go unchanged before the watcher starts a hot-reload build,
+/// so a multi-file save starts one build rather than one per file.
+const HOT_RELOAD_QUIET: Duration = Duration::from_millis(400);
 
 fn copy_to_clipboard(text: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
@@ -131,21 +131,173 @@ fn paste_from_clipboard() -> Result<String, String> {
     }
 }
 
-fn format_compact_tokens(n: u64) -> String {
-    if n < 1_000 {
-        return n.to_string();
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TerminalZoom {
+    In,
+    Out,
+    Reset,
+}
+
+fn parse_zoom_command(arg: &str) -> Result<Option<(TerminalZoom, u8)>, String> {
+    let mut parts = arg.split_whitespace();
+    let Some(first) = parts.next() else {
+        return Ok(None);
+    };
+    let action = match first.to_lowercase().as_str() {
+        "in" | "+" | "=" | "up" | "bigger" => TerminalZoom::In,
+        "out" | "-" | "_" | "down" | "smaller" => TerminalZoom::Out,
+        "reset" | "0" | "default" => TerminalZoom::Reset,
+        other => {
+            return Err(format!(
+                "Unknown /zoom option `{other}`. Use: in [N] | out [N] | reset"
+            ));
+        }
+    };
+    let steps = match parts.next() {
+        Some(raw) => {
+            let parsed: u8 = raw.parse().map_err(|_| {
+                format!("Invalid zoom step count `{raw}` (expected 1..=10)")
+            })?;
+            if parsed == 0 {
+                return Err("Zoom step count must be between 1 and 10".to_string());
+            }
+            parsed.clamp(1, 10)
+        }
+        None => 1,
+    };
+    if let Some(extra) = parts.next() {
+        return Err(format!("Unexpected extra /zoom argument `{extra}`"));
     }
-    if n < 100_000 {
-        let k = n as f64 / 1_000.0;
-        let s = format!("{k:.1}");
-        return format!("{}k", s.trim_end_matches(".0"));
+    Ok(Some((action, if action == TerminalZoom::Reset { 1 } else { steps })))
+}
+
+fn apply_terminal_zoom(action: TerminalZoom, steps: u8) -> Result<&'static str, String> {
+    let steps = steps.clamp(1, 10);
+
+    if std::env::var_os("KITTY_WINDOW_ID").is_some_and(|v| !v.is_empty()) {
+        let delta = match action {
+            TerminalZoom::In => format!("+{}", u16::from(steps) * 2),
+            TerminalZoom::Out => format!("-{}", u16::from(steps) * 2),
+            TerminalZoom::Reset => "0".to_string(),
+        };
+        let out = StdCommand::new("kitten")
+            .args(["@", "set-font-size", "--", &delta])
+            .output()
+            .map_err(|e| format!("kitten unavailable: {e}"))?;
+        if out.status.success() {
+            return Ok("Kitty");
+        }
+        return Err(format!(
+            "kitten exited with {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
-    if n < 1_000_000 {
-        return format!("{}k", n / 1_000);
+
+    #[cfg(target_os = "macos")]
+    {
+        let term_program = std::env::var("TERM_PROGRAM")
+            .unwrap_or_default()
+            .to_lowercase();
+        let is_ghostty = term_program == "ghostty"
+            || std::env::var_os("GHOSTTY_RESOURCES_DIR").is_some_and(|v| !v.is_empty());
+        let count = if action == TerminalZoom::Reset { 1 } else { steps };
+
+        let (label, script) = if is_ghostty {
+            let item = match action {
+                TerminalZoom::In => "Increase Font Size",
+                TerminalZoom::Out => "Decrease Font Size",
+                TerminalZoom::Reset => "Reset Font Size",
+            };
+            (
+                "Ghostty",
+                format!(
+                    "tell application \"System Events\" to tell process \"Ghostty\" to repeat {count} times\nclick menu item \"{item}\" of menu \"View\" of menu bar 1\nend repeat"
+                ),
+            )
+        } else if term_program.contains("iterm") {
+            let item = match action {
+                TerminalZoom::In => "Make Text Bigger",
+                TerminalZoom::Out => "Make Text Smaller",
+                TerminalZoom::Reset => "Normal Size",
+            };
+            (
+                "iTerm2",
+                format!(
+                    "tell application \"System Events\" to tell process \"iTerm2\" to repeat {count} times\nclick menu item \"{item}\" of menu \"View\" of menu bar 1\nend repeat"
+                ),
+            )
+        } else if term_program == "apple_terminal" {
+            let item = match action {
+                TerminalZoom::In => "Bigger",
+                TerminalZoom::Out => "Smaller",
+                TerminalZoom::Reset => "Default Size",
+            };
+            (
+                "Terminal",
+                format!(
+                    "tell application \"System Events\" to tell process \"Terminal\" to repeat {count} times\nclick menu item \"{item}\" of menu \"View\" of menu bar 1\nend repeat"
+                ),
+            )
+        } else if term_program == "wezterm" {
+            let item = match action {
+                TerminalZoom::In => "Increase Font Size",
+                TerminalZoom::Out => "Decrease Font Size",
+                TerminalZoom::Reset => "Reset Font Size",
+            };
+            (
+                "WezTerm",
+                format!(
+                    "tell application \"System Events\" to tell process \"wezterm-gui\" to repeat {count} times\nclick menu item \"{item}\" of menu \"View\" of menu bar 1\nend repeat"
+                ),
+            )
+        } else {
+            let key = match action {
+                TerminalZoom::In => "=",
+                TerminalZoom::Out => "-",
+                TerminalZoom::Reset => "0",
+            };
+            (
+                "terminal",
+                format!(
+                    "tell application \"System Events\" to repeat {count} times\nkeystroke \"{key}\" using command down\nend repeat"
+                ),
+            )
+        };
+
+        let out = StdCommand::new("osascript")
+            .arg("-e")
+            .arg(&script)
+            .output()
+            .map_err(|e| format!("osascript unavailable: {e}"))?;
+        if out.status.success() {
+            return Ok(label);
+        }
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(format!("{label} zoom failed ({}): {stderr}", out.status));
     }
-    let m = n as f64 / 1_000_000.0;
-    let s = format!("{m:.1}");
-    format!("{}M", s.trim_end_matches(".0"))
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (action, steps);
+        Err("Automatic terminal zoom requires Kitty or macOS; use your terminal's zoom shortcuts (Ctrl++ / Ctrl+- / Ctrl+0)".to_string())
+    }
+}
+
+fn trigger_terminal_zoom(app: &mut AppState, action: TerminalZoom, steps: u8) {
+    match apply_terminal_zoom(action, steps) {
+        Ok(term) => {
+            let msg = match action {
+                TerminalZoom::In if steps > 1 => format!("Zoomed in x{steps} ({term})"),
+                TerminalZoom::In => format!("Zoomed in ({term})"),
+                TerminalZoom::Out if steps > 1 => format!("Zoomed out x{steps} ({term})"),
+                TerminalZoom::Out => format!("Zoomed out ({term})"),
+                TerminalZoom::Reset => format!("Reset text size ({term})"),
+            };
+            app.set_clipboard_notice(msg);
+        }
+        Err(err) => app.set_clipboard_notice(format!("Zoom failed: {err}")),
+    }
 }
 
 fn context_usage_color(pct: u64) -> Color {
@@ -158,16 +310,17 @@ fn context_usage_color(pct: u64) -> Color {
     }
 }
 
-
 fn build_token_context_header_line(
     prompt_tokens: u64,
     completion_tokens: u64,
+    cache_read_tokens: u64,
     context_tokens: u64,
     context_window: u64,
     estimated: bool,
     inner_width: usize,
 ) -> Line<'static> {
-    let session_tokens = prompt_tokens + completion_tokens;
+    let new_prompt_tokens = prompt_tokens.saturating_sub(cache_read_tokens);
+    let session_tokens = new_prompt_tokens + completion_tokens;
     let prefix = if estimated && (session_tokens > 0 || context_tokens > 0) {
         "~"
     } else {
@@ -199,12 +352,29 @@ fn build_token_context_header_line(
     ];
 
     if inner_width >= 88 {
+        if cache_read_tokens > 0 {
+            spans.push(Span::styled(
+                format!(
+                    " (in {prefix}{} / out {prefix}{} | cache {})",
+                    format_compact_tokens(new_prompt_tokens),
+                    format_compact_tokens(completion_tokens),
+                    format_compact_tokens(cache_read_tokens),
+                ),
+                Style::default().fg(Color::Gray),
+            ));
+        } else {
+            spans.push(Span::styled(
+                format!(
+                    " (in {prefix}{} / out {prefix}{})",
+                    format_compact_tokens(new_prompt_tokens),
+                    format_compact_tokens(completion_tokens),
+                ),
+                Style::default().fg(Color::Gray),
+            ));
+        }
+    } else if cache_read_tokens > 0 {
         spans.push(Span::styled(
-            format!(
-                " (in {prefix}{} / out {prefix}{})",
-                format_compact_tokens(prompt_tokens),
-                format_compact_tokens(completion_tokens),
-            ),
+            format!(" (cache {})", format_compact_tokens(cache_read_tokens)),
             Style::default().fg(Color::Gray),
         ));
     }
@@ -387,10 +557,40 @@ const TOP_LEVEL_COMMANDS: &[TopCommandSpec] = &[
         runnable: true,
     },
     TopCommandSpec {
+        insert_text: "/compact",
+        display_label: "/compact",
+        description: "Compact older history into a structured checkpoint and reset CLI resume",
+        runnable: true,
+    },
+    TopCommandSpec {
         insert_text: "/clear",
         display_label: "/clear",
         description: "Reset conversation history and clear transcript",
         runnable: true,
+    },
+    TopCommandSpec {
+        insert_text: "/reload",
+        display_label: "/reload",
+        description: "Rebuild & hot-swap only the TUI while keeping the live daemon session",
+        runnable: true,
+    },
+    TopCommandSpec {
+        insert_text: "/hotreload ",
+        display_label: "/hotreload <on|off|status>",
+        description: "Toggle automatic TUI hot-reloading when codebox-cli sources change",
+        runnable: false,
+    },
+    TopCommandSpec {
+        insert_text: "/restart",
+        display_label: "/restart",
+        description: "Hot-swap TUI (or full rebuild if harness changed), keeping this conversation",
+        runnable: true,
+    },
+    TopCommandSpec {
+        insert_text: "/zoom ",
+        display_label: "/zoom <in|out|reset> [N]",
+        description: "Change terminal text size (Alt/Ctrl/Cmd + =/-/0)",
+        runnable: false,
     },
     TopCommandSpec {
         insert_text: "/help",
@@ -399,15 +599,9 @@ const TOP_LEVEL_COMMANDS: &[TopCommandSpec] = &[
         runnable: true,
     },
     TopCommandSpec {
-        insert_text: "/restart",
-        display_label: "/restart",
-        description: "Rebuild codebox-rig and reopen it on the new build, keeping this conversation",
-        runnable: true,
-    },
-    TopCommandSpec {
         insert_text: "/exit",
         display_label: "/exit",
-        description: "Quit codebox-rig TUI",
+        description: "Quit codebox-rig TUI and shut down daemon",
         runnable: true,
     },
 ];
@@ -840,22 +1034,81 @@ fn complete_bridge_command(rest: &str) -> CompletionMenu {
     }
 }
 
+fn complete_hotreload_command(rest: &str) -> CompletionMenu {
+    let q = rest.trim().to_lowercase();
+    let opts = [
+        ("/hotreload on", "on", "Auto-rebuild & hot-swap TUI when codebox-cli changes", true),
+        ("/hotreload off", "off", "Disable automatic TUI hot-reloading (use /reload manually)", true),
+        ("/hotreload status", "status", "Show current hot-reload watcher status", true),
+    ];
+    let items = opts
+        .into_iter()
+        .filter(|(_, label, desc, _)| {
+            q.is_empty()
+                || label.starts_with(&q)
+                || desc.to_lowercase().contains(&q)
+        })
+        .map(|(insert, label, desc, runnable)| CompletionItem {
+            insert_text: insert.to_string(),
+            display_label: label.to_string(),
+            description: desc.to_string(),
+            runnable,
+        })
+        .collect();
+    CompletionMenu {
+        title: " TUI Hot-Reload ".to_string(),
+        items,
+    }
+}
+
+fn complete_zoom_command(rest: &str) -> CompletionMenu {
+    let q = rest.trim().to_lowercase();
+    let opts = [
+        ("/zoom in", "in", "Increase terminal text size (+)", true),
+        ("/zoom out", "out", "Decrease terminal text size (-)", true),
+        ("/zoom reset", "reset", "Reset terminal text size to default (0)", true),
+    ];
+    let items = opts
+        .into_iter()
+        .filter(|(_, label, desc, _)| {
+            q.is_empty()
+                || label.starts_with(&q)
+                || desc.to_lowercase().contains(&q)
+        })
+        .map(|(insert, label, desc, runnable)| CompletionItem {
+            insert_text: insert.to_string(),
+            display_label: label.to_string(),
+            description: desc.to_string(),
+            runnable,
+        })
+        .collect();
+    CompletionMenu {
+        title: " Text Zoom ".to_string(),
+        items,
+    }
+}
+
 fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
     if !input.starts_with('/') || input.contains('\n') {
         return CompletionMenu::default();
     }
 
-    // Stage: /bridge ...
+    if let Some(rest) = input.strip_prefix("/zoom ") {
+        return complete_zoom_command(rest);
+    }
+
+    if let Some(rest) = input.strip_prefix("/hotreload ") {
+        return complete_hotreload_command(rest);
+    }
+
     if let Some(rest) = input.strip_prefix("/bridge ") {
         return complete_bridge_command(rest);
     }
 
-    // Stage: /cd <path>
     if let Some(rest) = input.strip_prefix("/cd ") {
         return complete_directories(rest, project_dir);
     }
 
-    // Stage: /mode <readonly|write>
     if let Some(rest) = input.strip_prefix("/mode ") {
         let query = rest.trim().to_lowercase();
         let mut items = Vec::new();
@@ -879,7 +1132,6 @@ fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
         };
     }
 
-    // Stage: /provider <provider> [model]
     if let Some(rest) = input.strip_prefix("/provider ") {
         let trimmed_start = rest.trim_start();
         if let Some(space_idx) = trimmed_start.find(char::is_whitespace) {
@@ -911,7 +1163,6 @@ fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
             };
         }
 
-        // Still selecting provider name (no space after provider yet)
         let prov_query = trimmed_start.to_lowercase();
         let mut prefix_matches = Vec::new();
         let mut sub_matches = Vec::new();
@@ -934,8 +1185,6 @@ fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
         }
         prefix_matches.extend(sub_matches);
 
-        // If the user typed a model name directly after `/provider ` (e.g. `/provider hydrogen`),
-        // surface matching provider+model commands directly.
         if prefix_matches.is_empty() && !prov_query.is_empty() {
             return CompletionMenu {
                 title: " Matching Models ".to_string(),
@@ -949,7 +1198,6 @@ fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
         };
     }
 
-    // Stage 1: top-level slash commands (no space yet)
     if input.contains(' ') {
         return CompletionMenu::default();
     }
@@ -976,7 +1224,6 @@ fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
     }
     prefix_matches.extend(sub_matches);
 
-    // Direct model shortcut search (e.g. `/hydrogen`, `/neon`, `/opus`)
     if prefix_matches.is_empty() && !needle.is_empty() {
         let model_shortcuts = search_all_provider_models(needle);
         if !model_shortcuts.is_empty() {
@@ -993,72 +1240,38 @@ fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-enum EntryKind {
-    User,
-    Assistant { meta: String },
-    System,
-    Error,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct ChatEntry {
-    kind: EntryKind,
-    text: String,
-}
-
-enum WorkerEvent {
-    TurnComplete(Result<HeadlessRunOutput, String>),
-    GatesComplete(Result<String, String>),
-    RestartBuilt(Result<(), String>),
+enum LocalWorkerEvent {
+    HotReloadBuilt {
+        source_time: SystemTime,
+        res: Result<(), String>,
+    },
+    FullRestartBuilt(Result<(), String>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LoopState {
     Running,
     Quit,
-    Restart,
+    HotReload,
+    FullRestart,
 }
 
 pub enum TuiExit {
-    Quit(SessionMetadata),
-    Restart(PathBuf),
+    Quit,
+    HotReload {
+        socket_path: PathBuf,
+        draft_path: PathBuf,
+    },
+    FullRestart(PathBuf),
 }
 
-#[derive(Serialize, Deserialize)]
-pub struct Transcript {
-    entries: Vec<ChatEntry>,
-    input_history: Vec<String>,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct RestartState {
-    pub session: SessionSnapshot,
-    pub transcript: Transcript,
-}
-
-impl RestartState {
-    pub fn load(path: &Path) -> Result<Self> {
-        let raw = fs::read_to_string(path)?;
-        let state = serde_json::from_str(&raw)?;
-        fs::remove_file(path)?;
-        Ok(state)
-    }
-
-    fn save(&self) -> Result<PathBuf> {
-        let dir = std::env::temp_dir().join("codebox-rig");
-        fs::create_dir_all(&dir)?;
-        let path = dir.join(format!("restart-{}.json", self.session.session_id));
-        fs::write(&path, serde_json::to_string(self)?)?;
-        Ok(path)
-    }
-}
-
+#[derive(Clone, Copy)]
 enum BuildProfile {
     Release,
     Debug,
 }
 
+#[derive(Clone)]
 struct RigBuild {
     workspace: PathBuf,
     exe: PathBuf,
@@ -1068,7 +1281,7 @@ struct RigBuild {
 impl RigBuild {
     fn locate() -> Option<Self> {
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?.parent()?.to_path_buf();
-        let exe = std::env::current_exe().ok()?;
+        let exe = fs::canonicalize(std::env::current_exe().ok()?).ok()?;
         let profile_dir = exe.parent()?;
         let profile = match profile_dir.file_name()?.to_str()? {
             "release" => BuildProfile::Release,
@@ -1106,11 +1319,53 @@ impl RigBuild {
         Err(format!("Build failed; staying on the current build.\n{tail}"))
     }
 
-    fn is_stale(&self) -> bool {
-        let Ok(built) = fs::metadata(&self.exe).and_then(|m| m.modified()) else {
+    fn tui_source_time(&self) -> Option<SystemTime> {
+        newest_source_time(&self.workspace.join("crates/codebox-cli"))
+    }
+
+    fn built_time(&self) -> Option<SystemTime> {
+        fs::metadata(&self.exe).and_then(|m| m.modified()).ok()
+    }
+
+    fn is_tui_stale(&self) -> bool {
+        let Some(built) = self.built_time() else {
             return false;
         };
-        newest_source_time(&self.workspace.join("crates")).is_some_and(|newest| newest > built)
+        self.tui_source_time().is_some_and(|newest| newest > built)
+    }
+
+    /// True when `daemon.rs` on disk differs from the source the running daemon was built from,
+    /// so a TUI-only swap would leave the daemon on old code: only a full restart updates it.
+    fn is_daemon_stale(&self, daemon_fingerprint: u64) -> bool {
+        let daemon_source = self.workspace.join("crates/codebox-cli/src/daemon.rs");
+        fs::read_to_string(daemon_source)
+            .is_ok_and(|source| source_fingerprint(&source) != daemon_fingerprint)
+    }
+
+    fn is_harness_stale(&self) -> bool {
+        let Some(built) = self.built_time() else {
+            return false;
+        };
+        let root_toml_newer = fs::metadata(self.workspace.join("Cargo.toml"))
+            .and_then(|m| m.modified())
+            .ok()
+            .is_some_and(|t| t > built);
+        if root_toml_newer {
+            return true;
+        }
+        for crate_name in [
+            "codebox-guardrails",
+            "codebox-cxx",
+            "codebox-runtime",
+            "codebox-rig-adapter",
+        ] {
+            if newest_source_time(&self.workspace.join("crates").join(crate_name))
+                .is_some_and(|newest| newest > built)
+            {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -1162,6 +1417,7 @@ impl Drop for TerminalGuard {
 }
 
 struct AppState {
+    session_id: String,
     project_name: String,
     project_dir: PathBuf,
     provider: String,
@@ -1174,6 +1430,7 @@ struct AppState {
     touched_files: usize,
     session_prompt_tokens: u64,
     session_completion_tokens: u64,
+    session_cache_read_tokens: u64,
     context_tokens: u64,
     context_window: u64,
     tokens_estimated: bool,
@@ -1199,7 +1456,13 @@ struct AppState {
     busy_label: Option<String>,
     busy_since: Option<Instant>,
     spinner_idx: usize,
+    hot_reload_enabled: bool,
+    hot_reload_building: bool,
+    pending_hot_reload: bool,
+    hot_reload_notice: Option<(String, Instant)>,
     loop_state: LoopState,
+    restart_state_path: Option<PathBuf>,
+    daemon_fingerprint: u64,
 }
 
 impl AppState {
@@ -1214,6 +1477,7 @@ impl AppState {
              Type a prompt and press Enter, or type `/` (or press Tab) to browse commands, providers, and models."
         );
         Self {
+            session_id: String::new(),
             project_name,
             project_dir,
             provider,
@@ -1226,6 +1490,7 @@ impl AppState {
             touched_files: 0,
             session_prompt_tokens: 0,
             session_completion_tokens: 0,
+            session_cache_read_tokens: 0,
             context_tokens: 0,
             context_window,
             tokens_estimated: false,
@@ -1254,10 +1519,58 @@ impl AppState {
             busy_label: None,
             busy_since: None,
             spinner_idx: 0,
+            hot_reload_enabled: true,
+            hot_reload_building: false,
+            pending_hot_reload: false,
+            hot_reload_notice: None,
             loop_state: LoopState::Running,
+            restart_state_path: None,
+            daemon_fingerprint: DAEMON_FINGERPRINT,
         }
     }
 
+    fn from_snapshot(snap: DaemonSnapshot) -> Self {
+        let mut app = Self::new(
+            snap.status.project_dir.clone(),
+            snap.status.provider.clone(),
+            snap.status.model.clone(),
+        );
+        app.session_id = snap.session_id;
+        app.daemon_fingerprint = snap.daemon_fingerprint;
+        app.entries = snap.entries;
+        app.input_history = snap.input_history;
+        app.apply_status(snap.status);
+        app
+    }
+
+    fn apply_status(&mut self, st: SessionStatusSnapshot) {
+        if st.project_dir != self.project_dir {
+            self.project_dir = st.project_dir;
+            self.project_name = self
+                .project_dir
+                .file_name()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| self.project_dir.display().to_string());
+        }
+        self.provider = st.provider;
+        self.model = st.model;
+        self.bridge_nudge_enabled = st.bridge_nudge_enabled;
+        self.last_mode = st.last_mode;
+        self.permission_mode = st.permission_mode;
+        self.prompts_completed = st.prompts_completed;
+        self.guardrail_interventions = st.guardrail_interventions;
+        self.touched_files = st.touched_files;
+        self.session_prompt_tokens = st.session_prompt_tokens;
+        self.session_completion_tokens = st.session_completion_tokens;
+        self.session_cache_read_tokens = st.session_cache_read_tokens;
+        self.context_tokens = st.context_tokens;
+        self.context_window = st.context_window;
+        self.tokens_estimated = st.tokens_estimated;
+        self.busy_label = st.busy_label;
+        self.busy_since = st
+            .busy_elapsed_ms
+            .map(|ms| Instant::now() - Duration::from_millis(ms));
+    }
 
     fn set_clipboard_notice(&mut self, msg: impl Into<String>) {
         self.clipboard_notice = Some((msg.into(), Instant::now()));
@@ -1266,6 +1579,20 @@ impl AppState {
     fn active_clipboard_notice(&self) -> Option<&str> {
         self.clipboard_notice.as_ref().and_then(|(msg, at)| {
             if at.elapsed() < Duration::from_millis(2500) {
+                Some(msg.as_str())
+            } else {
+                None
+            }
+        })
+    }
+
+    fn set_hot_reload_notice(&mut self, msg: impl Into<String>) {
+        self.hot_reload_notice = Some((msg.into(), Instant::now()));
+    }
+
+    fn active_hot_reload_notice(&self) -> Option<&str> {
+        self.hot_reload_notice.as_ref().and_then(|(msg, at)| {
+            if at.elapsed() < Duration::from_millis(4000) {
                 Some(msg.as_str())
             } else {
                 None
@@ -1386,7 +1713,7 @@ impl AppState {
     }
 
     fn active_completions(&self) -> CompletionMenu {
-        if self.palette_dismissed || self.busy_label.is_some() {
+        if self.palette_dismissed {
             return CompletionMenu::default();
         }
         compute_completions(&self.input, &self.project_dir)
@@ -1425,7 +1752,7 @@ impl AppState {
     }
 
     fn palette_autocomplete(&mut self) -> bool {
-        if self.input.is_empty() && self.busy_label.is_none() {
+        if self.input.is_empty() {
             self.insert_char('/');
             return true;
         }
@@ -1747,7 +2074,9 @@ impl AppState {
         let pos = Position::new(mouse.column, mouse.row);
         match mouse.kind {
             MouseEventKind::ScrollUp => {
-                if self.last_input_inner.contains(pos) {
+                if mouse.modifiers.contains(KeyModifiers::CONTROL) {
+                    trigger_terminal_zoom(self, TerminalZoom::In, 1);
+                } else if self.last_input_inner.contains(pos) {
                     self.input_scroll = self.input_scroll.saturating_sub(1);
                 } else {
                     self.auto_scroll = false;
@@ -1755,7 +2084,9 @@ impl AppState {
                 }
             }
             MouseEventKind::ScrollDown => {
-                if self.last_input_inner.contains(pos) {
+                if mouse.modifiers.contains(KeyModifiers::CONTROL) {
+                    trigger_terminal_zoom(self, TerminalZoom::Out, 1);
+                } else if self.last_input_inner.contains(pos) {
                     self.input_scroll = self.input_scroll.saturating_add(1);
                 } else {
                     self.auto_scroll = false;
@@ -1948,7 +2279,6 @@ struct InputLayout {
 }
 
 fn input_box_visible_lines(total_visual_lines: usize, terminal_height: u16) -> u16 {
-    // Reserve rows for header (4), min transcript (5), input borders (2), footer (1) = 12.
     let available = terminal_height.saturating_sub(12).max(1) as usize;
     let max_visible = ((terminal_height as usize * 2) / 5)
         .clamp(1, 12)
@@ -2203,7 +2533,7 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         chunks[2].height.saturating_sub(2),
     );
 
-    // 1. Header / status bar (row 1: session info; row 2: always-visible token & context counter)
+    // 1. Header / status bar
     let model_display = if app.model.trim().is_empty() {
         "default"
     } else {
@@ -2237,20 +2567,33 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     let token_context_line = build_token_context_header_line(
         app.session_prompt_tokens,
         app.session_completion_tokens,
+        app.session_cache_read_tokens,
         app.context_tokens,
         app.context_window,
         app.tokens_estimated,
         header_inner_width,
     );
+    let header_title = if app.hot_reload_building {
+        let spin = SPINNER[app.spinner_idx % SPINNER.len()];
+        format!(" Harness Status  {spin} Hot-reloading TUI ")
+    } else if app.hot_reload_enabled {
+        " Harness Status [hot-reload: on] ".to_string()
+    } else {
+        " Harness Status ".to_string()
+    };
     let header = Paragraph::new(vec![header_info_line, token_context_line]).block(
         Block::default()
             .borders(Borders::ALL)
-            .border_style(Style::default().fg(Color::Blue))
-            .title(" Harness Status "),
+            .border_style(if app.hot_reload_building {
+                Style::default().fg(Color::Magenta)
+            } else {
+                Style::default().fg(Color::Blue)
+            })
+            .title(header_title),
     );
     frame.render_widget(header, chunks[0]);
 
-    // 2. Transcript pane (pre-wrapped for 1:1 mouse selection & copy fidelity)
+    // 2. Transcript pane
     let raw_transcript_lines = app.render_lines();
     let inner_width = chunks[1].width.saturating_sub(3).max(1) as usize;
     let inner_height = chunks[1].height.saturating_sub(2) as usize;
@@ -2316,7 +2659,7 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight);
     frame.render_stateful_widget(scrollbar, chunks[1], &mut sb_state);
 
-    // 2b. Floating context-aware completion palette anchored directly above the input box
+    // 2b. Floating completion palette
     let menu = app.active_completions();
     if !menu.items.is_empty() && chunks[1].height >= 4 {
         let visible_rows = menu.items.len().min(10);
@@ -2390,7 +2733,7 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         frame.render_widget(popup, popup_rect);
     }
 
-    // 3. Input box (auto-expands for soft-wrapped & multi-line prompts, highlights selection)
+    // 3. Input box
     let total_input_lines = input_layout.lines.len();
     let visible_rows = visible_input_lines as usize;
     let max_input_scroll = total_input_lines.saturating_sub(visible_rows);
@@ -2440,7 +2783,6 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         frame.render_stateful_widget(input_sb, chunks[2], &mut input_sb_state);
     }
 
-    // Position terminal cursor inside input box (accounts for soft-wrap and scroll)
     let max_x = chunks[2].x + chunks[2].width.saturating_sub(2);
     let max_y = chunks[2].y + chunks[2].height.saturating_sub(2);
     let cursor_x = (chunks[2].x + 1 + input_layout.cursor_col as u16).min(max_x);
@@ -2448,194 +2790,266 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         (chunks[2].y + 1 + input_layout.cursor_row.saturating_sub(input_scroll) as u16).min(max_y);
     frame.set_cursor_position(Position::new(cursor_x, cursor_y));
 
-    // 4. Footer keybind hints (or transient clipboard status)
+    // 4. Footer
     let footer = if let Some(notice) = app.active_clipboard_notice() {
         Paragraph::new(format!(" {notice}"))
             .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD))
+    } else if let Some(notice) = app.active_hot_reload_notice() {
+        Paragraph::new(format!(" {notice}"))
+            .style(Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))
     } else {
         Paragraph::new(
-            " / or Tab: cmds | Shift+Arrows/Drag: select | Ctrl+A/C/X/V: all/copy/cut/paste | PgUp/PgDn: scroll | Ctrl+G: gates | Ctrl+C: quit",
+            " / or Tab: cmds | /reload: hot-swap TUI | Shift+Arrows/Drag: select | Ctrl+A/C/X/V | PgUp/PgDn | Ctrl+G: gates | Ctrl+C: quit",
         )
         .style(Style::default().fg(Color::DarkGray))
     };
     frame.render_widget(footer, chunks[3]);
 }
 
-pub async fn run_tui(
-    session: InteractiveSession,
-    project_dir: PathBuf,
-    restored: Option<Transcript>,
+pub async fn run_tui_client(
+    socket_path: PathBuf,
+    ui_draft_path: Option<PathBuf>,
+    hot_reload_opt_in: bool,
 ) -> Result<TuiExit> {
-    let provider = session.config().provider.provider.clone();
-    let model = session.config().provider.model.clone();
-    let initial_perm = session.permission_mode().as_str().to_string();
-    let initial_nudge = session.bridge_settings().nudge_enabled;
-    let log_status = if let Some(p) = session.trace_out() {
-        let store = SessionStore::from_env();
-        if let Some(dbx) = store.config().dropbox_sessions_dir() {
-            format!("Session logging: ON (staging {} -> Dropbox {})", p.display(), dbx.display())
-        } else {
-            format!("Session logging: ON (staging {} -> bounded local archive)", p.display())
+    let sock_for_panic = socket_path.clone();
+    let prev_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = disable_raw_mode();
+        let mut stdout = io::stdout();
+        let _ = execute!(
+            stdout,
+            LeaveAlternateScreen,
+            DisableMouseCapture,
+            DisableBracketedPaste
+        );
+        eprintln!(
+            "\n[codebox-rig TUI crashed: {info}]\nYour daemon session is still alive! Reattach with:\n  codebox-rig --attach {}",
+            sock_for_panic.display()
+        );
+        prev_hook(info);
+    }));
+
+    let (mut client, snapshot) = DaemonClient::connect(&socket_path).await?;
+    let mut app = AppState::from_snapshot(snapshot);
+    app.hot_reload_enabled = hot_reload_opt_in && RigBuild::locate().is_some();
+    let mut draft_source_time = None;
+
+    if let Some(draft_path) = ui_draft_path
+        && let Ok(draft) = UiDraftState::load_and_remove(&draft_path)
+    {
+        app.input = draft.input;
+        app.cursor_byte = draft.cursor_byte.min(app.input.len());
+        app.scroll_offset = draft.scroll_offset;
+        app.auto_scroll = draft.auto_scroll;
+        app.hot_reload_enabled = draft.hot_reload_enabled && RigBuild::locate().is_some();
+        draft_source_time = draft.built_from_source_time;
+        if let Some(notice) = draft.reload_notice {
+            app.set_hot_reload_notice(notice);
         }
-    } else {
-        "Session logging: OFF (--no-session-log)".to_string()
-    };
-    let mut app = AppState::new(project_dir.clone(), provider, model);
-    app.permission_mode = initial_perm;
-    app.bridge_nudge_enabled = initial_nudge;
-    app.prompts_completed = session.prompts_completed;
-    app.guardrail_interventions = session.total_guardrail_interventions;
-    app.touched_files = session.touched_files.len();
-    app.session_prompt_tokens = session.total_prompt_tokens;
-    app.session_completion_tokens = session.total_completion_tokens;
-    app.context_tokens = session.context_tokens;
-    app.context_window = session.context_window_tokens();
-    app.tokens_estimated = session.tokens_estimated;
-    match restored {
-        Some(transcript) => {
-            app.entries = transcript.entries;
-            app.input_history = transcript.input_history;
-            app.push_entry(
-                EntryKind::System,
-                format!(
-                    "Reopened on the rebuilt codebox-rig; conversation kept ({} messages).",
-                    session.history_len()
-                ),
-            );
-        }
-        None => app.push_entry(EntryKind::System, log_status),
     }
-    if RigBuild::locate().is_some_and(|build| build.is_stale()) {
+
+    if app.daemon_fingerprint != DAEMON_FINGERPRINT {
         app.push_entry(
             EntryKind::Error,
-            "This codebox-rig build is older than its source. Type /restart to rebuild and reopen it.",
+            "The running daemon was built from different daemon code than this TUI. Type /restart to restart it on this build.",
         );
     }
-    let session = Arc::new(Mutex::new(session));
+
+    // The watcher starts from the source this binary was built from, not from the source as it is
+    // now: a file saved after the last build must still trigger one.
+    let build = RigBuild::locate();
+    let started_exe_time = build.as_ref().and_then(RigBuild::built_time);
+    let mut last_seen_tui_src = draft_source_time.or(started_exe_time);
+    let mut last_watch_poll = Instant::now();
+
+    if let Some(ref b) = build {
+        if b.is_tui_stale() && !app.hot_reload_enabled {
+            app.push_entry(
+                EntryKind::System,
+                "TUI source is newer than this binary. Type /reload to hot-swap the TUI.",
+            );
+        }
+        if b.is_harness_stale() {
+            app.push_entry(
+                EntryKind::Error,
+                "Harness crate sources are newer than the running daemon. Type /restart to rebuild both daemon and TUI.",
+            );
+        }
+    }
 
     let _guard = TerminalGuard;
     let mut terminal = TerminalGuard::enter()?;
 
-    let (tx, mut rx) = mpsc::unbounded_channel::<WorkerEvent>();
-    let mut active_task: Option<JoinHandle<()>> = None;
+    let (local_tx, mut local_rx) = mpsc::unbounded_channel::<LocalWorkerEvent>();
+    let mut build_task: Option<JoinHandle<()>> = None;
 
     while app.loop_state == LoopState::Running {
-        while let Ok(ev) = rx.try_recv() {
-            active_task = None;
-            app.busy_label = None;
-            app.busy_since = None;
+        // 1. Drain local background build results
+        while let Ok(ev) = local_rx.try_recv() {
+            build_task = None;
+            app.hot_reload_building = false;
             match ev {
-                WorkerEvent::TurnComplete(Ok(out)) => {
-                    app.last_mode = format!("{:?}", out.policy.profile.mode);
-                    app.permission_mode = out.policy.permission_mode.as_str().to_string();
-                    if out.project_dir != app.project_dir {
-                        app.project_dir = out.project_dir.clone();
-                        app.project_name = app
-                            .project_dir
-                            .file_name()
-                            .map(|s| s.to_string_lossy().to_string())
-                            .unwrap_or_else(|| app.project_dir.display().to_string());
+                LocalWorkerEvent::HotReloadBuilt { source_time, res } => {
+                    last_seen_tui_src = Some(source_time);
+                    match res {
+                        Ok(()) => settle_hot_reload_build(&mut app, &build, started_exe_time),
+                        Err(err) => {
+                            app.set_hot_reload_notice("Hot-reload build failed (kept live TUI)");
+                            app.push_entry(EntryKind::Error, err);
+                        }
                     }
-                    app.prompts_completed += 1;
-                    app.guardrail_interventions += out.guardrail_interventions;
-                    {
-                        let s = session.lock().await;
-                        app.touched_files = s.touched_files.len();
-                        app.session_prompt_tokens = s.total_prompt_tokens;
-                        app.session_completion_tokens = s.total_completion_tokens;
-                        app.context_tokens = s.context_tokens;
-                        app.context_window = s.context_window_tokens();
-                        app.tokens_estimated = s.tokens_estimated;
-                    }
-                    let turn_tokens = out.prompt_tokens + out.completion_tokens;
-                    let tok_prefix = if out.tokens_estimated && turn_tokens > 0 {
-                        "~"
-                    } else {
-                        ""
-                    };
-                    let ctx_prefix = if app.tokens_estimated && app.context_tokens > 0 {
-                        "~"
-                    } else {
-                        ""
-                    };
-                    let ctx_pct = if app.context_window > 0 {
-                        ((app.context_tokens as f64 / app.context_window as f64) * 100.0).round()
-                            as u64
-                    } else {
-                        0
-                    };
-                    let meta = format!(
-                        "[perm={} turns={} tok={tok_prefix}{} ctx={ctx_prefix}{}/{} ({ctx_pct}%) guardrails={} touched={}]",
-                        out.policy.permission_mode.as_str(),
-                        out.turns_executed,
-                        format_compact_tokens(turn_tokens),
-                        format_compact_tokens(app.context_tokens),
-                        format_compact_tokens(app.context_window),
-                        out.guardrail_interventions,
-                        out.touched_files.len()
-                    );
-                    app.push_entry(EntryKind::Assistant { meta }, out.response);
                 }
-                WorkerEvent::TurnComplete(Err(err)) => {
-                    app.push_entry(EntryKind::Error, err);
+                LocalWorkerEvent::FullRestartBuilt(Ok(())) => {
+                    let _ = client.send(&ClientCommand::PrepareFullRestart).await;
                 }
-                WorkerEvent::GatesComplete(Ok(report)) => {
-                    app.push_entry(EntryKind::System, report);
-                }
-                WorkerEvent::GatesComplete(Err(err)) => {
-                    app.push_entry(EntryKind::Error, err);
-                }
-                WorkerEvent::RestartBuilt(Ok(())) => {
-                    app.loop_state = LoopState::Restart;
-                }
-                WorkerEvent::RestartBuilt(Err(err)) => {
+                LocalWorkerEvent::FullRestartBuilt(Err(err)) => {
+                    app.busy_label = None;
+                    app.busy_since = None;
                     app.push_entry(EntryKind::Error, err);
                 }
             }
         }
 
-        if app.busy_label.is_some() {
+        // 2. Swap in a finished hot-reload build once no turn is running and no drag is under way:
+        //    an agent's edits are unfinished until its turn ends.
+        if app.pending_hot_reload
+            && app.busy_label.is_none()
+            && !app.input_mouse_dragging
+            && !app.transcript_mouse_dragging
+        {
+            app.pending_hot_reload = false;
+            app.loop_state = LoopState::HotReload;
+            break;
+        }
+
+        // 3. Poll `crates/codebox-cli` source mtime for automatic live TUI hot-reloading. A build
+        //    starts only between turns, once the sources have been quiet for HOT_RELOAD_QUIET.
+        if app.hot_reload_enabled
+            && app.busy_label.is_none()
+            && build_task.is_none()
+            && last_watch_poll.elapsed() >= Duration::from_millis(500)
+        {
+            last_watch_poll = Instant::now();
+            if let Some(ref b) = build
+                && let Some(cur_mtime) = b.tui_source_time()
+                && last_seen_tui_src.is_none_or(|prev| cur_mtime > prev)
+                && cur_mtime.elapsed().is_ok_and(|quiet| quiet >= HOT_RELOAD_QUIET)
+            {
+                app.hot_reload_building = true;
+                app.set_hot_reload_notice("TUI source changed — building hot-reload...");
+                let b_clone = b.clone();
+                let tx = local_tx.clone();
+                build_task = Some(tokio::spawn(async move {
+                    let res = b_clone.run().await;
+                    let _ = tx.send(LocalWorkerEvent::HotReloadBuilt {
+                        source_time: cur_mtime,
+                        res,
+                    });
+                }));
+            }
+        }
+
+        if app.busy_label.is_some() || app.hot_reload_building {
             app.spinner_idx = app.spinner_idx.wrapping_add(1);
         }
 
         terminal.draw(|f| draw_ui(f, &mut app))?;
 
-        if event::poll(Duration::from_millis(60))? {
-            match event::read()? {
-                Event::Key(key) if key.kind == KeyEventKind::Press => {
-                    handle_key(key, &mut app, &session, &tx, &mut active_task).await;
-                }
-                Event::Paste(text) => {
-                    let count = text.chars().count();
-                    app.insert_str(&text);
-                    if count > 0 {
-                        app.set_clipboard_notice(format!("Pasted {count} chars"));
+        // 4. Non-blocking interleaved poll: daemon socket events + crossterm terminal events
+        let sleep = tokio::time::sleep(Duration::from_millis(50));
+        tokio::pin!(sleep);
+
+        tokio::select! {
+            ev_res = client.recv() => {
+                match ev_res {
+                    Ok(Some(DaemonEvent::Snapshot(snap))) => {
+                        app.entries = snap.entries;
+                        app.input_history = snap.input_history;
+                        app.apply_status(snap.status);
+                    }
+                    Ok(Some(DaemonEvent::EntryAdded(entry))) => {
+                        app.push_entry(entry.kind, entry.text);
+                    }
+                    Ok(Some(DaemonEvent::EntriesReplaced(entries))) => {
+                        app.entries = entries;
+                        app.clear_transcript_selection();
+                        app.auto_scroll = true;
+                    }
+                    Ok(Some(DaemonEvent::StatusUpdated(st))) => {
+                        app.apply_status(st);
+                    }
+                    Ok(Some(DaemonEvent::RestartStateReady { state_path })) => {
+                        app.restart_state_path = Some(state_path);
+                        app.loop_state = LoopState::FullRestart;
+                    }
+                    Ok(Some(DaemonEvent::ErrorNotice(msg))) => {
+                        app.push_entry(EntryKind::Error, msg);
+                    }
+                    Ok(Some(DaemonEvent::ShuttingDown)) | Ok(None) => {
+                        app.loop_state = LoopState::Quit;
+                    }
+                    Err(err) => {
+                        app.push_entry(EntryKind::Error, format!("Daemon connection lost: {err:#}"));
+                        app.loop_state = LoopState::Quit;
                     }
                 }
-                Event::Mouse(m) => {
-                    app.handle_mouse(m);
+            }
+            _ = &mut sleep => {
+                while event::poll(Duration::from_millis(0))? {
+                    match event::read()? {
+                        Event::Key(key) if key.kind == KeyEventKind::Press => {
+                            handle_key(key, &mut app, &mut client, &build, &local_tx, &mut build_task).await;
+                        }
+                        Event::Paste(text) => {
+                            let count = text.chars().count();
+                            app.insert_str(&text);
+                            if count > 0 {
+                                app.set_clipboard_notice(format!("Pasted {count} chars"));
+                            }
+                        }
+                        Event::Mouse(m) => {
+                            app.handle_mouse(m);
+                        }
+                        _ => {}
+                    }
                 }
-                _ => {}
             }
         }
     }
 
-    if let Some(handle) = active_task.take() {
+    if let Some(handle) = build_task.take() {
         handle.abort();
     }
-    let session = session.lock().await;
+
     match app.loop_state {
-        LoopState::Restart => {
-            let state = RestartState {
-                session: session.snapshot(),
-                transcript: Transcript {
-                    entries: app.entries,
-                    input_history: app.input_history,
-                },
+        LoopState::HotReload => {
+            let draft = UiDraftState {
+                input: app.input,
+                cursor_byte: app.cursor_byte,
+                scroll_offset: app.scroll_offset,
+                auto_scroll: app.auto_scroll,
+                hot_reload_enabled: app.hot_reload_enabled,
+                reload_notice: Some("⚡ Hot-reloaded TUI (daemon session preserved)".to_string()),
+                built_from_source_time: last_seen_tui_src,
             };
-            Ok(TuiExit::Restart(state.save()?))
+            let sid = if app.session_id.is_empty() {
+                "live".to_string()
+            } else {
+                app.session_id.clone()
+            };
+            let draft_path = draft.save(&sid)?;
+            Ok(TuiExit::HotReload {
+                socket_path,
+                draft_path,
+            })
         }
-        LoopState::Running | LoopState::Quit => Ok(TuiExit::Quit(session.build_metadata())),
+        LoopState::FullRestart => {
+            let path = app
+                .restart_state_path
+                .ok_or_else(|| anyhow::anyhow!("missing restart state path from daemon"))?;
+            Ok(TuiExit::FullRestart(path))
+        }
+        LoopState::Running | LoopState::Quit => Ok(TuiExit::Quit),
     }
 }
 
@@ -2678,16 +3092,16 @@ fn paste_clipboard_into_input(app: &mut AppState) {
 async fn handle_key(
     key: KeyEvent,
     app: &mut AppState,
-    session: &Arc<Mutex<InteractiveSession>>,
-    tx: &mpsc::UnboundedSender<WorkerEvent>,
-    active_task: &mut Option<JoinHandle<()>>,
+    client: &mut DaemonClient,
+    build: &Option<RigBuild>,
+    local_tx: &mpsc::UnboundedSender<LocalWorkerEvent>,
+    build_task: &mut Option<JoinHandle<()>>,
 ) {
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let super_mod = key.modifiers.contains(KeyModifiers::SUPER);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
     let shift = key.modifiers.contains(KeyModifiers::SHIFT);
 
-    // Super (Cmd on macOS when terminal forwards it) / Alt copy-paste-cut-selectAll shortcuts
     if super_mod {
         match key.code {
             KeyCode::Char('a' | 'A') => {
@@ -2704,6 +3118,18 @@ async fn handle_key(
             }
             KeyCode::Char('v' | 'V') => {
                 paste_clipboard_into_input(app);
+                return;
+            }
+            KeyCode::Char('=' | '+') => {
+                trigger_terminal_zoom(app, TerminalZoom::In, 1);
+                return;
+            }
+            KeyCode::Char('-' | '_') => {
+                trigger_terminal_zoom(app, TerminalZoom::Out, 1);
+                return;
+            }
+            KeyCode::Char('0') => {
+                trigger_terminal_zoom(app, TerminalZoom::Reset, 1);
                 return;
             }
             _ => {}
@@ -2724,11 +3150,22 @@ async fn handle_key(
                 paste_clipboard_into_input(app);
                 return;
             }
+            KeyCode::Char('=' | '+') => {
+                trigger_terminal_zoom(app, TerminalZoom::In, 1);
+                return;
+            }
+            KeyCode::Char('-' | '_') => {
+                trigger_terminal_zoom(app, TerminalZoom::Out, 1);
+                return;
+            }
+            KeyCode::Char('0') => {
+                trigger_terminal_zoom(app, TerminalZoom::Reset, 1);
+                return;
+            }
             _ => {}
         }
     }
 
-    // Global Control shortcuts
     if ctrl {
         match key.code {
             KeyCode::Char('c' | 'C') => {
@@ -2739,6 +3176,7 @@ async fn handle_key(
                 if copy_active_selection(app) {
                     return;
                 }
+                let _ = client.send(&ClientCommand::Shutdown).await;
                 app.loop_state = LoopState::Quit;
                 return;
             }
@@ -2755,6 +3193,7 @@ async fn handle_key(
                 return;
             }
             KeyCode::Char('d') if app.input.is_empty() => {
+                let _ = client.send(&ClientCommand::Shutdown).await;
                 app.loop_state = LoopState::Quit;
                 return;
             }
@@ -2763,18 +3202,25 @@ async fn handle_key(
                 return;
             }
             KeyCode::Char('g') => {
-                if active_task.is_none() {
-                    spawn_gates(app, tx, active_task);
+                if app.busy_label.is_none() {
+                    let _ = client.send(&ClientCommand::RunGates).await;
                 }
                 return;
             }
             KeyCode::Char('l') => {
-                app.entries.clear();
-                app.clear_transcript_selection();
-                app.push_entry(
-                    EntryKind::System,
-                    "Transcript cleared (history retained; use /clear to reset history).",
-                );
+                let _ = client.send(&ClientCommand::ClearTranscriptOnly).await;
+                return;
+            }
+            KeyCode::Char('=' | '+') => {
+                trigger_terminal_zoom(app, TerminalZoom::In, 1);
+                return;
+            }
+            KeyCode::Char('-' | '_') => {
+                trigger_terminal_zoom(app, TerminalZoom::Out, 1);
+                return;
+            }
+            KeyCode::Char('0') => {
+                trigger_terminal_zoom(app, TerminalZoom::Reset, 1);
                 return;
             }
             _ => {}
@@ -2783,11 +3229,8 @@ async fn handle_key(
 
     match key.code {
         KeyCode::Esc => {
-            if let Some(handle) = active_task.take() {
-                handle.abort();
-                app.busy_label = None;
-                app.busy_since = None;
-                app.push_entry(EntryKind::System, "Cancelled active turn.");
+            if app.busy_label.is_some() {
+                let _ = client.send(&ClientCommand::CancelTurn).await;
             } else if app.has_selection() {
                 app.clear_selection();
             } else if !app.active_completions().items.is_empty() {
@@ -2817,9 +3260,6 @@ async fn handle_key(
                 app.insert_char('\n');
                 return;
             }
-            if active_task.is_some() {
-                return;
-            }
             let menu = app.active_completions();
             if !menu.items.is_empty() {
                 let chosen = &menu.items[app.palette_idx.min(menu.items.len() - 1)];
@@ -2839,7 +3279,7 @@ async fn handle_key(
             if prompt.is_empty() {
                 return;
             }
-            submit_prompt(prompt, app, session, tx, active_task).await;
+            submit_local_or_daemon(prompt, app, client, build, local_tx, build_task).await;
         }
         KeyCode::Backspace => app.backspace(),
         KeyCode::Delete => app.delete_forward(),
@@ -2888,335 +3328,125 @@ async fn handle_key(
     }
 }
 
-fn spawn_gates(
+/// Decides what a successful hot-reload build leads to. A changed `daemon.rs` needs a full
+/// restart, since swapping only the TUI would leave the daemon on its old code. A build that did
+/// not relink the binary has nothing to swap in, and swapping it would only rebuild again.
+fn settle_hot_reload_build(
     app: &mut AppState,
-    tx: &mpsc::UnboundedSender<WorkerEvent>,
-    active_task: &mut Option<JoinHandle<()>>,
+    build: &Option<RigBuild>,
+    started_exe_time: Option<SystemTime>,
 ) {
-    let dir = app.project_dir.clone();
-    let tx = tx.clone();
-    app.busy_label = Some("Running native-cxx gates".to_string());
-    app.busy_since = Some(Instant::now());
-    *active_task = Some(tokio::spawn(async move {
-        let touched = TouchedLinesMap::new();
-        let res = NativeCxxBackend::new(&dir)
-            .verify_build_and_gates(&dir, &touched)
-            .await
-            .map_err(|e| format!("{e:#}"))
-            .and_then(|r| serde_json::to_string_pretty(&r).map_err(|e| e.to_string()));
-        let _ = tx.send(WorkerEvent::GatesComplete(res));
-    }));
-}
-
-fn spawn_restart_build(
-    app: &mut AppState,
-    tx: &mpsc::UnboundedSender<WorkerEvent>,
-    active_task: &mut Option<JoinHandle<()>>,
-) {
-    let Some(build) = RigBuild::locate() else {
-        app.push_entry(
-            EntryKind::System,
-            "This binary is not in its source tree's target folder; reopening it without a rebuild.",
-        );
-        app.loop_state = LoopState::Restart;
+    let Some(b) = build else {
+        app.pending_hot_reload = true;
         return;
     };
-    let tx = tx.clone();
-    app.busy_label = Some("Rebuilding codebox-rig".to_string());
-    app.busy_since = Some(Instant::now());
-    *active_task = Some(tokio::spawn(async move {
-        let _ = tx.send(WorkerEvent::RestartBuilt(build.run().await));
+    if b.is_daemon_stale(app.daemon_fingerprint) {
+        app.set_hot_reload_notice("daemon.rs changed: type /restart to restart the daemon");
+        app.push_entry(
+            EntryKind::System,
+            "daemon.rs changed, so the daemon must restart to run it. Type /restart when ready (it ends a running turn); the TUI stays on this build until then.",
+        );
+        return;
+    }
+    if b.built_time().is_some_and(|built| Some(built) <= started_exe_time) {
+        app.set_hot_reload_notice("TUI is already up to date");
+        return;
+    }
+    app.pending_hot_reload = true;
+    if app.busy_label.is_some() {
+        app.set_hot_reload_notice("TUI rebuilt: it swaps in when the turn ends");
+    }
+}
+
+fn trigger_tui_reload(
+    app: &mut AppState,
+    build: &Option<RigBuild>,
+    local_tx: &mpsc::UnboundedSender<LocalWorkerEvent>,
+    build_task: &mut Option<JoinHandle<()>>,
+) {
+    let Some(b) = build else {
+        app.loop_state = LoopState::HotReload;
+        return;
+    };
+    if !b.is_tui_stale() {
+        app.loop_state = LoopState::HotReload;
+        return;
+    }
+    if build_task.is_some() {
+        app.set_hot_reload_notice("TUI hot-reload build already in progress...");
+        return;
+    }
+    app.hot_reload_building = true;
+    app.set_hot_reload_notice("Building TUI hot-reload...");
+    let b_clone = b.clone();
+    let tx = local_tx.clone();
+    let source_time = b.tui_source_time().unwrap_or_else(SystemTime::now);
+    *build_task = Some(tokio::spawn(async move {
+        let res = b_clone.run().await;
+        let _ = tx.send(LocalWorkerEvent::HotReloadBuilt { source_time, res });
     }));
 }
 
-async fn handle_bridge_command(
-    rest: &str,
-    app: &mut AppState,
-    session: &Arc<Mutex<InteractiveSession>>,
-) {
-    let trimmed = rest.trim();
-    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("status") {
-        let s = session.lock().await;
-        let bs = s.bridge_settings();
-        let dir = bs.resolve_bridge_dir(s.project_dir());
-        let req_path = dir.join("request.json");
-        let resp_path = dir.join("response.json");
-        let pending = if req_path.is_file() { "yes" } else { "no" };
-        let cmd_str = bs.nudge_cmd.as_deref().unwrap_or("(none)");
-        app.push_entry(
-            EntryKind::System,
-            format!(
-                "Bridge status:\n  port: {} (/turn/next)\n  request_file: {} (pending={pending})\n  response_file: {}\n  nudge: {} | delay: {}ms | cmd: {cmd_str}\n  timeout: {}s",
-                bs.port,
-                req_path.display(),
-                resp_path.display(),
-                if bs.nudge_enabled { "on" } else { "off" },
-                bs.nudge_delay_ms,
-                bs.timeout_secs,
-            ),
-        );
-        return;
-    }
-
-    if let Some(sub) = trimmed.strip_prefix("nudge") {
-        let arg = sub.trim();
-        if arg.is_empty() || arg.eq_ignore_ascii_case("status") {
-            let s = session.lock().await;
-            let bs = s.bridge_settings();
-            app.push_entry(
-                EntryKind::System,
-                format!(
-                    "Bridge nudge: {} | delay={}ms | cmd={}",
-                    if bs.nudge_enabled { "on" } else { "off" },
-                    bs.nudge_delay_ms,
-                    bs.nudge_cmd.as_deref().unwrap_or("(none)")
-                ),
-            );
-            return;
-        }
-        if arg.eq_ignore_ascii_case("off") {
-            session.lock().await.bridge_settings_mut().nudge_enabled = false;
-            app.bridge_nudge_enabled = false;
-            app.push_entry(EntryKind::System, "Bridge nudge disabled.");
-            return;
-        }
-        if arg.eq_ignore_ascii_case("notify") {
-            let mut s = session.lock().await;
-            let bs = s.bridge_settings_mut();
-            bs.nudge_cmd = Some(DEFAULT_MACOS_NOTIFY_CMD.to_string());
-            bs.nudge_enabled = true;
-            app.bridge_nudge_enabled = true;
-            app.push_entry(
-                EntryKind::System,
-                "Bridge nudge enabled (macOS desktop notification).",
-            );
-            return;
-        }
-        if arg.eq_ignore_ascii_case("on") {
-            let mut s = session.lock().await;
-            let bs = s.bridge_settings_mut();
-            if bs.nudge_cmd.is_none() {
-                bs.nudge_cmd = Some(DEFAULT_MACOS_NOTIFY_CMD.to_string());
-            }
-            bs.nudge_enabled = true;
-            let cmd_preview = bs.nudge_cmd.clone().unwrap_or_default();
-            app.bridge_nudge_enabled = true;
-            app.push_entry(
-                EntryKind::System,
-                format!("Bridge nudge enabled: {cmd_preview}"),
-            );
-            return;
-        }
-        if arg.eq_ignore_ascii_case("test") {
-            let (cmd_opt, port, req_p, resp_p, model, chat_key) = {
-                let s = session.lock().await;
-                let bs = s.bridge_settings();
-                let dir = bs.resolve_bridge_dir(s.project_dir());
-                (
-                    bs.nudge_cmd.clone(),
-                    bs.port,
-                    dir.join("request.json"),
-                    dir.join("response.json"),
-                    s.config().provider.model.clone(),
-                    s.bridge_chat_key(),
-                )
-            };
-            let Some(cmd_str) = cmd_opt else {
-                app.push_entry(
-                    EntryKind::Error,
-                    "No nudge command configured. Run `/bridge nudge notify` or `/bridge nudge cmd <command>` first.",
-                );
-                return;
-            };
-            let url = format!("http://localhost:{port}");
-            match run_nudge_command(&cmd_str, "test-nudge", &chat_key, &url, &req_p, &resp_p, &model).await {
-                Ok(out) => app.push_entry(
-                    EntryKind::System,
-                    format!("Nudge test succeeded: {out}"),
-                ),
-                Err(err) => app.push_entry(
-                    EntryKind::Error,
-                    format!("Nudge test failed: {err:#}"),
-                ),
-            }
-            return;
-        }
-        if let Some(cmd_rest) = arg.strip_prefix("cmd ") {
-            let cmd_clean = cmd_rest.trim();
-            if cmd_clean.is_empty() {
-                app.push_entry(EntryKind::Error, "Usage: /bridge nudge cmd <command>");
-                return;
-            }
-            let mut s = session.lock().await;
-            let bs = s.bridge_settings_mut();
-            bs.nudge_cmd = Some(cmd_clean.to_string());
-            bs.nudge_enabled = true;
-            app.bridge_nudge_enabled = true;
-            app.push_entry(
-                EntryKind::System,
-                format!("Bridge nudge command set and enabled: {cmd_clean}"),
-            );
-            return;
-        }
-        app.push_entry(
-            EntryKind::Error,
-            "Usage: /bridge nudge <on|off|notify|cmd <command>|test>",
-        );
-        return;
-    }
-
-    if let Some(port_str) = trimmed.strip_prefix("port ") {
-        match port_str.trim().parse::<u16>() {
-            Ok(p) => {
-                session.lock().await.bridge_settings_mut().port = p;
-                app.push_entry(
-                    EntryKind::System,
-                    format!("Bridge HTTP port set to {p}."),
-                );
-            }
-            Err(_) => app.push_entry(EntryKind::Error, "Invalid port (expected 0..65535)."),
-        }
-        return;
-    }
-
-    if let Some(secs_str) = trimmed.strip_prefix("timeout ") {
-        match secs_str.trim().parse::<u64>() {
-            Ok(v) if v > 0 => {
-                session.lock().await.bridge_settings_mut().timeout_secs = v;
-                app.push_entry(
-                    EntryKind::System,
-                    format!("Bridge per-turn timeout set to {v}s."),
-                );
-            }
-            _ => app.push_entry(EntryKind::Error, "Invalid timeout (expected positive seconds)."),
-        }
-        return;
-    }
-
-    if let Some(ms_str) = trimmed.strip_prefix("delay ") {
-        match ms_str.trim().parse::<u64>() {
-            Ok(v) => {
-                session.lock().await.bridge_settings_mut().nudge_delay_ms = v;
-                app.push_entry(
-                    EntryKind::System,
-                    format!("Bridge nudge delay set to {v}ms."),
-                );
-            }
-            Err(_) => app.push_entry(EntryKind::Error, "Invalid delay (expected milliseconds)."),
-        }
-        return;
-    }
-
-    app.push_entry(
-        EntryKind::Error,
-        "Unknown /bridge subcommand. Use: status | nudge <on|off|notify|cmd <command>|test> | port <n> | timeout <secs> | delay <ms>",
-    );
-}
-
-async fn submit_prompt(
+async fn submit_local_or_daemon(
     prompt: String,
     app: &mut AppState,
-    session: &Arc<Mutex<InteractiveSession>>,
-    tx: &mpsc::UnboundedSender<WorkerEvent>,
-    active_task: &mut Option<JoinHandle<()>>,
+    client: &mut DaemonClient,
+    build: &Option<RigBuild>,
+    local_tx: &mpsc::UnboundedSender<LocalWorkerEvent>,
+    build_task: &mut Option<JoinHandle<()>>,
 ) {
-    if prompt == "/bridge" || prompt.starts_with("/bridge ") {
-        let rest = prompt.strip_prefix("/bridge").unwrap_or("").trim();
-        handle_bridge_command(rest, app, session).await;
-        return;
-    }
-
-    if let Some(rest) = prompt.strip_prefix("/cd ") {
-        let target = rest.trim();
-        if target.is_empty() {
-            app.push_entry(EntryKind::System, "Usage: /cd <path>");
-            return;
-        }
-        let res = session.lock().await.set_project_dir(target);
-        match res {
-            Ok(new_dir) => {
-                app.project_dir = new_dir.clone();
-                app.project_name = new_dir
-                    .file_name()
-                    .map(|s| s.to_string_lossy().to_string())
-                    .unwrap_or_else(|| new_dir.display().to_string());
-                app.push_entry(
-                    EntryKind::System,
-                    format!("Moved session directory to {}.", new_dir.display()),
-                );
-            }
-            Err(e) => app.push_entry(EntryKind::Error, format!("{e}")),
-        }
-        return;
-    }
-
-    if let Some(rest) = prompt.strip_prefix("/mode ") {
-        match rest.trim().to_lowercase().as_str() {
-            "readonly" | "read_only" | "ro" => {
-                session.lock().await.set_permission_mode(PermissionMode::ReadOnly);
-                app.permission_mode = "read_only".to_string();
-                app.push_entry(EntryKind::System, "Switched permission mode to read_only.");
-            }
-            "write" | "workspace_write" | "rw" => {
-                session
-                    .lock()
-                    .await
-                    .set_permission_mode(PermissionMode::WorkspaceWrite);
-                app.permission_mode = "workspace_write".to_string();
-                app.push_entry(
-                    EntryKind::System,
-                    "Switched permission mode to workspace_write.",
-                );
-            }
-            other => app.push_entry(
-                EntryKind::Error,
-                format!("Unknown mode `{other}` (use `readonly` or `write`)."),
-            ),
-        }
-        return;
-    }
-
-    if let Some(rest) = prompt.strip_prefix("/provider ") {
-        let trimmed = rest.trim();
-        let mut parts = trimmed.splitn(2, char::is_whitespace);
-        if let Some(prov) = parts.next().filter(|s| !s.is_empty()) {
-            let model = parts.next().map(str::trim).filter(|s| !s.is_empty());
-            let mut s = session.lock().await;
-            s.set_provider(prov, model);
-            app.provider = s.config().provider.provider.clone();
-            app.model = s.config().provider.model.clone();
-            app.context_window = s.context_window_tokens();
-            let model_label = if app.model.is_empty() {
-                "default"
-            } else {
-                app.model.as_str()
-            };
-            app.push_entry(
+    if prompt == "/zoom" || prompt.starts_with("/zoom ") {
+        let arg = prompt.strip_prefix("/zoom").unwrap_or("").trim();
+        match parse_zoom_command(arg) {
+            Ok(Some((action, steps))) => trigger_terminal_zoom(app, action, steps),
+            Ok(None) => app.push_entry(
                 EntryKind::System,
-                format!("Switched provider to {} ({model_label}).", app.provider),
-            );
+                "Usage: /zoom <in|out|reset> [steps]  (shortcuts: Alt/Ctrl/Cmd + =/-/0, Ctrl+Scroll)",
+            ),
+            Err(err) => app.push_entry(EntryKind::Error, err),
         }
         return;
     }
 
-    if let Some(rest) = prompt.strip_prefix("/capsule ") {
-        let mut parts = rest.trim().splitn(2, char::is_whitespace);
-        let subject = parts.next().unwrap_or("").trim();
-        let cause = parts.next().unwrap_or("").trim();
-        if subject.is_empty() || cause.is_empty() {
-            app.push_entry(EntryKind::Error, "Usage: /capsule <subject> <cause>");
-        } else {
-            let (sid, dir) = {
-                let s = session.lock().await;
-                (s.session_id().to_string(), s.project_dir().to_path_buf())
-            };
-            let store = SessionStore::from_env();
-            match store.promote_to_capsule(&sid, None, subject, cause, "evolve", false, &dir) {
-                Ok(path) => app.push_entry(
+    if prompt == "/hotreload" || prompt.starts_with("/hotreload ") {
+        let arg = prompt.strip_prefix("/hotreload").unwrap_or("").trim();
+        match arg {
+            "" | "status" => {
+                let state_str = if app.hot_reload_enabled {
+                    "on (auto-watching crates/codebox-cli)"
+                } else if build.is_none() {
+                    "unavailable (binary is not running from its cargo workspace)"
+                } else {
+                    "off (use /reload for manual hot-swap)"
+                };
+                app.push_entry(EntryKind::System, format!("TUI hot-reload: {state_str}"));
+            }
+            "on" => {
+                if build.is_some() {
+                    app.hot_reload_enabled = true;
+                    app.push_entry(
+                        EntryKind::System,
+                        "TUI auto hot-reload enabled (watching crates/codebox-cli).",
+                    );
+                } else {
+                    app.push_entry(
+                        EntryKind::Error,
+                        "Hot-reload watcher requires running from the codebox-rs cargo target directory.",
+                    );
+                }
+            }
+            "off" => {
+                app.hot_reload_enabled = false;
+                app.push_entry(
                     EntryKind::System,
-                    format!("Promoted last prompt to failure capsule (evolve): {}", path.display()),
-                ),
-                Err(e) => app.push_entry(EntryKind::Error, format!("{e}")),
+                    "TUI auto hot-reload disabled. Use /reload to swap manually.",
+                );
+            }
+            other => {
+                app.push_entry(
+                    EntryKind::Error,
+                    format!("Unknown /hotreload option `{other}`. Use: on | off | status"),
+                );
             }
         }
         return;
@@ -3224,36 +3454,33 @@ async fn submit_prompt(
 
     match prompt.as_str() {
         "/exit" | "/quit" => {
+            let _ = client.send(&ClientCommand::Shutdown).await;
             app.loop_state = LoopState::Quit;
             return;
         }
-        "/restart" => {
-            spawn_restart_build(app, tx, active_task);
+        "/reload" => {
+            trigger_tui_reload(app, build, local_tx, build_task);
             return;
         }
-        "/sessions" => {
-            let store = SessionStore::from_env();
-            match store.list_sessions() {
-                Ok(list) if list.is_empty() => {
-                    app.push_entry(EntryKind::System, "No recorded sessions yet.");
-                }
-                Ok(list) => {
-                    let mut out = String::from("Recent recorded sessions (use `codebox-rig sessions show <id> --full` in terminal):\n");
-                    for s in list.iter().take(12) {
-                        out.push_str(&format!(
-                            "  {} [{}] {}/{} prompts={} — {}\n",
-                            s.session_id,
-                            s.storage_tier,
-                            s.provider,
-                            s.model,
-                            s.prompts_completed,
-                            s.first_prompt_preview
-                        ));
-                    }
-                    app.push_entry(EntryKind::System, out.trim_end());
-                }
-                Err(e) => app.push_entry(EntryKind::Error, format!("{e}")),
+        "/restart" => {
+            let Some(b) = build else {
+                app.loop_state = LoopState::HotReload;
+                return;
+            };
+            if !b.is_harness_stale() && !b.is_daemon_stale(app.daemon_fingerprint) {
+                trigger_tui_reload(app, build, local_tx, build_task);
+                return;
             }
+            if build_task.is_some() {
+                return;
+            }
+            app.busy_label = Some("Rebuilding codebox-rig (full restart)".to_string());
+            app.busy_since = Some(Instant::now());
+            let b_clone = b.clone();
+            let tx = local_tx.clone();
+            *build_task = Some(tokio::spawn(async move {
+                let _ = tx.send(LocalWorkerEvent::FullRestartBuilt(b_clone.run().await));
+            }));
             return;
         }
         "/help" => {
@@ -3272,6 +3499,7 @@ async fn submit_prompt(
             help_lines.push_str("  Ctrl+X / Alt+X / Cmd+X          Cut selected input text\n");
             help_lines.push_str("  Ctrl+V / Alt+V / Cmd+V          Paste from clipboard (replaces selection)\n");
             help_lines.push_str("  Backspace / Delete              Delete selected input text (or single char)\n");
+            help_lines.push_str("  Alt/Ctrl/Cmd + = / - / 0        Zoom terminal text size in / out / reset (or Ctrl+Scroll)\n");
             help_lines.push_str("\nProviders & example models (type `/provider <name> ` to browse):\n");
             help_lines.push_str("  claude-cli   sonnet, opus, haiku\n");
             help_lines.push_str(
@@ -3286,96 +3514,29 @@ async fn submit_prompt(
             app.push_entry(EntryKind::System, help_lines.trim_end());
             return;
         }
-        "/clear" => {
-            session.lock().await.clear_history();
-            app.context_tokens = 0;
-            app.entries.clear();
-            app.clear_transcript_selection();
-            app.push_entry(
-                EntryKind::System,
-                "Conversation history and transcript cleared (context reset to 0; session token total retained).",
-            );
-            return;
-        }
-        "/status" => {
-            let s = session.lock().await;
-            let prefix = if s.tokens_estimated && (s.total_session_tokens() > 0 || s.context_tokens > 0) {
-                "~"
-            } else {
-                ""
-            };
-            let ctx_win = s.context_window_tokens();
-            let pct = if ctx_win > 0 {
-                ((s.context_tokens as f64 / ctx_win as f64) * 100.0).round() as u64
-            } else {
-                0
-            };
-            app.push_entry(
-                EntryKind::System,
-                format!(
-                    "dir={} perm={} provider={} model={} prompts={} history_msgs={} tokens={prefix}{} (in={}, out={}) context={prefix}{}/{} ({pct}%) guardrail_interventions={} touched_files={:?}",
-                    s.project_dir().display(),
-                    s.permission_mode().as_str(),
-                    s.config().provider.provider,
-                    s.config().provider.model,
-                    s.prompts_completed,
-                    s.history_len(),
-                    s.total_session_tokens(),
-                    s.total_prompt_tokens,
-                    s.total_completion_tokens,
-                    s.context_tokens,
-                    ctx_win,
-                    s.total_guardrail_interventions,
-                    s.touched_files
-                ),
-            );
-            return;
-        }
-        "/gates" => {
-            spawn_gates(app, tx, active_task);
-            return;
-        }
         _ => {}
     }
 
-    app.push_entry(EntryKind::User, &prompt);
-    if app.provider == "bridge"
-        || app.provider == "desktop-bridge"
-        || app.provider == "http-bridge"
+    if app.busy_label.is_some()
+        && !matches!(
+            prompt.as_str(),
+            "/status" | "/sessions" | "/compact" | "/clear"
+        )
+        && !prompt.starts_with("/bridge")
+        && !prompt.starts_with("/cd ")
+        && !prompt.starts_with("/mode ")
+        && !prompt.starts_with("/provider ")
+        && !prompt.starts_with("/capsule ")
     {
-        let (port, req_file, nudge_summary, timeout_secs) = {
-            let s = session.lock().await;
-            let bs = s.bridge_settings();
-            let dir = bs.resolve_bridge_dir(s.project_dir());
-            let nudge_desc = match bs.active_nudge_cmd() {
-                Some(cmd) => format!("on ({cmd})"),
-                None => "off (use /bridge nudge notify or /bridge nudge cmd)".to_string(),
-            };
-            (bs.port, dir.join("request.json"), nudge_desc, bs.timeout_secs)
-        };
+        return;
+    }
+
+    if let Err(err) = client.send(&ClientCommand::SubmitPrompt { prompt }).await {
         app.push_entry(
-            EntryKind::System,
-            format!(
-                "Bridge waiting (timeout {timeout_secs}s):\n  Port: {port} (/turn/next)\n  File: {}\n  Nudge: {nudge_summary}",
-                req_file.display()
-            ),
+            EntryKind::Error,
+            format!("Failed to send command to daemon: {err:#}"),
         );
     }
-    let model_label = if app.model.is_empty() {
-        "default"
-    } else {
-        app.model.as_str()
-    };
-    app.busy_label = Some(format!("{} ({model_label})", app.provider));
-    app.busy_since = Some(Instant::now());
-
-    let session = Arc::clone(session);
-    let tx = tx.clone();
-    *active_task = Some(tokio::spawn(async move {
-        let mut s = session.lock().await;
-        let res = s.send(&prompt).await.map_err(|e| format!("{e:#}"));
-        let _ = tx.send(WorkerEvent::TurnComplete(res));
-    }));
 }
 
 #[cfg(test)]
@@ -3387,6 +3548,7 @@ mod tests {
         let menu = compute_completions("/", Path::new("/tmp"));
         assert_eq!(menu.items.len(), TOP_LEVEL_COMMANDS.len());
         assert!(menu.items.iter().any(|i| i.insert_text == "/provider "));
+        assert!(menu.items.iter().any(|i| i.insert_text == "/reload"));
         assert!(!menu
             .items
             .iter()
@@ -3460,7 +3622,6 @@ mod tests {
         app.input = "/provider ".to_string();
         app.cursor_byte = app.input.len();
         app.sync_palette_selection();
-        // Second provider is agy-cli
         assert!(app.palette_next());
         assert!(app.palette_autocomplete());
         assert_eq!(app.input, "/provider agy-cli ");
@@ -3487,14 +3648,12 @@ mod tests {
     fn layout_input_soft_wraps_words_and_tracks_cursor() {
         let text = "hello world from codebox";
         let layout = layout_input(text, text.len(), 12);
-        // "hello world " (12) -> "from codebox" (12) + trailing empty cursor row
         assert_eq!(layout.lines.len(), 3);
         assert_eq!(&text[layout.lines[0].byte_start..layout.lines[0].byte_end], "hello world ");
         assert_eq!(&text[layout.lines[1].byte_start..layout.lines[1].byte_end], "from codebox");
         assert_eq!(layout.cursor_row, 2);
         assert_eq!(layout.cursor_col, 0);
 
-        // Cursor right on 'f' in "from" should be on row 1, col 0
         let mid = layout_input(text, 12, 12);
         assert_eq!(mid.cursor_row, 1);
         assert_eq!(mid.cursor_col, 0);
@@ -3518,7 +3677,6 @@ mod tests {
         assert_eq!(input_box_visible_lines(1, 30), 1);
         assert_eq!(input_box_visible_lines(4, 30), 4);
         assert_eq!(input_box_visible_lines(20, 30), 12);
-        // Small terminal keeps space for header (4) + transcript (5) + input borders (2) + footer (1)
         assert_eq!(input_box_visible_lines(10, 14), 2);
     }
 
@@ -3531,17 +3689,16 @@ mod tests {
         );
         app.last_input_width = 10;
         app.insert_str("hello world again");
-        // Wrapped into "hello " (0..6), "world " (6..12), "again" (12..17) with cursor at (2, 5)
         assert!(app.move_up());
         let l1 = layout_input(&app.input, app.cursor_byte, 10);
         assert_eq!(l1.cursor_row, 1);
         assert!(app.move_up());
         let l0 = layout_input(&app.input, app.cursor_byte, 10);
         assert_eq!(l0.cursor_row, 0);
-        assert!(!app.move_up()); // At top row -> falls back to history
+        assert!(!app.move_up());
         assert!(app.move_down());
         assert!(app.move_down());
-        assert!(!app.move_down()); // At bottom row -> falls back to history
+        assert!(!app.move_down());
     }
 
     #[test]
@@ -3599,25 +3756,21 @@ mod tests {
         let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
         app.insert_str("hello world");
 
-        // Select "world" using Shift+Left x 5
         for _ in 0..5 {
             app.move_left_ext(true);
         }
         assert_eq!(app.selected_input_text(), Some("world"));
 
-        // Replace selection by pasting
         app.insert_str("rust");
         assert_eq!(app.input, "hello rust");
         assert_eq!(app.selected_input_text(), None);
 
-        // Select all and delete with Backspace
         app.select_all_input();
         assert_eq!(app.selected_input_text(), Some("hello rust"));
         app.backspace();
         assert_eq!(app.input, "");
         assert_eq!(app.cursor_byte, 0);
 
-        // Word selection and cut
         app.insert_str("alpha beta gamma");
         app.move_word_left_ext(true);
         assert_eq!(app.selected_input_text(), Some("gamma"));
@@ -3631,10 +3784,8 @@ mod tests {
         let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
         app.insert_str("select this text");
         app.push_entry(EntryKind::User, "hello transcript");
-        // Draw once to populate inner rects and wrapped_transcript_plain
         let _ = render_rows(&mut app, 80, 30);
 
-        // Drag across "select" in input box (cols 0..6)
         let in_r = app.last_input_inner;
         app.handle_mouse(MouseEvent {
             kind: MouseEventKind::Down(MouseButton::Left),
@@ -3656,7 +3807,6 @@ mod tests {
         });
         assert_eq!(app.selected_input_text(), Some("select"));
 
-        // Drag across "hello transcript" in transcript pane
         let tr_r = app.last_transcript_inner;
         let line_idx = app
             .wrapped_transcript_plain
@@ -3698,7 +3848,6 @@ mod tests {
         assert_eq!(context_usage_color(75), Color::Yellow);
         assert_eq!(context_usage_color(95), Color::LightRed);
 
-        // Verify token + context row is visible even on an 80-col terminal with long dir/model
         let mut app = AppState::new(
             PathBuf::from("/Users/dev/SequenceTree"),
             "agy-cli".into(),
@@ -3712,13 +3861,24 @@ mod tests {
         assert!(narrow_rows[2].contains("Tokens: 12.4k"));
         assert!(narrow_rows[2].contains("Context: 4.2k/200k (2%)"));
 
-        // Wide terminal also shows in/out breakdown and visual bar
         let wide_rows = render_rows(&mut app, 130, 30);
         assert!(wide_rows[2].contains("Tokens: 12.4k (in 10k / out 2.4k)"));
         assert!(wide_rows[2].contains("Context: 4.2k/200k (2%)"));
         assert!(wide_rows[2].contains("["));
 
-        // Per-response token & context metadata is highlighted, not DarkGray
+        app.session_prompt_tokens = 394_000;
+        app.session_completion_tokens = 6_000;
+        app.session_cache_read_tokens = 376_000;
+        app.context_tokens = 32_000;
+        app.context_window = 1_000_000;
+        let cached_wide = render_rows(&mut app, 140, 30);
+        assert!(
+            cached_wide[2].contains("Tokens: 24k (in 18k / out 6k | cache 376k)"),
+            "unexpected header row: {}",
+            cached_wide[2]
+        );
+        assert!(cached_wide[2].contains("Context: 32k/1M (3%)"));
+
         let meta_spans = render_assistant_meta_spans(
             "[perm=workspace_write turns=1 tok=1.2k ctx=150k/200k (75%) guardrails=0 touched=0]",
         );
@@ -3732,5 +3892,32 @@ mod tests {
         assert_eq!(ctx_span.style.fg, Some(Color::Yellow));
         assert!(ctx_span.style.add_modifier.contains(Modifier::BOLD));
         assert!(meta_spans.iter().all(|s| s.style.fg != Some(Color::DarkGray)));
+    }
+
+    #[test]
+    fn parse_zoom_command_handles_directions_steps_and_errors() {
+        assert_eq!(parse_zoom_command(""), Ok(None));
+        assert_eq!(parse_zoom_command("in"), Ok(Some((TerminalZoom::In, 1))));
+        assert_eq!(parse_zoom_command("+ 3"), Ok(Some((TerminalZoom::In, 3))));
+        assert_eq!(parse_zoom_command("out 2"), Ok(Some((TerminalZoom::Out, 2))));
+        assert_eq!(parse_zoom_command("-"), Ok(Some((TerminalZoom::Out, 1))));
+        assert_eq!(parse_zoom_command("reset"), Ok(Some((TerminalZoom::Reset, 1))));
+        assert_eq!(parse_zoom_command("0"), Ok(Some((TerminalZoom::Reset, 1))));
+        assert_eq!(parse_zoom_command("in 99"), Ok(Some((TerminalZoom::In, 10))));
+        assert!(parse_zoom_command("in 0").is_err());
+        assert!(parse_zoom_command("in abc").is_err());
+        assert!(parse_zoom_command("bogus").is_err());
+    }
+
+    #[test]
+    fn zoom_slash_completions_list_in_out_and_reset() {
+        let top = compute_completions("/", Path::new("/tmp"));
+        assert!(top.items.iter().any(|i| i.insert_text == "/zoom "));
+
+        let zoom = compute_completions("/zoom ", Path::new("/tmp"));
+        assert_eq!(zoom.items.len(), 3);
+        assert!(zoom.items.iter().any(|i| i.insert_text == "/zoom in"));
+        assert!(zoom.items.iter().any(|i| i.insert_text == "/zoom out"));
+        assert!(zoom.items.iter().any(|i| i.insert_text == "/zoom reset"));
     }
 }

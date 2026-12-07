@@ -86,6 +86,17 @@ pub fn scrub_secrets(input: &str) -> String {
     out
 }
 
+fn is_token_count_key(lower_key: &str) -> bool {
+    lower_key == "token_allocation"
+        || lower_key == "tokens_estimated"
+        || lower_key == "token_count"
+        || lower_key == "token_limit"
+        || lower_key == "token_budget"
+        || lower_key == "tokenizer"
+        || lower_key.ends_with("_tokens")
+        || lower_key.ends_with("_token_count")
+}
+
 pub fn scrub_json(val: &serde_json::Value) -> serde_json::Value {
     match val {
         serde_json::Value::String(s) => serde_json::Value::String(scrub_secrets(s)),
@@ -97,7 +108,7 @@ pub fn scrub_json(val: &serde_json::Value) -> serde_json::Value {
                 if lower.contains("api_key")
                     || lower.contains("authorization")
                     || lower.contains("secret")
-                    || lower.contains("token") && lower != "prompt_tokens" && lower != "completion_tokens" && lower != "max_tokens"
+                    || lower.contains("token") && !is_token_count_key(&lower)
                 {
                     next.insert(k.clone(), serde_json::Value::String("[REDACTED]".into()));
                 } else {
@@ -227,5 +238,20 @@ mod tests {
         let parsed: CassetteEffectRecord = serde_json::from_str(text.trim()).unwrap();
         assert_eq!(parsed.latency_ms, 42);
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn scrub_json_preserves_token_telemetry_while_redacting_auth_tokens() {
+        let val = serde_json::json!({
+            "tokens_estimated": true,
+            "token_budget": 200000,
+            "access_token": "secret-abc",
+            "refresh_token": "secret-def"
+        });
+        let clean = scrub_json(&val);
+        assert_eq!(clean["tokens_estimated"], true);
+        assert_eq!(clean["token_budget"], 200000);
+        assert_eq!(clean["access_token"], "[REDACTED]");
+        assert_eq!(clean["refresh_token"], "[REDACTED]");
     }
 }

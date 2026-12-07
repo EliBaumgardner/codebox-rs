@@ -3,6 +3,7 @@ name = "codebox-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 description = "codebox-rig binary (interactive TUI, headless --json --trace-out, gates, and CODEBOX_ENGINE switcher)"
 
 [[bin]]

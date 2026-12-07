@@ -1,0 +1,2169 @@
+{
+ "rows": [
+  {
+   "id": "r001",
+   "date": "2026-11-01T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "confirmed",
+   "group": "g1",
+   "question": "q1",
+   "finding": "f1",
+   "severity": "P0",
+   "cost": 0.5
+  },
+  {
+   "id": "r002",
+   "date": "2026-11-01T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "corrected",
+   "group": "g1",
+   "question": "q1",
+   "finding": "f2",
+   "cost": 0.25
+  },
+  {
+   "id": "r003",
+   "date": "2026-11-02T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "refuted",
+   "group": "g1",
+   "cause": "misread",
+   "evidence": "a.cpp:3"
+  },
+  {
+   "id": "r004",
+   "date": "2026-11-02T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "unverified",
+   "group": "g1"
+  },
+  {
+   "id": "r005",
+   "date": "2026-11-02T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "miss",
+   "subject": "analyst:agy/hydrogen",
+   "label": "missed",
+   "severity": "P1",
+   "note": "missed the lock"
+  },
+  {
+   "id": "r006",
+   "date": "2026-11-03T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "worker:agy/flash",
+   "label": "confirmed",
+   "question": "q1",
+   "finding": "f1"
+  },
+  {
+   "id": "r007",
+   "date": "2026-11-03T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "worker:agy/flash",
+   "label": "stale",
+   "question": "q1",
+   "finding": "f3"
+  },
+  {
+   "id": "r008",
+   "date": "2026-11-03T10:00:00.000000-05:00",
+   "session": "s2",
+   "kind": "claim",
+   "subject": "worker:agy/flash",
+   "label": "refuted",
+   "cause": "invented"
+  },
+  {
+   "id": "r009",
+   "date": "2026-11-04T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "step",
+   "subject": "builder:agy/hydrogen",
+   "label": "accepted"
+  },
+  {
+   "id": "r010",
+   "date": "2026-11-04T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "step",
+   "subject": "builder:agy/hydrogen",
+   "label": "revised",
+   "cause": "scope",
+   "note": "changed a budget"
+  },
+  {
+   "id": "r011",
+   "date": "2026-11-05T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "outcome",
+   "subject": "builder:agy/hydrogen",
+   "label": "re-edited",
+   "unit": "fp1"
+  },
+  {
+   "id": "r012",
+   "date": "2026-11-05T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "outcome",
+   "subject": "builder:agy/hydrogen",
+   "label": "held",
+   "unit": "fp2"
+  },
+  {
+   "id": "r013",
+   "date": "2026-11-05T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "judge",
+   "subject": "coordinator:claude",
+   "label": "upheld",
+   "unit": "r003"
+  },
+  {
+   "id": "r014",
+   "date": "2026-11-06T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "turn",
+   "subject": "orchestrator:claude",
+   "label": "1"
+  },
+  {
+   "id": "r015",
+   "date": "2026-11-06T10:00:00.000000-05:00",
+   "session": "s2",
+   "kind": "turn",
+   "subject": "orchestrator:claude",
+   "label": "0",
+   "cause": "reasoning"
+  },
+  {
+   "id": "r016",
+   "date": "2026-11-06T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "report",
+   "subject": "analyst:agy/hydrogen",
+   "label": "accept with corrections"
+  },
+  {
+   "id": "r017",
+   "date": "2026-11-07T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "conclusion",
+   "subject": "position:claude/opus",
+   "label": "kept"
+  },
+  {
+   "id": "r018",
+   "date": "2026-11-07T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "conclusion",
+   "subject": "position:claude/opus",
+   "label": "overruled"
+  },
+  {
+   "id": "r100",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "light",
+   "predicted": "light",
+   "confidence": 0.9
+  },
+  {
+   "id": "r101",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "light",
+   "predicted": "light",
+   "confidence": 0.8
+  },
+  {
+   "id": "r102",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "code",
+   "predicted": "light",
+   "confidence": 0.3
+  },
+  {
+   "id": "r103",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "light",
+   "predicted": "light",
+   "confidence": 0.6
+  },
+  {
+   "id": "r104",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "light",
+   "predicted": "light",
+   "confidence": 0.55
+  },
+  {
+   "id": "r105",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "research",
+   "predicted": "research",
+   "confidence": 0.95
+  },
+  {
+   "id": "r106",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "code",
+   "predicted": "research",
+   "confidence": 0.4
+  },
+  {
+   "id": "r107",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "research",
+   "predicted": "research",
+   "confidence": 0.7
+  },
+  {
+   "id": "r108",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "code",
+   "predicted": "research",
+   "confidence": 0.45
+  },
+  {
+   "id": "r109",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "research",
+   "predicted": "research",
+   "confidence": 0.85
+  },
+  {
+   "id": "r110",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "research",
+   "predicted": "research",
+   "confidence": 0.65
+  },
+  {
+   "id": "r111",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "skip",
+   "predicted": "skip",
+   "confidence": 0.9
+  },
+  {
+   "id": "r112",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "code",
+   "predicted": "skip",
+   "confidence": 0.2
+  },
+  {
+   "id": "r113",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:turn_test",
+   "label": "code",
+   "predicted": "code",
+   "confidence": 1.0
+  },
+  {
+   "id": "r150",
+   "date": "2026-11-08T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "decision",
+   "subject": "tree:other_tree",
+   "label": "a",
+   "predicted": "a"
+  },
+  {
+   "id": "r151",
+   "date": "2026-11-09T10:00:00.000000-05:00",
+   "session": "s2",
+   "kind": "alignment",
+   "subject": "worker:agy/flash",
+   "label": "open",
+   "failures": [
+    "r008"
+   ],
+   "cause": "invented",
+   "change": "brief rule",
+   "baseline": {
+    "k": 2,
+    "n": 3
+   }
+  },
+  {
+   "id": "r152",
+   "date": "2026-11-09T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "alignment",
+   "subject": "analyst:agy/hydrogen",
+   "label": "open",
+   "failures": [
+    "r003"
+   ],
+   "cause": "misread",
+   "baseline": {
+    "k": 2,
+    "n": 4
+   }
+  },
+  {
+   "id": "r153",
+   "date": "2026-11-10T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "replay",
+   "subject": "analyst:agy/hydrogen",
+   "label": "fixed",
+   "alignment": "r152",
+   "unit": "r003",
+   "source": "replay"
+  },
+  {
+   "id": "r154",
+   "date": "2026-11-10T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "alignment",
+   "subject": "builder:agy/hydrogen",
+   "label": "waived",
+   "failures": [
+    "r010"
+   ]
+  },
+  {
+   "id": "r155",
+   "date": "2026-11-11T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "alignment",
+   "subject": "orchestrator:claude",
+   "label": "open",
+   "failures": [
+    "r015"
+   ],
+   "cause": "reasoning"
+  },
+  {
+   "id": "r156",
+   "date": "2026-11-11T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "align-event",
+   "subject": "orchestrator:claude",
+   "label": "reverted",
+   "alignment": "r155"
+  },
+  {
+   "id": "r160",
+   "date": "2026-11-12T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "confirmed"
+  },
+  {
+   "id": "r161",
+   "date": "2026-11-13T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "confirmed"
+  },
+  {
+   "id": "r162",
+   "date": "2026-11-14T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "refuted",
+   "cause": "misread"
+  },
+  {
+   "id": "r163",
+   "date": "2026-11-15T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "confirmed"
+  },
+  {
+   "id": "r164",
+   "date": "2026-11-16T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "confirmed"
+  },
+  {
+   "id": "r170",
+   "date": "2026-11-20T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "confirmed",
+   "supersedes": "r004"
+  }
+ ],
+ "values": {
+  "directive_precision": 0.7,
+  "block_precision": 0.9,
+  "min_n": 4,
+  "postfix_days": 14,
+  "judge_sample": 2,
+  "realign": true
+ },
+ "loadedIds": [
+  "r001",
+  "r002",
+  "r003",
+  "r005",
+  "r006",
+  "r007",
+  "r008",
+  "r009",
+  "r010",
+  "r011",
+  "r012",
+  "r013",
+  "r014",
+  "r015",
+  "r016",
+  "r017",
+  "r018",
+  "r100",
+  "r101",
+  "r102",
+  "r103",
+  "r104",
+  "r105",
+  "r106",
+  "r107",
+  "r108",
+  "r109",
+  "r110",
+  "r111",
+  "r112",
+  "r113",
+  "r150",
+  "r151",
+  "r152",
+  "r153",
+  "r154",
+  "r155",
+  "r156",
+  "r160",
+  "r161",
+  "r162",
+  "r163",
+  "r164",
+  "r170"
+ ],
+ "validity": {
+  "r001": true,
+  "r002": true,
+  "r003": false,
+  "r005": false,
+  "r006": true,
+  "r007": true,
+  "r008": false,
+  "r009": true,
+  "r010": false,
+  "r011": null,
+  "r012": true,
+  "r013": true,
+  "r014": true,
+  "r015": false,
+  "r016": true,
+  "r017": null,
+  "r018": null,
+  "r100": true,
+  "r101": true,
+  "r102": false,
+  "r103": true,
+  "r104": true,
+  "r105": true,
+  "r106": false,
+  "r107": true,
+  "r108": false,
+  "r109": true,
+  "r110": true,
+  "r111": true,
+  "r112": false,
+  "r113": true,
+  "r150": true,
+  "r151": null,
+  "r152": null,
+  "r153": true,
+  "r154": null,
+  "r155": null,
+  "r156": null,
+  "r160": true,
+  "r161": true,
+  "r162": false,
+  "r163": true,
+  "r164": true,
+  "r170": true
+ },
+ "wilson": [
+  [
+   0,
+   0,
+   0.0,
+   1.0
+  ],
+  [
+   0,
+   5,
+   0.0,
+   0.43449149475208104
+  ],
+  [
+   5,
+   5,
+   0.5655085052479191,
+   1.0
+  ],
+  [
+   3,
+   7,
+   0.15821692226262685,
+   0.7495457695909742
+  ],
+  [
+   114,
+   124,
+   0.8578992198561806,
+   0.9556074947030864
+  ],
+  [
+   26,
+   26,
+   0.8712669561953784,
+   1.0
+  ],
+  [
+   1,
+   2,
+   0.09452865480086614,
+   0.9054713451991339
+  ]
+ ],
+ "rateText": [
+  [
+   0,
+   0,
+   "0 of 0"
+  ],
+  [
+   0,
+   5,
+   "0 of 5 [0%-43%]"
+  ],
+  [
+   5,
+   5,
+   "5 of 5 [57%-100%]"
+  ],
+  [
+   3,
+   7,
+   "3 of 7 [16%-75%]"
+  ],
+  [
+   114,
+   124,
+   "114 of 124 [86%-96%]"
+  ],
+  [
+   26,
+   26,
+   "26 of 26 [87%-100%]"
+  ],
+  [
+   1,
+   2,
+   "1 of 2 [9%-91%]"
+  ]
+ ],
+ "subjects": [
+  "analyst:agy/hydrogen",
+  "builder:agy/hydrogen",
+  "coordinator:claude",
+  "orchestrator:claude",
+  "position:claude/opus",
+  "tree:other_tree",
+  "tree:turn_test",
+  "worker:agy/flash"
+ ],
+ "summaries": {
+  "analyst:agy/hydrogen": {
+   "subject": "analyst:agy/hydrogen",
+   "rate": [
+    7,
+    9
+   ],
+   "word": "valid",
+   "exact": 6,
+   "misses": 1,
+   "recall": [
+    7,
+    8
+   ],
+   "severeRecall": [
+    1,
+    2
+   ],
+   "unverified": 0,
+   "costPerValid": 0.10714285714285714,
+   "reports": {
+    "accept": 0,
+    "accept with corrections": 1,
+    "major revision": 0,
+    "reject": 0
+   }
+  },
+  "builder:agy/hydrogen": {
+   "subject": "builder:agy/hydrogen",
+   "rate": [
+    1,
+    2
+   ],
+   "word": "accepted",
+   "outcomes": {
+    "held": 1,
+    "post-fixed": 0,
+    "re-edited": 1
+   }
+  },
+  "coordinator:claude": {
+   "subject": "coordinator:claude",
+   "rate": [
+    1,
+    1
+   ],
+   "word": "refutations upheld"
+  },
+  "orchestrator:claude": {
+   "subject": "orchestrator:claude",
+   "rate": [
+    1,
+    2
+   ],
+   "word": "right first try"
+  },
+  "position:claude/opus": {
+   "subject": "position:claude/opus",
+   "rate": [
+    0,
+    0
+   ],
+   "word": "valid",
+   "exact": 0,
+   "misses": 0,
+   "recall": [
+    0,
+    0
+   ],
+   "severeRecall": [
+    0,
+    0
+   ],
+   "unverified": 0,
+   "conclusions": {
+    "kept": 1,
+    "changed": 0,
+    "overruled": 1
+   }
+  },
+  "tree:other_tree": {
+   "subject": "tree:other_tree",
+   "rate": [
+    1,
+    1
+   ],
+   "word": "right"
+  },
+  "tree:turn_test": {
+   "subject": "tree:turn_test",
+   "rate": [
+    10,
+    14
+   ],
+   "word": "right"
+  },
+  "worker:agy/flash": {
+   "subject": "worker:agy/flash",
+   "rate": [
+    2,
+    3
+   ],
+   "word": "valid",
+   "exact": 2,
+   "misses": 0,
+   "recall": [
+    2,
+    2
+   ],
+   "severeRecall": [
+    0,
+    0
+   ],
+   "unverified": 0
+  }
+ },
+ "summaryLines": {
+  "analyst:agy/hydrogen": "analyst:agy/hydrogen 7 of 9 [45%-94%] valid, 6 exact, P0/P1 recall 1 of 2",
+  "builder:agy/hydrogen": "builder:agy/hydrogen 1 of 2 [9%-91%] accepted, 1 held, 1 re-edited",
+  "coordinator:claude": "coordinator:claude 1 of 1 [21%-100%] refutations upheld",
+  "orchestrator:claude": "orchestrator:claude 1 of 2 [9%-91%] right first try",
+  "position:claude/opus": "position:claude/opus 0 of 0 valid, 0 exact, conclusions 1 kept, 1 overruled",
+  "tree:other_tree": "tree:other_tree 1 of 1 [21%-100%] right",
+  "tree:turn_test": "tree:turn_test 10 of 14 [45%-88%] right",
+  "worker:agy/flash": "worker:agy/flash 2 of 3 [21%-94%] valid, 2 exact"
+ },
+ "floors": {
+  "tree:other_tree": [
+   "tree:other_tree: no labelled decisions with a confidence"
+  ],
+  "tree:turn_test": [
+   "tree:turn_test -> code: 1 labelled of the 4 a floor needs (1 of 1 [21%-100%] right)",
+   "tree:turn_test -> light: 4 of 5 [38%-96%] right; directive floor 0.30 (4 of 5 [38%-96%]); block floor 0.55 (4 of 4 [51%-100%])",
+   "tree:turn_test -> research: 4 of 6 [30%-90%] right; directive floor 0.45 (4 of 5 [38%-96%]); block floor 0.65 (4 of 4 [51%-100%])",
+   "tree:turn_test -> skip: 2 labelled of the 4 a floor needs (1 of 2 [9%-91%] right)"
+  ]
+ },
+ "overlap": {
+  "all": [
+   "q1: analyst:agy/hydrogen found 2 of 3 valid findings, 1 that no other finder did",
+   "q1: worker:agy/flash found 2 of 3 valid findings, 1 that no other finder did"
+  ],
+  "q1": [
+   "q1: analyst:agy/hydrogen found 2 of 3 valid findings, 1 that no other finder did",
+   "q1: worker:agy/flash found 2 of 3 valid findings, 1 that no other finder did"
+  ],
+  "none": []
+ },
+ "failures": [
+  "r003",
+  "r005",
+  "r008",
+  "r010",
+  "r015",
+  "r162"
+ ],
+ "unaligned": [
+  "r005",
+  "r015",
+  "r162"
+ ],
+ "recall": {
+  "analyst:agy/hydrogen": [
+   [
+    7,
+    8
+   ],
+   [
+    1,
+    2
+   ]
+  ],
+  "builder:agy/hydrogen": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "coordinator:claude": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "orchestrator:claude": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "position:claude/opus": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "tree:other_tree": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "tree:turn_test": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "worker:agy/flash": [
+   [
+    2,
+    2
+   ],
+   [
+    0,
+    0
+   ]
+  ]
+ },
+ "alignmentStatus": [
+  {
+   "id": "r151",
+   "subject": "worker:agy/flash",
+   "cause": "invented",
+   "opened": "2026-11-09T10:00:00.000000-05:00",
+   "change": "brief rule",
+   "targeted": 1,
+   "fixed": 0,
+   "broke": 0,
+   "recurred": 0,
+   "baseline": {
+    "k": 2,
+    "n": 3
+   },
+   "online": {
+    "k": 0,
+    "n": 0
+   },
+   "state": "open"
+  },
+  {
+   "id": "r152",
+   "subject": "analyst:agy/hydrogen",
+   "cause": "misread",
+   "opened": "2026-11-09T10:00:00.000000-05:00",
+   "change": "",
+   "targeted": 1,
+   "fixed": 1,
+   "broke": 0,
+   "recurred": 1,
+   "baseline": {
+    "k": 2,
+    "n": 4
+   },
+   "online": {
+    "k": 5,
+    "n": 6
+   },
+   "state": "unchanged"
+  },
+  {
+   "id": "r154",
+   "subject": "builder:agy/hydrogen",
+   "cause": "",
+   "opened": "2026-11-10T10:00:00.000000-05:00",
+   "change": "",
+   "targeted": 1,
+   "fixed": 0,
+   "broke": 0,
+   "recurred": 0,
+   "baseline": {
+    "k": 0,
+    "n": 0
+   },
+   "online": {
+    "k": 0,
+    "n": 0
+   },
+   "state": "waived"
+  },
+  {
+   "id": "r155",
+   "subject": "orchestrator:claude",
+   "cause": "reasoning",
+   "opened": "2026-11-11T10:00:00.000000-05:00",
+   "change": "",
+   "targeted": 1,
+   "fixed": 0,
+   "broke": 0,
+   "recurred": 0,
+   "baseline": {
+    "k": 0,
+    "n": 0
+   },
+   "online": {
+    "k": 0,
+    "n": 0
+   },
+   "state": "reverted"
+  }
+ ],
+ "statusLines": [
+  "r151 worker:agy/flash (invented): open; replay fixed 0 of 1",
+  "r152 analyst:agy/hydrogen (misread): unchanged; replay fixed 1 of 1; online 5 of 6 [44%-97%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1",
+  "r154 builder:agy/hydrogen (no cause): waived",
+  "r155 orchestrator:claude (reasoning): reverted"
+ ],
+ "failureLines": [
+  "r003 analyst:agy/hydrogen claim refuted misread",
+  "r005 analyst:agy/hydrogen miss missed P1",
+  "r008 worker:agy/flash claim refuted invented",
+  "r010 builder:agy/hydrogen step revised scope",
+  "r015 orchestrator:claude turn 0 reasoning",
+  "r162 analyst:agy/hydrogen claim refuted misread"
+ ],
+ "makeRow": [
+  {
+   "kind": "nope",
+   "label": "x",
+   "fields": {},
+   "error": "unknown kind 'nope'; one of claim, miss, report, step, judge, outcome, turn, replay, decision, alignment, align-event, conclusion"
+  },
+  {
+   "kind": "claim",
+   "label": "bogus",
+   "fields": {},
+   "error": "claim label 'bogus' is not one of confirmed, corrected, stale, refuted, unverified"
+  },
+  {
+   "kind": "decision",
+   "label": "a",
+   "fields": {},
+   "error": "a decision row needs --predicted, the action the tree reached"
+  },
+  {
+   "kind": "claim",
+   "label": "confirmed",
+   "fields": {
+    "cause": "luck"
+   },
+   "error": "cause 'luck' is not one of context, misread, coverage, invented, scope, reasoning, tooling, noise"
+  },
+  {
+   "kind": "claim",
+   "label": " Confirmed ",
+   "fields": {
+    "cause": "misread",
+    "note": "",
+    "unit": null,
+    "group": "g"
+   },
+   "row": {
+    "session": "s9",
+    "kind": "claim",
+    "subject": "analyst:x",
+    "label": "confirmed",
+    "cause": "misread",
+    "group": "g"
+   }
+  },
+  {
+   "kind": "decision",
+   "label": "a",
+   "fields": {
+    "predicted": "b",
+    "confidence": 0.5
+   },
+   "row": {
+    "session": "s9",
+    "kind": "decision",
+    "subject": "analyst:x",
+    "label": "a",
+    "predicted": "b",
+    "confidence": 0.5
+   }
+  }
+ ],
+ "commands": [
+  {
+   "argv": [
+    "ledger",
+    "report"
+   ],
+   "code": 0,
+   "stdout": "analyst:agy/hydrogen 7 of 9 [45%-94%] valid, 6 exact, P0/P1 recall 1 of 2\n  recall 7 of 8 (lower bound: only what a review found); unverified 0\n  cost per valid finding $0.11\n  reports: 1 accept with corrections\nbuilder:agy/hydrogen 1 of 2 [9%-91%] accepted, 1 held, 1 re-edited\ncoordinator:claude 1 of 1 [21%-100%] refutations upheld\norchestrator:claude 1 of 2 [9%-91%] right first try\nposition:claude/opus 0 of 0 valid, 0 exact, conclusions 1 kept, 1 overruled\n  recall not measured: no review recorded Missed Findings; unverified 0\ntree:other_tree 1 of 1 [21%-100%] right\n  a: precision 1 of 1, recall 1 of 1\ntree:turn_test 10 of 14 [45%-88%] right\n  code: precision 1 of 1, recall 1 of 5\n  light: precision 4 of 5, recall 4 of 4\n  research: precision 4 of 6, recall 4 of 4\n  skip: precision 1 of 2, recall 1 of 1\nworker:agy/flash 2 of 3 [21%-94%] valid, 2 exact\n  recall not measured: no review recorded Missed Findings; unverified 0\nunaligned failures: 3\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "report",
+    "--subject",
+    "analyst"
+   ],
+   "code": 0,
+   "stdout": "analyst:agy/hydrogen 7 of 9 [45%-94%] valid, 6 exact, P0/P1 recall 1 of 2\n  recall 7 of 8 (lower bound: only what a review found); unverified 0\n  cost per valid finding $0.11\n  reports: 1 accept with corrections\nunaligned failures: 3\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "report",
+    "--since",
+    "2026-11-08"
+   ],
+   "code": 0,
+   "stdout": "analyst:agy/hydrogen 5 of 6 [44%-97%] valid, 5 exact\n  recall not measured: no review recorded Missed Findings; unverified 0\ntree:other_tree 1 of 1 [21%-100%] right\n  a: precision 1 of 1, recall 1 of 1\ntree:turn_test 10 of 14 [45%-88%] right\n  code: precision 1 of 1, recall 1 of 5\n  light: precision 4 of 5, recall 4 of 4\n  research: precision 4 of 6, recall 4 of 4\n  skip: precision 1 of 2, recall 1 of 1\nunaligned failures: 1\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "report",
+    "--subject",
+    "nobody"
+   ],
+   "code": 0,
+   "stdout": "ledger: no rows in <work>/data/ledger.jsonl\nunaligned failures: 3\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "floors"
+   ],
+   "code": 0,
+   "stdout": "tree:other_tree: no labelled decisions with a confidence\ntree:turn_test -> code: 1 labelled of the 4 a floor needs (1 of 1 [21%-100%] right)\ntree:turn_test -> light: 4 of 5 [38%-96%] right; directive floor 0.30 (4 of 5 [38%-96%]); block floor 0.55 (4 of 4 [51%-100%])\ntree:turn_test -> research: 4 of 6 [30%-90%] right; directive floor 0.45 (4 of 5 [38%-96%]); block floor 0.65 (4 of 4 [51%-100%])\ntree:turn_test -> skip: 2 labelled of the 4 a floor needs (1 of 2 [9%-91%] right)\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "floors",
+    "--tree",
+    "turn_test"
+   ],
+   "code": 0,
+   "stdout": "tree:turn_test -> code: 1 labelled of the 4 a floor needs (1 of 1 [21%-100%] right)\ntree:turn_test -> light: 4 of 5 [38%-96%] right; directive floor 0.30 (4 of 5 [38%-96%]); block floor 0.55 (4 of 4 [51%-100%])\ntree:turn_test -> research: 4 of 6 [30%-90%] right; directive floor 0.45 (4 of 5 [38%-96%]); block floor 0.65 (4 of 4 [51%-100%])\ntree:turn_test -> skip: 2 labelled of the 4 a floor needs (1 of 2 [9%-91%] right)\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "floors",
+    "--tree",
+    "missing"
+   ],
+   "code": 0,
+   "stdout": "ledger: no labelled tree decisions\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "overlap"
+   ],
+   "code": 0,
+   "stdout": "q1: analyst:agy/hydrogen found 2 of 3 valid findings, 1 that no other finder did\nq1: worker:agy/flash found 2 of 3 valid findings, 1 that no other finder did\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "overlap",
+    "--question",
+    "q9"
+   ],
+   "code": 0,
+   "stdout": "ledger: no question has valid findings keyed by more than one finder\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "failures"
+   ],
+   "code": 0,
+   "stdout": "r003 analyst:agy/hydrogen claim refuted misread  a.cpp:3\nr005 analyst:agy/hydrogen miss missed P1  missed the lock\nr008 worker:agy/flash claim refuted invented\nr010 builder:agy/hydrogen step revised scope  changed a budget\nr015 orchestrator:claude turn 0 reasoning\nr162 analyst:agy/hydrogen claim refuted misread\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "failures",
+    "--unaligned"
+   ],
+   "code": 0,
+   "stdout": "r005 analyst:agy/hydrogen miss missed P1  missed the lock\nr015 orchestrator:claude turn 0 reasoning\nr162 analyst:agy/hydrogen claim refuted misread\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "failures",
+    "--subject",
+    "worker"
+   ],
+   "code": 0,
+   "stdout": "r008 worker:agy/flash claim refuted invented\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "state",
+    "--session",
+    "s2"
+   ],
+   "code": 0,
+   "stdout": "{\"fresh\": \"yes\", \"freshCount\": \"1\", \"freshList\": \"orchestrator:claude reasoning: 1 (r015)\", \"due\": \"yes\", \"dueList\": \"r151 worker:agy/flash (invented): open; replay fixed 0 of 1\", \"treeEval\": \"<tree-eval>\"}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "state",
+    "--session",
+    "s1"
+   ],
+   "code": 0,
+   "stdout": "{\"fresh\": \"yes\", \"freshCount\": \"2\", \"freshList\": \"analyst:agy/hydrogen misread: 1 (r162); analyst:agy/hydrogen no cause: 1 (r005)\", \"due\": \"no\", \"dueList\": \"\", \"treeEval\": \"<tree-eval>\"}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "state",
+    "--session",
+    "zz"
+   ],
+   "code": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "line",
+    "--session",
+    "s1"
+   ],
+   "code": 0,
+   "stdout": "{\"systemMessage\": \"Evals: analyst:agy/hydrogen 7 of 9 [45%-94%] valid, 6 exact, P0/P1 recall 1 of 2 | builder:agy/hydrogen 1 of 2 [9%-91%] accepted, 1 held, 1 re-edited | coordinator:claude 1 of 1 [21%-100%] refutations upheld | orchestrator:claude 1 of 2 [9%-91%] right first try | tree:other_tree 1 of 1 [21%-100%] right | tree:turn_test 10 of 14 [45%-88%] right | worker:agy/flash 2 of 3 [21%-94%] valid, 2 exact | 1 alignments under evaluation | 3 failures unaligned | 1 builder re-edits to judge\"}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "line",
+    "--session",
+    "s2"
+   ],
+   "code": 0,
+   "stdout": "{\"systemMessage\": \"Evals: orchestrator:claude 1 of 2 [9%-91%] right first try | worker:agy/flash 2 of 3 [21%-94%] valid, 2 exact | 1 alignments under evaluation | 3 failures unaligned | 1 builder re-edits to judge\"}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "line",
+    "--session",
+    "zz"
+   ],
+   "code": 0,
+   "stdout": "{\"systemMessage\": \"Evals: 1 alignments under evaluation | 3 failures unaligned | 1 builder re-edits to judge\"}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "status"
+   ],
+   "code": 0,
+   "stdout": "r151 worker:agy/flash (invented): open; replay fixed 0 of 1\n  change: brief rule\nr152 analyst:agy/hydrogen (misread): unchanged; replay fixed 1 of 1; online 5 of 6 [44%-97%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1\n  change: \nr154 builder:agy/hydrogen (no cause): waived\n  change: \nr155 orchestrator:claude (reasoning): reverted\n  change: \n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "status",
+    "--json"
+   ],
+   "code": 0,
+   "stdout": "{\"id\": \"r151\", \"subject\": \"worker:agy/flash\", \"cause\": \"invented\", \"opened\": \"2026-11-09T10:00:00.000000-05:00\", \"change\": \"brief rule\", \"targeted\": 1, \"fixed\": 0, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 2, \"n\": 3}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"open\"}\n{\"id\": \"r152\", \"subject\": \"analyst:agy/hydrogen\", \"cause\": \"misread\", \"opened\": \"2026-11-09T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 1, \"broke\": 0, \"recurred\": 1, \"baseline\": {\"k\": 2, \"n\": 4}, \"online\": {\"k\": 5, \"n\": 6}, \"state\": \"unchanged\"}\n{\"id\": \"r154\", \"subject\": \"builder:agy/hydrogen\", \"cause\": \"\", \"opened\": \"2026-11-10T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 0, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 0, \"n\": 0}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"waived\"}\n{\"id\": \"r155\", \"subject\": \"orchestrator:claude\", \"cause\": \"reasoning\", \"opened\": \"2026-11-11T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 0, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 0, \"n\": 0}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"reverted\"}\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "status",
+    "r152"
+   ],
+   "code": 0,
+   "stdout": "r152 analyst:agy/hydrogen (misread): unchanged; replay fixed 1 of 1; online 5 of 6 [44%-97%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1\n  change: \n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "realign"
+   ],
+   "code": 0,
+   "stdout": "realign: on\n",
+   "stderr": ""
+  }
+ ],
+ "writes": [
+  {
+   "argv": [
+    "ledger",
+    "add",
+    "--kind",
+    "claim",
+    "--subject",
+    "analyst:x",
+    "--label",
+    " Confirmed ",
+    "--note",
+    "n",
+    "--confidence",
+    "0.5",
+    "--group",
+    ""
+   ],
+   "code": 0,
+   "stdout": "<id0>\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "add",
+    "--kind",
+    "decision",
+    "--subject",
+    "tree:t",
+    "--label",
+    "a"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: a decision row needs --predicted, the action the tree reached\n"
+  },
+  {
+   "argv": [
+    "ledger",
+    "add",
+    "--kind",
+    "decision",
+    "--subject",
+    "tree:t",
+    "--label",
+    "a",
+    "--predicted",
+    "b",
+    "--confidence",
+    "0.25",
+    "--cost",
+    "1.5"
+   ],
+   "code": 0,
+   "stdout": "<id1>\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "judge",
+    "r003",
+    "overturned",
+    "--note",
+    "it was right",
+    "--cause",
+    "misread"
+   ],
+   "code": 0,
+   "stdout": "<id2> <id3>\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "judge",
+    "r999",
+    "upheld"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: no claim row r999\n"
+  },
+  {
+   "argv": [
+    "ledger",
+    "judge",
+    "r008",
+    "upheld"
+   ],
+   "code": 0,
+   "stdout": "<id4>\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "open",
+    "--subject",
+    "analyst:agy/hydrogen",
+    "--failures",
+    "r005",
+    "--cause",
+    "coverage",
+    "--change",
+    "brief: read callers",
+    "--files",
+    "a.md,b.md"
+   ],
+   "code": 0,
+   "stdout": "<id5> open: 1 failures, baseline 8 of 9 [56%-98%]\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "open",
+    "--subject",
+    "x",
+    "--failures",
+    "r001"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: not unaligned failures: r001\n"
+  },
+  {
+   "argv": [
+    "align",
+    "open",
+    "--subject",
+    "analyst:agy/hydrogen",
+    "--failures",
+    "all",
+    "--cause",
+    "misread",
+    "--waive",
+    "one-off"
+   ],
+   "code": 0,
+   "stdout": "<id6> waived: 1 failures, baseline 8 of 9 [56%-98%]\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "replay",
+    "r7b7d24a6",
+    "r005",
+    "fixed",
+    "--note",
+    "ok"
+   ],
+   "code": 0,
+   "stdout": "<id5> analyst:agy/hydrogen (coverage): replayed; replay fixed 1 of 1; online 0 of 0 of 4 needed vs baseline 8 of 9 [56%-98%]\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "replay",
+    "r7b7d24a6",
+    "r001",
+    "fixed"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: fixed is recorded on one of <id5>'s failures (r005), and r001 is not one\n"
+  },
+  {
+   "argv": [
+    "align",
+    "replay",
+    "r7b7d24a6",
+    "r005",
+    "held"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: held is recorded on a case the worker got right, and r005 is one of <id5>'s failures; name a passing row instead\n"
+  },
+  {
+   "argv": [
+    "align",
+    "replay",
+    "r7b7d24a6",
+    "r001",
+    "held"
+   ],
+   "code": 0,
+   "stdout": "<id5> analyst:agy/hydrogen (coverage): replayed; replay fixed 1 of 1; online 0 of 0 of 4 needed vs baseline 8 of 9 [56%-98%]\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "replay",
+    "r000",
+    "r001",
+    "held"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: no alignment r000\n"
+  },
+  {
+   "argv": [
+    "align",
+    "revert",
+    "r151",
+    "--note",
+    "undo"
+   ],
+   "code": 0,
+   "stdout": "r151 reverted\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "align",
+    "revert",
+    "r000"
+   ],
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: no alignment r000\n"
+  },
+  {
+   "argv": [
+    "realign",
+    "off"
+   ],
+   "code": 0,
+   "stdout": "realign: off\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "ledger",
+    "state",
+    "--session",
+    "s2"
+   ],
+   "code": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "realign"
+   ],
+   "code": 0,
+   "stdout": "realign: off\n",
+   "stderr": ""
+  },
+  {
+   "argv": [
+    "realign",
+    "on"
+   ],
+   "code": 0,
+   "stdout": "realign: on\n",
+   "stderr": ""
+  }
+ ],
+ "written": [
+  {
+   "id": "<id0>",
+   "session": "sess-w",
+   "kind": "claim",
+   "subject": "analyst:x",
+   "label": "confirmed",
+   "confidence": 0.5,
+   "note": "n"
+  },
+  {
+   "id": "<id1>",
+   "session": "sess-w",
+   "kind": "decision",
+   "subject": "tree:t",
+   "label": "a",
+   "predicted": "b",
+   "confidence": 0.25,
+   "cost": 1.5
+  },
+  {
+   "id": "<id2>",
+   "session": "sess-w",
+   "kind": "judge",
+   "subject": "coordinator:claude",
+   "label": "overturned",
+   "unit": "r003",
+   "group": "g1",
+   "source": "judge",
+   "cause": "misread",
+   "note": "it was right",
+   "evidence": "a.cpp:3"
+  },
+  {
+   "id": "<id3>",
+   "session": "sess-w",
+   "kind": "claim",
+   "subject": "analyst:agy/hydrogen",
+   "label": "confirmed",
+   "group": "g1",
+   "evidence": "a.cpp:3",
+   "supersedes": "r003",
+   "source": "judge",
+   "note": "judge overturned the refutation: it was right"
+  },
+  {
+   "id": "<id4>",
+   "session": "sess-w",
+   "kind": "judge",
+   "subject": "coordinator:claude",
+   "label": "upheld",
+   "unit": "r008",
+   "source": "judge"
+  },
+  {
+   "id": "<id5>",
+   "session": "sess-w",
+   "kind": "alignment",
+   "subject": "analyst:agy/hydrogen",
+   "label": "open",
+   "cause": "coverage",
+   "failures": [
+    "r005"
+   ],
+   "change": "brief: read callers",
+   "files": [
+    "a.md",
+    "b.md"
+   ],
+   "baseline": {
+    "k": 8,
+    "n": 9
+   }
+  },
+  {
+   "id": "<id6>",
+   "session": "sess-w",
+   "kind": "alignment",
+   "subject": "analyst:agy/hydrogen",
+   "label": "waived",
+   "cause": "misread",
+   "failures": [
+    "r162"
+   ],
+   "change": "one-off",
+   "baseline": {
+    "k": 8,
+    "n": 9
+   }
+  },
+  {
+   "id": "<id7>",
+   "session": "sess-w",
+   "kind": "replay",
+   "subject": "analyst:agy/hydrogen",
+   "label": "fixed",
+   "alignment": "<id5>",
+   "unit": "r005",
+   "source": "replay",
+   "note": "ok"
+  },
+  {
+   "id": "<id8>",
+   "session": "sess-w",
+   "kind": "replay",
+   "subject": "analyst:agy/hydrogen",
+   "label": "held",
+   "alignment": "<id5>",
+   "unit": "r001",
+   "source": "replay"
+  },
+  {
+   "id": "<id9>",
+   "session": "sess-w",
+   "kind": "align-event",
+   "subject": "worker:agy/flash",
+   "label": "reverted",
+   "alignment": "r151",
+   "note": "undo"
+  }
+ ],
+ "localToml": "[evals]\nrealign = true\n",
+ "ingest": {
+  "files": {
+   ".claude/research.toml": "[pipeline]\neval_ledger = \"data/ledger.jsonl\"\n",
+   "review.md": "# Review of g7\n\n> Verdict: Accept with corrections.\n\n## Claim ledger\n\n| # | Claim | Where | Severity | Verdict | Cause |\n|---|---|---|---|---|---|\n| 1 | the lock is held \\| twice | a.cpp:2 | **P1** high | Confirmed | |\n| 2 | the size is wrong | a.cpp:3 | p2 | **Refuted** | misread the loop |\n| 3 | odd | b.cpp:1 | | maybe | |\n|  | no number | | | Confirmed | |\n\n## Missed findings\n\n| # | Finding | Where | Severity | Cause |\n|---|---|---|---|---|\n| 1 | the destructor leaks | a.cpp:9 | P0 | coverage |\n",
+   "findings.md": "# Findings\n\n## Claims\n- a.cpp:2 the lock is held quote: \"lock()\"\n- b.cpp:7 the size quote: \"size\"\n\n## Coverage\n- c.cpp:1 not a claim\n",
+   "batch.tsv": "label\tunit\tseverity\tcause\tevidence\tnote\tfinding\nconfirmed\t1\tP1\t\tsrc/a.cpp:2\tok\tf1\nrefuted\t2\t\tMisread\tb.cpp:7\n\nunverified\t3\n",
+   "bad.tsv": "confirmed\t2\t\t\ta.cpp:2\twrong place\n",
+   "transcript.jsonl": "{\"type\": \"user\", \"message\": {\"content\": \"earlier prompt\"}}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Edit\", \"input\": {\"file_path\": \"<ingest>/Source/old.cpp\"}}]}}\n{\"type\": \"user\", \"message\": {\"content\": \"change a and b\"}}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Edit\", \"input\": {\"file_path\": \"<ingest>/Source/a.cpp\"}}]}}\n{\"type\": \"assistant\", \"isSidechain\": true, \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Edit\", \"input\": {\"file_path\": \"<ingest>/Source/c.cpp\"}}]}}\n{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"Bash\", \"input\": {\"command\": \"refactor.edit Source/b.cpp <<< all\"}}]}}\n",
+   "turn.json": "{\"turn\": 3, \"values\": {\"mode\": \"code\", \"size\": \"small\"}}",
+   "fake/bin/turn-scope.sh": "#!/bin/sh\nprintf 'Source/a.cpp:2\\nSource/a.cpp:3\\nSource/a.cpp:99\\nSource/b.cpp:1\\nSource/c.cpp:1\\nREADME:1\\nSource/a.cpp:x\\n'\n",
+   "before/Source/a.cpp": "int a = 0;\n",
+   "data/fingerprints/old-step.json": "{\"key\": \"old-step\", \"subject\": \"builder:agy/hydrogen\", \"date\": \"2026-10-01T10:00:00-05:00\", \"files\": [\"Source/a.cpp\"], \"lines\": [\"int removed_later_value = 1;\", \"int stays_forever_value = 2;\"]}",
+   "data/fingerprints/new-step.json": "{\"key\": \"new-step\", \"subject\": \"builder:agy/hydrogen\", \"date\": \"2099-01-01T10:00:00-05:00\", \"files\": [\"Source/a.cpp\"], \"lines\": [\"int never_checked_value = 3;\"]}"
+  },
+  "repoScript": "set -e\ng() { git -c commit.gpgsign=false -c core.hooksPath=/dev/null -c user.name=fx -c user.email=fx@example.invalid \"$@\"; }\ngit init -q -b main .\nprintf 'int removed_later_value = 1;\\nint stays_forever_value = 2;\\n' > Source/a.cpp\ng add Source/a.cpp\nGIT_AUTHOR_DATE='2026-10-02T10:00:00-05:00' GIT_COMMITTER_DATE='2026-10-02T10:00:00-05:00' g commit -q -m one\nprintf 'int stays_forever_value = 2;\\nint fresh_line_in_place = 9;\\nint another_new_line_here = 10;\\n' > Source/a.cpp\nGIT_AUTHOR_DATE='2026-10-03T10:00:00-05:00' GIT_COMMITTER_DATE='2026-10-03T10:00:00-05:00' g commit -q -am two\nprintf 'int b_line_that_is_long = 1;\\n' > Source/b.cpp\n",
+  "runs": [
+   {
+    "argv": [
+     "ledger",
+     "review",
+     "review.md",
+     "--subject",
+     "analyst:agy/hydrogen"
+    ],
+    "stdin": null,
+    "code": 0,
+    "stdout": "ledger: 4 rows from review.md: 1 accept with corrections, 1 confirmed, 1 missed, 1 refuted\n",
+    "stderr": "ledger: skipped review.md#3: verdict 'maybe'\n"
+   },
+   {
+    "argv": [
+     "ledger",
+     "review",
+     "review.md",
+     "--subject",
+     "analyst:agy/hydrogen"
+    ],
+    "stdin": null,
+    "code": 0,
+    "stdout": "ledger: 0 rows from review.md: none new\n",
+    "stderr": "ledger: skipped review.md#3: verdict 'maybe'\n"
+   },
+   {
+    "argv": [
+     "ledger",
+     "batch",
+     "bad.tsv",
+     "--subject",
+     "worker:agy/flash",
+     "--group",
+     "findings.md"
+    ],
+    "stdin": null,
+    "code": 2,
+    "stdout": "",
+    "stderr": "ledger: nothing filed; these claim numbers do not name that place in findings.md: #2 a.cpp:2\n"
+   },
+   {
+    "argv": [
+     "ledger",
+     "batch",
+     "batch.tsv",
+     "--subject",
+     "worker:agy/flash",
+     "--group",
+     "findings.md",
+     "--question",
+     "q4"
+    ],
+    "stdin": null,
+    "code": 0,
+    "stdout": "ledger: 3 rows for worker:agy/flash, 1 of 2 valid\n",
+    "stderr": ""
+   },
+   {
+    "argv": [
+     "ledger",
+     "batch",
+     "batch.tsv",
+     "--subject",
+     "tree:t",
+     "--group",
+     "g9",
+     "--kind",
+     "decision"
+    ],
+    "stdin": null,
+    "code": 2,
+    "stdout": "",
+    "stderr": "ledger: a decision row needs --predicted, the action the tree reached\n"
+   },
+   {
+    "argv": [
+     "ledger",
+     "fingerprint",
+     "--key",
+     "step-1",
+     "--subject",
+     "builder:agy/hydrogen",
+     "--before",
+     "before"
+    ],
+    "stdin": null,
+    "code": 0,
+    "stdout": "ledger: fingerprint <ingest>/data/fingerprints/step-1.json\n",
+    "stderr": ""
+   },
+   {
+    "argv": [
+     "ledger",
+     "fingerprint",
+     "--key",
+     "step-2",
+     "--subject",
+     "builder:agy/hydrogen",
+     "--before",
+     "Source"
+    ],
+    "stdin": null,
+    "code": 0,
+    "stdout": "ledger: nothing added to fingerprint\n",
+    "stderr": ""
+   },
+   {
+    "argv": [
+     "ledger",
+     "outcomes"
+    ],
+    "stdin": null,
+    "code": 0,
+    "stdout": "<id7> builder:agy/hydrogen old-step re-edited 6b22d04\n",
+    "stderr": ""
+   },
+   {
+    "argv": [
+     "ledger",
+     "outcomes"
+    ],
+    "stdin": null,
+    "code": 0,
+    "stdout": "ledger: no fingerprint has finished its window\n",
+    "stderr": ""
+   },
+   {
+    "argv": [
+     "ledger",
+     "line",
+     "--session",
+     "sx",
+     "--turn-file",
+     "turn.json"
+    ],
+    "stdin": "{\"transcript_path\": \"<ingest>/transcript.jsonl\"}",
+    "code": 0,
+    "stdout": "{\"systemMessage\": \"Evals: 3 failures unaligned | 1 builder re-edits to judge\"}\n",
+    "stderr": ""
+   },
+   {
+    "argv": [
+     "ledger",
+     "line",
+     "--session",
+     "sy",
+     "--turn-file",
+     "turn.json"
+    ],
+    "stdin": "{}",
+    "code": 0,
+    "stdout": "{\"systemMessage\": \"Evals: 3 failures unaligned | 1 builder re-edits to judge\"}\n",
+    "stderr": ""
+   },
+   {
+    "argv": [
+     "ledger",
+     "sample",
+     "--n",
+     "0"
+    ],
+    "stdin": null,
+    "code": 0,
+    "stdout": "",
+    "stderr": ""
+   },
+   {
+    "argv": [
+     "ledger",
+     "add",
+     "--kind",
+     "nope",
+     "--subject",
+     "x",
+     "--label",
+     "y"
+    ],
+    "stdin": null,
+    "code": 2,
+    "stdout": "",
+    "stderr": "usage: tree-eval ledger add [-h]\n                            --kind {claim,miss,report,step,judge,outcome,turn,replay,decision,conclusion}\n                            --subject SUBJECT --label LABEL [--unit UNIT]\n                            [--group GROUP] [--predicted PREDICTED]\n                            [--severity SEVERITY] [--source SOURCE]\n                            [--evidence EVIDENCE] [--note NOTE]\n                            [--supersedes SUPERSEDES] [--alignment ALIGNMENT]\n                            [--session SESSION] [--question QUESTION]\n                            [--finding FINDING]\n                            [--cause {context,misread,coverage,invented,scope,reasoning,tooling,noise}]\n                            [--confidence CONFIDENCE] [--cost COST]\ntree-eval ledger add: error: argument --kind: invalid choice: 'nope' (choose from claim, miss, report, step, judge, outcome, turn, replay, decision, conclusion)\n"
+   },
+   {
+    "argv": [
+     "ledger",
+     "add",
+     "--subject",
+     "x"
+    ],
+    "stdin": null,
+    "code": 2,
+    "stdout": "",
+    "stderr": "usage: tree-eval ledger add [-h]\n                            --kind {claim,miss,report,step,judge,outcome,turn,replay,decision,conclusion}\n                            --subject SUBJECT --label LABEL [--unit UNIT]\n                            [--group GROUP] [--predicted PREDICTED]\n                            [--severity SEVERITY] [--source SOURCE]\n                            [--evidence EVIDENCE] [--note NOTE]\n                            [--supersedes SUPERSEDES] [--alignment ALIGNMENT]\n                            [--session SESSION] [--question QUESTION]\n                            [--finding FINDING]\n                            [--cause {context,misread,coverage,invented,scope,reasoning,tooling,noise}]\n                            [--confidence CONFIDENCE] [--cost COST]\ntree-eval ledger add: error: the following arguments are required: --kind, --label\n"
+   },
+   {
+    "argv": [
+     "ledger",
+     "report",
+     "--since",
+     "yesterday"
+    ],
+    "stdin": null,
+    "code": 2,
+    "stdout": "",
+    "stderr": "ledger: Invalid isoformat string: 'yesterday'\n"
+   }
+  ],
+  "written": [
+   {
+    "id": "<id0>",
+    "session": "sess-i",
+    "kind": "report",
+    "subject": "analyst:agy/hydrogen",
+    "label": "accept with corrections",
+    "unit": "review.md#report",
+    "group": "review.md",
+    "source": "review"
+   },
+   {
+    "id": "<id1>",
+    "session": "sess-i",
+    "kind": "claim",
+    "subject": "analyst:agy/hydrogen",
+    "label": "confirmed",
+    "unit": "review.md#1",
+    "group": "review.md",
+    "source": "review",
+    "severity": "P1",
+    "evidence": "a.cpp:2",
+    "note": "the lock is held \\| twice"
+   },
+   {
+    "id": "<id2>",
+    "session": "sess-i",
+    "kind": "claim",
+    "subject": "analyst:agy/hydrogen",
+    "label": "refuted",
+    "unit": "review.md#2",
+    "group": "review.md",
+    "source": "review",
+    "severity": "P2",
+    "cause": "misread",
+    "evidence": "a.cpp:3",
+    "note": "the size is wrong"
+   },
+   {
+    "id": "<id3>",
+    "session": "sess-i",
+    "kind": "miss",
+    "subject": "analyst:agy/hydrogen",
+    "label": "missed",
+    "unit": "review.md#m1",
+    "group": "review.md",
+    "source": "review",
+    "severity": "P0",
+    "cause": "coverage",
+    "evidence": "a.cpp:9",
+    "note": "the destructor leaks"
+   },
+   {
+    "id": "<id4>",
+    "session": "sess-i",
+    "kind": "claim",
+    "subject": "worker:agy/flash",
+    "label": "confirmed",
+    "unit": "findings.md#1",
+    "group": "findings.md",
+    "source": "review",
+    "severity": "P1",
+    "evidence": "src/a.cpp:2",
+    "note": "ok",
+    "question": "q4",
+    "finding": "f1"
+   },
+   {
+    "id": "<id5>",
+    "session": "sess-i",
+    "kind": "claim",
+    "subject": "worker:agy/flash",
+    "label": "refuted",
+    "unit": "findings.md#2",
+    "group": "findings.md",
+    "source": "review",
+    "cause": "misread",
+    "evidence": "b.cpp:7",
+    "question": "q4"
+   },
+   {
+    "id": "<id6>",
+    "session": "sess-i",
+    "kind": "claim",
+    "subject": "worker:agy/flash",
+    "label": "unverified",
+    "unit": "findings.md#3",
+    "group": "findings.md",
+    "source": "review",
+    "question": "q4"
+   },
+   {
+    "id": "<id7>",
+    "session": "outcomes",
+    "kind": "outcome",
+    "subject": "builder:agy/hydrogen",
+    "label": "re-edited",
+    "unit": "old-step",
+    "source": "outcome",
+    "evidence": "6b22d04",
+    "note": "2 added lines checked over 14 days"
+   }
+  ],
+  "fingerprints": {
+   "new-step.json": {
+    "key": "new-step",
+    "subject": "builder:agy/hydrogen",
+    "files": [
+     "Source/a.cpp"
+    ],
+    "lines": [
+     "int never_checked_value = 3;"
+    ]
+   },
+   "old-step.json": {
+    "key": "old-step",
+    "subject": "builder:agy/hydrogen",
+    "files": [
+     "Source/a.cpp"
+    ],
+    "lines": [
+     "int removed_later_value = 1;",
+     "int stays_forever_value = 2;"
+    ]
+   },
+   "step-1.json": {
+    "key": "step-1",
+    "subject": "builder:agy/hydrogen",
+    "files": [
+     "Source/a.cpp",
+     "Source/b.cpp"
+    ],
+    "lines": [
+     "int stays_forever_value = 2;",
+     "int fresh_line_in_place = 9;",
+     "int another_new_line_here = 10;",
+     "int b_line_that_is_long = 1;"
+    ]
+   },
+   "turn-sx-3.json": {
+    "key": "turn-sx-3",
+    "subject": "route:code/small",
+    "files": [
+     "Source/a.cpp",
+     "Source/b.cpp"
+    ],
+    "lines": [
+     "int fresh_line_in_place = 9;",
+     "int another_new_line_here = 10;",
+     "int b_line_that_is_long = 1;"
+    ]
+   },
+   "turn-sy-3.json": {
+    "key": "turn-sy-3",
+    "subject": "route:code/small",
+    "files": [
+     "Source/a.cpp",
+     "Source/b.cpp",
+     "Source/c.cpp"
+    ],
+    "lines": [
+     "int fresh_line_in_place = 9;",
+     "int another_new_line_here = 10;",
+     "int b_line_that_is_long = 1;"
+    ]
+   }
+  },
+  "marker": "2026-12-07"
+ },
+ "usageErrors": [
+  {
+   "argv": [
+    "nope"
+   ],
+   "code": 2,
+   "error": "tree-eval: error: argument group: invalid choice: 'nope' (choose from ledger, realign, align)"
+  },
+  {
+   "argv": [
+    "ledger"
+   ],
+   "code": 2,
+   "error": "tree-eval ledger: error: the following arguments are required: command"
+  },
+  {
+   "argv": [
+    "ledger",
+    "zap"
+   ],
+   "code": 2,
+   "error": "tree-eval ledger: error: argument command: invalid choice: 'zap' (choose from add, review, batch, overlap, judge, sample, report, floors, failures, state, line, fingerprint, outcomes)"
+  },
+  {
+   "argv": [
+    "align",
+    "replay",
+    "a",
+    "b",
+    "c"
+   ],
+   "code": 2,
+   "error": "tree-eval align replay: error: argument result: invalid choice: 'c' (choose from fixed, held, repeated, broke)"
+  },
+  {
+   "argv": [
+    "ledger",
+    "add",
+    "--kind",
+    "claim",
+    "--subject",
+    "s",
+    "--label",
+    "l",
+    "--confidence",
+    "x"
+   ],
+   "code": 2,
+   "error": "tree-eval ledger add: error: argument --confidence: invalid float value: 'x'"
+  },
+  {
+   "argv": [
+    "ledger",
+    "report",
+    "extra"
+   ],
+   "code": 2,
+   "error": "tree-eval: error: unrecognized arguments: extra"
+  },
+  {
+   "argv": [
+    "ledger",
+    "report",
+    "--sub"
+   ],
+   "code": 2,
+   "error": "tree-eval ledger report: error: argument --subject: expected one argument"
+  },
+  {
+   "argv": [
+    "ledger",
+    "add",
+    "--kind",
+    "nope",
+    "--subject",
+    "x",
+    "--label",
+    "y"
+   ],
+   "code": 2,
+   "error": "tree-eval ledger add: error: argument --kind: invalid choice: 'nope' (choose from claim, miss, report, step, judge, outcome, turn, replay, decision, conclusion)"
+  },
+  {
+   "argv": [
+    "ledger",
+    "add",
+    "--subject",
+    "x"
+   ],
+   "code": 2,
+   "error": "tree-eval ledger add: error: the following arguments are required: --kind, --label"
+  },
+  {
+   "argv": [
+    "realign",
+    "maybe"
+   ],
+   "code": 2,
+   "error": "tree-eval realign: error: argument state: invalid choice: 'maybe' (choose from on, off)"
+  },
+  {
+   "argv": [
+    "ledger",
+    "judge",
+    "r1"
+   ],
+   "code": 2,
+   "error": "tree-eval ledger judge: error: the following arguments are required: verdict"
+  },
+  {
+   "argv": [
+    "align",
+    "status",
+    "--js"
+   ],
+   "code": 0,
+   "error": ""
+  }
+ ]
+}

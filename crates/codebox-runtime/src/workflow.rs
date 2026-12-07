@@ -1,5 +1,6 @@
 use async_trait::async_trait;
-use graph_flow::{Context, Graph, GraphBuilder, NextAction, Task, TaskResult};
+use codebox_guardrails::TouchedLinesMap;
+use graph_flow::{Context, Graph, GraphBuilder, GraphError, NextAction, Task, TaskResult};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -14,6 +15,19 @@ pub enum WorkflowStage {
     Verify,
 }
 
+impl WorkflowStage {
+    pub fn task_id(self) -> &'static str {
+        match self {
+            Self::Analyze => "analyze",
+            Self::Review => "review",
+            Self::SecondOpinion => "second_opinion",
+            Self::Propose => "propose",
+            Self::Implement => "implement",
+            Self::Verify => "verify",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct OuterWorkflowState {
     pub topic: String,
@@ -23,19 +37,55 @@ pub struct OuterWorkflowState {
     pub proposal_markdown: Option<String>,
     pub human_approved: bool,
     pub implementation_notes: Option<String>,
+    /// Lines the Implement stage added or changed, per file; Verify gates exactly these.
+    #[serde(default)]
+    pub implemented_lines: TouchedLinesMap,
     pub verification_passed: bool,
+    #[serde(default)]
+    pub verification_notes: Option<String>,
+}
+
+/// What one stage produced: its text, whether its checks passed (only `Verify` sets this to
+/// decide the run), and the lines it changed (only `Implement` changes files).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct StageOutcome {
+    pub text: String,
+    pub passed: bool,
+    pub touched_lines: TouchedLinesMap,
+}
+
+/// Runs the work of one stage. The runtime owns the order, the pause for approval and the
+/// checkpointing; the harness that implements this owns the model turns and the checks, so the
+/// policy layer stays free of any model or tool dependency.
+#[async_trait]
+pub trait StageRunner: Send + Sync {
+    async fn run_stage(
+        &self,
+        stage: WorkflowStage,
+        state: &OuterWorkflowState,
+    ) -> anyhow::Result<StageOutcome>;
 }
 
 struct StageTask {
-    id: &'static str,
-    next: Option<&'static str>,
+    stage: WorkflowStage,
+    next: Option<WorkflowStage>,
     pause_for_approval: bool,
+    runner: Arc<dyn StageRunner>,
+}
+
+impl StageTask {
+    async fn run_stage(&self, state: &OuterWorkflowState) -> graph_flow::Result<StageOutcome> {
+        self.runner
+            .run_stage(self.stage, state)
+            .await
+            .map_err(|e| GraphError::TaskExecutionFailed(format!("{}: {e:#}", self.stage.task_id())))
+    }
 }
 
 #[async_trait]
 impl Task for StageTask {
     fn id(&self) -> &str {
-        self.id
+        self.stage.task_id()
     }
 
     async fn run(&self, context: Context) -> graph_flow::Result<TaskResult> {
@@ -43,18 +93,20 @@ impl Task for StageTask {
             .get::<OuterWorkflowState>("workflow_state")
             .unwrap_or_default();
 
-        match self.id {
-            "analyze" => {
-                state.analysis_summary = Some(format!("Analyzed: {}", state.topic));
+        match self.stage {
+            WorkflowStage::Analyze => {
+                state.analysis_summary = Some(self.run_stage(&state).await?.text);
             }
-            "review" => {
-                state.review_notes = Some("Advisor review complete".into());
+            WorkflowStage::Review => {
+                state.review_notes = Some(self.run_stage(&state).await?.text);
             }
-            "second_opinion" => {
-                state.second_opinion_notes = Some("Fresh second-opinion audit complete".into());
+            WorkflowStage::SecondOpinion => {
+                state.second_opinion_notes = Some(self.run_stage(&state).await?.text);
             }
-            "propose" => {
-                state.proposal_markdown = Some(format!("Proposal drafted for {}", state.topic));
+            WorkflowStage::Propose => {
+                if state.proposal_markdown.is_none() {
+                    state.proposal_markdown = Some(self.run_stage(&state).await?.text);
+                }
                 context.set("workflow_state", &state)?;
                 if self.pause_for_approval && !state.human_approved {
                     return Ok(TaskResult::new(
@@ -63,69 +115,70 @@ impl Task for StageTask {
                     ));
                 }
             }
-            "implement" => {
-                state.implementation_notes = Some("Implementation applied".into());
+            WorkflowStage::Implement => {
+                let outcome = self.run_stage(&state).await?;
+                state.implementation_notes = Some(outcome.text);
+                state.implemented_lines = outcome.touched_lines;
             }
-            "verify" => {
-                state.verification_passed = true;
+            WorkflowStage::Verify => {
+                let outcome = self.run_stage(&state).await?;
+                state.verification_passed = outcome.passed;
+                state.verification_notes = Some(outcome.text);
             }
-            _ => {}
         }
 
         context.set("workflow_state", &state)?;
         let action = match self.next {
-            Some(next_id) => NextAction::GoTo(next_id.to_string()),
+            Some(next) => NextAction::GoTo(next.task_id().to_string()),
             None => NextAction::End,
         };
-        Ok(TaskResult::new(Some(format!("completed {}", self.id)), action))
+        Ok(TaskResult::new(
+            Some(format!("completed {}", self.stage.task_id())),
+            action,
+        ))
     }
 }
 
-pub fn build_outer_workflow() -> graph_flow::Result<Graph> {
-    let analyze = Arc::new(StageTask {
-        id: "analyze",
-        next: Some("review"),
-        pause_for_approval: false,
-    });
-    let review = Arc::new(StageTask {
-        id: "review",
-        next: Some("second_opinion"),
-        pause_for_approval: false,
-    });
-    let second_opinion = Arc::new(StageTask {
-        id: "second_opinion",
-        next: Some("propose"),
-        pause_for_approval: false,
-    });
-    let propose = Arc::new(StageTask {
-        id: "propose",
-        next: Some("implement"),
-        pause_for_approval: true,
-    });
-    let implement = Arc::new(StageTask {
-        id: "implement",
-        next: Some("verify"),
-        pause_for_approval: false,
-    });
-    let verify = Arc::new(StageTask {
-        id: "verify",
-        next: None,
-        pause_for_approval: false,
-    });
+/// The runner of a controller built without one: every stage fails with what is missing,
+/// instead of recording work that never ran.
+struct NoStageRunner;
 
-    GraphBuilder::new("codebox_outer_workflow")
-        .add_task(analyze)
-        .add_task(review)
-        .add_task(second_opinion)
-        .add_task(propose)
-        .add_task(implement)
-        .add_task(verify)
-        .add_edge("analyze", "review")
-        .add_edge("review", "second_opinion")
-        .add_edge("second_opinion", "propose")
-        .add_edge("propose", "implement")
-        .add_edge("implement", "verify")
-        .build()
+#[async_trait]
+impl StageRunner for NoStageRunner {
+    async fn run_stage(
+        &self,
+        stage: WorkflowStage,
+        _state: &OuterWorkflowState,
+    ) -> anyhow::Result<StageOutcome> {
+        anyhow::bail!(
+            "no stage runner configured for `{}`: build the controller with `WorkflowController::with_runner`",
+            stage.task_id()
+        )
+    }
+}
+
+pub fn build_outer_workflow(runner: Arc<dyn StageRunner>) -> graph_flow::Result<Graph> {
+    let order = [
+        WorkflowStage::Analyze,
+        WorkflowStage::Review,
+        WorkflowStage::SecondOpinion,
+        WorkflowStage::Propose,
+        WorkflowStage::Implement,
+        WorkflowStage::Verify,
+    ];
+    let mut builder = GraphBuilder::new("codebox_outer_workflow");
+    for (idx, stage) in order.iter().enumerate() {
+        builder = builder.add_task(Arc::new(StageTask {
+            stage: *stage,
+            next: order.get(idx + 1).copied(),
+            pause_for_approval: *stage == WorkflowStage::Propose,
+            runner: runner.clone(),
+        }));
+    }
+    for pair in order.windows(2) {
+        builder = builder.add_edge(pair[0].task_id(), pair[1].task_id());
+    }
+    builder.build()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -154,10 +207,19 @@ pub struct WorkflowController {
 }
 
 impl WorkflowController {
+    /// A controller whose stages fail until a runner is given: enough for `status`, which
+    /// reads the checkpoint and runs nothing. `start` and `resume` need `with_runner`.
     pub fn for_project(project_root: &std::path::Path) -> graph_flow::Result<Self> {
+        Self::with_runner(project_root, Arc::new(NoStageRunner))
+    }
+
+    pub fn with_runner(
+        project_root: &std::path::Path,
+        runner: Arc<dyn StageRunner>,
+    ) -> graph_flow::Result<Self> {
         Ok(Self {
             storage: Arc::new(crate::storage::JsonFileSessionStorage::for_project(project_root)),
-            graph: Arc::new(build_outer_workflow()?),
+            graph: Arc::new(build_outer_workflow(runner)?),
         })
     }
 
@@ -262,6 +324,30 @@ mod tests {
     use graph_flow::{ExecutionStatus, FlowRunner, Session, SessionStorage};
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    struct ScriptedStages {
+        calls: std::sync::Mutex<Vec<WorkflowStage>>,
+    }
+
+    #[async_trait]
+    impl StageRunner for ScriptedStages {
+        async fn run_stage(
+            &self,
+            stage: WorkflowStage,
+            state: &OuterWorkflowState,
+        ) -> anyhow::Result<StageOutcome> {
+            self.calls.lock().unwrap().push(stage);
+            Ok(StageOutcome {
+                text: format!("{} on {}", stage.task_id(), state.topic),
+                passed: stage == WorkflowStage::Verify,
+                touched_lines: if stage == WorkflowStage::Implement {
+                    TouchedLinesMap::from([("Source/A.cpp".into(), vec![3, 4])])
+                } else {
+                    TouchedLinesMap::new()
+                },
+            })
+        }
+    }
+
     #[tokio::test]
     async fn outer_workflow_pauses_at_propose_and_resumes_from_json_checkpoint() {
         let stamp = SystemTime::now()
@@ -270,7 +356,10 @@ mod tests {
             .as_nanos();
         let dir = std::env::temp_dir().join(format!("codebox_wf_{stamp}"));
         let storage = Arc::new(JsonFileSessionStorage::new(&dir));
-        let graph = Arc::new(build_outer_workflow().expect("graph should build"));
+        let stages = Arc::new(ScriptedStages {
+            calls: std::sync::Mutex::new(Vec::new()),
+        });
+        let graph = Arc::new(build_outer_workflow(stages.clone()).expect("graph should build"));
         let runner = FlowRunner::new(graph.clone(), storage.clone());
 
         let session_id = "run-001";
@@ -292,6 +381,9 @@ mod tests {
         }
         assert!(matches!(status, Some(ExecutionStatus::WaitingForInput)));
 
+        let unapproved = runner.run(session_id).await.unwrap();
+        assert!(matches!(unapproved.status, ExecutionStatus::WaitingForInput));
+
         let reloaded = storage.get(session_id).await.unwrap().unwrap();
         let mut st: OuterWorkflowState = reloaded.context.get("workflow_state").unwrap();
         st.human_approved = true;
@@ -311,6 +403,26 @@ mod tests {
         let final_session = storage.get(session_id).await.unwrap().unwrap();
         let final_state: OuterWorkflowState = final_session.context.get("workflow_state").unwrap();
         assert!(final_state.verification_passed);
+        assert_eq!(
+            final_state.implemented_lines.get(std::path::Path::new("Source/A.cpp")),
+            Some(&vec![3, 4])
+        );
+        assert_eq!(
+            final_state.analysis_summary.as_deref(),
+            Some("analyze on SequenceTree audio thread audit")
+        );
+        assert_eq!(
+            *stages.calls.lock().unwrap(),
+            vec![
+                WorkflowStage::Analyze,
+                WorkflowStage::Review,
+                WorkflowStage::SecondOpinion,
+                WorkflowStage::Propose,
+                WorkflowStage::Implement,
+                WorkflowStage::Verify,
+            ],
+            "each stage runs once; a resume without approval does not re-run Propose"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

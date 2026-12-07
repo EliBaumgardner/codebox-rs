@@ -3,6 +3,10 @@
 //! This crate intentionally has **zero** `rig-harness`, `rig-ecs`, or `rig-tui` dependencies
 //! so guardrail logic remains reusable across harnesses, CI checks, and evaluation runners.
 
+mod shell_writes;
+
+pub use shell_writes::{read_edit_roots, ShellWriteCheck, SHELL_WRITE_RULE};
+
 use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
 use std::collections::{BTreeMap, HashSet};
@@ -291,10 +295,8 @@ fn normalize_rel(path: &Path) -> PathBuf {
 
 pub fn is_tests_path(path: &Path) -> bool {
     let norm = normalize_rel(path);
-    norm.components().next().is_some_and(|c| {
-        c.as_os_str()
-            .to_string_lossy()
-            .eq_ignore_ascii_case("tests")
+    norm.components().any(|c| {
+        matches!(c, Component::Normal(seg) if seg.to_string_lossy().eq_ignore_ascii_case("tests"))
     })
 }
 
@@ -413,6 +415,7 @@ mod tests {
         assert!(guard.check(AgentRole::Primary, Path::new("Source/DSP/Filter.cpp")).is_block());
         assert!(guard.check(AgentRole::Primary, Path::new("Tests/Unit/F.cpp")).is_allow());
         assert!(guard.check(AgentRole::Delegate, Path::new("Tests/Unit/F.cpp")).is_block());
+        assert!(guard.check(AgentRole::Delegate, Path::new("/repo/Tests/Unit/F.cpp")).is_block());
         assert!(guard.check(AgentRole::Delegate, Path::new("Source/DSP/Filter.cpp")).is_allow());
     }
 }
