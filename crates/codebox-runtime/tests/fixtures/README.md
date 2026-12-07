@@ -15,4 +15,4 @@ Record `private/` with `treejev` and `tree-eval` on `PATH`:
 python3 crates/codebox-runtime/tests/fixtures/record_private.py --project <project root> --study tooling/treejev/research/delegate_select
 ```
 
-A test that needs `private/` prints `skipped: ... is missing` and stops when the folder is absent, so a clean clone still builds and runs its other tests. The parity claims in `README.md` and `ongoing-issues/treejev-not-reimplemented.md` rest on runs with `private/` present.
+A test that needs `private/` prints `skipped: ... is missing` and stops when the folder is absent, so a clean clone still builds and runs its other tests. The parity claims in `README.md` and `ongoing-issues/decision-runtime-connections-open.md` rest on runs with `private/` present.

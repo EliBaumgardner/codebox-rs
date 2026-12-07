@@ -1,4 +1,6 @@
-# TreeJev is not reimplemented: no tree runtime, no flow runtime, no calibration tools
+# The decision runtime's remaining connections: owed trees and checks, and four tools
+
+codebox-rs has its own tree runtime, flow runtime and ledger, and its agent loop calls them in-process. This entry tracks what of that decision machinery is not connected yet. It began on 2026-12-07 as the finding that none of it existed, and the evidence below is kept as it was found. Where it names TreeJev, it names the tool the project's tree and flow files were first written for and whose recorded results each part was measured against.
 
 - **Status:** Open, being built: parts 1 (tree runtime), 2 (measurement tools) and 3 (flow runtime) done 2026-12-07; part 4 connected to the agent loop for projects that name a harness flow, with the turn tree's owed trees and checks still to be given a harness form; part 5's ledger, realignment and hub sink done, the rest open (see *What would settle it*). Not an owner decision: the migration plan requires it (`TreeJev/.claude/context/RustMigration/rust-integration-analysis.md`, Layer 2: "Replaces Node.js `TreeJev` (`default_policy`, `inquiry_route`, batch unit triage) natively in Rust").
 - **Priority:** P1. The mechanism that decides what checking each turn gets, and the tools that measure those decisions, do not exist. Where a port does exist it behaves differently from TreeJev (see the floor inversion below).

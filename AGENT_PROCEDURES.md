@@ -1,9 +1,35 @@
 # Agent procedures
 
-How an agent works in this repository. Read it, `README.md` and `ongoing-issues/README.md` before changing the harness.
+How an agent works in this repository. *Documents* says what each document holds and how they connect; read this file and the documents it names for your work before changing the harness.
+
+## Documents
+
+Each document answers one question. Work starts from the plan, is checked against the architecture, and leaves every document it touched in step with the code.
+
+| Document | Answers | Read it | Update it |
+|---|---|---|---|
+| [`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md) (the plan) | What the harness is meant to be: the four layers, which layer decides and which enforces, what each mechanism replaces, the phases | Before designing, inventorying or judging any part: read what it says about that part | Only when the owner changes the design, with the date and the reason |
+| [`docs/INTEGRATION_AND_EVAL_ROADMAP.md`](docs/INTEGRATION_AND_EVAL_ROADMAP.md) | Which connections between the parts are missing, the open decisions, the next steps in order | Before integration work | When a connection is made or a decision settles |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | What is built today, layer by layer, and each layer's boundary rule | Before changing a crate | In the same change as the code |
+| [`README.md`](README.md) | The same for a reader outside: how the agent is put together, its checks, providers, commands and tests | Once | In the same change as the code |
+| [`ongoing-issues/README.md`](ongoing-issues/README.md) and its files | Where the code falls short of the plan or of its own documents, one file per problem | Before starting | When a problem is found or fixed (*Logging an issue*) |
+| [`docs/FUTURE_AVENUES.md`](docs/FUTURE_AVENUES.md) | Ideas that are neither built nor planned | Before proposing a direction | When an idea is discussed, adopted or dropped |
+| [`docs/EVALUATION_METHODOLOGY.md`](docs/EVALUATION_METHODOLOGY.md), [`docs/EVALUATION_AND_TRAINING.md`](docs/EVALUATION_AND_TRAINING.md), [`docs/EVALUATION_IMPLEMENTATION_PLAN.md`](docs/EVALUATION_IMPLEMENTATION_PLAN.md), [`docs/TOKEN_EFFICIENCY_BENCHMARK_RUNBOOK.md`](docs/TOKEN_EFFICIENCY_BENCHMARK_RUNBOOK.md) | How a result is measured and read, what the evaluation suite holds, how a benchmark is run | Before any measurement (*Decision values are measured, not chosen*; *Framework first*, step 6) | When the suite or the protocol changes |
+| [`docs/BRIDGE_IMPLEMENTATION_BRIEF.md`](docs/BRIDGE_IMPLEMENTATION_BRIEF.md), [`docs/BRIDGE_NEON_PROMPT.md`](docs/BRIDGE_NEON_PROMPT.md) | The desktop-app bridge driver and the prompt that starts its chat | Before changing the bridge | With the bridge |
+| `docs/spikes/` | Small crates that prove one thing by a run | When an issue file cites one | When the thing it proves is built into the workspace: delete it |
+| `docs/visual-aids/` | The architecture as a PDF | When a picture helps | Rebuild with `build-pdf.sh` when the plan or the architecture changes |
+| Rig's `PLUGINS.md` (`~/.cargo/registry/src/*/rig-harness-<version>/`) | What Rig's kernel and plugins provide | Before any harness mechanic (*Framework first*) | Not ours; the table in *Framework first* is corrected when the Rig version changes |
+
+How they connect:
+
+- **The plan says what is meant, the architecture says what is built, an issue is a difference between the two, and this file says how to work.** A difference between the plan and the code is never left silent. It is fixed, or logged in `ongoing-issues/` with the plan's line quoted, or, when the owner decided against the plan, written into the plan with the date.
+- **A claim about what the plan says cites it** (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:<line>`), like any other claim (*Evidence before claims*). The plan was first written outside this repository; the copy in `docs/archive/` is the one to read and cite.
+- **Documents point at each other by relative link.** An issue file links the plan line and the architecture row it concerns. An architecture row with an open issue names the issue's file. A new document gets a row in the table above and a link from the document it belongs with.
+- `docs/` is ignored by git except `EVALUATION_METHODOLOGY.md` and `BRIDGE_NEON_PROMPT.md` (`.gitignore`), so a link into it opens in a working copy and not on the hosted repository. Text a reader of the hosted repository needs goes in `README.md`, this file or `ongoing-issues/`.
 
 ## Before starting
 
+- Read what the plan says about the part you will touch, then that part's row in `docs/ARCHITECTURE.md` (*Documents*). An inventory or a design that was not checked against the plan is not finished. On 2026-12-07 an inventory for moving the harness onto Rig's kernel treated the guardrails as gates that always run, where the plan has the policy choose them per turn (`ongoing-issues/guardrails-chosen-by-permission-mode-not-per-turn.md`); the owner's correction: "the guard rails are supposed to be applied dynamically as well, actually look at the plans!"
 - Read `ongoing-issues/README.md`. If the work touches an open issue, read that file, and do not log the same problem again.
 - Run `git status`. Another agent may have uncommitted work here; do not change a public signature it depends on without checking first.
 - Read *Framework first* below, and Rig's plugin guide (`~/.cargo/registry/src/*/rig-harness-<version>/PLUGINS.md`), before designing anything that touches a turn, a tool, the prompt, a session or the terminal view.
@@ -46,7 +72,7 @@ Before writing or extending a component:
 6. **Measure a swap.** Replacing a hand-written part with a framework's changes what the model sees (tool names and descriptions, the system prompt, when compaction runs). Those are decision values: run both on the evaluation suite's task set and compare before deleting the old part.
 7. **Report the look.** A change that adds a component says what was searched and what was found. A hand-written part that stands in for a framework part without that record is logged in `ongoing-issues/`.
 
-Rig has two runtimes. The coding-agent stack is `rig-ecs` (the kernel), `rig-harness` (sessions, settings, commands, fronts) and the plugin crates `rig-basics` and `rig-tui`; it is the one the workspace declares and fences. `rig-agent` is the classic runner with `AgentHook`; the workspace does not depend on it. The guide to the plugin API is `rig-harness-<version>/PLUGINS.md`.
+Rig has two runtimes. The coding-agent stack is `rig-ecs` (the kernel), `rig-harness` (sessions, settings, commands, fronts) and the plugin crates `rig-basics` and `rig-tui`; it is the one the workspace declares and fences. `rig-agent` is the classic runner with `AgentHook` and `TurnPolicy`; the workspace does not depend on it. The plan lists it among the wrapped crates and gives its `TurnPolicy` the job of enforcing a turn's tool set (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:24-25`); the kernel's place for that job is an edit of the request's tools in `PrepareSystems::Edit`. The guide to the plugin API is `rig-harness-<version>/PLUGINS.md`.
 
 Where each mechanic is in Rig 0.47.2:
 
@@ -74,13 +100,16 @@ Where each mechanic is in Rig 0.47.2:
 | Slash commands, settings, saved state | `rig-harness` | `add_command`, `add_setting`, `#[reflect(Component, Saved)]` |
 | Testing a plugin | A kernel app on `MemoryStore` with a scripted model (`rig-core`, feature `test-utils`) | `MockCompletionModel::from_stream_turns` |
 
+- **The plan says which layer decides a mechanic, and that comes before the table.** The policy chooses a turn's guardrails, tool set and backend (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:35`, "guardrails and lazy `clangd` still toggle per turn"), in place of a "Static always-on" hook layer (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:59`). On the kernel each of them is therefore a system that acts on what the turn's profile switched on, never a gate that always runs (`ongoing-issues/guardrails-chosen-by-permission-mode-not-per-turn.md`).
 - The table was read at 0.47.2 and is a starting point, not a substitute for step 2. When the Rig version changes, re-read `PLUGINS.md` and `CHANGELOG.md` of `rig-harness` and correct the table in the same change.
 - The harness does not run on the kernel yet. `ongoing-issues/loop-hand-written-where-rig-provides.md` holds the inventory, the verified example (`docs/spikes/rig-flow-gate/`) and the order of work.
 - Before adding a mechanic to the hand-written loop, terminal view or daemon, check the table. When the kernel has it, the addition is built as a plugin, or the reason it cannot be yet is written in that issue file.
 
-## Parity with TreeJev
+## The project's decisions run inside the harness
 
-codebox-rs replaces TreeJev and the CodeBox hooks it runs (`TreeJev/.claude/context/RustMigration/`): every decision TreeJev makes for a project has to be made here, on a live path, from the same source.
+codebox-rs is its own system: a harness, a policy runtime and Rig, fitted together. Its tree runtime, flow runtime and ledger are its own parts and are named as such, in code, documents, reports and commit messages. TreeJev is named only for where a file format, a behaviour or a measurement came from, and in real paths and variable names (`tooling/treejev/trees`, `~/.treejev/config.json`). The owner's words (2026-12-07): "we are not working on treejev anymore, that is not the relevant system. we are working on the codebox-rs system."
+
+codebox-rs took over the job TreeJev and the CodeBox hooks did for a project (the plan, [`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md), section 3): every decision TreeJev makes for a project has to be made here, on a live path, from the same source.
 
 - **Same trees, same flow.** The decisions live in the project's tree and flow files (`tooling/treejev/trees/*.json`, `tooling/treejev/flows/*.json`). A port that hard-codes a tree's questions in Rust, or collapses a tree into fewer questions, is not parity: it drops the nodes, thresholds and wordings the probes tuned, and it cannot be re-tuned without a code change.
 - **Same measurements.** A ported decision is run over the probes and datasets its tree was tuned on, and matches TreeJev's result on them before it replaces TreeJev.
@@ -97,6 +126,7 @@ codebox-rs replaces TreeJev and the CodeBox hooks it runs (`TreeJev/.claude/cont
 Any problem found in passing that is not fixed in the same change goes into `ongoing-issues/`.
 
 - One Markdown file per issue, named for the problem in plain words (`orphaned-caller-matches-bare-names.md`), with: title, **Status**, **Priority** (P0-P3, defined in `ongoing-issues/README.md`), **Confidence**, **Found** (date and commit), *What happens*, *Evidence* (citations, quotes, commands and runs), and *What would settle it*. Decisions that belong to the owner go in their own section.
+- When the problem is a departure from the plan, quote the plan's line, link the issues it overlaps, and name the issue's file in the row of `docs/ARCHITECTURE.md` it concerns.
 - Add a row to the table in `ongoing-issues/README.md`.
 - Before relying on an entry, re-check its citations against the working tree: line numbers drift.
 - When an issue is fixed, confirm the fix with the check its file names, then delete the file and its row. Fixed issues are not kept.
@@ -105,7 +135,8 @@ Any problem found in passing that is not fixed in the same change goes into `ong
 
 Documentation is part of every change, not a later task.
 
-- **What is documentation here:** `README.md` (tracked; how the agent is put together, its checks, providers, commands and tests), `docs/ARCHITECTURE.md` (local; layer by layer, with its own maintenance rule), `docs/EVALUATION_METHODOLOGY.md` (tracked; how evaluation results are read), CLI `--help` text in `crates/codebox-cli/src/main.rs`, this file and `ongoing-issues/`.
+- **What is documentation here:** every document in the table under *Documents*, and the CLI `--help` text in `crates/codebox-cli/src/main.rs`.
+- **Keep the links whole.** A document that is added, renamed or removed is added to, renamed in or removed from that table and every document that links it, in the same change.
 - **When a change alters behaviour a document describes** (a check, a tool given to the model, a CLI flag or subcommand, an environment variable, a stage, a default, a test command), update every document that describes it in the same change.
 - **Check, don't assume.** After the update, check each statement you touched against the code or a run. Test counts and commands are measured by running them, not copied.
 - **Periodically,** list every statement in the documents that names a part of the harness (an inquiry over `README.md` and `docs/`), check each against the code, and fix or log what no longer holds.

@@ -1,6 +1,6 @@
 # Jev classifier escalates clear edit requests to read-only
 
-- **Status:** Open, needs measurement, which the agent runs (`AGENT_PROCEDURES.md`, *Decision values are measured, not chosen*). Not an owner decision. The 0.5 floor itself was copied from a comment about TreeJev, not measured. Since 2026-12-07 a project that names a harness flow (`harnessFlows.codebox`) is not classified here at all: its turn tree decides (`treejev-not-reimplemented.md`, part 4). This issue remains for projects without one.
+- **Status:** Open, needs measurement, which the agent runs (`AGENT_PROCEDURES.md`, *Decision values are measured, not chosen*). Not an owner decision. The 0.5 floor itself was copied from a comment about TreeJev, not measured. Since 2026-12-07 a project that names a harness flow (`harnessFlows.codebox`) is not classified here at all: its turn tree decides (`decision-runtime-connections-open.md`, part 4). This issue remains for projects without one.
 - **Priority:** P2. A plain `codebox-rig -p` edit request can run read-only and make no change. It is never unsafe (escalation never grants writes), but the agent does not do what was asked.
 - **Confidence:** Verified (code read, classifier called directly on the failing prompt and seven controls, two runs each)
 - **Found:** 2026-12-07, at `c149f0d` plus uncommitted working-tree changes
@@ -46,4 +46,4 @@ Each of these is a measurement, not a preference:
 
 `Escalated` does not keep the raw probabilities (see *Evidence*). The runs need them, so the measurement records them first.
 
-This issue is part of `treejev-not-reimplemented.md`. The two-question classifier stands in for TreeJev's `sequence_tree_turn` tree (16 nodes), and the parity fix replaces it with that tree run natively. The measurement above is then made on the tree, against the probes it was tuned on.
+This issue is part of `decision-runtime-connections-open.md`. The two-question classifier stands in for TreeJev's `sequence_tree_turn` tree (16 nodes), and the parity fix replaces it with that tree run natively. The measurement above is then made on the tree, against the probes it was tuned on.
