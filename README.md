@@ -1,14 +1,10 @@
 # codebox-rs
 
-`codebox-rig` is a terminal coding agent written in Rust. You give it a repository and a request; it reads and searches the code, edits files, runs commands, and reports back. It grew out of work on a large C++ audio plugin, and most of what sets it apart from a generic agent is aimed at C++. It parses the code it edits, checks each edit before writing it, and records sessions so failures can be studied later.
-
-It builds to a single binary with no Python or Node runtime behind it.
+`codebox-rig` is an agent harness cli written in Rust for c++ engineering.
 
 Agents working on this repository follow [`AGENT_PROCEDURES.md`](AGENT_PROCEDURES.md), whose *Documents* section says what each document holds and how they connect; known open problems are logged in [`ongoing-issues/`](ongoing-issues/README.md).
 
 ## How it is put together
-
-People use "framework", "harness" and "runtime" loosely when they talk about agents. In this project each word names a separate piece of code with its own job.
 
 **Framework: [`rig`](https://crates.io/crates/rig).** A third-party Rust library that supplies the building blocks for talking to language models: message and tool-call types, model clients, and streaming. It doesn't decide anything about how the agent behaves. `rig` is still pre-1.0 and its API changes between releases, so only one crate here is allowed to import it. `cargo xtask check-boundaries` fails the build if another crate does, which means a `rig` upgrade touches one crate instead of the whole workspace.
 
