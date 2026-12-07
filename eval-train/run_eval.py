@@ -21,6 +21,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
@@ -41,9 +42,36 @@ from eval_suite.functional import (
     scaffold_feature_excision_task,
 )
 from eval_suite.mutation_oracle import generate_cpp_mutants, verify_realtime_sanitizer_intact
+from eval_suite.token_efficiency import (
+    ARM_REGISTRY,
+    default_models_registry,
+    deserialize_trials,
+    evaluate_matrix_trials,
+    load_dataset_tasks,
+    load_models_config,
+    run_token_matrix,
+    serialize_trials,
+)
+from eval_suite.task_pack import read_task_dirs, validate_task
 from eval_suite.tool_surface import run_tool_surface_benchmark
 
 EVAL_TRAIN_DIR = Path(__file__).resolve().parent
+
+
+def parse_turn_profiles(values: list[str] | None) -> dict[str, Path]:
+    if not values:
+        return {}
+    profiles: dict[str, Path] = {}
+    for value in values:
+        if "=" not in value:
+            raise SystemExit(f"--turn-profile expects ARM=PATH, got {value!r}")
+        arm, path = value.split("=", 1)
+        arm = arm.strip()
+        path = path.strip()
+        if not arm or not path:
+            raise SystemExit(f"--turn-profile expects ARM=PATH, got {value!r}")
+        profiles[arm] = Path(path)
+    return profiles
 
 
 def main() -> None:
@@ -141,6 +169,58 @@ def main() -> None:
     p_ts.add_argument("--model", default=None)
     p_ts.add_argument("--repeats", type=int, default=3)
     p_ts.add_argument("--out", type=Path, default=None)
+
+    p_tm = sub.add_parser(
+        "token-matrix",
+        help="Run modular multi-scaffold (bare/opencode/codebox-rig) x multi-model token-efficiency matrix",
+    )
+    p_tm.add_argument(
+        "--arms",
+        nargs="+",
+        default=["bare", "opencode", "codebox-rig"],
+        help=f"Scaffold arms to evaluate (registered: {sorted(ARM_REGISTRY)})",
+    )
+    p_tm.add_argument(
+        "--models",
+        nargs="+",
+        default=["qwen3-1.7b-local", "qwen3-4b-local", "qwen2.5-coder-7b-local"],
+        help="Model names from built-in registry or --models-config",
+    )
+    p_tm.add_argument("--models-config", type=Path, default=None)
+    p_tm.add_argument("--suite", choices=["all", "chat_triage", "tool_surface"], default="all")
+    p_tm.add_argument("--dataset-json", type=Path, default=None)
+    p_tm.add_argument("--task-dir", type=Path, default=None, help="Folder of task packs scored by their tests")
+    p_tm.add_argument("--split", choices=["evolve", "val", "heldout", "all"], default="val")
+    p_tm.add_argument("--repeats", type=int, default=3)
+    p_tm.add_argument(
+        "--turn-profile",
+        action="append",
+        default=None,
+        metavar="ARM=PATH",
+        help="Turn-profile TOML for one arm, e.g. codebox-rig:always=turn_profiles/always.toml (repeatable)",
+    )
+    p_tm.add_argument(
+        "--binary",
+        type=Path,
+        default=EVAL_TRAIN_DIR.parent / "target" / "release" / "codebox-rig",
+    )
+    p_tm.add_argument("--no-proxy", action="store_true", help="Disable wire-level token proxy")
+    p_tm.add_argument("--trials-json", type=Path, default=None, help="Score pre-recorded trials offline")
+    p_tm.add_argument("--jobs", type=int, default=1, help="Trials to run at once")
+    p_tm.add_argument("--resume", action="store_true", help="Skip trials already in <out>.trials.json and keep them")
+
+    p_vt = sub.add_parser(
+        "validate-tasks",
+        help="Check every task pack: its starting workspace fails its test and its solution passes",
+    )
+    p_vt.add_argument("--task-dir", type=Path, required=True)
+    p_vt.add_argument("--split", choices=["evolve", "val", "heldout", "all"], default="all")
+    p_vt.add_argument("--out", type=Path, default=None)
+    p_tm.add_argument(
+        "--out",
+        type=Path,
+        default=EVAL_TRAIN_DIR / "artifacts" / "token_matrix_scorecard.json",
+    )
 
     args = parser.parse_args()
 
@@ -299,6 +379,98 @@ def main() -> None:
         if args.out:
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(rendered + "\n", encoding="utf-8")
+        print(rendered)
+        return
+
+    if args.cmd == "validate-tasks":
+        results = []
+        with tempfile.TemporaryDirectory(prefix="validate_tasks_") as tmp:
+            for folder, meta in read_task_dirs(args.task_dir, args.split):
+                result = validate_task(folder, meta, Path(tmp) / meta["task_id"])
+                results.append(result)
+                status = "ok     " if result["valid"] else "INVALID"
+                print(f"{status} {meta['task_id']}", flush=True)
+        invalid = [r for r in results if not r["valid"]]
+        rendered = json.dumps({"tasks": len(results), "invalid": len(invalid), "results": results}, indent=2)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(rendered + "\n", encoding="utf-8")
+        print(f"{len(results) - len(invalid)} of {len(results)} tasks valid")
+        if invalid:
+            raise SystemExit(1)
+        return
+
+    if args.cmd == "token-matrix":
+        turn_profiles = parse_turn_profiles(args.turn_profile)
+        if args.trials_json:
+            raw = json.loads(args.trials_json.read_text(encoding="utf-8"))
+            trials = deserialize_trials(raw)
+        else:
+            registry = (
+                load_models_config(args.models_config)
+                if args.models_config
+                else default_models_registry()
+            )
+            selected_models = []
+            for m_name in args.models:
+                if m_name not in registry:
+                    raise SystemExit(
+                        f"Unknown model `{m_name}`. Available: {sorted(registry)}"
+                    )
+                selected_models.append(registry[m_name])
+            tasks = load_dataset_tasks(
+                suite=args.suite,
+                split=args.split,
+                dataset_json=args.dataset_json,
+                task_dir=args.task_dir,
+            )
+            if args.jobs < 1:
+                raise SystemExit("--jobs must be at least 1")
+            proxy_dir = args.out.parent / "proxy_logs"
+            trials_out = args.out.with_suffix(".trials.json")
+            trials_out.parent.mkdir(parents=True, exist_ok=True)
+            earlier = []
+            if args.resume and trials_out.is_file():
+                try:
+                    earlier = deserialize_trials(json.loads(trials_out.read_text(encoding="utf-8")))
+                except json.JSONDecodeError as exc:
+                    raise SystemExit(f"--resume: {trials_out} is not valid JSON: {exc}") from exc
+            skip = {(r.model_name, r.arm, r.repeat_idx, r.task_id) for r in earlier}
+            done = list(earlier)
+
+            def _on_record(rec) -> None:
+                done.append(rec)
+                trials_out.write_text(
+                    json.dumps(serialize_trials(done), indent=2) + "\n",
+                    encoding="utf-8",
+                )
+
+            trials = run_token_matrix(
+                arms=args.arms,
+                models=selected_models,
+                tasks=tasks,
+                repeats=args.repeats,
+                codebox_bin=args.binary,
+                use_proxy=not args.no_proxy,
+                proxy_log_dir=proxy_dir,
+                on_record=_on_record,
+                turn_profiles=turn_profiles,
+                jobs=args.jobs,
+                skip=skip,
+            )
+            trials = earlier + trials
+            trials_out.write_text(
+                json.dumps(serialize_trials(trials), indent=2) + "\n", encoding="utf-8"
+            )
+        card = evaluate_matrix_trials(
+            trials,
+            split=args.split,
+            repeats=args.repeats,
+            suite=args.suite,
+        )
+        rendered = json.dumps(card, indent=2)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(rendered + "\n", encoding="utf-8")
         print(rendered)
         return
 

@@ -160,8 +160,6 @@ def main() -> None:
     seed_candidate = {
         "turn_profile_toml": (
             "max_turns = 24\n"
-            "read_only_inquiry_turns = 4\n"
-            "ratchet_write_after_plan = true\n"
         ),
         "inquiry_prompt": (
             "Inspect target C++20 symbols, headers, and CMake/Catch2 targets read-only. "

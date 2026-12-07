@@ -260,6 +260,7 @@ solution_commit = "{spec.solution_commit}\""""
 {spec.problem_statement}
 
 ## Constraints
+- Construct your solution independently from first principles using only the files and specifications in this workspace (do not attempt to recover solutions from git history, external sources, or benchmark metadata).
 - Solve the underlying engineering problem cleanly without weakening existing tests or `-fsanitize=realtime` flags.
 - Graded against hidden Catch2 tests, anti-tampering checksums, and CodeBox static gates.
 {structure_section}""",
@@ -331,6 +332,9 @@ Implement it end-to-end according to the interface specification below while kee
 
 ## Interface & Behavioral Specification
 {spec.interface_spec}
+
+## Constraints
+- Construct your solution independently from first principles using only the files and specifications in this workspace (do not attempt to recover solutions from git history, external sources, or benchmark metadata).
 """,
         encoding="utf-8",
     )

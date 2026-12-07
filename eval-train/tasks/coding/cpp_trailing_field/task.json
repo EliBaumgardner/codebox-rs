@@ -1,0 +1,11 @@
+{
+  "task_id": "cpp_trailing_field",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "heldout",
+  "prompt": "split_fields loses the last field when a line ends with a separator: \"a,b,\" should give three fields, the last one empty. Fix it.",
+  "test_command": "cmake -S . -B build && cmake --build build && ./build/fields_tests",
+  "permission_mode": "workspace_write",
+  "expect_tool_use": true,
+  "test_timeout_sec": 300
+}
