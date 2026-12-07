@@ -1,8 +1,8 @@
 # The harness is hand-written where Rig's harness crates provide it
 
-- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Step 1 of the order of work is built and verified (the flow as a plugin on the kernel). The agent people run still uses the hand-written loop.
+- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Step 1 of the order of work (the flow as a plugin on the kernel) and the guardrails half of step 2 are built and verified. The agent people run still uses the hand-written loop.
 - **Priority:** P1. The plan put the loop on Rig's kernel, the manifests and documents say it is there, and it is not. Each feature added to the hand-written loop is one more thing to move.
-- **Confidence:** Verified for what is imported, for what Rig ships and for the flow running as a Rig plugin at all four of its points (runs with controls, below). Not measured: behaviour of the agent on Rig's tools and prompt, binary size, start-up time.
+- **Confidence:** Verified for what is imported, for what Rig ships, for the flow running as a Rig plugin at all four of its points and for the seven guardrails running as a Rig plugin (runs with controls, below).
 - **Found:** 2026-12-07 at `c149f0d`; re-read and extended 2026-12-07 at `475003e`, Rig 0.47.2; checked against the plan 2026-12-07 at `aef581f` after the owner's correction that guardrails are applied per turn.
 - **Related:** the plan, [`../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md); [`guardrails-chosen-by-permission-mode-not-per-turn.md`](guardrails-chosen-by-permission-mode-not-per-turn.md); [`decision-runtime-connections-open.md`](decision-runtime-connections-open.md); *Framework first* in [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md).
 
@@ -22,7 +22,7 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 
 **What codebox-rs uses.**
 - `crates/codebox-rig-adapter/Cargo.toml:11`, quote: `tui = ["dep:rig-ecs", "dep:rig-harness", "dep:rig-tools", "dep:rig-basics", "dep:rig-tui", "dep:rig-rmcp"]`.
-- measured at `aef581f`: `grep -rlE '\brig_(tools|basics|harness|ecs|tui|rmcp|agent|memory|cassette)\b' crates --include='*.rs'` returned 0 files. Since step 1, `kernel_flow.rs` and its test import `rig_ecs`, `rig_harness` and `rig_memory`; `rig-tools`, `rig-basics`, `rig-tui` and `rig-rmcp` are still imported nowhere.
+- measured at `aef581f`: `grep -rlE '\brig_(tools|basics|harness|ecs|tui|rmcp|agent|memory|cassette)\b' crates --include='*.rs'` returned 0 files. Since steps 1 and 2, `kernel_flow.rs`, `kernel_hold.rs`, `kernel_guardrails.rs` and their tests import `rig_ecs`, `rig_harness`, `rig_basics`, `rig_tools` and `rig_memory`; `rig-tui` and `rig-rmcp` are still imported nowhere.
 - measured: 13 files name `rig_core` (message and tool-definition types, one provider) and 2 name `rig_typesafeai`.
 - `xtask/src/main.rs:5-11` fences `rig-harness`, `rig-ecs`, `rig-tui`, `rig-tools` and `rig-basics` inside the adapter. With no import anywhere, `cargo xtask check-boundaries` passes without checking anything that exists.
 - measured: `cargo build -p codebox-rig-adapter --features tui` succeeds (1m 09s, 245 crates compiled), so the declared set builds on this toolchain.
@@ -43,7 +43,7 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 
 | Flow point | Kernel stage | What the plugin does |
 |---|---|---|
-| Turn start | `Gate`, on the user's message | Holds the message while the turn tree decides. The directive is added to the message as a further text part, and the decision is put on the agent (`FlowTurn`). A turn the flow does not start is the message's refusal, and no model call is made. |
+| Turn start | `Gate`, on the user's message | Holds the message while the turn tree decides. The directive is added to the message as a further text part, and the decision is put on the agent (`TurnDecision`). A turn the flow does not start is the message's refusal, and no model call is made. |
 | Before a tool | `Gate`, on the tool call | Holds the call while the flow is asked. A denial is the call's answer, so the model reads the reason. |
 | After a tool | `Review`, on the call's result | Holds the result while the flow notes it, then adds the notes to the result text. |
 | Turn end | `Review`, on the turn's proposed ending | Holds the ending while the flow judges the reply. Feedback goes to the agent as a queued message, which the kernel takes as the turn's next step, so the same turn carries on. |
@@ -53,7 +53,39 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 - Run it: `cargo test -p codebox-rig-adapter --features tui --test kernel_flow`. The default `cargo test --workspace` does not build the `tui` feature, so it does not run these.
 - Departures from the first sketch: the turn start is a hold at `Gate` and an edit of the message before it starts, the way `rig_basics::redact` edits one (`rig-basics-0.47.2/src/redact.rs:664`), since a `Prepare` edit runs once at admission and cannot wait for the flow. The scratch crate that proved the tool gate is deleted, as its content is in the module and its test.
 - Not covered by a run: the flow's stop decisions at each point (the code refuses the effect or fails the turn with the reason); a note on a result that is an error (the result is left as it is); a flow that fails while being asked.
-- Not built: no kernel system reads `FlowTurn` yet. The turn's write permission and guardrails are step 2. The app in the test has no real tools, model or front, so this is not yet an agent a person can use.
+- The decision on the agent is read by the guardrails plugin (next section). The app in the test has no real tools, model or front, so this is not yet an agent a person can use.
+
+## Step 2, the guardrails, is built: they run as a plugin on the kernel (verified)
+
+`crates/codebox-rig-adapter/src/kernel_guardrails.rs` (`GuardrailsPlugin`, behind the `tui` feature) runs the seven checks. The turn's policy is a component on the agent (`TurnPolicy`): it starts as the policy the harness was given and is replaced by the one the project's flow decides when its turn tree runs (`decided_policy` in `flow_gate.rs`, the same function the hand-written loop uses). Every system asks the policy before it acts, so a check that is not switched on does nothing. The checks themselves are the ones the loop runs: `agent_loop.rs` now exposes them as functions both call (`orphaned_caller_verdict`, `post_edit_findings`, `stop_findings`, `guardrail_rejection_text`), and `TurnPolicyBridge::pre_tool_guard` is called unchanged.
+
+| Check | Kernel stage | How it reads the change |
+|---|---|---|
+| `shell_writes`, and the read-only refusal of a command | `Gate`, on the tool call | The command text, for a call the flow's tool mapping names `Bash` (Rig's `shell`, the loop's `run_shell`). |
+| Read-only refusal of a write | `Gate` | The call's `Footprint`: any tool that declares the files it writes (`Touches::Writes(Scope::Paths)`), whatever its name. |
+| `tests_delegation`, `moved_block`, `orphaned_caller` | `Gate`, after Rig's preview | The plugin puts `rig_basics::preview::Preview` on the call. Rig runs the tool on an overlay of the workspace and returns each file's `before_text` and `after_text()`. The checks read those on a blocking thread behind a hold. A refusal is the call's answer, and nothing reaches the disk. |
+| `post_edit_checks` | `Review`, on the call's result | The `FilesChanged` the tool published. The changes are kept on the turn (`TurnChanges`), and the C++ checks on the changed lines are added to the result text. |
+| `stop_gates`, `reply_paths` | `Review`, on the turn's proposed ending | The lines the turn changed and the reply's citations. Findings go back to the agent as the turn's next step. |
+
+- Shared with the flow plugin, in `kernel_hold.rs`: asking a question off the main thread behind a hold, and sending a turn back. An ending goes back once every check on it has answered, with the feedback of each, and a turn goes back at most `MAX_STOP_HOLDS` (2) times, after which the findings are added to its reply. The loop's rule is the same.
+- Verified by a run: `crates/codebox-rig-adapter/tests/kernel_guardrails.rs`, 10 tests on a kernel app with a scripted model and Rig's own `read`, `edit`, `write` and `shell` tools on a scratch C++ project. The fixtures are the ones `tests/wiring.rs` uses for the loop, so the two can be compared.
+  - A shell write into the source tree is refused with the check on and lands with it off.
+  - An edit that removes a function still called, and a write that moves a block by hand, are refused and the file on disk is unchanged; the edit lands with the check off.
+  - A ternary on an edited line is noted on the edit's result and holds the turn's ending until a second edit fixes it (one turn, 5 model requests).
+  - A read-only turn has a write and a command refused.
+  - A reply citing a file not on disk is sent back, a citation already reported does not hold the turn again, and a turn is sent back twice at most.
+  - The flow's stop tree and the citation check send one ending back together, as one step (2 model requests).
+  - With the flow plugin loaded, a turn whose action lists `shell_writes` has the write refused and the next turn, whose action lists nothing, has it land.
+- Controls: 12 behaviours were removed in turn (the command refusal, the read-only write refusal, the preview request, the edit refusal, the post-edit note, keeping the changes, the stop findings, keeping reported citations, the flow's policy, the cap, waiting for every check, asking again on the next ending). Each time at least one test failed, and all pass with the files restored.
+- Run it: `cargo test -p codebox-rig-adapter --features tui --test kernel_flow --test kernel_guardrails`.
+- Differences from the loop:
+  - The edit checks read Rig's preview of the call, for any tool that declares the files it writes, where the loop computes the result of its own `edit_file` and `write_file`.
+  - On a read-only turn a tool that declares no footprint, other than the shell, is not refused. The loop does not offer such tools on a read-only turn; choosing a turn's tool set on the kernel is not built (`guardrails-chosen-by-permission-mode-not-per-turn.md`).
+  - Feedback from two checks arrives as two messages in one step, each labelled by the kernel with the plugin it came from, where the loop joins them into one user message.
+  - The post-edit note names the file from the project's directory, where the loop repeats the path as the agent wrote it.
+  - The loop's "Stop checks passed after N hold(s)" line is not added to the reply, and its `turn_idx + 1 < max_turns` condition has no counterpart: how long a turn may run is Rig's budget on the kernel.
+  - No count of interventions is kept. The trace is step 4.
+- Not covered by a run: `tests_delegation` (a delegate agent's write under a tests folder, and its commands), a failed preview (the call is left to run and fail as the tool does), and a deleted file.
 
 ## Where each hand-written part would come from
 
@@ -93,7 +125,7 @@ It named `rig-agent`'s runner and `AgentHook` as the target, and `AGENT_PROCEDUR
 Each step lands with its measurement, and the hand-written part it replaces is deleted only after the comparison.
 
 1. Done 2026-12-07: the flow as a plugin, all four points on a kernel app with a scripted model, in the adapter behind the `tui` feature.
-2. Guardrails as systems the turn's profile switches on, with the flow's turn-tree action choosing them, and the C++ tools as plugins on the same app.
+2. In part, 2026-12-07: the guardrails are systems the turn's policy switches on, with the flow's turn-tree action choosing them (done, below). Open: the C++ tools as kernel tools on the same app.
 3. The model drivers as providers.
 4. A headless front that writes the evaluation suite's trace format, then the same task set run on both loops.
 5. The terminal view and the daemon's purpose on Rig's view, sessions and reload.
@@ -104,5 +136,6 @@ The flow's remaining connections (the turn tree's owed trees and checks, in `dec
 ## What would settle it
 
 - Done: step 1 passing with all four flow points covered and a control for each.
+- Done: the seven guardrails on the kernel, each acting only on a turn whose policy switched it on, with a control for each behaviour.
 - The step 4 comparison on the evaluation suite's task set, with the selection rule written first.
 - The six `tui` feature dependencies in use, and `cargo xtask check-boundaries` fencing imports that exist.

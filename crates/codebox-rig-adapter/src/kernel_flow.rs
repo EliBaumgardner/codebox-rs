@@ -7,21 +7,18 @@
 //! decision model, so each question runs on tokio behind a hold on the effect it is about.
 #![allow(clippy::type_complexity)]
 
-use std::future::Future;
-use std::marker::PhantomData;
 use std::sync::Arc;
 
-use bevy_tasks::AsyncComputeTaskPool;
-use codebox_runtime::flow::lane::FlowFailure;
 use codebox_runtime::flow::{FlowHarness, ToolEvent, ToolGate, ToolNote, TurnEnd, TurnStart};
-use rig_core::effect::Answered;
-use rig_core::message::Message;
-use rig_core::tool::ToolOutput;
 use rig_ecs::prelude::*;
 use rig_harness::services::TokioRuntime;
 use serde_json::Value;
 
 use crate::flow_gate::{flow_tool_event, last_reply};
+use crate::kernel_hold::{
+    add_to_result, ask, ask_again, ask_ending, reply_text, said, take, take_ending, Answer, Applied, Asked, Ending, HoldPlugin, JudgesEnding,
+    Returned, TakeEndings,
+};
 use crate::TraceToolCall;
 
 /// Who the flow's decisions and messages are recorded as coming from.
@@ -42,10 +39,14 @@ impl FlowPlugin {
 
 impl Plugin for FlowPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<HoldPlugin>() {
+            app.add_plugins(HoldPlugin);
+        }
         app.insert_resource(ProjectFlow(self.harness.clone()))
+            .add_observer(ask_again::<TurnEnd>)
             .add_systems(
                 Update,
-                (take::<TurnStart>, take::<ToolGate>, take::<ToolNote>, take_turn_ends).after(PollTasks).before(AgentLoop),
+                ((take::<TurnStart>, take::<ToolGate>, take::<ToolNote>).after(PollTasks).before(AgentLoop), take_ending::<TurnEnd>.in_set(TakeEndings)),
             )
             .add_systems(AgentPass, (ask_turn_start, apply_turn_start, ask_tool_gate, apply_tool_gate).in_set(Stage::Gate))
             .add_systems(AgentPass, (ask_tool_note, apply_tool_note).in_set(ReviewSystems::Edit))
@@ -58,55 +59,25 @@ struct ProjectFlow(Arc<FlowHarness>);
 
 /// On an agent: what the flow's turn tree decided for the turn its last message started.
 #[derive(Component, Clone, Debug)]
-pub struct FlowTurn(pub TurnStart);
-
-/// On an effect: the flow was asked this question about it.
-#[derive(Component)]
-struct Asked<T: Send + Sync + 'static>(PhantomData<T>);
-
-/// On an effect: the flow's answer to the question, or why it could not answer.
-#[derive(Component)]
-struct FlowAnswer<T: Send + Sync + 'static>(Result<T, String>);
-
-/// On an effect: the flow's answer was applied to it.
-#[derive(Component)]
-struct Applied<T: Send + Sync + 'static>(PhantomData<T>);
-
-/// On a turn: how many times the flow sent it back.
-#[derive(Component)]
-struct FlowHolds(usize);
-
-/// On a turn's hold: its feedback was sent, and the hold stays until the kernel takes the ending away.
-#[derive(Component)]
-struct FeedbackSent;
+pub struct TurnDecision(pub TurnStart);
 
 fn stopped(reason: &str) -> String {
     format!("the project's flow stopped the run: {reason}")
 }
 
-/// Holds `held` and asks the flow `question` on tokio; the answer lands on the hold as a `Done`.
-fn ask<T, Q>(commands: &mut Commands, held: Entity, tokio: &TokioRuntime, wake: &Wake, question: Q)
-where
-    T: Send + Sync + 'static,
-    Q: Future<Output = Result<T, FlowFailure>> + Send + 'static,
-{
-    let asked = tokio.0.spawn(question);
-    let work = async move {
-        match asked.await {
-            Ok(Ok(answer)) => Ok(answer),
-            Ok(Err(failure)) => Err(failure.to_string()),
-            Err(join) => Err(join.to_string()),
-        }
-    };
-    commands.entity(held).insert(Asked::<T>(PhantomData));
-    commands.spawn((HoldOf(held), Name::new(HOLD_NAME), Running::spawn(AsyncComputeTaskPool::get(), wake, work)));
-}
+impl JudgesEnding for TurnEnd {
+    const AUTHOR: &'static str = FLOW_AUTHOR;
 
-/// Before the loop: a finished answer moves from its hold to the effect, and the hold is released.
-fn take<T: Clone + Send + Sync + 'static>(holds: Query<(Entity, &HoldOf, &Done<Result<T, String>>)>, mut commands: Commands) {
-    for (hold, held, done) in &holds {
-        commands.entity(held.0).insert(FlowAnswer(done.0.clone()));
-        commands.entity(hold).despawn();
+    fn ending(&self) -> Ending {
+        match self {
+            TurnEnd::Release { .. } => Ending::Release,
+            TurnEnd::Retry { feedback, .. } => Ending::SendBack(feedback.clone()),
+            TurnEnd::Stop { reason, .. } => Ending::Fail(stopped(reason)),
+        }
+    }
+
+    fn unanswered(failure: &str) -> String {
+        stopped(failure)
     }
 }
 
@@ -126,7 +97,7 @@ fn ask_turn_start(
         let harness = flow.0.clone();
         let prompt = incoming.text().to_string();
         let previous = conversations.get(agent).ok().and_then(|conversation| last_reply(conversation.messages().iter().map(|message| &**message)));
-        ask::<TurnStart, _>(&mut commands, message, &tokio, &wake, async move { harness.turn_start(&prompt, previous.as_deref()).await });
+        ask::<TurnStart, _, _>(&mut commands, message, &tokio, &wake, HOLD_NAME, async move { harness.turn_start(&prompt, previous.as_deref()).await });
     }
 }
 
@@ -134,13 +105,13 @@ fn ask_turn_start(
 /// refused when the flow did not start the turn.
 fn apply_turn_start(
     mut messages: Query<
-        (Entity, &mut Incoming, &FlowAnswer<TurnStart>, &ForAgent, &mut Decision),
+        (Entity, &mut Incoming, &Answer<TurnStart>, &ForAgent, &mut Decision),
         (ReadyToStart, IncomingMessages, Without<Applied<TurnStart>>),
     >,
     mut commands: Commands,
 ) {
     for (message, mut incoming, answer, &ForAgent(agent), mut decision) in &mut messages {
-        commands.entity(message).insert(Applied::<TurnStart>(PhantomData));
+        commands.entity(message).insert(Applied::<TurnStart>::new());
         let start = match &answer.0 {
             Ok(start) => start,
             Err(failure) => {
@@ -153,18 +124,18 @@ fn apply_turn_start(
             continue;
         }
         incoming.parts.extend(start.context.iter().cloned().map(MessagePart::Text));
-        commands.entity(agent).insert(FlowTurn(start.clone()));
+        commands.entity(agent).insert(TurnDecision(start.clone()));
     }
 }
 
 /// A kernel tool call in the words the project's flow is written in.
-fn flow_event(flow: &FlowHarness, request: &ToolRequest) -> (String, Value) {
+pub(crate) fn flow_event(project_dir: &std::path::Path, request: &ToolRequest) -> (String, Value) {
     let call = TraceToolCall {
         id: request.call.id.wire().into_owned(),
         name: request.call.function.name.as_str().to_string(),
         arguments: Value::Object(request.call.function.arguments.clone()),
     };
-    flow_tool_event(&call, &flow.project_dir)
+    flow_tool_event(&call, project_dir)
 }
 
 /// Gate: each new tool call waits while the flow is asked about it.
@@ -177,13 +148,15 @@ fn ask_tool_gate(
 ) {
     for (call, request) in &calls {
         let harness = flow.0.clone();
-        let (name, input) = flow_event(&flow.0, request);
-        ask::<ToolGate, _>(&mut commands, call, &tokio, &wake, async move { harness.before_tool(&ToolEvent { name: &name, input: &input }).await });
+        let (name, input) = flow_event(&flow.0.project_dir, request);
+        ask::<ToolGate, _, _>(&mut commands, call, &tokio, &wake, HOLD_NAME, async move {
+            harness.before_tool(&ToolEvent { name: &name, input: &input }).await
+        });
     }
 }
 
 /// Gate: a denial is the call's answer, so the model reads the reason and adjusts.
-fn apply_tool_gate(mut calls: Query<(&FlowAnswer<ToolGate>, &mut Decision), (ReadyToStart, ToolCalls)>) {
+fn apply_tool_gate(mut calls: Query<(&Answer<ToolGate>, &mut Decision), (ReadyToStart, ToolCalls)>) {
     for (answer, mut decision) in &mut calls {
         match &answer.0 {
             Ok(ToolGate::Proceed { .. }) => {}
@@ -197,22 +170,9 @@ fn apply_tool_gate(mut calls: Query<(&FlowAnswer<ToolGate>, &mut Decision), (Rea
     }
 }
 
-/// What a call's result says and whether it is an error, as the flow's post-tool lane reads it.
-fn said(outcome: &Outcome) -> (String, bool) {
-    match &outcome.0 {
-        Ok(Answered::ToolResult { result }) => {
-            let output = result.output();
-            let text = output.as_text().map(str::to_string).or_else(|| output.as_json().map(Value::to_string));
-            (text.unwrap_or_default(), false)
-        }
-        Ok(_) => (String::new(), false),
-        Err(report) => (report.message.clone(), true),
-    }
-}
-
 /// Review: the result of a call the flow let run waits while the flow notes it.
 fn ask_tool_note(
-    calls: Query<(Entity, &ToolRequest, &Outcome, &FlowAnswer<ToolGate>), (ReadyToSettle, ToolCalls, Without<Asked<ToolNote>>)>,
+    calls: Query<(Entity, &ToolRequest, &Outcome, &Answer<ToolGate>), (ReadyToSettle, ToolCalls, Without<Asked<ToolNote>>)>,
     flow: Res<ProjectFlow>,
     tokio: Res<TokioRuntime>,
     wake: Res<Wake>,
@@ -223,9 +183,9 @@ fn ask_tool_note(
             continue;
         }
         let harness = flow.0.clone();
-        let (name, input) = flow_event(&flow.0, request);
+        let (name, input) = flow_event(&flow.0.project_dir, request);
         let (output, is_error) = said(outcome);
-        ask::<ToolNote, _>(&mut commands, call, &tokio, &wake, async move {
+        ask::<ToolNote, _, _>(&mut commands, call, &tokio, &wake, HOLD_NAME, async move {
             harness.after_tool(&ToolEvent { name: &name, input: &input }, &output, is_error).await
         });
     }
@@ -233,11 +193,11 @@ fn ask_tool_note(
 
 /// Review: the flow's notes on a call, from before and after it ran, are added to its result.
 fn apply_tool_note(
-    mut calls: Query<(Entity, &FlowAnswer<ToolNote>, &FlowAnswer<ToolGate>, &mut Outcome), (ReadyToSettle, ToolCalls, Without<Applied<ToolNote>>)>,
+    mut calls: Query<(Entity, &Answer<ToolNote>, &Answer<ToolGate>, &mut Outcome), (ReadyToSettle, ToolCalls, Without<Applied<ToolNote>>)>,
     mut commands: Commands,
 ) {
     for (call, note, gate, mut outcome) in &mut calls {
-        commands.entity(call).insert(Applied::<ToolNote>(PhantomData));
+        commands.entity(call).insert(Applied::<ToolNote>::new());
         let note = match &note.0 {
             Ok(note) => note,
             Err(failure) => {
@@ -254,58 +214,23 @@ fn apply_tool_note(
             _ => &[],
         };
         let added: Vec<&str> = before.iter().chain(&note.context).chain(&note.feedback).map(String::as_str).collect();
-        let Ok(Answered::ToolResult { result }) = &outcome.0 else { continue };
-        if added.is_empty() {
-            continue;
-        }
-        let text = format!("{}\n\n{}", said(&outcome).0, added.join("\n\n"));
-        *outcome = Outcome::from(result.clone().with_output(ToolOutput::text(text)));
+        add_to_result(&mut outcome, &added);
     }
-}
-
-fn reply_text(message: &Message) -> String {
-    last_reply(std::iter::once(message)).unwrap_or_default()
 }
 
 /// Review: an answered turn's ending waits while the flow judges the reply.
 fn ask_turn_end(
-    turns: Query<(Entity, &TurnOutcome, Option<&FlowHolds>), (With<TurnOf>, Without<Holds>, Without<Settled>, Without<Asked<TurnEnd>>)>,
+    turns: Query<(Entity, &TurnOutcome, Option<&Returned<TurnEnd>>), (With<TurnOf>, Without<Settled>, Without<Asked<TurnEnd>>)>,
     flow: Res<ProjectFlow>,
     tokio: Res<TokioRuntime>,
     wake: Res<Wake>,
     mut commands: Commands,
 ) {
-    for (turn, outcome, holds) in &turns {
+    for (turn, outcome, returned) in &turns {
         let TurnOutcome::Answered(message) = outcome else { continue };
         let harness = flow.0.clone();
         let reply = reply_text(message);
-        let held_before = holds.is_some_and(|holds| holds.0 > 0);
-        ask::<TurnEnd, _>(&mut commands, turn, &tokio, &wake, async move { harness.turn_end(&reply, held_before).await });
-    }
-}
-
-/// Before the loop: a released turn ends; one sent back gets the flow's feedback as its next step, and its
-/// hold stays until the kernel takes the proposed ending away; a stopped one fails with the reason.
-fn take_turn_ends(
-    holds: Query<(Entity, &HoldOf, &Done<Result<TurnEnd, String>>), Without<FeedbackSent>>,
-    turns: Query<(&TurnOf, Option<&FlowHolds>)>,
-    mut commands: Commands,
-) {
-    for (hold, held, done) in &holds {
-        let turn = held.0;
-        match &done.0 {
-            Ok(TurnEnd::Release { .. }) => commands.entity(hold).despawn(),
-            Ok(TurnEnd::Retry { feedback, .. }) => {
-                let Ok((&TurnOf(agent), sent_back)) = turns.get(turn) else { continue };
-                let times = sent_back.map_or(0, |holds| holds.0) + 1;
-                commands.entity(turn).remove::<Asked<TurnEnd>>().insert(FlowHolds(times));
-                commands.entity(hold).insert(FeedbackSent);
-                commands.trigger(Deliver::new(agent, feedback.clone(), DeliveryMode::Queue).with_author(Author::plugin(FLOW_AUTHOR)));
-            }
-            Ok(TurnEnd::Stop { reason, .. }) | Err(reason) => {
-                commands.entity(turn).insert(TurnOutcome::Failed(stopped(reason)));
-                commands.entity(hold).despawn();
-            }
-        }
+        let held_before = returned.is_some_and(|returned| returned.0 > 0);
+        ask_ending::<TurnEnd, _, _>(&mut commands, turn, &tokio, &wake, HOLD_NAME, async move { harness.turn_end(&reply, held_before).await });
     }
 }

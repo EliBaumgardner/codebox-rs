@@ -1411,41 +1411,10 @@ impl WorkspaceToolExecutor {
             return verdict;
         }
 
-        // Guardrail 2: OrphanedCallerCheck on C++ definitions the edit removes, with their
-        // remaining callers found in the syntax tree (the edited file read as the edit leaves it).
         if self.policy.profile.guard_active(GUARD_ORPHANED_CALLER)
-            && is_cxx_source_path(rel)
             && let Some(pre_text) = pre
-            && let (Ok(before), Ok(after)) =
-                (defined_function_names(pre_text), defined_function_names(post))
         {
-            let backend = NativeCxxBackend::new(&self.config.project_dir);
-            let removed_defs: Vec<RemovedDefinition> = before
-                .difference(&after)
-                .filter_map(|symbol| {
-                    let bare = symbol.rsplit("::").next().unwrap_or(symbol);
-                    let callers = backend.call_sites(bare, Some((rel, post)));
-                    if callers.is_empty() {
-                        return None;
-                    }
-                    let is_virtual = backend.declarations_of(bare).iter().any(|d| {
-                        d.scope_name.contains("virtual ") || d.scope_name.contains(" override")
-                    });
-                    let caller_sites: Vec<String> = callers
-                        .iter()
-                        .take(8)
-                        .map(|c| format!("{}:{}", c.file.display(), c.line))
-                        .collect();
-                    Some(RemovedDefinition {
-                        symbol: symbol.clone(),
-                        is_virtual,
-                        caller_count: callers.len(),
-                        declaring_scopes: caller_sites,
-                    })
-                })
-                .collect();
-
-            let orphan_verdict = OrphanedCallerCheck::new().check(&removed_defs);
+            let orphan_verdict = orphaned_caller_verdict(&self.config.project_dir, rel, pre_text, post);
             if !orphan_verdict.is_allow() {
                 return orphan_verdict;
             }
@@ -1469,34 +1438,11 @@ impl WorkspaceToolExecutor {
             return None;
         }
         let lines = self.diff_tracker.touched_lines().get(&rel)?.clone();
-        let mut single = TouchedLinesMap::new();
-        single.insert(rel.clone(), lines);
-        let report = NativeCxxBackend::new(&self.config.project_dir)
-            .verify_build_and_gates(&self.config.project_dir, &single)
-            .await
-            .ok()?;
-        if report.passed {
-            return None;
-        }
-        Some(format!(
-            "\n[POST_EDIT_CHECK] Findings on lines this turn changed in `{raw}` (fix them now; the Stop check runs them again):\n{}",
-            failing_checks_text(&report)
-        ))
+        post_edit_findings(&self.config.project_dir, &rel, lines, raw).await
     }
 
     fn format_guardrail_rejection(verdict: GuardVerdict) -> ToolExecutionResult {
-        let msg = match &verdict {
-            GuardVerdict::Block { rule, reason } => format!("BLOCKED [{rule}]: {reason}"),
-            GuardVerdict::RetryWithFeedback {
-                rule,
-                message,
-                suggested_tool,
-            } => format!(
-                "RETRY_WITH_FEEDBACK [{rule}]: {message} (suggested_tool={})",
-                suggested_tool.as_deref().unwrap_or("none")
-            ),
-            GuardVerdict::Allow => unreachable!(),
-        };
+        let msg = guardrail_rejection_text(&verdict);
         ToolExecutionResult {
             output: msg,
             is_error: true,
@@ -2320,14 +2266,29 @@ async fn stop_gate_findings(
     reply: &str,
     reported_citations: &mut HashSet<String>,
 ) -> Vec<String> {
-    let mut findings = Vec::new();
-    let profile = &executor.policy.profile;
-    let project_dir = &executor.config.project_dir;
+    stop_findings(
+        &executor.policy,
+        &executor.config.project_dir,
+        executor.diff_tracker.touched_lines(),
+        reply,
+        reported_citations,
+    )
+    .await
+}
 
-    if profile.guard_active(GUARD_STOP_GATES) && executor.policy.cxx_backend_enabled {
-        let touched: TouchedLinesMap = executor
-            .diff_tracker
-            .touched_lines()
+/// The stop findings for a turn under `policy`, from the lines the turn changed and its reply.
+pub(crate) async fn stop_findings(
+    policy: &TurnPolicyBridge,
+    project_dir: &Path,
+    touched: TouchedLinesMap,
+    reply: &str,
+    reported_citations: &mut HashSet<String>,
+) -> Vec<String> {
+    let mut findings = Vec::new();
+    let profile = &policy.profile;
+
+    if profile.guard_active(GUARD_STOP_GATES) && policy.cxx_backend_enabled {
+        let touched: TouchedLinesMap = touched
             .into_iter()
             .filter(|(path, _)| is_cxx_source_path(path))
             .collect();
@@ -2359,6 +2320,77 @@ async fn stop_gate_findings(
         }
     }
     findings
+}
+
+/// What the model reads when a guardrail turns a call down.
+pub(crate) fn guardrail_rejection_text(verdict: &GuardVerdict) -> String {
+    match verdict {
+        GuardVerdict::Block { rule, reason } => format!("BLOCKED [{rule}]: {reason}"),
+        GuardVerdict::RetryWithFeedback {
+            rule,
+            message,
+            suggested_tool,
+        } => format!(
+            "RETRY_WITH_FEEDBACK [{rule}]: {message} (suggested_tool={})",
+            suggested_tool.as_deref().unwrap_or("none")
+        ),
+        GuardVerdict::Allow => String::new(),
+    }
+}
+
+/// OrphanedCallerCheck on the C++ definitions an edit of `rel` removes, with their remaining
+/// callers found in the syntax tree (the edited file read as the edit leaves it).
+pub(crate) fn orphaned_caller_verdict(project_dir: &Path, rel: &Path, pre: &str, post: &str) -> GuardVerdict {
+    if !is_cxx_source_path(rel) {
+        return GuardVerdict::Allow;
+    }
+    let (Ok(before), Ok(after)) = (defined_function_names(pre), defined_function_names(post)) else {
+        return GuardVerdict::Allow;
+    };
+    let backend = NativeCxxBackend::new(project_dir);
+    let removed_defs: Vec<RemovedDefinition> = before
+        .difference(&after)
+        .filter_map(|symbol| {
+            let bare = symbol.rsplit("::").next().unwrap_or(symbol);
+            let callers = backend.call_sites(bare, Some((rel, post)));
+            if callers.is_empty() {
+                return None;
+            }
+            let is_virtual = backend.declarations_of(bare).iter().any(|d| {
+                d.scope_name.contains("virtual ") || d.scope_name.contains(" override")
+            });
+            let caller_sites: Vec<String> = callers
+                .iter()
+                .take(8)
+                .map(|c| format!("{}:{}", c.file.display(), c.line))
+                .collect();
+            Some(RemovedDefinition {
+                symbol: symbol.clone(),
+                is_virtual,
+                caller_count: callers.len(),
+                declaring_scopes: caller_sites,
+            })
+        })
+        .collect();
+    OrphanedCallerCheck::new().check(&removed_defs)
+}
+
+/// The native checks on `lines` of the C++ file `rel`, which this turn changed, as the note a
+/// tool result carries; `shown` is the path as the agent wrote it.
+pub(crate) async fn post_edit_findings(project_dir: &Path, rel: &Path, lines: Vec<usize>, shown: &str) -> Option<String> {
+    let mut single = TouchedLinesMap::new();
+    single.insert(rel.to_path_buf(), lines);
+    let report = NativeCxxBackend::new(project_dir)
+        .verify_build_and_gates(project_dir, &single)
+        .await
+        .ok()?;
+    if report.passed {
+        return None;
+    }
+    Some(format!(
+        "\n[POST_EDIT_CHECK] Findings on lines this turn changed in `{shown}` (fix them now; the Stop check runs them again):\n{}",
+        failing_checks_text(&report)
+    ))
 }
 
 /// Builds a fresh driver for a subagent from the provider settings: CLI drivers without shared

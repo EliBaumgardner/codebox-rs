@@ -30,13 +30,14 @@ pub struct FlowTurn {
 }
 
 /// A harness tool call in the words the project's flow is written in: the flow's matchers and conditions name
-/// `Bash`, `Edit`, `Write` and `Read` with `command` and `file_path`. Any other tool keeps its own name.
+/// `Bash`, `Edit`, `Write` and `Read` with `command` and `file_path`. The loop's tools and Rig's own are both
+/// known by those names. Any other tool keeps its own name.
 pub fn flow_tool_event(call: &TraceToolCall, project_dir: &Path) -> (String, Value) {
     let name = match call.name.as_str() {
-        "run_shell" => "Bash",
-        "edit_file" => "Edit",
-        "write_file" => "Write",
-        "read_file" => "Read",
+        "run_shell" | "shell" => "Bash",
+        "edit_file" | "edit" => "Edit",
+        "write_file" | "write" => "Write",
+        "read_file" | "read" => "Read",
         other => other,
     };
     let mut input = call.arguments.clone();
@@ -77,6 +78,22 @@ fn appended(output: &mut String, parts: &[String]) {
     }
 }
 
+/// `policy` with the turn tree's decisions in `start`: whether the turn may write and, when the flow chooses
+/// them for the action, which guardrails run. An explicit profile override still applies last.
+pub(crate) fn decided_policy(start: &TurnStart, policy: TurnPolicyBridge, config: &HarnessConfig) -> TurnPolicyBridge {
+    let Some(writes) = start.writes else { return policy };
+    let mode = if writes { PermissionMode::WorkspaceWrite } else { PermissionMode::ReadOnly };
+    let mut chosen = TurnProfile::for_mode(mode, policy.profile.active_backend.clone());
+    if let Some(guardrails) = &start.guardrails {
+        chosen.active_guardrails = guardrails.clone();
+    }
+    let profile = config.turn_profile_override.apply_to(chosen);
+    let mut decided = TurnPolicyBridge::from_profile_for_project(profile, &config.project_dir);
+    decided.subagents_enabled = policy.subagents_enabled;
+    decided.classifier = policy.classifier;
+    decided
+}
+
 impl FlowTurn {
     /// Runs the flow's turn-start lane for a project that names a harness flow; `None` for one that does not.
     pub async fn open(project_dir: &Path, session_id: &str, prompt: &str, history: &[Message]) -> Result<Option<FlowTurn>> {
@@ -91,17 +108,7 @@ impl FlowTurn {
     /// The loop's policy with the turn tree's decisions: whether the turn may write and, when the flow chooses
     /// them for the action, which guardrails run. An explicit profile override still applies last.
     pub fn policy(&self, policy: TurnPolicyBridge, config: &HarnessConfig) -> TurnPolicyBridge {
-        let Some(writes) = self.start.writes else { return policy };
-        let mode = if writes { PermissionMode::WorkspaceWrite } else { PermissionMode::ReadOnly };
-        let mut chosen = TurnProfile::for_mode(mode, policy.profile.active_backend.clone());
-        if let Some(guardrails) = &self.start.guardrails {
-            chosen.active_guardrails = guardrails.clone();
-        }
-        let profile = config.turn_profile_override.apply_to(chosen);
-        let mut decided = TurnPolicyBridge::from_profile_for_project(profile, &config.project_dir);
-        decided.subagents_enabled = policy.subagents_enabled;
-        decided.classifier = policy.classifier;
-        decided
+        decided_policy(&self.start, policy, config)
     }
 
     /// Why the flow refused or stopped the turn before any model call, when it did.
