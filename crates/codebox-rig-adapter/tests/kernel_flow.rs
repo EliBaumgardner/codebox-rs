@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use bevy_app::TaskPoolPlugin;
-use codebox_rig_adapter::kernel_flow::{FlowPlugin, FlowTurn};
+use codebox_rig_adapter::kernel_flow::{FlowPlugin, TurnDecision};
 use codebox_runtime::flow::FlowHarness;
 use rig_core::catalog::Catalog;
 use rig_core::operation::Completion;
@@ -203,7 +203,7 @@ fn a_turn_runs_under_the_flow_at_each_of_its_four_points() {
 
     let world = kernel.app.world();
     let said = serde_json::to_string(&world.get::<Conversation>(kernel.agent).unwrap().messages().to_vec()).unwrap();
-    let decided = &world.get::<FlowTurn>(kernel.agent).expect("the turn tree's decision is on the agent").0;
+    let decided = &world.get::<TurnDecision>(kernel.agent).expect("the turn tree's decision is on the agent").0;
     assert_eq!((decided.action.as_deref(), decided.writes), (Some("code"), Some(true)));
     assert!(said.contains("Directive: Fix fix the bug."), "turn start: the directive went with the user's message: {said}");
 

@@ -15,6 +15,10 @@ pub mod directives;
 pub mod flow_gate;
 #[cfg(feature = "tui")]
 pub mod kernel_flow;
+#[cfg(feature = "tui")]
+pub mod kernel_guardrails;
+#[cfg(feature = "tui")]
+mod kernel_hold;
 pub mod ledger;
 pub mod session_store;
 pub mod workflow_runner;

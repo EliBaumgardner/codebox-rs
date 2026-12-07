@@ -29,6 +29,7 @@
 - The choice travels with the turn's start (`TurnStart.guardrails`, `flow/harness.rs` `turn_decision`) and `FlowTurn::policy` puts it on the turn's profile before a `--turn-profile` override; the turn's trace records it.
 - Verified by a run: `crates/codebox-rig-adapter/tests/flow_loop.rs`, `two_writing_turns_run_the_checks_the_flow_chose_for_their_actions`. The same shell write into `Source/` is refused on a turn whose action lists `shell_writes`, goes through on a writing turn whose action lists none, and is refused again on a second turn of the first action. Control: with the line that applies the choice removed, the test fails (the profile holds all seven checks where one was chosen).
 - `crates/codebox-runtime/tests/flow_harness.rs`, `the_flow_chooses_the_guardrails_of_each_action_and_an_unknown_name_is_refused`, covers the runtime side and the misspelt name.
+- On the kernel the same choice reaches the checks: the flow plugin puts the turn tree's decision on the agent, and the guardrails plugin turns it into the turn's policy with the function the loop uses (`decided_policy`, `crates/codebox-rig-adapter/src/flow_gate.rs`). Verified in `crates/codebox-rig-adapter/tests/kernel_guardrails.rs`.
 - No project's flow sets it yet. In SequenceTree's own flow the steps these seven checks correspond to carry no condition on the turn's mode, so no per-action difference was derived from it. Which checks an action switches on is a decision value: it is measured before it is set.
 
 ## What would settle it
@@ -36,5 +37,5 @@
 - Done for a project flow: the turn tree's action chooses the checks, with the test above.
 - Without a project flow, the classifier's profile chooses the turn's checks.
 - The tool set is chosen per turn the same way (the plan's `tool_tier`, kept from shrinking within a session).
-- On Rig's kernel (`loop-hand-written-where-rig-provides.md`), each guardrail is a `Gate` or `Review` system that acts only on a turn whose profile switches it on, never an always-on gate.
+- Done on Rig's kernel: each guardrail is a `Gate` or `Review` system that acts only on a turn whose policy switches it on (`crates/codebox-rig-adapter/src/kernel_guardrails.rs`; `tests/kernel_guardrails.rs`, `the_flow_chooses_the_checks_of_each_turn_by_the_action_of_its_turn_tree` and the on/off pairs for `shell_writes` and `orphaned_caller`).
 - Which checks each action switches on is a decision value: it is taken from the project's flow and trees, and any change to it is measured.

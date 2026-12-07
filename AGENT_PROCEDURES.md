@@ -103,6 +103,7 @@ Where each mechanic is in Rig 0.47.2:
 - **The plan says which layer decides a mechanic, and that comes before the table.** The policy chooses a turn's guardrails, tool set and backend (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:35`, "guardrails and lazy `clangd` still toggle per turn"), in place of a "Static always-on" hook layer (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:59`). On the kernel each of them is therefore a system that acts on what the turn's profile switched on, never a gate that always runs (`ongoing-issues/guardrails-chosen-by-permission-mode-not-per-turn.md`).
 - The table was read at 0.47.2 and is a starting point, not a substitute for step 2. When the Rig version changes, re-read `PLUGINS.md` and `CHANGELOG.md` of `rig-harness` and correct the table in the same change.
 - The agent people run is still the hand-written loop. The first part on the kernel is the project's flow (`crates/codebox-rig-adapter/src/kernel_flow.rs`, behind the `tui` feature), and it is the worked example of a plugin with async decisions: a hold on the effect, the question on the kernel's tokio runtime, the answer applied in the stage. `ongoing-issues/loop-hand-written-where-rig-provides.md` holds the inventory and the order of work.
+- A check on what a tool call would write reads Rig's preview of the call, and a check on what it did write reads the facts the tool published. `crates/codebox-rig-adapter/src/kernel_guardrails.rs` is the worked example: it puts `rig_basics::preview::Preview` on a call whose `Footprint` names the files it writes, reads each `FileChange`'s `before_text` and `after_text()`, and reads `FilesChanged` from a settled call's `Published`. A check written this way holds for every tool, so the result of a tool is never recomputed by hand for one tool's arguments. What the kernel plugins share (a question asked off the main thread behind a hold, a turn sent back with feedback) is in `kernel_hold.rs`; a new plugin uses it.
 - Before adding a mechanic to the hand-written loop, terminal view or daemon, check the table. When the kernel has it, the addition is built as a plugin, or the reason it cannot be yet is written in that issue file.
 
 ## The project's decisions run inside the harness
@@ -148,7 +149,7 @@ Run all of these before reporting work done, and report their results exactly:
 
 ```bash
 cargo test --workspace
-cargo test -p codebox-rig-adapter --features tui --test kernel_flow
+cargo test -p codebox-rig-adapter --features tui --test kernel_flow --test kernel_guardrails
 cargo xtask check-boundaries
 cargo clippy -p codebox-guardrails -p codebox-runtime -p codebox-cxx -p codebox-rig-adapter --all-targets
 cargo clippy -p codebox-cli --all-targets
