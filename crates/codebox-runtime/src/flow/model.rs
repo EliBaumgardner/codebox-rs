@@ -103,6 +103,10 @@ pub struct FlowStep {
     pub required: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub writes: Option<Vec<String>>,
+    /// The checks each of the turn tree's actions switches on for its turn, by action label. An action with no
+    /// entry keeps the list its write permission gives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guardrails: Option<IndexMap<String, Vec<String>>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
