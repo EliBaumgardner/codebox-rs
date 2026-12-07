@@ -1,6 +1,7 @@
 # Evaluation Methodology & Interpretation Protocol (`codebox-rs`)
 
 - **Last Updated:** 2026-12-05
+- **Used by:** [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md), *Decision values are measured, not chosen* and *Framework first* step 6, which send every measurement here.
 - **Scope:** Standing scientific procedure for designing, running, auditing, and interpreting every benchmark or A/B test in `codebox-rs`. Exists specifically to prevent **Goodhart's Law** (optimizing proxy numbers instead of real engineering quality).
 
 ## 1. State the Hypothesis & Scope Boundary First
