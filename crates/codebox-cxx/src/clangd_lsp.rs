@@ -33,7 +33,8 @@ impl ClangdClient {
             .arg("--background-index=false")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
 
         if let Some(cc_dir) = compile_commands_dir {
             cmd.arg(format!("--compile-commands-dir={}", cc_dir.display()));

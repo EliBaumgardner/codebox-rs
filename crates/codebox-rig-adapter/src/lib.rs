@@ -9,16 +9,22 @@ pub mod bridge_driver;
 pub mod cassette;
 pub mod claude_cli;
 pub mod cli_driver;
+pub mod compaction;
 pub mod config;
+pub mod directives;
+pub mod flow_gate;
 pub mod ledger;
 pub mod session_store;
+pub mod workflow_runner;
 
 pub use agent_loop::{
-    build_tool_definitions, estimate_message_tokens, expand_user_path,
+    build_deferred_tool_stub, build_tool_definitions, canonicalize_tool_call,
+    compute_token_budget_breakdown, estimate_message_tokens, expand_user_path,
     foundation_tool_definitions, head_tail_truncate, run_multi_turn_agent,
-    run_multi_turn_agent_with_history, run_verified_subagent_handoff, ModelTurnDriver,
-    ModelTurnResponse, MultiTurnRunResult, RigCoreDriver, ScriptedDriver, ToolExecutionResult,
-    WorkspaceToolExecutor,
+    run_multi_turn_agent_with_history, run_verified_subagent_handoff, build_subagent_driver,
+    reply_path_problems, subagent_tool_definitions, MAX_STOP_HOLDS, ModelTurnDriver,
+    ModelTurnResponse, MultiTurnRunResult, RigCoreDriver, ScriptedDriver, TokenBudgetBreakdown,
+    ToolExecutionResult, WorkspaceToolExecutor,
 };
 pub use bridge_driver::{
     run_nudge_command, BridgeConfig, BridgeDriver, BridgeSettings, BridgeTurnRequest,
@@ -27,10 +33,20 @@ pub use bridge_driver::{
 pub use cassette::{scrub_json, scrub_secrets, CassetteEffectLogger, CassetteEffectRecord};
 pub use claude_cli::{ClaudeCliConfig, ClaudeCliDriver};
 pub use cli_driver::{
-    build_cli_driver, AgyCliBackend, ClaudeCliBackend, CliBackend, CliInvocation,
-    CodexCliBackend, GeminiCliBackend, SubprocessCliDriver,
+    build_cli_driver, build_cli_driver_with_state, AgyCliBackend, ClaudeCliBackend, CliBackend,
+    CliInvocation, CliSessionState, CodexCliBackend, GeminiCliBackend, SubprocessCliDriver,
 };
-pub use config::{HarnessConfig, ModelProviderConfig, TurnProfileOverride};
+pub use compaction::{
+    compact_messages_if_needed, extract_side_constraints, mask_stale_observations,
+    CompactionConfig, CompactionReport, ObservationMaskReport, COMPACTION_SAFETY_RESERVE_TOKENS,
+    DEFAULT_COMPACTION_TARGET_TOKENS,
+};
+pub use config::{
+    HarnessConfig, ModelProviderConfig, SubagentFactory, TurnClassifierChoice, TurnProfileOverride,
+};
+pub use directives::{ProjectDirectives, DIRECTIVES_TAG, SESSION_STATE_TAG};
+pub use flow_gate::{flow_tool_event, FlowTurn};
+pub use workflow_runner::ModelStageRunner;
 pub use ledger::{assign_split, FailureCapsule, FailureLedger};
 pub use session_store::{
     detect_dropbox_root, read_trace_events_from_path, truncate_preview, FinalizeReport,
@@ -39,7 +55,11 @@ pub use session_store::{
 
 use anyhow::{anyhow, Result};
 use codebox_guardrails::{AgentRole, GuardVerdict, MovedBlockCheck, TestsDelegationGuard};
-use codebox_runtime::{PermissionMode, TurnProfile};
+use codebox_runtime::{
+    profile_from_classification, ClassifierOutcome, JevTurnClassifier, PermissionMode, TurnProfile,
+    GUARD_MOVED_BLOCK, GUARD_TESTS_DELEGATION,
+};
+use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -169,6 +189,13 @@ pub struct TurnPolicyBridge {
     pub permission_mode: PermissionMode,
     pub allow_writes: bool,
     pub cxx_backend_enabled: bool,
+    /// Whether `consult_analyst` and `run_inquiry` are mounted: a subagent driver can be built
+    /// and this run is not itself a subagent.
+    #[serde(default)]
+    pub subagents_enabled: bool,
+    /// Which classifier decided the profile, with its confidences or why it fell back.
+    #[serde(default)]
+    pub classifier: ClassifierOutcome,
 }
 
 impl TurnPolicyBridge {
@@ -180,6 +207,8 @@ impl TurnPolicyBridge {
             permission_mode,
             allow_writes: permission_mode.allows_writes(),
             cxx_backend_enabled,
+            subagents_enabled: false,
+            classifier: ClassifierOutcome::Heuristic,
         }
     }
 
@@ -194,6 +223,8 @@ impl TurnPolicyBridge {
             permission_mode,
             allow_writes: permission_mode.allows_writes(),
             cxx_backend_enabled,
+            subagents_enabled: false,
+            classifier: ClassifierOutcome::Heuristic,
         }
     }
 
@@ -215,12 +246,17 @@ impl TurnPolicyBridge {
             };
         }
 
-        let deleg = delegation_guard.check(role, target_path);
-        if !deleg.is_allow() {
-            return deleg;
+        if self.profile.guard_active(GUARD_TESTS_DELEGATION) {
+            let deleg = delegation_guard.check(role, target_path);
+            if !deleg.is_allow() {
+                return deleg;
+            }
         }
 
-        if let (Some(pre), Some(post)) = (pre_content, post_content) {
+        if self.profile.guard_active(GUARD_MOVED_BLOCK)
+            && is_cxx_source_path(target_path)
+            && let (Some(pre), Some(post)) = (pre_content, post_content)
+        {
             let moved = MovedBlockCheck::default().check(pre, post);
             if !moved.is_allow() {
                 return moved;
@@ -231,22 +267,40 @@ impl TurnPolicyBridge {
     }
 }
 
+pub(crate) fn is_cxx_source_path(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()).as_deref(),
+        Some("cpp" | "cc" | "cxx" | "h" | "hpp" | "c")
+    )
+}
+
 /// Returns the nominal context window (in tokens) for a provider/model pair.
+/// Honors `CODEBOX_CONTEXT_WINDOW` if explicitly set.
 pub fn context_window_for_model(provider: &str, model: &str) -> u64 {
+    if let Ok(raw) = std::env::var("CODEBOX_CONTEXT_WINDOW")
+        && let Ok(parsed) = raw.trim().parse::<u64>()
+        && parsed > 0
+    {
+        return parsed;
+    }
     let p = provider.trim().to_lowercase();
     let m = model.trim().to_lowercase();
     if m.contains("gemini") {
         return 1_000_000;
     }
-    if m.contains("claude") || matches!(m.as_str(), "sonnet" | "opus" | "haiku") {
+    if m.contains("haiku") {
         return 200_000;
+    }
+    if m.contains("claude") || matches!(m.as_str(), "sonnet" | "opus") {
+        return 1_000_000;
     }
     if m.contains("gpt-5") || m.contains("codex") {
         return 272_000;
     }
     match p.as_str() {
         "gemini" | "gemini-cli" | "gemini_cli" | "agy-cli" | "agy" | "antigravity"
-        | "gemini-pro" | "bridge" | "desktop-bridge" | "http-bridge" => 1_000_000,
+        | "gemini-pro" | "bridge" | "desktop-bridge" | "http-bridge" | "claude-cli"
+        | "claude_cli" | "claude-code" | "anthropic" => 1_000_000,
         "codex-cli" | "codex" | "codex_cli" | "openai" => 272_000,
         _ => 200_000,
     }
@@ -271,9 +325,16 @@ pub struct HeadlessRunOutput {
     #[serde(default)]
     pub completion_tokens: u64,
     #[serde(default)]
+    pub cache_read_tokens: u64,
+    #[serde(default)]
+    pub cache_creation_tokens: u64,
+    #[serde(default)]
     pub context_tokens: u64,
     #[serde(default)]
     pub tokens_estimated: bool,
+    /// Stop-gate findings still failing when the run ended.
+    #[serde(default)]
+    pub stop_findings: Vec<String>,
 }
 
 fn run_output_from_multi_turn(
@@ -315,16 +376,72 @@ fn run_output_from_multi_turn(
         touched_files: run.touched_files,
         prompt_tokens,
         completion_tokens,
+        cache_read_tokens: run.total_cache_read_tokens,
+        cache_creation_tokens: run.total_cache_creation_tokens,
         context_tokens,
         tokens_estimated: estimated,
+        stop_findings: run.unresolved_stop_findings,
     }
 }
 
-pub struct HarnessRunner;
+pub struct HarnessRunner {
+    /// The Jev classifier, looked up on first use: `None` before, `Some(None)` when no
+    /// credential was found.
+    jev: Option<Option<Arc<JevTurnClassifier>>>,
+}
 
 impl HarnessRunner {
     pub fn new() -> Self {
-        Self
+        Self { jev: None }
+    }
+
+    fn jev_classifier(&mut self) -> Option<Arc<JevTurnClassifier>> {
+        self.jev
+            .get_or_insert_with(|| JevTurnClassifier::discover().map(Arc::new))
+            .clone()
+    }
+
+    /// Decides the turn's policy: the classifier `config.turn_classifier` names (Jev with its
+    /// confidence floors, or the heuristic), then the explicit overrides. A Jev failure falls
+    /// back to the heuristic and is recorded on the bridge, never hidden.
+    pub async fn classify_turn(&mut self, prompt: &str, config: &HarnessConfig) -> TurnPolicyBridge {
+        let backend = if detect_cxx_workspace(&config.project_dir) {
+            "cxx"
+        } else {
+            "general"
+        };
+        let heuristic = TurnProfile::classify_heuristic(prompt, backend);
+        // A project that names a flow for this harness has its turn tree decide the turn when the loop
+        // starts, so no classifier question is asked for it here.
+        let classifier = if codebox_runtime::flow::FlowHarness::named_in(&config.project_dir) {
+            TurnClassifierChoice::Heuristic
+        } else {
+            config.turn_classifier
+        };
+        let (profile, outcome) = match classifier {
+            TurnClassifierChoice::Heuristic => (heuristic, ClassifierOutcome::Heuristic),
+            TurnClassifierChoice::Jev => match self.jev_classifier() {
+                None => (
+                    heuristic,
+                    ClassifierOutcome::Unavailable {
+                        reason: "no Jev credential (JEV_TOKEN, TYPESAFE_API_KEY, TREEJEV_API_KEY or ~/.treejev/config.json)".into(),
+                    },
+                ),
+                Some(jev) => match jev.classify(prompt, backend).await {
+                    Ok(classification) => profile_from_classification(&classification, heuristic),
+                    Err(e) => (
+                        heuristic,
+                        ClassifierOutcome::Unavailable {
+                            reason: format!("{e:#}"),
+                        },
+                    ),
+                },
+            },
+        };
+        let profile = config.turn_profile_override.apply_to(profile);
+        let mut policy = TurnPolicyBridge::from_profile_for_project(profile, &config.project_dir);
+        policy.classifier = outcome;
+        policy
     }
 
     pub fn classify_with_overrides(
@@ -336,22 +453,6 @@ impl HarnessRunner {
         let raw_profile = TurnProfile::classify_heuristic(prompt, backend_name);
         let profile = override_cfg.apply_to(raw_profile);
         TurnPolicyBridge::from_profile(profile)
-    }
-
-    pub fn classify_for_project(
-        &mut self,
-        prompt: &str,
-        project_dir: &Path,
-        override_cfg: &TurnProfileOverride,
-    ) -> TurnPolicyBridge {
-        let backend_name = if detect_cxx_workspace(project_dir) {
-            "cxx"
-        } else {
-            "general"
-        };
-        let raw_profile = TurnProfile::classify_heuristic(prompt, backend_name);
-        let profile = override_cfg.apply_to(raw_profile);
-        TurnPolicyBridge::from_profile_for_project(profile, project_dir)
     }
 
     pub fn execute_headless(
@@ -405,8 +506,11 @@ impl HarnessRunner {
             touched_files: vec![],
             prompt_tokens: est_prompt,
             completion_tokens: est_completion,
+            cache_read_tokens: 0,
+            cache_creation_tokens: 0,
             context_tokens: est_prompt + est_completion,
             tokens_estimated: true,
+            stop_findings: Vec::new(),
         })
     }
 
@@ -420,11 +524,7 @@ impl HarnessRunner {
         config: HarnessConfig,
         trace_out: Option<&Path>,
     ) -> Result<HeadlessRunOutput> {
-        let policy = self.classify_for_project(
-            prompt,
-            &config.project_dir,
-            &config.turn_profile_override,
-        );
+        let policy = self.classify_turn(prompt, &config).await;
 
         if config.provider.is_cli_driver() {
             let driver = build_cli_driver(&config.provider)?;
@@ -513,9 +613,17 @@ pub struct SessionSnapshot {
     #[serde(default)]
     pub total_completion_tokens: u64,
     #[serde(default)]
+    pub total_cache_read_tokens: u64,
+    #[serde(default)]
+    pub total_cache_creation_tokens: u64,
+    #[serde(default)]
     pub context_tokens: u64,
     #[serde(default)]
     pub tokens_estimated: bool,
+    #[serde(default)]
+    pub compaction_count: usize,
+    #[serde(default)]
+    pub cli_session_state: CliSessionState,
     pub project_dir: PathBuf,
     pub provider: String,
     pub model: String,
@@ -529,6 +637,7 @@ pub struct InteractiveSession {
     runner: HarnessRunner,
     config: HarnessConfig,
     bridge_settings: BridgeSettings,
+    compaction_config: CompactionConfig,
     session_id: String,
     started_at: u64,
     chat_generation: u64,
@@ -541,8 +650,12 @@ pub struct InteractiveSession {
     pub touched_files: Vec<String>,
     pub total_prompt_tokens: u64,
     pub total_completion_tokens: u64,
+    pub total_cache_read_tokens: u64,
+    pub total_cache_creation_tokens: u64,
     pub context_tokens: u64,
     pub tokens_estimated: bool,
+    pub compaction_count: usize,
+    cli_session_state: std::sync::Arc<std::sync::Mutex<CliSessionState>>,
 }
 
 impl InteractiveSession {
@@ -551,10 +664,13 @@ impl InteractiveSession {
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
+        let compaction_config =
+            CompactionConfig::for_provider(&config.provider.provider, &config.provider.model);
         Self {
             runner: HarnessRunner::new(),
             config,
             bridge_settings: BridgeSettings::from_env(),
+            compaction_config,
             session_id: session_id.into(),
             started_at,
             chat_generation: 1,
@@ -567,8 +683,14 @@ impl InteractiveSession {
             touched_files: Vec::new(),
             total_prompt_tokens: 0,
             total_completion_tokens: 0,
+            total_cache_read_tokens: 0,
+            total_cache_creation_tokens: 0,
             context_tokens: 0,
             tokens_estimated: false,
+            compaction_count: 0,
+            cli_session_state: std::sync::Arc::new(std::sync::Mutex::new(
+                CliSessionState::default(),
+            )),
         }
     }
 
@@ -577,10 +699,13 @@ impl InteractiveSession {
         config.provider.provider = snapshot.provider;
         config.provider.model = snapshot.model;
         config.turn_profile_override.permission_mode = snapshot.permission_mode;
+        let compaction_config =
+            CompactionConfig::for_provider(&config.provider.provider, &config.provider.model);
         Self {
             runner: HarnessRunner::new(),
             config,
             bridge_settings: snapshot.bridge_settings,
+            compaction_config,
             session_id: snapshot.session_id,
             started_at: snapshot.started_at,
             chat_generation: snapshot.chat_generation,
@@ -593,8 +718,14 @@ impl InteractiveSession {
             touched_files: snapshot.touched_files,
             total_prompt_tokens: snapshot.total_prompt_tokens,
             total_completion_tokens: snapshot.total_completion_tokens,
+            total_cache_read_tokens: snapshot.total_cache_read_tokens,
+            total_cache_creation_tokens: snapshot.total_cache_creation_tokens,
             context_tokens: snapshot.context_tokens,
             tokens_estimated: snapshot.tokens_estimated,
+            compaction_count: snapshot.compaction_count,
+            cli_session_state: std::sync::Arc::new(std::sync::Mutex::new(
+                snapshot.cli_session_state,
+            )),
         }
     }
 
@@ -612,8 +743,12 @@ impl InteractiveSession {
             touched_files: self.touched_files.clone(),
             total_prompt_tokens: self.total_prompt_tokens,
             total_completion_tokens: self.total_completion_tokens,
+            total_cache_read_tokens: self.total_cache_read_tokens,
+            total_cache_creation_tokens: self.total_cache_creation_tokens,
             context_tokens: self.context_tokens,
             tokens_estimated: self.tokens_estimated,
+            compaction_count: self.compaction_count,
+            cli_session_state: self.cli_session_state_snapshot(),
             project_dir: self.config.project_dir.clone(),
             provider: self.config.provider.provider.clone(),
             model: self.config.provider.model.clone(),
@@ -626,8 +761,61 @@ impl InteractiveSession {
         self.total_prompt_tokens + self.total_completion_tokens
     }
 
+    /// Fresh (non-cached-read) tokens consumed across the session.
+    pub fn new_session_tokens(&self) -> u64 {
+        self.total_prompt_tokens.saturating_sub(self.total_cache_read_tokens)
+            + self.total_completion_tokens
+    }
+
     pub fn context_window_tokens(&self) -> u64 {
         context_window_for_model(&self.config.provider.provider, &self.config.provider.model)
+    }
+
+    pub fn compaction_threshold_tokens(&self) -> u64 {
+        self.compaction_config
+            .effective_threshold(self.context_window_tokens())
+    }
+
+    /// Compacts conversation history into a structured checkpoint + recent atomic tail.
+    /// Always resets `CliSessionState` when compaction occurs so `--resume` starts cleanly
+    /// from the compacted checkpoint instead of replaying stale disk transcripts.
+    pub fn compact_history(&mut self, force: bool) -> CompactionReport {
+        let ctx_window = self.context_window_tokens();
+        let report = compact_messages_if_needed(
+            &mut self.history,
+            self.context_tokens,
+            ctx_window,
+            &self.touched_files,
+            self.compaction_config,
+            force,
+        );
+        if report.compacted {
+            self.context_tokens = report.post_tokens;
+            self.compaction_count += 1;
+            if let Ok(mut st) = self.cli_session_state.lock() {
+                st.reset();
+            }
+            if let Some(path) = self.trace_out.as_deref()
+                && let Ok(writer) = RunTraceWriter::new(path)
+            {
+                let _ = writer.append(&RunTraceEvent {
+                    session_id: self.session_id.clone(),
+                    source: "system".to_string(),
+                    message: format!(
+                        "Compacted {} messages (~{} -> ~{} tokens, threshold {}).",
+                        report.dropped_messages,
+                        report.pre_tokens,
+                        report.post_tokens,
+                        report.effective_threshold
+                    ),
+                    tool_calls: vec![],
+                    observations: vec![],
+                    usage: None,
+                    extra: Some(serde_json::json!({ "compaction": &report })),
+                });
+            }
+        }
+        report
     }
 
     pub fn session_id(&self) -> &str {
@@ -689,6 +877,16 @@ impl InteractiveSession {
         self.history.clear();
         self.context_tokens = 0;
         self.chat_generation += 1;
+        if let Ok(mut st) = self.cli_session_state.lock() {
+            st.reset();
+        }
+    }
+
+    pub fn cli_session_state_snapshot(&self) -> CliSessionState {
+        self.cli_session_state
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default()
     }
 
     pub fn config(&self) -> &HarnessConfig {
@@ -738,17 +936,25 @@ impl InteractiveSession {
             .map(|m| ModelProviderConfig::normalize_model_for(&normalized, m))
             .unwrap_or_else(|| ModelProviderConfig::default_model_for(&normalized));
         self.config.provider.provider = normalized;
+        self.compaction_config = CompactionConfig::for_provider(
+            &self.config.provider.provider,
+            &self.config.provider.model,
+        );
+        if let Ok(mut st) = self.cli_session_state.lock() {
+            st.reset();
+        }
     }
 
     pub async fn send(&mut self, prompt: &str) -> Result<HeadlessRunOutput> {
-        let policy = self.runner.classify_for_project(
-            prompt,
-            &self.config.project_dir,
-            &self.config.turn_profile_override,
-        );
+        // Auto-compact cleanly between user turns if context crossed the model-safe threshold.
+        let _ = self.compact_history(false);
+        let policy = self.runner.classify_turn(prompt, &self.config).await;
 
         let run_res = if self.config.provider.is_cli_driver() {
-            let driver = build_cli_driver(&self.config.provider)?;
+            let driver = build_cli_driver_with_state(
+                &self.config.provider,
+                std::sync::Arc::clone(&self.cli_session_state),
+            )?;
             let mode_name = format!("live_{}", driver.backend_name());
             let run = run_multi_turn_agent_with_history(
                 &driver,
@@ -817,6 +1023,8 @@ impl InteractiveSession {
         self.total_guardrail_interventions += run_res.guardrail_interventions;
         self.total_prompt_tokens += run_res.prompt_tokens;
         self.total_completion_tokens += run_res.completion_tokens;
+        self.total_cache_read_tokens += run_res.cache_read_tokens;
+        self.total_cache_creation_tokens += run_res.cache_creation_tokens;
         self.context_tokens = run_res.context_tokens;
         if run_res.tokens_estimated {
             self.tokens_estimated = true;
@@ -876,7 +1084,7 @@ mod tests {
     #[test]
     fn turn_profile_toml_override_applies_permission_mode_to_runner() {
         let ov = TurnProfileOverride::from_toml_str(
-            "max_turns = 12\nread_only_inquiry_turns = 2\npermission_mode = \"workspace_write\"\n",
+            "max_turns = 12\npermission_mode = \"workspace_write\"\n",
         )
         .unwrap();
         let mut runner = HarnessRunner::new();

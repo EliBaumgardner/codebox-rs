@@ -12,8 +12,6 @@ use std::path::{Path, PathBuf};
 pub struct TurnProfileOverride {
     #[serde(default = "default_max_turns")]
     pub max_turns: usize,
-    #[serde(default = "default_read_only_inquiry_turns")]
-    pub read_only_inquiry_turns: usize,
     #[serde(default)]
     pub mode: Option<TurnMode>,
     #[serde(default)]
@@ -28,15 +26,10 @@ fn default_max_turns() -> usize {
     24
 }
 
-fn default_read_only_inquiry_turns() -> usize {
-    4
-}
-
 impl Default for TurnProfileOverride {
     fn default() -> Self {
         Self {
             max_turns: default_max_turns(),
-            read_only_inquiry_turns: default_read_only_inquiry_turns(),
             mode: None,
             permission_mode: None,
             subagent_route: None,
@@ -65,11 +58,6 @@ impl TurnProfileOverride {
                     cfg.max_turns = val
                         .parse()
                         .with_context(|| format!("invalid max_turns `{val}`"))?;
-                }
-                "read_only_inquiry_turns" => {
-                    cfg.read_only_inquiry_turns = val
-                        .parse()
-                        .with_context(|| format!("invalid read_only_inquiry_turns `{val}`"))?;
                 }
                 "mode" => {
                     let s = unquote(val);
@@ -102,7 +90,12 @@ impl TurnProfileOverride {
                         .collect();
                     cfg.active_guardrails = Some(items);
                 }
-                _ => {}
+                unknown => {
+                    anyhow::bail!(
+                        "unknown turn-profile key `{unknown}` at line {}; known keys: max_turns, mode, permission_mode, subagent_route, active_guardrails",
+                        idx + 1
+                    );
+                }
             }
         }
         Ok(cfg)
@@ -114,11 +107,17 @@ impl TurnProfileOverride {
         Self::from_toml_str(&raw)
     }
 
+    /// Applies the explicit settings over a classified profile. When the permission mode is
+    /// overridden and the guardrails are not, the guardrails follow the new permission mode, so
+    /// a turn classified read-only but run with writes allowed still runs every write check.
     pub fn apply_to(&self, mut profile: TurnProfile) -> TurnProfile {
         if let Some(m) = self.mode {
             profile.mode = m;
         }
         if let Some(pm) = self.permission_mode {
+            if profile.permission_mode != pm && self.active_guardrails.is_none() {
+                profile.active_guardrails = TurnProfile::default_guardrails(pm);
+            }
             profile.permission_mode = pm;
         }
         if let Some(r) = self.subagent_route {
@@ -256,6 +255,64 @@ impl ModelProviderConfig {
     }
 }
 
+/// Builds a fresh model driver for a subagent (an analyst, an inquiry worker or a workflow
+/// stage). Fresh means no shared CLI `--resume` state, so a child never sees the parent's
+/// conversation and a second opinion is really blind.
+#[derive(Clone)]
+pub struct SubagentFactory(
+    pub std::sync::Arc<dyn Fn() -> Option<Box<dyn crate::agent_loop::ModelTurnDriver>> + Send + Sync>,
+);
+
+impl std::fmt::Debug for SubagentFactory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SubagentFactory(..)")
+    }
+}
+
+/// How a turn's `TurnProfile` is decided before any explicit override applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TurnClassifierChoice {
+    /// The keyword heuristic only (offline; the library default).
+    Heuristic,
+    /// TypeSafe Jev with confidence floors, falling back to the heuristic when unavailable.
+    Jev,
+}
+
+impl TurnClassifierChoice {
+    /// `CODEBOX_CLASSIFIER=heuristic` turns Jev off; anything else asks for Jev.
+    pub fn from_env() -> Self {
+        match std::env::var("CODEBOX_CLASSIFIER")
+            .map(|v| v.trim().to_lowercase())
+            .as_deref()
+        {
+            Ok("heuristic") | Ok("off") | Ok("none") => Self::Heuristic,
+            _ => Self::Jev,
+        }
+    }
+}
+
+/// `CODEBOX_DELEGATE` is what CodeBox's `delegate-step.sh` sets while another agent builds a
+/// delegated step; a run under it is the delegate, which may never touch `Tests/`.
+fn delegate_role_from_env() -> AgentRole {
+    match std::env::var("CODEBOX_DELEGATE") {
+        Ok(v) if !v.trim().is_empty() => AgentRole::Delegate,
+        _ => AgentRole::Primary,
+    }
+}
+
+/// `CODEBOX_DELEGATE_OWNED_PATHS` (a `:`-separated path list) names the source files a delegate
+/// owns while it runs; the primary agent is refused writes to them until it finishes.
+fn delegate_owned_paths_from_env() -> Vec<PathBuf> {
+    std::env::var_os("CODEBOX_DELEGATE_OWNED_PATHS")
+        .map(|raw| {
+            std::env::split_paths(&raw)
+                .filter(|p| !p.as_os_str().is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// Full runtime configuration passed into `HarnessRunner`.
 #[derive(Debug, Clone)]
 pub struct HarnessConfig {
@@ -268,6 +325,13 @@ pub struct HarnessConfig {
     pub cassette_out: Option<PathBuf>,
     pub agent_role: AgentRole,
     pub delegate_owned_paths: Vec<PathBuf>,
+    /// Overrides how subagent drivers are built (tests inject scripted drivers here); when
+    /// `None` they are built from `provider`.
+    pub subagent_factory: Option<SubagentFactory>,
+    /// Whether this run may start subagents. A subagent's own run has it off, so subagents
+    /// never nest.
+    pub allow_subagents: bool,
+    pub turn_classifier: TurnClassifierChoice,
 }
 
 impl HarnessConfig {
@@ -280,8 +344,11 @@ impl HarnessConfig {
             analyst_prompt: None,
             provider: ModelProviderConfig::from_env(),
             cassette_out: None,
-            agent_role: AgentRole::Primary,
-            delegate_owned_paths: Vec::new(),
+            agent_role: delegate_role_from_env(),
+            delegate_owned_paths: delegate_owned_paths_from_env(),
+            subagent_factory: None,
+            allow_subagents: true,
+            turn_classifier: TurnClassifierChoice::Heuristic,
         }
     }
 

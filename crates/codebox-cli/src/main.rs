@@ -1,18 +1,23 @@
+mod daemon;
 mod tui;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use codebox_cxx::{LanguageBackend, NativeCxxBackend, PythonAstBackend, SubprocessCodeBoxBackend};
 use codebox_guardrails::TouchedLinesMap;
 use codebox_rig_adapter::{
     FailureCapsule, FailureLedger, HarnessConfig, HarnessRunner, InteractiveSession,
-    ModelProviderConfig, SessionStore,
+    ModelProviderConfig, ModelStageRunner, SessionStore, TurnClassifierChoice,
 };
 use codebox_runtime::{PermissionMode, WorkflowController};
 use std::ffi::OsString;
+use std::fs::{self, OpenOptions};
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::process::Stdio;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const ORIGINAL_ARGS_ENV: &str = "CODEBOX_RIG_ORIGINAL_ARGS";
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum BackendChoice {
@@ -94,6 +99,20 @@ struct Cli {
     #[arg(long)]
     plain: bool,
 
+    /// Attach TUI client to an existing background daemon Unix socket
+    #[arg(long = "attach")]
+    attach: Option<PathBuf>,
+
+    /// Disable automatic TUI hot-reloading when crates/codebox-cli sources change
+    #[arg(long = "no-hot-reload")]
+    no_hot_reload: bool,
+
+    #[arg(long = "daemon-socket", hide = true)]
+    daemon_socket: Option<PathBuf>,
+
+    #[arg(long = "ui-draft", hide = true)]
+    ui_draft: Option<PathBuf>,
+
     /// Target project directory (defaults to current working directory)
     #[arg(long = "project-dir")]
     project_dir: Option<PathBuf>,
@@ -116,7 +135,7 @@ enum Commands {
         #[arg(long = "codebox-dir", default_value = "/Users/elibaumgardner/Documents/GitHub/CodeBox")]
         codebox_dir: PathBuf,
     },
-    /// Manage outer 5-stage graph-flow workflows persisted in .codebox/workflows/<run_id>.json
+    /// Manage outer 6-stage graph-flow workflows persisted in .codebox/workflows/<run_id>.json
     Workflow {
         #[command(subcommand)]
         action: WorkflowAction,
@@ -133,6 +152,11 @@ enum Commands {
     },
     /// Print active CODEBOX_ENGINE routing status
     Engine,
+    /// Attach the TUI client to a running daemon session (latest live socket if omitted)
+    Attach {
+        /// Optional explicit Unix socket path
+        socket: Option<PathBuf>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -232,20 +256,46 @@ async fn main() -> Result<()> {
         .with_writer(std::io::stderr)
         .init();
 
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
     let project_dir = cli
         .project_dir
+        .clone()
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
 
-    if let Some(cmd) = cli.command {
+    if let Some(sock) = cli.attach.take() {
+        return run_attached_tui_loop(sock, cli.ui_draft, !cli.no_hot_reload).await;
+    }
+
+    if let Some(cmd) = cli.command.take() {
         match cmd {
+            Commands::Attach { socket } => {
+                let sock = match socket {
+                    Some(p) => p,
+                    None => daemon::find_latest_live_socket()
+                        .await
+                        .ok_or_else(|| anyhow::anyhow!("No live codebox-rig daemon socket found."))?,
+                };
+                return run_attached_tui_loop(sock, cli.ui_draft, !cli.no_hot_reload).await;
+            }
             Commands::Engine => {
                 let engine = std::env::var("CODEBOX_ENGINE").unwrap_or_else(|_| "rust".into());
                 println!("{{\"active_engine\":\"{engine}\",\"binary\":\"codebox-rig\"}}");
                 return Ok(());
             }
             Commands::Workflow { action } => {
-                let controller = WorkflowController::for_project(&project_dir)?;
+                let config = build_harness_config(&cli, &project_dir)?;
+                let run_id = match &action {
+                    WorkflowAction::Start { run_id, .. }
+                    | WorkflowAction::Resume { run_id, .. }
+                    | WorkflowAction::Status { run_id } => run_id.clone(),
+                };
+                let traces = project_dir
+                    .join(".codebox/workflows")
+                    .join(format!("{run_id}-traces"));
+                let controller = WorkflowController::with_runner(
+                    &project_dir,
+                    std::sync::Arc::new(ModelStageRunner::new(config).with_trace_dir(traces)),
+                )?;
                 let report = match action {
                     WorkflowAction::Start { run_id, topic } => {
                         controller.start(&run_id, &topic).await?
@@ -480,33 +530,7 @@ async fn main() -> Result<()> {
         }
     }
 
-    let mut config = HarnessConfig::for_project(&project_dir).with_overrides(
-        cli.turn_profile.as_deref(),
-        cli.inquiry_prompt.as_deref(),
-        cli.analyst_prompt.as_deref(),
-    )?;
-    if let Some(provider) = cli.provider {
-        let normalized = provider.to_lowercase();
-        if cli.model.is_none() && std::env::var("CODEBOX_MODEL").is_err() {
-            config.provider.model = ModelProviderConfig::default_model_for(&normalized);
-        }
-        config.provider.provider = normalized;
-    } else if cli.prompt.is_none() && !config.provider.is_live_configured() {
-        config.provider.provider = "claude-cli".to_string();
-        if cli.model.is_none() && std::env::var("CODEBOX_MODEL").is_err() {
-            config.provider.model = ModelProviderConfig::default_model_for("claude-cli");
-        }
-    }
-    if let Some(model) = cli.model {
-        config.provider.model =
-            ModelProviderConfig::normalize_model_for(&config.provider.provider, &model);
-    }
-    if let Some(mode) = cli.mode {
-        config.turn_profile_override.permission_mode = Some(mode.into());
-    } else if cli.prompt.is_none() && config.turn_profile_override.permission_mode.is_none() {
-        config.turn_profile_override.permission_mode = Some(PermissionMode::WorkspaceWrite);
-    }
-    config.cassette_out = cli.cassette_out.clone();
+    let config = build_harness_config(&cli, &project_dir)?;
 
     if let Some(prompt) = cli.prompt {
         let mut runner = HarnessRunner::new();
@@ -540,8 +564,39 @@ async fn main() -> Result<()> {
     } else {
         cli.trace_out
     };
-    let restored = cli.resume.as_deref().map(tui::RestartState::load).transpose()?;
-    let (mut session, transcript) = match restored {
+
+    if let Some(sock_path) = cli.daemon_socket {
+        let restored = cli
+            .resume
+            .as_deref()
+            .map(daemon::RestartState::load)
+            .transpose()?;
+        let (session, transcript) = match restored {
+            Some(state) => (
+                InteractiveSession::from_snapshot(state.session, config),
+                Some(state.transcript),
+            ),
+            None => (
+                InteractiveSession::new(session_id, config, effective_trace_out),
+                None,
+            ),
+        };
+        daemon::run_daemon(session, transcript, auto_archive, sock_path).await?;
+        return Ok(());
+    }
+
+    if !cli.plain && io::stdin().is_terminal() && io::stdout().is_terminal() {
+        let sock_path = daemon::default_socket_path(&format!("{session_id}-{}", std::process::id()));
+        spawn_daemon_and_wait(&session_id, &sock_path).await?;
+        return run_attached_tui_loop(sock_path, cli.ui_draft, !cli.no_hot_reload).await;
+    }
+
+    let restored = cli
+        .resume
+        .as_deref()
+        .map(daemon::RestartState::load)
+        .transpose()?;
+    let (mut session, _transcript) = match restored {
         Some(state) => (
             InteractiveSession::from_snapshot(state.session, config),
             Some(state.transcript),
@@ -551,29 +606,6 @@ async fn main() -> Result<()> {
             None,
         ),
     };
-
-    if !cli.plain && io::stdin().is_terminal() && io::stdout().is_terminal() {
-        let tui_dir = session.project_dir().to_path_buf();
-        let meta = match tui::run_tui(session, tui_dir, transcript).await? {
-            tui::TuiExit::Quit(meta) => meta,
-            tui::TuiExit::Restart(state_path) => return Err(reopen_rebuilt_rig(&state_path)),
-        };
-        if auto_archive && meta.prompts_completed > 0 {
-            let sid = meta.session_id.clone();
-            if let Ok(rep) = session_store.finalize_session(&sid, meta)
-                && rep.archived
-                && let Some(p) = rep.archive_path
-            {
-                eprintln!(
-                    "[session archived -> {} ({}, {} bytes)]",
-                    p.display(),
-                    rep.storage_tier,
-                    rep.size_bytes
-                );
-            }
-        }
-        return Ok(());
-    }
 
     println!(
         "codebox-rig interactive REPL | dir: {} | mode: {} | provider: {} ({}) | session_log: {}",
@@ -702,6 +734,24 @@ async fn main() -> Result<()> {
                 println!("/exit                     Quit interactive session and archive to Dropbox");
                 continue;
             }
+            "/compact" => {
+                let rep = session.compact_history(true);
+                if rep.compacted {
+                    println!(
+                        "Compacted {} messages (~{} -> ~{} tokens; auto threshold {}).",
+                        rep.dropped_messages,
+                        rep.pre_tokens,
+                        rep.post_tokens,
+                        rep.effective_threshold
+                    );
+                } else {
+                    println!(
+                        "Nothing to compact ({}; ~{} tokens, auto threshold {}).",
+                        rep.reason, rep.pre_tokens, rep.effective_threshold
+                    );
+                }
+                continue;
+            }
             "/clear" => {
                 session.clear_history();
                 println!("Conversation history cleared.");
@@ -768,6 +818,109 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+async fn run_attached_tui_loop(
+    sock_path: PathBuf,
+    ui_draft: Option<PathBuf>,
+    hot_reload: bool,
+) -> Result<()> {
+    match tui::run_tui_client(sock_path, ui_draft, hot_reload).await? {
+        tui::TuiExit::Quit => Ok(()),
+        tui::TuiExit::HotReload {
+            socket_path,
+            draft_path,
+        } => Err(reopen_attached_tui(&socket_path, &draft_path, hot_reload)),
+        tui::TuiExit::FullRestart(state_path) => Err(reopen_rebuilt_rig(&state_path)),
+    }
+}
+
+async fn spawn_daemon_and_wait(session_id: &str, sock_path: &Path) -> Result<()> {
+    use std::os::unix::process::CommandExt;
+    if let Some(parent) = sock_path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    if sock_path.exists() {
+        let _ = fs::remove_file(sock_path);
+    }
+
+    let log_path = daemon::daemon_log_path(session_id);
+    let stderr_stdio = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)
+        .map(Stdio::from)
+        .unwrap_or_else(|_| Stdio::null());
+
+    let exe = std::env::current_exe().context("could not locate codebox-rig binary")?;
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(daemon_args(std::env::args_os().skip(1), sock_path))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(stderr_stdio)
+        .process_group(0);
+
+    let mut child = cmd
+        .spawn()
+        .context("failed to spawn background codebox-rig daemon")?;
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        if tokio::net::UnixStream::connect(sock_path).await.is_ok() {
+            return Ok(());
+        }
+        if let Ok(Some(status)) = child.try_wait() {
+            anyhow::bail!(
+                "background daemon exited prematurely with {status} (check {})",
+                log_path.display()
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    anyhow::bail!(
+        "timed out waiting for daemon socket {} (check {})",
+        sock_path.display(),
+        log_path.display()
+    );
+}
+
+fn reopen_attached_tui(
+    socket_path: &Path,
+    draft_path: &Path,
+    hot_reload: bool,
+) -> anyhow::Error {
+    use std::os::unix::process::CommandExt;
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(err) => return anyhow::Error::new(err).context("could not find the codebox-rig binary"),
+    };
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(attach_args(socket_path, draft_path, hot_reload));
+    if let Some(saved) = saved_original_args(&original_args()) {
+        cmd.env(ORIGINAL_ARGS_ENV, saved);
+    }
+    let err = cmd.exec();
+    anyhow::Error::new(err).context(format!(
+        "could not hot-swap TUI; daemon is still running — reattach with `codebox-rig --attach {}`",
+        socket_path.display()
+    ))
+}
+
+/// The arguments the session was launched with. A hot-swapped TUI runs with only `--attach` and
+/// `--ui-draft`, so the launch arguments travel in `ORIGINAL_ARGS_ENV` for a later full restart.
+fn original_args() -> Vec<OsString> {
+    if let Some(saved) = std::env::var_os(ORIGINAL_ARGS_ENV)
+        && let Some(saved) = saved.to_str()
+        && let Ok(args) = serde_json::from_str::<Vec<String>>(saved)
+    {
+        return args.into_iter().map(OsString::from).collect();
+    }
+    std::env::args_os().skip(1).collect()
+}
+
+fn saved_original_args(args: &[OsString]) -> Option<String> {
+    let args: Option<Vec<&str>> = args.iter().map(|a| a.to_str()).collect();
+    serde_json::to_string(&args?).ok()
+}
+
 fn reopen_rebuilt_rig(state_path: &Path) -> anyhow::Error {
     use std::os::unix::process::CommandExt;
     let exe = match std::env::current_exe() {
@@ -775,7 +928,7 @@ fn reopen_rebuilt_rig(state_path: &Path) -> anyhow::Error {
         Err(err) => return anyhow::Error::new(err).context("could not find the codebox-rig binary"),
     };
     let err = std::process::Command::new(exe)
-        .args(restart_args(std::env::args_os().skip(1), state_path))
+        .args(restart_args(original_args().into_iter(), state_path))
         .exec();
     anyhow::Error::new(err).context(format!(
         "could not reopen codebox-rig; the session is saved, resume it with `codebox-rig --resume {}`",
@@ -783,7 +936,7 @@ fn reopen_rebuilt_rig(state_path: &Path) -> anyhow::Error {
     ))
 }
 
-fn restart_args(args: impl Iterator<Item = OsString>, state_path: &Path) -> Vec<OsString> {
+fn strip_flag_with_value(args: impl Iterator<Item = OsString>, flags: &[&str]) -> Vec<OsString> {
     let mut kept = Vec::new();
     let mut skip_value = false;
     for arg in args {
@@ -791,19 +944,82 @@ fn restart_args(args: impl Iterator<Item = OsString>, state_path: &Path) -> Vec<
             skip_value = false;
             continue;
         }
-        if arg == "--resume" {
-            skip_value = true;
-            continue;
-        }
-        if arg.to_str().is_some_and(|text| text.starts_with("--resume=")) {
-            continue;
+        if let Some(s) = arg.to_str() {
+            if flags.contains(&s) {
+                skip_value = true;
+                continue;
+            }
+            if flags.iter().any(|f| s.starts_with(&format!("{f}="))) {
+                continue;
+            }
         }
         kept.push(arg);
     }
+    kept
+}
+
+fn daemon_args(args: impl Iterator<Item = OsString>, socket_path: &Path) -> Vec<OsString> {
+    let mut kept = strip_flag_with_value(args, &["--daemon-socket", "--attach", "--ui-draft"]);
+    kept.retain(|a| a != "--no-hot-reload");
+    kept.push(OsString::from("--daemon-socket"));
+    kept.push(socket_path.as_os_str().to_owned());
+    kept
+}
+
+fn attach_args(socket_path: &Path, draft_path: &Path, hot_reload: bool) -> Vec<OsString> {
+    let mut args = vec![
+        OsString::from("--attach"),
+        socket_path.as_os_str().to_owned(),
+        OsString::from("--ui-draft"),
+        draft_path.as_os_str().to_owned(),
+    ];
+    if !hot_reload {
+        args.push(OsString::from("--no-hot-reload"));
+    }
+    args
+}
+
+fn restart_args(args: impl Iterator<Item = OsString>, state_path: &Path) -> Vec<OsString> {
+    let mut kept = strip_flag_with_value(args, &["--resume", "--attach", "--ui-draft", "--daemon-socket"]);
     kept.push(OsString::from("--resume"));
     kept.push(state_path.as_os_str().to_owned());
     kept
 }
+
+/// The harness configuration every model path uses (headless, interactive, daemon, workflow):
+/// project overrides, provider and model flags, permission mode, and the turn classifier.
+fn build_harness_config(cli: &Cli, project_dir: &Path) -> Result<HarnessConfig> {
+    let mut config = HarnessConfig::for_project(project_dir).with_overrides(
+        cli.turn_profile.as_deref(),
+        cli.inquiry_prompt.as_deref(),
+        cli.analyst_prompt.as_deref(),
+    )?;
+    if let Some(provider) = cli.provider.clone() {
+        let normalized = provider.to_lowercase();
+        if cli.model.is_none() && std::env::var("CODEBOX_MODEL").is_err() {
+            config.provider.model = ModelProviderConfig::default_model_for(&normalized);
+        }
+        config.provider.provider = normalized;
+    } else if cli.prompt.is_none() && !config.provider.is_live_configured() {
+        config.provider.provider = "claude-cli".to_string();
+        if cli.model.is_none() && std::env::var("CODEBOX_MODEL").is_err() {
+            config.provider.model = ModelProviderConfig::default_model_for("claude-cli");
+        }
+    }
+    if let Some(model) = cli.model.clone() {
+        config.provider.model =
+            ModelProviderConfig::normalize_model_for(&config.provider.provider, &model);
+    }
+    if let Some(mode) = cli.mode {
+        config.turn_profile_override.permission_mode = Some(mode.into());
+    } else if cli.prompt.is_none() && config.turn_profile_override.permission_mode.is_none() {
+        config.turn_profile_override.permission_mode = Some(PermissionMode::WorkspaceWrite);
+    }
+    config.cassette_out = cli.cassette_out.clone();
+    config.turn_classifier = TurnClassifierChoice::from_env();
+    Ok(config)
+}
+
 
 #[cfg(test)]
 mod tests {
@@ -823,5 +1039,17 @@ mod tests {
     fn restart_args_replace_an_earlier_resume() {
         let args = restart_args(os(&["--resume", "/tmp/old.json", "--plain-ish", "--resume=/tmp/older.json"]).into_iter(), Path::new("/tmp/new.json"));
         assert_eq!(args, os(&["--plain-ish", "--resume", "/tmp/new.json"]));
+    }
+
+    #[test]
+    fn daemon_and_attach_args_strip_ui_only_flags() {
+        let d = daemon_args(
+            os(&["--provider", "claude-cli", "--no-hot-reload", "--attach", "/tmp/x.sock"]).into_iter(),
+            Path::new("/tmp/d.sock"),
+        );
+        assert_eq!(d, os(&["--provider", "claude-cli", "--daemon-socket", "/tmp/d.sock"]));
+
+        let a = attach_args(Path::new("/tmp/d.sock"), Path::new("/tmp/draft.json"), false);
+        assert_eq!(a, os(&["--attach", "/tmp/d.sock", "--ui-draft", "/tmp/draft.json", "--no-hot-reload"]));
     }
 }

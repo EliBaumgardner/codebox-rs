@@ -35,6 +35,12 @@ fn snapshot_survives_json_and_restores_mid_session_changes() {
 
     let mut snapshot = session.snapshot();
     snapshot.history.push(Message::user("first prompt"));
+    snapshot.cli_session_state.resume_session_id = Some("claude-sess-99".to_string());
+    snapshot.cli_session_state.synced_message_count = 1;
+    snapshot.cli_session_state.synced_input_len = 1;
+    snapshot.cli_session_state.synced_input_hash = 4242;
+    snapshot.cli_session_state.provider = "claude_cli".to_string();
+    snapshot.cli_session_state.model = "sonnet".to_string();
     let json = serde_json::to_string(&snapshot).unwrap();
     let loaded: SessionSnapshot = serde_json::from_str(&json).unwrap();
 
@@ -55,6 +61,12 @@ fn snapshot_survives_json_and_restores_mid_session_changes() {
     assert_eq!(restored.total_session_tokens(), 10_000);
     assert_eq!(restored.context_tokens, 4_200);
     assert_eq!(restored.context_window_tokens(), 1_000_000);
+    assert_eq!(restored.compaction_threshold_tokens(), 200_000);
+    assert_eq!(
+        restored.cli_session_state_snapshot().resume_session_id.as_deref(),
+        Some("claude-sess-99")
+    );
+    assert_eq!(restored.cli_session_state_snapshot().synced_input_hash, 4242);
     assert_eq!(restored.touched_files, vec!["crates/a.rs".to_string()]);
     assert_eq!(restored.trace_out(), Some(trace.as_path()));
     assert_eq!(restored.snapshot().started_at, session.snapshot().started_at);

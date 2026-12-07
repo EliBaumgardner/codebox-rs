@@ -3,6 +3,7 @@ name = "codebox-rig-adapter"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 description = "Fenced Layer 1 adapter isolating all pre-1.0 rig-harness/rig-ecs/rig-tui/rig-cassette dependencies"
 
 [features]
@@ -15,8 +16,9 @@ anyhow.workspace = true
 async-trait.workspace = true
 codebox-cxx = { path = "../codebox-cxx", features = ["native-cxx"] }
 codebox-guardrails.workspace = true
-codebox-runtime.workspace = true
-rig-agent.workspace = true
+codebox-runtime = { workspace = true, features = ["typesafeai"] }
+futures.workspace = true
+regex.workspace = true
 rig-basics = { workspace = true, optional = true }
 rig-cassette = { workspace = true, optional = true }
 rig-core.workspace = true

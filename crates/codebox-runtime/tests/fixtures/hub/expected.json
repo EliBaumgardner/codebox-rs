@@ -1,0 +1,176 @@
+{
+ "seed": "{\"id\": \"r0000001\", \"date\": \"2026-11-01T10:00:00.000000-05:00\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"misread\", \"evidence\": \"a.cpp:1\"}\n{\"id\": \"r0000002\", \"date\": \"2026-11-02T10:00:00.000000-05:00\", \"session\": \"s1\", \"kind\": \"decision\", \"subject\": \"tree:t\", \"label\": \"a\", \"predicted\": \"a\", \"confidence\": 0.9}\n{\"id\": \"r0000003\", \"date\": \"2026-11-03T10:00:00.000000-05:00\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"confirmed\", \"supersedes\": \"r0000001\", \"note\": \"café\"}\n",
+ "setup": "set -e\ng() { git -c commit.gpgsign=false -c core.hooksPath=/dev/null -c user.name=fx -c user.email=fx@example.invalid \"$@\"; }\ngit init -q -b main seed\nmkdir -p seed/P/eval seed/P/per-prompt\ncp ledger.seed seed/P/eval/ledger.jsonl\nprintf 'x\\n' > seed/P/per-prompt/table.tsv\nprintf 'readme\\n' > seed/README.md\n(cd seed && g add -A && GIT_AUTHOR_DATE='2026-11-04T10:00:00-05:00' GIT_COMMITTER_DATE='2026-11-04T10:00:00-05:00' g commit -q -m seed)\ngit clone -q --bare seed origin.git\ngit -C origin.git config uploadpack.allowFilter true\ngit -C origin.git config uploadpack.allowAnySHA1InWant true\ngit clone -q --bare --depth=1 --filter=blob:none \"file://$PWD/origin.git\" clone.git\ngit -C clone.git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'\ngit -C clone.git fetch -q origin\ngit -C clone.git config user.name fx\ngit -C clone.git config user.email fx@example.invalid\nmkdir -p project/.claude\nprintf '[pipeline]\\neval_ledger = \"data/ledger.jsonl\"\\n\\n[session_data]\\nproject = \"P\"\\ngithub = \"owner/P-data\"\\ngithub_clone = \"%s/clone.git\"\\n' \"$PWD\" > project/.claude/research.toml\n",
+ "runs": [
+  {
+   "argv": [
+    "ledger",
+    "failures"
+   ],
+   "code": 0,
+   "stdout": "",
+   "stderr": "",
+   "ledger": "{\"id\": \"r0000001\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"misread\", \"evidence\": \"a.cpp:1\"}\n{\"id\": \"r0000002\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"decision\", \"subject\": \"tree:t\", \"label\": \"a\", \"predicted\": \"a\", \"confidence\": 0.9}\n{\"id\": \"r0000003\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"confirmed\", \"supersedes\": \"r0000001\", \"note\": \"café\"}\n",
+   "message": "seed\n\n",
+   "commits": "1",
+   "files": "P/eval/ledger.jsonl\nP/per-prompt/table.tsv\nREADME.md\n"
+  },
+  {
+   "argv": [
+    "ledger",
+    "report",
+    "--subject",
+    "tree"
+   ],
+   "code": 0,
+   "stdout": "tree:t 1 of 1 [21%-100%] right\n  a: precision 1 of 1, recall 1 of 1\n",
+   "stderr": "",
+   "ledger": "{\"id\": \"r0000001\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"misread\", \"evidence\": \"a.cpp:1\"}\n{\"id\": \"r0000002\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"decision\", \"subject\": \"tree:t\", \"label\": \"a\", \"predicted\": \"a\", \"confidence\": 0.9}\n{\"id\": \"r0000003\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"confirmed\", \"supersedes\": \"r0000001\", \"note\": \"café\"}\n",
+   "message": "seed\n\n",
+   "commits": "1",
+   "files": "P/eval/ledger.jsonl\nP/per-prompt/table.tsv\nREADME.md\n"
+  },
+  {
+   "argv": [
+    "ledger",
+    "add",
+    "--kind",
+    "claim",
+    "--subject",
+    "analyst:a",
+    "--label",
+    "refuted",
+    "--cause",
+    "scope",
+    "--note",
+    "naïve — wrong"
+   ],
+   "code": 0,
+   "stdout": "<id0>\n",
+   "stderr": "",
+   "ledger": "{\"id\": \"r0000001\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"misread\", \"evidence\": \"a.cpp:1\"}\n{\"id\": \"r0000002\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"decision\", \"subject\": \"tree:t\", \"label\": \"a\", \"predicted\": \"a\", \"confidence\": 0.9}\n{\"id\": \"r0000003\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"confirmed\", \"supersedes\": \"r0000001\", \"note\": \"café\"}\n{\"id\": \"<id0>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"scope\", \"note\": \"naïve — wrong\"}\n",
+   "message": "eval: eval +0 ~1\n\nareas:\n  eval: +0 ~1\n\n",
+   "commits": "2",
+   "files": "P/eval/ledger.jsonl\nP/per-prompt/table.tsv\nREADME.md\n"
+  },
+  {
+   "argv": [
+    "ledger",
+    "judge",
+    "r0000003",
+    "upheld"
+   ],
+   "code": 0,
+   "stdout": "<id1>\n",
+   "stderr": "",
+   "ledger": "{\"id\": \"r0000001\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"misread\", \"evidence\": \"a.cpp:1\"}\n{\"id\": \"r0000002\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"decision\", \"subject\": \"tree:t\", \"label\": \"a\", \"predicted\": \"a\", \"confidence\": 0.9}\n{\"id\": \"r0000003\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"confirmed\", \"supersedes\": \"r0000001\", \"note\": \"café\"}\n{\"id\": \"<id0>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"scope\", \"note\": \"naïve — wrong\"}\n{\"id\": \"<id1>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"judge\", \"subject\": \"coordinator:claude\", \"label\": \"upheld\", \"unit\": \"r0000003\", \"source\": \"judge\"}\n",
+   "message": "eval: eval +0 ~1\n\nareas:\n  eval: +0 ~1\n\n",
+   "commits": "3",
+   "files": "P/eval/ledger.jsonl\nP/per-prompt/table.tsv\nREADME.md\n"
+  },
+  {
+   "argv": [
+    "ledger",
+    "failures"
+   ],
+   "code": 0,
+   "stdout": "<id0> analyst:a claim refuted scope  naïve — wrong\n",
+   "stderr": "",
+   "ledger": "{\"id\": \"r0000001\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"misread\", \"evidence\": \"a.cpp:1\"}\n{\"id\": \"r0000002\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"decision\", \"subject\": \"tree:t\", \"label\": \"a\", \"predicted\": \"a\", \"confidence\": 0.9}\n{\"id\": \"r0000003\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"confirmed\", \"supersedes\": \"r0000001\", \"note\": \"café\"}\n{\"id\": \"<id0>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"scope\", \"note\": \"naïve — wrong\"}\n{\"id\": \"<id1>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"judge\", \"subject\": \"coordinator:claude\", \"label\": \"upheld\", \"unit\": \"r0000003\", \"source\": \"judge\"}\n",
+   "message": "eval: eval +0 ~1\n\nareas:\n  eval: +0 ~1\n\n",
+   "commits": "3",
+   "files": "P/eval/ledger.jsonl\nP/per-prompt/table.tsv\nREADME.md\n"
+  },
+  {
+   "argv": [
+    "align",
+    "open",
+    "--subject",
+    "analyst:a",
+    "--failures",
+    "all",
+    "--cause",
+    "scope",
+    "--change",
+    "brief"
+   ],
+   "code": 0,
+   "stdout": "<id2> open: 1 failures, baseline 1 of 2 [9%-91%]\n",
+   "stderr": "",
+   "ledger": "{\"id\": \"r0000001\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"misread\", \"evidence\": \"a.cpp:1\"}\n{\"id\": \"r0000002\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"decision\", \"subject\": \"tree:t\", \"label\": \"a\", \"predicted\": \"a\", \"confidence\": 0.9}\n{\"id\": \"r0000003\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"confirmed\", \"supersedes\": \"r0000001\", \"note\": \"café\"}\n{\"id\": \"<id0>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"scope\", \"note\": \"naïve — wrong\"}\n{\"id\": \"<id1>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"judge\", \"subject\": \"coordinator:claude\", \"label\": \"upheld\", \"unit\": \"r0000003\", \"source\": \"judge\"}\n{\"id\": \"<id2>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"alignment\", \"subject\": \"analyst:a\", \"label\": \"open\", \"cause\": \"scope\", \"failures\": [\"<id0>\"], \"change\": \"brief\", \"baseline\": {\"k\": 1, \"n\": 2}}\n",
+   "message": "eval: eval +0 ~1\n\nareas:\n  eval: +0 ~1\n\n",
+   "commits": "4",
+   "files": "P/eval/ledger.jsonl\nP/per-prompt/table.tsv\nREADME.md\n"
+  },
+  {
+   "argv": [
+    "ledger",
+    "line",
+    "--session",
+    "sess-h"
+   ],
+   "code": 0,
+   "stdout": "{\"systemMessage\": \"Evals: analyst:a 1 of 2 [9%-91%] valid, 1 exact | coordinator:claude 1 of 1 [21%-100%] refutations upheld | 1 alignments under evaluation\"}\n",
+   "stderr": "",
+   "ledger": "{\"id\": \"r0000001\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"misread\", \"evidence\": \"a.cpp:1\"}\n{\"id\": \"r0000002\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"decision\", \"subject\": \"tree:t\", \"label\": \"a\", \"predicted\": \"a\", \"confidence\": 0.9}\n{\"id\": \"r0000003\", \"date\": \"<date>\", \"session\": \"s1\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"confirmed\", \"supersedes\": \"r0000001\", \"note\": \"café\"}\n{\"id\": \"<id0>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"claim\", \"subject\": \"analyst:a\", \"label\": \"refuted\", \"cause\": \"scope\", \"note\": \"naïve — wrong\"}\n{\"id\": \"<id1>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"judge\", \"subject\": \"coordinator:claude\", \"label\": \"upheld\", \"unit\": \"r0000003\", \"source\": \"judge\"}\n{\"id\": \"<id2>\", \"date\": \"<date>\", \"session\": \"sess-h\", \"kind\": \"alignment\", \"subject\": \"analyst:a\", \"label\": \"open\", \"cause\": \"scope\", \"failures\": [\"<id0>\"], \"change\": \"brief\", \"baseline\": {\"k\": 1, \"n\": 2}}\n",
+   "message": "eval: eval +0 ~1\n\nareas:\n  eval: +0 ~1\n\n",
+   "commits": "4",
+   "files": "P/eval/ledger.jsonl\nP/per-prompt/table.tsv\nREADME.md\n"
+  }
+ ],
+ "describe": [
+  {
+   "label": "eval",
+   "changes": [
+    [
+     "M",
+     "P/eval/ledger.jsonl"
+    ]
+   ],
+   "session": null,
+   "text": "eval: eval +0 ~1\n\nareas:\n  eval: +0 ~1\n"
+  },
+  {
+   "label": "session abc",
+   "changes": [
+    [
+     "A",
+     "P/transcripts/a.jsonl"
+    ],
+    [
+     "A",
+     "P/transcripts/b.jsonl"
+    ],
+    [
+     "M",
+     "P/eval/ledger.jsonl"
+    ],
+    [
+     "D",
+     "P/zeta/x"
+    ],
+    [
+     "A",
+     "README.md"
+    ],
+    [
+     "M",
+     "P/per-prompt/t.tsv"
+    ],
+    [
+     "A",
+     "P/alpha/y"
+    ]
+   ],
+   "session": "abc-123",
+   "text": "session abc: eval +0 ~1, per-prompt +0 ~1, transcripts +2 ~0 and 3 more\n\nsession: abc-123\nareas:\n  eval: +0 ~1\n  per-prompt: +0 ~1\n  transcripts: +2 ~0\n  docs: +1 ~0\n  alpha: +1 ~0\n  zeta: +0 ~0 -1\n"
+  }
+ ],
+ "fastImportPath": {
+  "P/eval/ledger.jsonl": "P/eval/ledger.jsonl",
+  "P/a b/c.txt": "\"P/a b/c.txt\"",
+  "P/café.md": "\"P/caf\\303\\251.md\"",
+  "P/q\"x\\y": "\"P/q\\042x\\134y\"",
+  "P/~tilde": "\"P/~tilde\""
+ }
+}

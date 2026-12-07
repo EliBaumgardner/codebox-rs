@@ -1,0 +1,220 @@
+//! The flow as a harness calls it in-process: a small project with a turn tree, a tool gate, a post-tool
+//! command, a tree handed to the agent and a stop tree, driven through `FlowHarness` the way an agent loop
+//! drives it. Every tree here decides by a local match, so the runs need no model.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use codebox_runtime::flow::{FlowHarness, ToolEvent, ToolGate, TurnEnd};
+use codebox_runtime::trees::State;
+use serde_json::{Value, json};
+
+static ENVIRONMENT: Mutex<()> = Mutex::new(());
+static PROJECTS: AtomicUsize = AtomicUsize::new(0);
+
+fn action(id: &str, parent: &str, extra: Value) -> Value {
+    let mut config = json!({"kind": "action", "description": id});
+    config.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    json!({"id": id, "label": id, "parentId": parent, "position": {"x": 0, "y": 0}, "config": config})
+}
+
+fn matched(id: &str, field: &str, prefix: &str, yes: &str, no: &str) -> Value {
+    json!({"id": id, "label": id, "position": {"x": 0, "y": 0}, "config": {
+        "kind": "noul", "statement": id, "threshold": 0.5, "match": {"field": field, "prefix": prefix}, "trueChildId": yes, "falseChildId": no}})
+}
+
+fn tree(id: &str, root: Value, leaves: Vec<Value>) -> Value {
+    let mut nodes = serde_json::Map::new();
+    let root_id = root["id"].as_str().unwrap().to_string();
+    for node in std::iter::once(root).chain(leaves) {
+        nodes.insert(node["id"].as_str().unwrap().to_string(), node);
+    }
+    json!({"id": id, "name": id, "rootId": root_id, "edges": {}, "globalState": {}, "nodes": nodes})
+}
+
+fn project(flow: Option<Value>) -> PathBuf {
+    let number = PROJECTS.fetch_add(1, Ordering::SeqCst);
+    let dir = std::env::temp_dir().join(format!("codebox-flow-harness-{}-{number}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let base = dir.join("tooling/treejev");
+    fs::create_dir_all(base.join("trees")).unwrap();
+    fs::create_dir_all(base.join("flows")).unwrap();
+    let trees = [
+        tree("turn", matched("isFix", "prompt", "fix", "code", "light"), vec![
+            action("code", "isFix", json!({"directive": "Fix {{prompt}}.", "effects": {"set": {"mode": "code"}, "delegate": [{"treeId": "helper", "instruction": "before you edit"}]}})),
+            action("light", "isFix", json!({"directive": "Answer {{prompt}}."})),
+        ]),
+        tree("gate", matched("isWrite", "tool_name", "Write", "deny", "allow"), vec![
+            action("deny", "isWrite", json!({"effects": {"block": "no writes with {{tool_name}}"}})),
+            action("allow", "isWrite", json!({})),
+        ]),
+        tree("helper", json!({"id": "helped", "label": "helped", "position": {"x": 0, "y": 0}, "config": {"kind": "action", "description": "Helped", "effects": {"report": "helper ran"}}}), vec![]),
+        tree("finish", matched("isDone", "reply", "done", "release", "hold"), vec![
+            action("release", "isDone", json!({})),
+            action("hold", "isDone", json!({"effects": {"block": "Say done first: {{reply}}"}})),
+        ]),
+    ];
+    for graph in trees {
+        fs::write(base.join("trees").join(format!("{}.json", graph["id"].as_str().unwrap())), graph.to_string()).unwrap();
+    }
+    let default_flow = json!({"id": "codebox_flow", "name": "Codebox flow", "lanes": {
+        "UserPromptSubmit": {"steps": [{"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn", "writes": ["code"]}]},
+        "PreToolUse": {"steps": [{"id": "gate", "label": "Gate", "kind": "tree", "treeId": "gate", "matcher": "Edit|Write"}]},
+        "PostToolUse": {"steps": [{"id": "note", "label": "Note", "kind": "command", "matcher": "Bash", "command": "printf '{\"context\":\"post note for %s\"}' \"$TREEJEV_EVENT\""}]},
+        "Stop": {"steps": [{"id": "finish", "label": "Finish", "kind": "tree", "treeId": "finish",
+            "when": {"all": [{"path": "payload.stop_hook_active", "equals": false}]}}]},
+    }});
+    fs::write(base.join("flows/codebox_flow.json"), flow.unwrap_or(default_flow).to_string()).unwrap();
+    fs::write(base.join("config.json"), json!({"harnessFlows": {"codebox": "codebox_flow"}}).to_string()).unwrap();
+    fs::write(dir.join(".treejev.json"), json!({"evaluationMode": "mock"}).to_string()).unwrap();
+    dir.canonicalize().unwrap()
+}
+
+fn state_dir() -> PathBuf {
+    static SET: std::sync::Once = std::sync::Once::new();
+    let dir = std::env::temp_dir().join(format!("codebox-flow-harness-state-{}", std::process::id()));
+    SET.call_once(|| unsafe { std::env::set_var("CODEBOX_FLOW_STATE_DIR", &dir) });
+    dir
+}
+
+fn harness(dir: &Path, session: &str) -> FlowHarness {
+    let state = state_dir();
+    let flow = FlowHarness::discover(dir, session).unwrap().expect("the project names a harness flow");
+    assert_eq!(flow.state_dir(), state);
+    flow
+}
+
+#[test]
+fn a_project_without_a_harness_flow_has_no_harness_and_one_without_a_model_is_refused() {
+    let _guard = ENVIRONMENT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    state_dir();
+    let dir = project(None);
+    fs::write(dir.join("tooling/treejev/config.json"), json!({"activeFlow": "codebox_flow"}).to_string()).unwrap();
+    assert!(FlowHarness::discover(&dir, "s").unwrap().is_none(), "another agent's active flow is not the harness's");
+
+    let dir = project(None);
+    fs::remove_file(dir.join(".treejev.json")).unwrap();
+    let empty = dir.join("no-global");
+    unsafe {
+        std::env::set_var("TREEJEV_GLOBAL_DIR", &empty);
+        for name in ["TYPESAFE_API_KEY", "TREEJEV_API_KEY"] {
+            std::env::remove_var(name);
+        }
+    }
+    let refused = FlowHarness::discover(&dir, "s").unwrap_err();
+    unsafe {
+        std::env::remove_var("TREEJEV_GLOBAL_DIR");
+    }
+    assert!(refused.reason.contains("no Jev credential"), "{refused}");
+}
+
+#[tokio::test]
+async fn the_turn_tree_decides_what_the_turn_may_do_and_hands_its_directive_to_the_agent() {
+    let dir = project(None);
+    let flow = harness(&dir, "turn");
+    let start = flow.turn_start("fix the bug", None).await.unwrap();
+    assert_eq!(start.action.as_deref(), Some("code"));
+    assert_eq!(start.writes, Some(true));
+    assert_eq!(start.refusal, None);
+    let context = start.context.join("\n");
+    assert!(context.contains("Final Action: code") && context.contains("Directive: Fix fix the bug."), "{context}");
+    assert!(context.contains("Run tree helper (the run_tree tool, tree_id \"helper\") before you edit."), "{context}");
+    assert!(!context.contains("mcp__"), "{context}");
+
+    let start = flow.turn_start("what does this do", None).await.unwrap();
+    assert_eq!((start.action.as_deref(), start.writes), (Some("light"), Some(false)));
+    assert!(flow.state_dir().join("sessions").is_dir(), "turn records are kept with the harness's session data");
+    assert!(!dir.join(".codebox").exists() && !dir.join(".treejev").exists(), "nothing is written into the project");
+}
+
+#[tokio::test]
+async fn a_tool_is_denied_by_the_gate_tree_and_noted_after_it_runs() {
+    let dir = project(None);
+    let flow = harness(&dir, "tools");
+    flow.turn_start("what does this do", None).await.unwrap();
+    let input = json!({"file_path": "a.txt"});
+    let denied = flow.before_tool(&ToolEvent { name: "Write", input: &input }).await.unwrap();
+    assert_eq!(denied, ToolGate::Deny { reason: "no writes with Write".to_string() });
+    let read = flow.before_tool(&ToolEvent { name: "Read", input: &input }).await.unwrap();
+    assert_eq!(read, ToolGate::Proceed { context: vec![] });
+    let edit = flow.before_tool(&ToolEvent { name: "Edit", input: &input }).await.unwrap();
+    assert!(matches!(edit, ToolGate::Proceed { ref context } if context.join("").contains("Final Action: allow")), "{edit:?}");
+
+    let command = json!({"command": "ls"});
+    let note = flow.after_tool(&ToolEvent { name: "Bash", input: &command }, "a.txt", false).await.unwrap();
+    assert_eq!(note.context, vec!["post note for PostToolUse".to_string()]);
+    let quiet = flow.after_tool(&ToolEvent { name: "Read", input: &input }, "text", false).await.unwrap();
+    assert!(quiet.context.is_empty() && quiet.feedback.is_empty());
+}
+
+#[tokio::test]
+async fn the_stop_tree_sends_a_turn_back_once_and_then_releases_it() {
+    let dir = project(None);
+    let flow = harness(&dir, "stop");
+    flow.turn_start("what does this do", None).await.unwrap();
+    let held = flow.turn_end("not yet", false).await.unwrap();
+    assert_eq!(held, TurnEnd::Retry { feedback: "Say done first: not yet".to_string(), reports: vec![] });
+    assert_eq!(flow.turn_end("not yet", true).await.unwrap(), TurnEnd::Release { reports: vec![] });
+    assert_eq!(flow.turn_end("done now", false).await.unwrap(), TurnEnd::Release { reports: vec![] });
+}
+
+#[tokio::test]
+async fn a_tree_handed_to_the_agent_is_run_in_process_and_owed_until_it_is() {
+    let dir = project(None);
+    let flow = harness(&dir, "handed");
+    flow.turn_start("fix the bug", None).await.unwrap();
+    assert_eq!(flow.agent_trees().iter().map(|tree| tree.tree_id.as_str()).collect::<Vec<_>>(), ["helper"]);
+
+    let unrun = flow.turn_end("done", false).await.unwrap();
+    assert!(matches!(unrun, TurnEnd::Retry { ref feedback, .. } if feedback.contains("Tree helper was handed to you (before you edit)")), "{unrun:?}");
+    let still = flow.turn_end("done", true).await.unwrap();
+    assert!(matches!(still, TurnEnd::Stop { ref reason, .. } if reason.contains("helper")), "{still:?}");
+
+    let run = flow.run_tree("helper", &State::new(), None).await.unwrap();
+    assert!(!run.is_error && run.text.contains("[TreeJev: helper | Final Action: helped]"), "{}", run.text);
+    assert_eq!(run.reports, vec!["helper ran".to_string()]);
+    assert_eq!(flow.turn_end("done", false).await.unwrap(), TurnEnd::Release { reports: vec![] });
+
+    let missing = flow.run_tree("nope", &State::new(), None).await.unwrap();
+    assert!(missing.is_error && missing.text.contains("Tree \"nope\" not found"), "{}", missing.text);
+}
+
+#[tokio::test]
+async fn a_broken_flow_is_an_error_the_harness_stops_on() {
+    let broken = json!({"id": "codebox_flow", "name": "Broken", "lanes": {
+        "UserPromptSubmit": {"steps": [{"id": "turn", "label": "Turn", "kind": "tree", "treeId": "gone"}]}}});
+    let dir = project(Some(broken));
+    let flow = harness(&dir, "broken");
+    let failure = flow.turn_start("fix it", None).await.unwrap_err();
+    assert!(failure.reason.contains("is invalid") && failure.reason.contains("gone"), "{failure}");
+    assert!(!flow.state_dir().join("repair").exists(), "the harness has no repair mode");
+}
+
+#[tokio::test]
+async fn a_tree_reads_the_inputs_its_step_declares_from_what_the_harness_holds() {
+    let flow = json!({"id": "codebox_flow", "name": "Inputs", "lanes": {"UserPromptSubmit": {"steps": [
+        {"id": "follow", "label": "Follow", "kind": "tree", "treeId": "follow", "input": {"from": "payload", "fields": {
+            "last": {"path": "payload.previous.values.mode", "default": "none"},
+            "said": {"path": "payload.previous.reply", "default": ""}}}},
+        {"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn", "writes": ["code"]},
+    ]}}});
+    let dir = project(Some(flow));
+    let follow = tree("follow", matched("wasCode", "last", "code", "continues", "fresh"), vec![
+        action("continues", "wasCode", json!({"directive": "After {{last}}, you said: {{said}}"})),
+        action("fresh", "wasCode", json!({"directive": "First turn, last was {{last}}."})),
+    ]);
+    fs::write(dir.join("tooling/treejev/trees/follow.json"), follow.to_string()).unwrap();
+    let flow = harness(&dir, "inputs");
+
+    let first = flow.turn_start("fix the bug", None).await.unwrap();
+    assert!(first.context.join("\n").contains("Directive: First turn, last was none."), "{:?}", first.context);
+    assert_eq!(first.values.get("mode"), Some(&json!("code")));
+
+    let long_reply = format!("{}the end of the earlier answer", "x".repeat(2000));
+    let second = flow.turn_start("fix another", Some(&long_reply)).await.unwrap();
+    let context = second.context.join("\n");
+    assert!(context.contains("Final Action: continues") && context.contains("After code, you said: x"), "{context}");
+    assert!(context.contains("the end of the earlier answer") && !context.contains(&"x".repeat(1600)), "only the reply's last 1500 characters are passed");
+}

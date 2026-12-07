@@ -335,16 +335,15 @@ impl SessionStore {
                     continue;
                 }
                 let dest = dbx_sessions.join(fname);
-                if fname.ends_with(".meta.json") {
-                    if let Ok(raw) = fs::read_to_string(&path)
-                        && let Ok(mut meta) = serde_json::from_str::<SessionMetadata>(&raw)
-                    {
-                        meta.storage_tier = "dropbox".to_string();
-                        if let Ok(updated) = serde_json::to_string_pretty(&meta) {
-                            let _ = fs::write(&dest, format!("{updated}\n"));
-                            let _ = fs::remove_file(&path);
-                            continue;
-                        }
+                if fname.ends_with(".meta.json")
+                    && let Ok(raw) = fs::read_to_string(&path)
+                    && let Ok(mut meta) = serde_json::from_str::<SessionMetadata>(&raw)
+                {
+                    meta.storage_tier = "dropbox".to_string();
+                    if let Ok(updated) = serde_json::to_string_pretty(&meta) {
+                        let _ = fs::write(&dest, format!("{updated}\n"));
+                        let _ = fs::remove_file(&path);
+                        continue;
                     }
                 }
                 fs::copy(&path, &dest)?;

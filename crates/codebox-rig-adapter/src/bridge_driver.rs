@@ -371,6 +371,7 @@ fn parse_bridge_reply(
                     tool_calls: vec![],
                     prompt_tokens: 0,
                     completion_tokens: 0,
+                    ..Default::default()
                 });
             }
             let normalized = json!({

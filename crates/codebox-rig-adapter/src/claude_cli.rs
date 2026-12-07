@@ -386,6 +386,8 @@ pub fn parse_claude_envelope(
             tool_calls: vec![],
             prompt_tokens,
             completion_tokens,
+            cache_read_tokens: usage.cache_read_input_tokens,
+            cache_creation_tokens: usage.cache_creation_input_tokens,
         });
     }
 
@@ -398,6 +400,8 @@ pub fn parse_claude_envelope(
             tool_calls: normalize_tool_calls(payload.tool_calls),
             prompt_tokens,
             completion_tokens,
+            cache_read_tokens: usage.cache_read_input_tokens,
+            cache_creation_tokens: usage.cache_creation_input_tokens,
         });
     }
 
@@ -410,6 +414,8 @@ pub fn parse_claude_envelope(
             tool_calls: normalize_tool_calls(payload.tool_calls),
             prompt_tokens,
             completion_tokens,
+            cache_read_tokens: usage.cache_read_input_tokens,
+            cache_creation_tokens: usage.cache_creation_input_tokens,
         });
     }
 
@@ -418,6 +424,8 @@ pub fn parse_claude_envelope(
         tool_calls: vec![],
         prompt_tokens,
         completion_tokens,
+        cache_read_tokens: usage.cache_read_input_tokens,
+        cache_creation_tokens: usage.cache_creation_input_tokens,
     })
 }
 

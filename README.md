@@ -4,6 +4,8 @@
 
 It builds to a single binary with no Python or Node runtime behind it.
 
+Agents working on this repository follow `AGENT_PROCEDURES.md`; known open problems are logged in `ongoing-issues/`.
+
 ## How it is put together
 
 People use "framework", "harness" and "runtime" loosely when they talk about agents. In this project each word names a separate piece of code with its own job.
@@ -12,7 +14,9 @@ People use "framework", "harness" and "runtime" loosely when they talk about age
 
 **Harness: `crates/codebox-rig-adapter`.** The harness runs the agent loop. It sends the conversation to the model, carries out the tool calls the model asks for, and feeds the results back until the turn is done. Guardrails are applied here, at the moment a tool call would change something on disk. The harness also holds the provider drivers (subscription CLIs, direct APIs and the desktop bridge), counts tokens, and writes the session record.
 
-**Runtime: `crates/codebox-runtime`.** The runtime holds policy: what a given turn is allowed to do, rather than how it is carried out. A turn profile sets the kind of turn (chat, inquiry, analysis, code or deep), whether files may be written, whether work goes to subagents, and which guardrails are active. The harness reads the profile and enforces it. The runtime also owns the multi-stage workflow (analyze, review, propose, implement, verify), which pauses for approval between stages and saves its progress so it can be resumed.
+**Runtime: `crates/codebox-runtime`.** The runtime holds policy: what a given turn is allowed to do, rather than how it is carried out. A turn profile sets the kind of turn (chat, inquiry, analysis, code or deep), whether files may be written, whether work goes to subagents, and which guardrails are active. The harness reads the profile and enforces it. The profile comes from a classifier: by default the CLI asks Jev (through `rig-typesafeai`) what kind of turn a request is and whether it asks for changes, and falls back to a keyword heuristic when Jev is unavailable or unsure; an unsure answer never grants writes. `CODEBOX_CLASSIFIER=heuristic` turns Jev off. The runtime also owns the multi-stage workflow (analyze, review, second opinion, propose, implement, verify), which pauses for approval before implementing and saves its progress so it can be resumed. Each model stage runs as a fresh agent turn: the reading stages are read-only, implement runs with every edit check, and verify runs the C++ checks on the lines implement changed.
+
+The runtime also runs TreeJev's decision trees natively (`codebox_runtime::trees`). It loads a project's tree files unchanged (`tooling/treejev/trees/*.json`, or `treejev/trees`, `.treejev/trees`, `.jev/trees`), follows `treeRef` references, walks yes/no, choice, action and encapsulator nodes with local `match` fields and `{{var}}` interpolation, asks the live Jev API with the key from `.treejev.json`, `~/.treejev/config.json` or the environment, and runs a tree over a list of units with its `unitSpec` confidence floor. Its results are the same as TreeJev's: `tests/tree_parity.rs` replays 194 runs recorded from `treejev run`. The `codebox-tree` binary (`cargo run -p codebox-runtime --bin codebox-tree`) runs a tree the way `treejev run` does (`codebox-tree run <tree> [--root DIR] [--state JSON | --state-file FILE] [--units JSON] [--mock] [--json]`) and measures one on labelled rows the way CodeBox's `tree-eval` does: `eval split` (stratified by label, Python's seeded shuffle), `eval run` (dev rows, or the held-back test rows once with `--final`, writing `results.jsonl`, `score.json`, `report.md`, `runs.tsv` and `test-ledger.tsv`) and `eval compare` (rows fixed and broken between two runs). It reads and writes the same files as `tree-eval`, so a study begun with one continues with the other. The parity fixtures that hold a project's own trees and prompts are not in the repository (`crates/codebox-runtime/tests/fixtures/README.md`). The flow runner is not ported yet, and the turn classifier does not yet use the trees (`ongoing-issues/treejev-not-reimplemented.md`).
 
 The remaining crates sit beside these three:
 
@@ -29,16 +33,29 @@ A C++ parser ([`tree-sitter-cpp`](https://github.com/tree-sitter/tree-sitter-cpp
 
 When the project is C++, the model gets two extra tools. `run_gates` runs those checks. `refactor_tool` runs the clang-based refactoring commands from [CodeBox](https://github.com/EliBaumgardner/CodeBox), which extract, inline, rename and rewrite code and rebuild the project to confirm the result compiles. A second backend can also run CodeBox's own gate scripts in place of the built-in scanner, and the `benchmark` subcommand times the two against each other. A `clangd` client for reference lookups is included in `codebox-cxx` but is not yet wired into the agent loop.
 
+## Repository instructions
+
+At the start of a conversation the harness sends the repository's instruction files (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, and the rule files `refactor.toml` names) to the model as part of the user turn, so the system prompt and tool list stay identical between turns for prompt caching. They are sent again after the history is compacted and when the agent moves into another repository with `change_directory`.
+
 ## Edit checks
 
 The harness runs these checks after the model proposes an edit and before the file is written:
 
 - **Permission mode.** In `readonly` mode, edit and shell tools aren't offered to the model at all, and any write that slips through is refused.
 - **Moved code.** If an edit adds a new function whose body contains five or more lines that already existed elsewhere in the file, the code is being moved by hand. The model is told to use the extract tool instead.
-- **Removed definitions.** If an edit deletes a C++ member function that is still referenced elsewhere in the project, the edit is sent back with the count of remaining references.
+- **Removed definitions.** If an edit deletes a non-virtual C++ function that is still called elsewhere in the project, the edit is sent back with the count and places of the remaining calls. Calls are found in the syntax tree, so comments and strings don't count; they are matched by the function's last name, so a call to another class's method of the same name also counts.
 - **Split ownership.** When work is handed to a delegated agent, the delegate can't touch `Tests/` and the primary agent can't touch the source files it handed over. That keeps the code and the tests that judge it in different hands.
 
-Each check returns one of three answers: allow, retry with a message (often naming the tool to use), or block. A refused edit comes back to the model as a tool result it can act on, so a refusal doesn't end the turn.
+- **Shell writes.** A shell command that writes into the source or test folders by hand (a redirect, `sed -i`, a copy in, a script) is refused; edits go through the edit and refactor tools.
+
+Each check returns one of three answers: allow, retry with a message (often naming the tool to use), or block. A refused edit comes back to the model as a tool result it can act on, so a refusal doesn't end the turn. The turn profile decides which checks are active.
+
+Two more checks run after the fact:
+
+- **After each C++ edit**, the design and readability checks run on the lines this turn changed in that file, and any findings are added to the tool result.
+- **Before a reply is accepted**, the C++ checks run on every line the turn changed, and each `file:line` the reply cites must exist on disk. A reply that fails is sent back with the findings, at most twice; findings still failing after that are attached to the reply, and a pass after a hold is noted on it.
+
+When subagents are available the model also gets `consult_analyst`, which gets a second reader's answer without showing it the model's own position (that position must first cite lines that exist on disk), and `run_inquiry`, which runs one read-only collector per folder in parallel. Every quote either returns is checked on disk.
 
 ## Model providers
 
@@ -89,7 +106,9 @@ Subcommands:
 ```bash
 cargo xtask check-boundaries
 cargo test --workspace
-cd eval-train && PYTHONPATH=. python3 -m unittest discover -s tests
+cd eval-train && python3 -m pytest -q tests
 ```
+
+`tests/test_import_polyglot.py` needs `POLYGLOT_DIR` set to a checkout of the Aider polyglot benchmark; without it, add `--ignore=tests/test_import_polyglot.py`.
 
 `scripts/tui-check.sh` drives the terminal UI inside a detached `tmux` session and prints the screen as text, which makes UI changes checkable from a script.
