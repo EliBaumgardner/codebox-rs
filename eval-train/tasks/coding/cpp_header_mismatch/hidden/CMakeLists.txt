@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(ring CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_library(ring src/ring_buffer.cpp)
+target_include_directories(ring PUBLIC src)
+add_executable(ring_tests test/test_ring.cpp)
+target_link_libraries(ring_tests ring)

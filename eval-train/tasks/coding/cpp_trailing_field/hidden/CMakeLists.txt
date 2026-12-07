@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(fields CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_library(fields src/csv_split.cpp)
+target_include_directories(fields PUBLIC src)
+add_executable(fields_tests test/test_split.cpp)
+target_link_libraries(fields_tests fields)

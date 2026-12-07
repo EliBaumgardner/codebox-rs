@@ -1,0 +1,11 @@
+{
+  "task_id": "cpp_robot_name",
+  "category": "implement_from_spec",
+  "language": "cpp",
+  "split": "heldout",
+  "permission_mode": "workspace_write",
+  "expect_tool_use": true,
+  "test_timeout_sec": 300,
+  "test_command": "cmake -S . -B build -DEXERCISM_RUN_ALL_TESTS=ON && cmake --build build && ./build/robot-name",
+  "prompt": "# Instructions\n\nManage robot factory settings.\n\nWhen a robot comes off the factory floor, it has no name.\n\nThe first time you turn on a robot, a random name is generated in the format of two uppercase letters followed by three digits, such as RX837 or BC811.\n\nEvery once in a while we need to reset a robot to its factory settings, which means that its name gets wiped.\nThe next time you ask, that robot will respond with a new random name.\n\nThe names must be random: they should not follow a predictable sequence.\nUsing random names means a risk of collisions.\nYour solution must ensure that every existing robot has a unique name.\n\nEdit robot_name.cpp, robot_name.h so that the tests in robot_name_test.cpp pass. Do not change the tests."
+}

@@ -1,0 +1,11 @@
+{
+  "task_id": "cpp_header_mismatch",
+  "category": "build_error",
+  "language": "cpp",
+  "split": "val",
+  "prompt": "The project no longer builds. Fix the build without changing the public interface declared in src/ring_buffer.h.",
+  "test_command": "cmake -S . -B build && cmake --build build && ./build/ring_tests",
+  "permission_mode": "workspace_write",
+  "expect_tool_use": true,
+  "test_timeout_sec": 300
+}
