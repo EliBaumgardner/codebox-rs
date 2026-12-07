@@ -42,6 +42,7 @@ pub struct TurnStart {
     pub stop: Option<String>,
     pub action: Option<String>,
     pub writes: Option<bool>,
+    pub guardrails: Option<Vec<String>>,
     pub values: IndexMap<String, Value>,
     pub checks_owed: Vec<String>,
     pub trees_deferred: Vec<String>,
@@ -181,13 +182,15 @@ impl FlowHarness {
         agent_trees_of(&flow, &loader)
     }
 
-    fn turn_decision(&self, flow: &FlowDocument, record: &TurnRecord) -> (Option<String>, Option<bool>) {
+    /// The turn step's action, whether it may write, and the checks the flow chose for it, when it chose any.
+    fn turn_decision(&self, flow: &FlowDocument, record: &TurnRecord) -> (Option<String>, Option<bool>, Option<Vec<String>>) {
         for step in flow.steps("UserPromptSubmit") {
             let Some(writing) = &step.writes else { continue };
             let Some(action) = record.steps.get(&step.id).and_then(|entry| entry.get("action")).and_then(Value::as_str) else { continue };
-            return (Some(action.to_string()), Some(writing.iter().any(|label| label == action)));
+            let guardrails = step.guardrails.as_ref().and_then(|chosen| chosen.get(action)).cloned();
+            return (Some(action.to_string()), Some(writing.iter().any(|label| label == action)), guardrails);
         }
-        (None, None)
+        (None, None, None)
     }
 
     /// The trees this turn's actions owe that the harness's flow names as not run yet.
@@ -205,7 +208,7 @@ impl FlowHarness {
         let outcome = self.lane("UserPromptSubmit", json!({"prompt": prompt, "previous": previous})).await?;
         let record = read_turn(&self.options.global_dir, &self.project_dir, &self.session_id);
         let flow = load_flow(&project_paths(&self.project_dir), &self.flow_id).map_err(|error| setup_failure(error.to_string()))?;
-        let (action, writes) = self.turn_decision(&flow, &record);
+        let (action, writes, guardrails) = self.turn_decision(&flow, &record);
         let trees_deferred = Self::deferred_owed(&flow, &record);
         let refusal = Some(joined(&outcome.blocks)).filter(|text| !text.is_empty());
         Ok(TurnStart {
@@ -215,6 +218,7 @@ impl FlowHarness {
             stop: outcome.stop_reason.filter(|reason| !reason.is_empty()),
             action,
             writes,
+            guardrails,
             values: record.values,
             checks_owed: record.checks_owed,
             trees_deferred,

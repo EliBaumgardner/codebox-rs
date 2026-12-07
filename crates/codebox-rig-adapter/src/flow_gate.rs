@@ -2,7 +2,8 @@
 //! the turn in-process: the turn tree settles whether the turn may write and hands the agent its directive, each
 //! tool call is offered to the flow before it runs and noted after, a tree the flow hands to the agent is the
 //! loop's own `run_tree` tool, and the flow can send a finished turn back once with feedback. The loop keeps
-//! its own guardrails and stop checks; the flow adds the project's decisions to them. A failure of the flow
+//! its own guardrails and stop checks; the flow adds the project's decisions to them and may choose, per action
+//! of the turn tree, which of those guardrails run on the turn. A failure of the flow
 //! ends the run with its reason rather than letting the turn go on undecided.
 
 use std::path::Path;
@@ -87,11 +88,16 @@ impl FlowTurn {
         Ok(Some(FlowTurn { harness, start, holds: 0, reports }))
     }
 
-    /// The loop's policy with the turn tree's write decision; an explicit profile override still applies last.
+    /// The loop's policy with the turn tree's decisions: whether the turn may write and, when the flow chooses
+    /// them for the action, which guardrails run. An explicit profile override still applies last.
     pub fn policy(&self, policy: TurnPolicyBridge, config: &HarnessConfig) -> TurnPolicyBridge {
         let Some(writes) = self.start.writes else { return policy };
         let mode = if writes { PermissionMode::WorkspaceWrite } else { PermissionMode::ReadOnly };
-        let profile = config.turn_profile_override.apply_to(TurnProfile::for_mode(mode, policy.profile.active_backend.clone()));
+        let mut chosen = TurnProfile::for_mode(mode, policy.profile.active_backend.clone());
+        if let Some(guardrails) = &self.start.guardrails {
+            chosen.active_guardrails = guardrails.clone();
+        }
+        let profile = config.turn_profile_override.apply_to(chosen);
         let mut decided = TurnPolicyBridge::from_profile_for_project(profile, &config.project_dir);
         decided.subagents_enabled = policy.subagents_enabled;
         decided.classifier = policy.classifier;
@@ -112,6 +118,7 @@ impl FlowTurn {
             "flow": self.harness.flow_id,
             "action": self.start.action,
             "writes": self.start.writes,
+            "guardrails": self.start.guardrails,
             "values": self.start.values,
             "checks_owed": self.start.checks_owed,
             "trees_deferred": self.start.trees_deferred,

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
+use crate::profile::GUARD_NAMES;
 use crate::trees::{ActionConfig, DecisionConfig, TreeGraph};
 
 use super::conditions::js_regex;
@@ -205,6 +206,14 @@ pub fn validate_flow(flow: &FlowDocument, lookup: &dyn FlowLookup) -> FlowValida
                 && !filled(input.command.as_ref())
             {
                 errors.push(format!("{where_} reads its input from a command but names none"));
+            }
+            for (action, names) in step.guardrails.iter().flatten() {
+                for name in names.iter().filter(|name| !GUARD_NAMES.contains(&name.as_str())) {
+                    errors.push(format!("{where_} gives action \"{action}\" the guardrail \"{name}\", which is not one of {}", GUARD_NAMES.join(", ")));
+                }
+            }
+            if step.guardrails.is_some() && step.writes.is_none() {
+                errors.push(format!("{where_} chooses guardrails but names no writing actions"));
             }
             let owed = step.owed == Some(true);
             if owed && step.kind != "tree" {

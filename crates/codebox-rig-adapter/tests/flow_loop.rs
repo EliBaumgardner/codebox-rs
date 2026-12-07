@@ -242,3 +242,43 @@ async fn a_broken_flow_ends_the_run_with_its_reason_and_a_project_without_one_ru
     assert_eq!((run.response.as_str(), run.policy.permission_mode), ("hello", PermissionMode::ReadOnly));
     assert!(!plain.join(".codebox").exists(), "the loop writes nothing into a project for its flow");
 }
+
+#[tokio::test]
+async fn two_writing_turns_run_the_checks_the_flow_chose_for_their_actions() {
+    let chosen = json!({"id": "codebox_flow", "name": "Guardrails", "lanes": {"UserPromptSubmit": {"steps": [
+        {"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn", "writes": ["code", "light"], "guardrails": {"code": ["shell_writes"], "light": []}},
+    ]}}});
+    let dir = project(Some(chosen));
+    let engine = dir.join("Source/Engine.cpp");
+    fs::create_dir_all(dir.join(".git")).unwrap();
+    fs::create_dir_all(dir.join("Source")).unwrap();
+    fs::write(dir.join("CMakeLists.txt"), "project(x)\n").unwrap();
+    fs::write(&engine, "int one = 1;\n").unwrap();
+    let appending = || {
+        RecordingDriver::new(vec![
+            call("s1", "run_shell", json!({"command": "echo '// x' >> Source/Engine.cpp"})),
+            text("done"),
+            call("s2", "run_tree", json!({"tree_id": "helper", "state": {}})),
+            text("done"),
+        ])
+    };
+    let lines = || fs::read_to_string(&engine).unwrap().lines().count();
+
+    let fixing = run_multi_turn_agent_with_history(&appending(), "guarded", "fix the engine", config(&dir), policy(PermissionMode::ReadOnly), None, &mut Vec::new())
+        .await
+        .unwrap();
+    assert_eq!(fixing.policy.profile.active_guardrails, vec!["shell_writes".to_string()]);
+    assert_eq!((fixing.guardrail_interventions, lines()), (1, 1), "the code action's turn refuses the shell write");
+
+    let tidying = run_multi_turn_agent_with_history(&appending(), "unguarded", "tidy the engine", config(&dir), policy(PermissionMode::ReadOnly), None, &mut Vec::new())
+        .await
+        .unwrap();
+    assert_eq!(tidying.policy.permission_mode, PermissionMode::WorkspaceWrite);
+    assert!(tidying.policy.profile.active_guardrails.is_empty());
+    assert_eq!((tidying.guardrail_interventions, lines()), (0, 2), "the light action's turn runs no check, so the same command writes");
+
+    let again = run_multi_turn_agent_with_history(&appending(), "guarded-again", "fix the engine again", config(&dir), policy(PermissionMode::ReadOnly), None, &mut Vec::new())
+        .await
+        .unwrap();
+    assert_eq!((again.guardrail_interventions, lines()), (1, 2), "the same action runs the same checks");
+}

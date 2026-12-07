@@ -56,6 +56,17 @@ pub const GUARD_POST_EDIT_CHECKS: &str = "post_edit_checks";
 pub const GUARD_STOP_GATES: &str = "stop_gates";
 pub const GUARD_REPLY_PATHS: &str = "reply_paths";
 
+/// Every check name a profile, a `--turn-profile` file or a project's flow may switch on.
+pub const GUARD_NAMES: [&str; 7] = [
+    GUARD_MOVED_BLOCK,
+    GUARD_ORPHANED_CALLER,
+    GUARD_TESTS_DELEGATION,
+    GUARD_SHELL_WRITES,
+    GUARD_POST_EDIT_CHECKS,
+    GUARD_STOP_GATES,
+    GUARD_REPLY_PATHS,
+];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnProfile {
     pub mode: TurnMode,

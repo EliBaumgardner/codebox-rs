@@ -218,3 +218,23 @@ async fn a_tree_reads_the_inputs_its_step_declares_from_what_the_harness_holds()
     assert!(context.contains("Final Action: continues") && context.contains("After code, you said: x"), "{context}");
     assert!(context.contains("the end of the earlier answer") && !context.contains(&"x".repeat(1600)), "only the reply's last 1500 characters are passed");
 }
+
+fn guardrail_flow(for_code: Value) -> Value {
+    json!({"id": "codebox_flow", "name": "Guardrails", "lanes": {"UserPromptSubmit": {"steps": [
+        {"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn", "writes": ["code", "light"], "guardrails": {"code": for_code}},
+    ]}}})
+}
+
+#[tokio::test]
+async fn the_flow_chooses_the_guardrails_of_each_action_and_an_unknown_name_is_refused() {
+    let dir = project(Some(guardrail_flow(json!(["shell_writes", "reply_paths"]))));
+    let flow = harness(&dir, "guardrails");
+    let fixing = flow.turn_start("fix the bug", None).await.unwrap();
+    assert_eq!((fixing.action.as_deref(), fixing.guardrails), (Some("code"), Some(vec!["shell_writes".to_string(), "reply_paths".to_string()])));
+    let tidying = flow.turn_start("tidy the notes", None).await.unwrap();
+    assert_eq!((tidying.action.as_deref(), tidying.writes, tidying.guardrails), (Some("light"), Some(true), None), "an action the flow lists nothing for keeps its permission's list");
+
+    let dir = project(Some(guardrail_flow(json!(["shel_writes"]))));
+    let refused = harness(&dir, "misspelt").turn_start("fix the bug", None).await.unwrap_err();
+    assert!(refused.reason.contains("the guardrail \"shel_writes\", which is not one of"), "{refused}");
+}
