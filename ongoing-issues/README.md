@@ -14,5 +14,6 @@ Problems found in the harness that are not fixed yet, one file per issue. How to
 | [Public items that nothing outside tests uses](public-items-used-only-in-tests.md) | P3 | Open, each item checked against the plan |
 | [CLI clippy warnings and formatting drift](build-hygiene-warnings-and-formatting.md) | P3 | Open, owner question |
 | [Two eval-train test modules fail to collect outside one setup](eval-train-tests-need-environment.md) | P3 | Open, owner question |
+| [The declaration-groups check has had no live run and no profile switches it on](declaration-groups-not-run-live.md) | P2 | Open, live run and two measurements owed |
 
 Priorities: **P0** wrong output, crashes, unsafe writes; **P1** a mechanism that does not do its job; **P2** wrong or misleading behaviour with a workaround; **P3** polish and hygiene.

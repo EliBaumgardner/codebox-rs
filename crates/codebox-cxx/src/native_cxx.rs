@@ -152,7 +152,7 @@ impl NativeCxxBackend {
     }
 }
 
-fn new_cpp_parser() -> Result<Parser> {
+pub(crate) fn new_cpp_parser() -> Result<Parser> {
     let mut parser = Parser::new();
     parser
         .set_language(&tree_sitter_cpp::LANGUAGE.into())

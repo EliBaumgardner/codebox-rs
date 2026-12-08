@@ -1,0 +1,7 @@
+{
+ "cut_floor": 0.8377,
+ "keep_ceiling": 0.2454,
+ "min_run": 4,
+ "trained": "2026-12-08",
+ "record": "eval-train/layout/runs.jsonl"
+}

@@ -55,9 +55,13 @@ pub const GUARD_SHELL_WRITES: &str = "shell_writes";
 pub const GUARD_POST_EDIT_CHECKS: &str = "post_edit_checks";
 pub const GUARD_STOP_GATES: &str = "stop_gates";
 pub const GUARD_REPLY_PATHS: &str = "reply_paths";
+/// After an edit to a C++ file, opens the blank lines between the declaration groups the bundled
+/// model is sure of, in the runs the turn wrote. No profile has it by default: a `--turn-profile`
+/// file or a project's flow switches it on.
+pub const GUARD_DECLARATION_GROUPS: &str = "declaration_groups";
 
 /// Every check name a profile, a `--turn-profile` file or a project's flow may switch on.
-pub const GUARD_NAMES: [&str; 7] = [
+pub const GUARD_NAMES: [&str; 8] = [
     GUARD_MOVED_BLOCK,
     GUARD_ORPHANED_CALLER,
     GUARD_TESTS_DELEGATION,
@@ -65,6 +69,7 @@ pub const GUARD_NAMES: [&str; 7] = [
     GUARD_POST_EDIT_CHECKS,
     GUARD_STOP_GATES,
     GUARD_REPLY_PATHS,
+    GUARD_DECLARATION_GROUPS,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
