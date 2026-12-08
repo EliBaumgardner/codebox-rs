@@ -1084,7 +1084,7 @@ def _require_kernel_loop(codebox_bin: Path) -> None:
         raise ValueError(f"the rig binary {codebox_bin} cannot run: {error}") from error
     if "--kernel" not in shown.stdout:
         raise ValueError(
-            f"the rig binary {codebox_bin} has no kernel loop: build it with its default features, "
+            f"the rig binary {codebox_bin} has no kernel loop: it was built before the kernel became the only loop, rebuild it, "
             "`cargo build --release -p codebox-cli`"
         )
 

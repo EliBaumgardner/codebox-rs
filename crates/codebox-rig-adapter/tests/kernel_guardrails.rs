@@ -131,51 +131,6 @@ fn a_citation_a_reply_was_told_about_does_not_hold_the_turn_a_second_time() {
     assert_eq!((kernel.app.world().resource::<Ended>().0.len(), kernel.model.request_count()), (1, 2));
 }
 
-fn action(id: &str, parent: &str, extra: Value) -> Value {
-    let mut config = json!({"kind": "action", "description": id});
-    config.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
-    json!({"id": id, "label": id, "parentId": parent, "position": {"x": 0, "y": 0}, "config": config})
-}
-
-/// A flow whose turn tree takes a prompt that starts with "fix" as `code` and any other as `light`. When it
-/// `chooses`, it lets both write and gives `code` the shell-write check and `light` no check. Its stop tree
-/// sends a reply back once unless it starts with "done".
-fn project_flow(dir: &Path, chooses: bool) -> FlowHarness {
-    let base = dir.join("tooling/treejev");
-    fs::create_dir_all(base.join("trees")).unwrap();
-    fs::create_dir_all(base.join("flows")).unwrap();
-    let root = json!({"id": "isFix", "label": "isFix", "position": {"x": 0, "y": 0}, "config": {
-        "kind": "noul", "statement": "isFix", "threshold": 0.5, "match": {"field": "prompt", "prefix": "fix"}, "trueChildId": "code", "falseChildId": "light"}});
-    let tree = json!({"id": "turn", "name": "turn", "rootId": "isFix", "edges": {}, "globalState": {}, "nodes": {
-        "isFix": root,
-        "code": action("code", "isFix", json!({"directive": "Fix {{prompt}}."})),
-        "light": action("light", "isFix", json!({"directive": "Answer {{prompt}}."})),
-    }});
-    let finish = json!({"id": "finish", "name": "finish", "rootId": "isDone", "edges": {}, "globalState": {}, "nodes": {
-        "isDone": {"id": "isDone", "label": "isDone", "position": {"x": 0, "y": 0}, "config": {
-            "kind": "noul", "statement": "isDone", "threshold": 0.5, "match": {"field": "reply", "prefix": "done"}, "trueChildId": "release", "falseChildId": "hold"}},
-        "release": action("release", "isDone", json!({})),
-        "hold": action("hold", "isDone", json!({"effects": {"block": "Say done first."}})),
-    }});
-    let turn_step = match chooses {
-        true => json!({"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn", "writes": ["code", "light"], "guardrails": {"code": ["shell_writes"], "light": []}}),
-        false => json!({"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn"}),
-    };
-    let flow = json!({"id": "codebox_flow", "name": "Codebox flow", "lanes": {
-        "UserPromptSubmit": {"steps": [turn_step]},
-        "Stop": {"steps": [{"id": "finish", "label": "Finish", "kind": "tree", "treeId": "finish",
-            "when": {"all": [{"path": "payload.stop_hook_active", "equals": false}]}}]},
-    }});
-    fs::write(base.join("trees/turn.json"), tree.to_string()).unwrap();
-    fs::write(base.join("trees/finish.json"), finish.to_string()).unwrap();
-    fs::write(base.join("flows/codebox_flow.json"), flow.to_string()).unwrap();
-    fs::write(base.join("config.json"), json!({"harnessFlows": {"codebox": "codebox_flow"}}).to_string()).unwrap();
-    fs::write(dir.join(".treejev.json"), json!({"evaluationMode": "mock"}).to_string()).unwrap();
-    let state = std::env::temp_dir().join(format!("codebox-kernel-guardrails-state-{}", std::process::id()));
-    unsafe { std::env::set_var("CODEBOX_FLOW_STATE_DIR", &state) };
-    FlowHarness::discover(dir, "chosen-checks").unwrap().expect("the project names a harness flow")
-}
-
 #[test]
 fn the_flow_chooses_the_checks_of_each_turn_by_the_action_of_its_turn_tree() {
     let dir = cxx_project(ENGINE);
@@ -191,7 +146,7 @@ fn the_flow_chooses_the_checks_of_each_turn_by_the_action_of_its_turn_tree() {
 
     kernel.turn("tidy the file");
     assert!(kernel.guardrails().is_empty());
-    assert!(fs::read_to_string(dir.join("Source/Engine.cpp")).unwrap().contains("// x"));
+    assert!(fs::read_to_string(dir.join("Source/Engine.cpp")).unwrap().contains("// x"), "{}", kernel.said());
 }
 
 #[test]

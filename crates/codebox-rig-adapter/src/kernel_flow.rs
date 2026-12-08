@@ -4,14 +4,24 @@
 //! the flow is asked about it, and a denial is the call's answer; a result waits in Review while the flow notes
 //! it, and the notes are added to it; a turn's proposed ending waits in Review while the flow judges the reply,
 //! and feedback goes back to the agent as the turn's next step. The flow's lanes are async and may call a
-//! decision model, so each question runs on tokio behind a hold on the effect it is about.
+//! decision model, so each question runs on tokio behind a hold on the effect it is about. A flow that hands
+//! trees to the agent gives it the `run_tree` tool, which every request offers whatever the turn's policy. What
+//! the flow reports for the person running the turn (at its start, from a tree the agent ran, with its
+//! judgement of an ending) is a notice, which a view shows and the model never reads, and is kept on the agent
+//! for a run nobody sits at to put after its answer.
 #![allow(clippy::type_complexity)]
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use bevy_tasks::AsyncComputeTaskPool;
+use codebox_runtime::flow::harness::TREE_TOOL;
 use codebox_runtime::flow::{FlowHarness, ToolEvent, ToolGate, ToolNote, TurnEnd, TurnStart};
+use codebox_runtime::trees::State;
+use rig_core::schemars::JsonSchema;
+use rig_core::tool::{ToolErrorKind, ToolExecutionError, ToolOutput, ToolResult};
 use rig_ecs::prelude::*;
 use rig_harness::services::TokioRuntime;
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::flow_gate::{flow_tool_event, last_reply};
@@ -19,6 +29,8 @@ use crate::kernel_hold::{
     add_to_result, ask, ask_again, ask_ending, reply_text, said, take, take_ending, Answer, Applied, Asked, Ending, HoldPlugin, JudgesEnding,
     Returned, TakeEndings,
 };
+use crate::kernel_hold::Judged;
+use crate::kernel_session::AlwaysOffered;
 use crate::TraceToolCall;
 
 /// Who the flow's decisions and messages are recorded as coming from.
@@ -42,11 +54,26 @@ impl Plugin for FlowPlugin {
         if !app.is_plugin_added::<HoldPlugin>() {
             app.add_plugins(HoldPlugin);
         }
+        let mut trees: Vec<String> = self.harness.agent_trees().into_iter().map(|tree| tree.tree_id).collect();
+        trees.dedup();
+        if !trees.is_empty() {
+            let description = format!("Run one of the project's decision trees and follow the directive it returns. Run a tree when you are told to. Trees: {}.", trees.join(", "));
+            app.add_open_tool(TREE_TOOL, &description, ToolOptions::default(), on_run_tree);
+            app.world_mut().get_resource_or_init::<AlwaysOffered>().0.push(TREE_TOOL);
+        }
         app.insert_resource(ProjectFlow(self.harness.clone()))
+            .init_resource::<TreeReports>()
             .add_observer(ask_again::<TurnEnd>)
+            .add_observer(|added: On<Add<Agent>>, mut commands: Commands| {
+                commands.entity(added.entity).try_insert(FlowReports::default());
+            })
             .add_systems(
                 Update,
-                ((take::<TurnStart>, take::<ToolGate>, take::<ToolNote>).after(PollTasks).before(AgentLoop), take_ending::<TurnEnd>.in_set(TakeEndings)),
+                (
+                    (take::<TurnStart>, take::<ToolGate>, take::<ToolNote>).after(PollTasks).before(AgentLoop),
+                    (keep_tree_reports, keep_ending_reports).after(PollTasks).before(TakeEndings),
+                    take_ending::<TurnEnd>.in_set(TakeEndings),
+                ),
             )
             .add_systems(AgentPass, (ask_turn_start, apply_turn_start, ask_tool_gate, apply_tool_gate).in_set(Stage::Gate))
             .add_systems(AgentPass, (ask_tool_note, apply_tool_note).in_set(ReviewSystems::Edit))
@@ -60,6 +87,89 @@ struct ProjectFlow(Arc<FlowHarness>);
 /// On an agent: what the flow's turn tree decided for the turn its last message started.
 #[derive(Component, Clone, Debug)]
 pub struct TurnDecision(pub TurnStart);
+
+/// What starts a line the flow reports for the person running the turn.
+pub const REPORT_MARK: &str = "[codebox] ";
+
+/// On an agent: what the flow reported for the person running the turn, since the turn's start.
+#[derive(Component, Clone, Debug, Default)]
+pub struct FlowReports(pub Vec<String>);
+
+/// The reports of trees agents ran, each with its agent, until they are put on the agent.
+#[derive(Resource, Clone, Default)]
+struct TreeReports(Arc<Mutex<Vec<(Entity, Vec<String>)>>>);
+
+/// What `run_tree` is called with.
+#[derive(Deserialize, JsonSchema)]
+#[schemars(crate = "rig_core::schemars")]
+struct RunTreeArgs {
+    /// The tree to run.
+    tree_id: String,
+    /// The facts of this case, one field per input the tree names. A field may be {"file": path} to pass a file's text.
+    state: serde_json::Map<String, Value>,
+    /// For a tree that judges many items: one object per item, each with an "id".
+    #[serde(default)]
+    units: Option<Vec<Value>>,
+}
+
+/// Answers `run_tree`: the tree runs on tokio, its text is the call's result and its reports are kept.
+fn on_run_tree(called: On<ToolCalled<RunTreeArgs>>, flow: Res<ProjectFlow>, reports: Res<TreeReports>, tokio: Res<TokioRuntime>, wake: Res<Wake>, mut commands: Commands) {
+    let (harness, kept, agent) = (flow.0.clone(), reports.0.clone(), called.agent);
+    let state: State = called.args.state.clone().into_iter().collect();
+    let (tree_id, units) = (called.args.tree_id.clone(), called.args.units.clone());
+    let run = tokio.0.spawn(async move { harness.run_tree(&tree_id, &state, units.as_deref()).await });
+    let failed = |why: String| Outcome::from(ToolResult::failed(ToolExecutionError::new(ToolErrorKind::Other, why.clone())).with_output(ToolOutput::text(why)));
+    let work = async move {
+        match run.await {
+            Ok(Ok(run)) => {
+                kept.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push((agent, run.reports));
+                match run.is_error {
+                    true => failed(run.text),
+                    false => Outcome::from(ToolResult::success(ToolOutput::text(run.text))),
+                }
+            }
+            Ok(Err(failure)) => failed(format!("the project's flow failed: {failure}")),
+            Err(join) => failed(join.to_string()),
+        }
+    };
+    commands.entity(called.call).insert(Running::answering(AsyncComputeTaskPool::get(), &wake, work));
+}
+
+/// Tells the person at `agent` what the flow reported, as one notice.
+fn tell(agent: Entity, reports: &[String], notices: &mut MessageWriter<Notice>) {
+    if !reports.is_empty() {
+        notices.write(Notice::info(agent, format!("{REPORT_MARK}{}", reports.join("\n"))));
+    }
+}
+
+/// Before the endings are taken: the reports of trees agents ran are told and put on their agents.
+fn keep_tree_reports(pending: Res<TreeReports>, mut agents: Query<&mut FlowReports>, mut notices: MessageWriter<Notice>) {
+    let ran = std::mem::take(&mut *pending.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+    for (agent, reports) in ran {
+        tell(agent, &reports, &mut notices);
+        if let Ok(mut kept) = agents.get_mut(agent) {
+            kept.0.extend(reports);
+        }
+    }
+}
+
+/// Before the endings are taken: what the flow reported with its judgement of an ending is told and put on the
+/// turn's agent.
+fn keep_ending_reports(
+    holds: Query<(&HoldOf, &Done<Result<TurnEnd, String>>), Without<Judged>>,
+    turns: Query<&TurnOf>,
+    mut agents: Query<&mut FlowReports>,
+    mut notices: MessageWriter<Notice>,
+) {
+    for (held, done) in &holds {
+        let Ok(TurnEnd::Release { reports } | TurnEnd::Retry { reports, .. } | TurnEnd::Stop { reports, .. }) = &done.0 else { continue };
+        let Ok(&TurnOf(agent)) = turns.get(held.0) else { continue };
+        tell(agent, reports, &mut notices);
+        if let Ok(mut kept) = agents.get_mut(agent) {
+            kept.0.extend(reports.iter().cloned());
+        }
+    }
+}
 
 fn stopped(reason: &str) -> String {
     format!("the project's flow stopped the run: {reason}")
@@ -108,6 +218,7 @@ fn apply_turn_start(
         (Entity, &mut Incoming, &Answer<TurnStart>, &ForAgent, &mut Decision),
         (ReadyToStart, IncomingMessages, Without<Applied<TurnStart>>),
     >,
+    mut notices: MessageWriter<Notice>,
     mut commands: Commands,
 ) {
     for (message, mut incoming, answer, &ForAgent(agent), mut decision) in &mut messages {
@@ -124,7 +235,8 @@ fn apply_turn_start(
             continue;
         }
         incoming.parts.extend(start.context.iter().cloned().map(MessagePart::Text));
-        commands.entity(agent).insert(TurnDecision(start.clone()));
+        tell(agent, &start.reports, &mut notices);
+        commands.entity(agent).insert((TurnDecision(start.clone()), FlowReports(start.reports.clone())));
     }
 }
 
@@ -147,6 +259,11 @@ fn ask_tool_gate(
     mut commands: Commands,
 ) {
     for (call, request) in &calls {
+        // The flow's own tree tool is the flow deciding, not a call it gates.
+        if request.call.function.name.as_str() == TREE_TOOL {
+            commands.entity(call).insert(Asked::<ToolGate>::new());
+            continue;
+        }
         let harness = flow.0.clone();
         let (name, input) = flow_event(&flow.0.project_dir, request);
         ask::<ToolGate, _, _>(&mut commands, call, &tokio, &wake, HOLD_NAME, async move {

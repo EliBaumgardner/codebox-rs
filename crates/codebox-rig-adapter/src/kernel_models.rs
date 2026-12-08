@@ -18,7 +18,7 @@ use rig_core::serve::{Dispatch, ErasedHandler, Reply, Serve};
 use rig_ecs::prelude::*;
 use tokio::runtime::Handle;
 
-use crate::agent_loop::{ModelTurnDriver, ModelTurnResponse};
+use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
 use crate::bridge_driver::{BridgeConfig, BridgeDriver};
 use crate::cli_driver::{build_cli_driver, build_cli_driver_with_state, CliSessionState};
 use crate::config::{HarnessConfig, ModelProviderConfig};

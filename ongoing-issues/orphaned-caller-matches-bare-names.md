@@ -11,8 +11,8 @@ When an edit removes a function definition, the check looks up remaining callers
 
 ## Evidence
 
-- `crates/codebox-rig-adapter/src/agent_loop.rs:1425-1426` quote: `let bare = symbol.rsplit("::").next().unwrap_or(symbol);` / `let callers = backend.call_sites(bare, Some((rel, post)));`
-- `crates/codebox-rig-adapter/src/agent_loop.rs:1430` quote: `let is_virtual = backend.declarations_of(bare).iter().any(|d| {`
+- `crates/codebox-rig-adapter/src/checks.rs:434-435` (`orphaned_caller_verdict`; was in `agent_loop.rs`) quote: `let bare = symbol.rsplit("::").next().unwrap_or(symbol);` / `let callers = backend.call_sites(bare, Some((rel, post)));`
+- `crates/codebox-rig-adapter/src/checks.rs:439` quote: `let is_virtual = backend.declarations_of(bare).iter().any(|d| {`
 - `crates/codebox-cxx/src/native_cxx.rs:325` quote: `&& callee_last_name(callee, source) == Some(bare_name)`
 - Verdict: `crates/codebox-guardrails/src/lib.rs:271-274` quote: `return GuardVerdict::RetryWithFeedback {` ... `"Removing non-virtual `{}` leaves {} remaining caller(s) across [{}]. Use `refactor_decap` to inline safely.",`
 - **Reproduced:** a scratch crate called `find_call_sites_in_source` on this file, with `"run"`:

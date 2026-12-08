@@ -1,7 +1,7 @@
 //! A run of the harness on Rig's kernel with nobody at it: one prompt in, the answer and the evaluation
 //! suite's trace out. `add_harness` composes the harness on a kernel app (the models, the guardrails, the
-//! harness's tools beside Rig's file, search and shell tools, the project's flow and the system prompt of the turn's
-//! policy), and is what the kernel tests build too. `run_on_kernel` runs that app with Rig's own loop for a run
+//! harness's tools beside Rig's file, search and shell tools, the project's flow, the repository's instructions and
+//! the system prompt of the turn's policy), and is what the kernel tests build too. `run_on_kernel` runs that app with Rig's own loop for a run
 //! nobody sits at. The recorder reads the agent's conversation as it grows and writes one trace event for the
 //! prompt and one for each model step with its tool calls, their results and the tokens the step used, in the
 //! format the hand-written loop writes. An ending a check sent back is recorded on the step it held.
@@ -23,7 +23,7 @@ use rig_harness::clock::ClockPlugin;
 use rig_harness::host::exit::ExitPlugin;
 use rig_harness::per_call::{AppPerCallExt, PerCallShell};
 use rig_harness::run::RunPlugin;
-use rig_harness::services::{ProjectRoot, TokioRuntime, WorkDir};
+use rig_harness::services::{Processes, ProjectRoot, TokioRuntime, WorkDir};
 use rig_harness::{HeadlessPlugins, PluginGroup};
 use rig_memory::MemoryStore;
 use rig_tools::{Edit, List, Read, Search, Shell, Write};
@@ -33,9 +33,10 @@ use tokio::runtime::Handle;
 use codebox_guardrails::TouchedLinesMap;
 use codebox_runtime::flow::FlowHarness;
 
-use crate::agent_loop::{build_system_prompt, WORKSPACE_PROMPT};
+use crate::prompt::{build_system_prompt, WORKSPACE_PROMPT};
 use crate::config::HarnessConfig;
-use crate::kernel_flow::FlowPlugin;
+use crate::kernel_directives::DirectivesPlugin;
+use crate::kernel_flow::{FlowPlugin, FlowReports, REPORT_MARK};
 use crate::kernel_guardrails::{GuardrailsPlugin, TurnChanges, TurnPolicy};
 use crate::kernel_hold::STOP_NOTE;
 use crate::kernel_models::{configured_models_for_session, ModelsPlugin, SessionLinks};
@@ -106,6 +107,7 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
         .add_plugins(GuardrailsPlugin::new(config.clone(), policy))
         .add_plugins(ResponsePlugin::new(response))
         .add_plugins(SessionPlugin::new(config.clone()))
+        .add_plugins(DirectivesPlugin)
         .add_plugins(HarnessToolsPlugin::new(config, tokio))
         .add_tool_per_call(Read::default(), ToolOptions::default())
         .add_tool_per_call(List::default(), ToolOptions::default())
@@ -122,9 +124,15 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
     if let Some(flow) = flow {
         app.add_plugins(FlowPlugin::new(flow));
     }
+    let processes = app.world_mut().get_resource_or_init::<Processes>().clone();
+    processes.set(processes.launcher().without_env(HELD_KEYS));
     let shell = PerCallShell::new(Shell::default(), app.world_mut());
     app.add_tool_per_call(shell, ToolOptions::default());
 }
+
+/// The keys the harness holds, which no command an agent runs inherits.
+pub const HELD_KEYS: [&str; 8] =
+    ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "CODEBOX_API_KEY", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"];
 
 /// Runs `prompt` to its answer on a kernel app and returns what the hand-written loop's headless run returns.
 /// With `trace_out`, writes the trace there as the run goes.
@@ -204,10 +212,14 @@ pub fn run_session_turn(run: KernelRun, session_id: &str, prompt: &str, trace_ou
     let said = report.answer.as_deref().and_then(|answer| answer.split(STOP_NOTE).next()).map(str::trim).unwrap_or_default();
     // A turn whose stop checks still failed after its last hold has them added to its answer after the note.
     let stop_findings: Vec<String> = report.answer.as_deref().and_then(|answer| answer.split_once(STOP_NOTE)).map(|(_, findings)| findings.trim()).filter(|findings| !findings.is_empty()).map(|findings| vec![findings.to_string()]).unwrap_or_default();
-    let (response, response_outcome) = match &report.answer {
+    let (mut response, response_outcome) = match &report.answer {
         Some(answer) if !said.is_empty() => (answer.clone(), report.outcome.clone()),
         _ => (unanswered_response(&report), Some(NEEDS_YOU.to_string())),
     };
+    // What the project's flow reported for the person running the turn follows the answer.
+    if !report.flow_reports.is_empty() {
+        response.push_str(&format!("\n\n{REPORT_MARK}{}", report.flow_reports.join("\n")));
+    }
     // A model that reports no tokens has them estimated from the prompt and the answer, as the loop does.
     let estimated = report.prompt_tokens == 0 && report.completion_tokens == 0;
     let (prompt_tokens, completion_tokens, context_tokens) = if estimated {
@@ -236,6 +248,15 @@ pub fn run_session_turn(run: KernelRun, session_id: &str, prompt: &str, trace_ou
         response_outcome,
     };
     Ok(TurnEnd { output, conversation, touched_lines: report.touched_lines })
+}
+
+/// Writes the suite's trace of `app`'s agent to `trace_out` as it works, for an app that lives across prompts.
+pub(crate) fn add_trace(app: &mut App, trace_out: Option<PathBuf>, session_id: &str, config: HarnessConfig) -> Result<TraceReport> {
+    let writer = trace_out.map(RunTraceWriter::new).transpose()?;
+    let report = Arc::new(Mutex::new(RunReport::default()));
+    let recorder = Recorder { writer, session_id: session_id.to_string(), config, seen: 0, written: 0, usage: HashMap::new(), report: report.clone() };
+    app.insert_resource(recorder).add_systems(AgentPass, note_usage).add_systems(Update, record.after(AgentLoop));
+    Ok(TraceReport(report))
 }
 
 /// Gives the agent the conversation so far as it is made, before the prompt reaches it.
@@ -288,6 +309,33 @@ struct RunReport {
     touched_lines: TouchedLinesMap,
     /// The directory the agent last worked in, which `change_directory` moves.
     work_dir: Option<PathBuf>,
+    /// What the project's flow reported for the person running the turn.
+    flow_reports: Vec<String>,
+    /// How many prompts the user sent.
+    prompts: usize,
+    /// The first of them.
+    first_prompt: String,
+}
+
+/// What a session's trace added up, for the session's archive entry.
+#[derive(Clone)]
+pub struct TraceReport(Arc<Mutex<RunReport>>);
+
+impl TraceReport {
+    /// How many prompts the user sent.
+    pub fn prompts(&self) -> usize {
+        self.0.lock().expect("the run's report").prompts
+    }
+
+    /// The first prompt the user sent.
+    pub fn first_prompt(&self) -> String {
+        self.0.lock().expect("the run's report").first_prompt.clone()
+    }
+
+    /// How many calls a guardrail or the flow refused.
+    pub fn refusals(&self) -> usize {
+        self.0.lock().expect("the run's report").refusals
+    }
 }
 
 #[derive(Resource)]
@@ -368,6 +416,11 @@ impl Recorder {
         let mut event = self.event("user", texts.join("\n"));
         event.extra = Some(json!({"turn_policy": policy, "project_dir": self.config.project_dir.display().to_string(), "provider": provider.provider, "model": provider.model, "engine": KERNEL_ENGINE}));
         self.append(&event);
+        let mut report = self.report.lock().expect("the run's report");
+        report.prompts += 1;
+        if report.first_prompt.is_empty() {
+            report.first_prompt = event.message;
+        }
     }
 
     /// Writes the model step whose reply is at `written` and whose tool results are in `after`. `next` is the
@@ -415,7 +468,7 @@ fn is_result(message: &Message) -> bool {
 }
 
 /// What the recorder reads of the agent.
-type Recorded<'w, 's> = Query<'w, 's, (&'static Conversation, &'static TurnPolicy, Option<&'static ActiveTurn>, Option<&'static LastResponse>), With<Agent>>;
+type Recorded<'w, 's> = Query<'w, 's, (&'static Conversation, &'static TurnPolicy, Option<&'static ActiveTurn>, Option<&'static LastResponse>, Option<&'static FlowReports>), With<Agent>>;
 
 /// The agents whose last reply's tokens changed.
 type Replied<'w, 's> = Query<'w, 's, (&'static Conversation, &'static LastUsage), (With<Agent>, Changed<LastUsage>)>;
@@ -437,13 +490,14 @@ fn note_usage(mut recorder: ResMut<Recorder>, agents: Replied) {
 /// After the agent loop: notes the tokens of each new reply, then writes every message and every model step
 /// that is whole. A step is whole once something follows its tool results or its turn has ended.
 fn record(mut recorder: ResMut<Recorder>, agents: Recorded, turns: Query<&TurnChanges>) {
-    let Some((conversation, TurnPolicy(policy), active, response)) = agents.iter().next() else { return };
+    let Some((conversation, TurnPolicy(policy), active, response, flow_reports)) = agents.iter().next() else { return };
     let messages = conversation.messages();
     {
         let mut report = recorder.report.lock().expect("the run's report");
         report.conversation = messages.to_vec();
         report.policy = Some(policy.clone());
         report.outcome = response.and_then(|response| response.outcome.clone());
+        report.flow_reports = flow_reports.map(|reports| reports.0.clone()).unwrap_or_default();
         if let Some(changes) = active.and_then(|active| turns.get(active.turn()).ok()) {
             for (path, lines) in changes.touched_lines() {
                 report.touched.insert(path.display().to_string());
@@ -472,6 +526,23 @@ fn record(mut recorder: ResMut<Recorder>, agents: Recorded, turns: Query<&TurnCh
             Message::System { .. } => recorder.written += 1,
         }
     }
+}
+
+/// A test's host: one prompt on the kernel with `driver` as its model, in the project and under the policy given.
+#[cfg(test)]
+pub(crate) async fn run_with_driver(
+    driver: Arc<dyn crate::model_driver::ModelTurnDriver>,
+    session_id: &str,
+    prompt: &str,
+    config: HarnessConfig,
+    policy: TurnPolicyBridge,
+) -> Result<HeadlessRunOutput> {
+    let tokio = Handle::current();
+    let mut connector = rig_core::catalog::Connector::default();
+    let choice = crate::kernel_models::provide_driver(&mut connector, "test-driver", "one", driver, tokio.clone())?;
+    let run = KernelRun { config, policy, flow: None, response: None, models: Models(connector), choice };
+    let (session_id, prompt) = (session_id.to_string(), prompt.to_string());
+    tokio::task::spawn_blocking(move || run_on_kernel(run, &session_id, &prompt, None, tokio)).await?
 }
 
 #[cfg(test)]

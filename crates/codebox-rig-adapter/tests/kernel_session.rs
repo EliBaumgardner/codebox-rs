@@ -5,7 +5,6 @@ mod kernel_support;
 
 use codebox_runtime::TurnMode;
 use kernel_support::*;
-use rig_core::completion::Message;
 
 /// The names of the tools request `index` offered the model, sorted.
 fn offered(kernel: &Kernel, index: usize) -> Vec<String> {
@@ -13,13 +12,6 @@ fn offered(kernel: &Kernel, index: usize) -> Vec<String> {
     let mut names: Vec<String> = request.tools.iter().map(|tool| tool.name.as_str().to_string()).collect();
     names.sort();
     names
-}
-
-/// The system prompt request `index` carried.
-fn system(kernel: &Kernel, index: usize) -> String {
-    let request = kernel.model.requests().into_iter().nth(index).unwrap_or_else(|| panic!("the model was asked {} times", index + 1));
-    let parts: Vec<String> = request.chat_history.iter().filter_map(|message| match message.as_ref() { Message::System { content } => Some(content.clone()), _ => None }).collect();
-    parts.join("\n\n")
 }
 
 fn talking(dir: &Path) -> TurnPolicyBridge {
@@ -106,4 +98,16 @@ fn a_call_after_a_move_in_the_same_reply_works_in_the_new_directory() {
 
     let said = kernel.said();
     assert!(said.contains("marker NEBULA-99"), "the read sent with the move is taken from the new directory: {said}");
+}
+
+#[test]
+fn a_tool_the_flow_registers_is_offered_whatever_the_turns_policy() {
+    let dir = plain_project();
+    let flow = handing_flow(&dir);
+    let mut kernel = Kernel::new(&dir, read_policy(&dir), Some(flow), vec![say("done")]);
+    kernel.turn("what is here?");
+
+    let tools = offered(&kernel, 0);
+    assert!(tools.contains(&"run_tree".to_string()), "{tools:?}");
+    assert!(!tools.contains(&"write".to_string()), "a turn that may not write is still not offered the write tools: {tools:?}");
 }

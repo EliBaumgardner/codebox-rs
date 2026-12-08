@@ -1,15 +1,12 @@
-//! Repository directives and session state, delivered in user turns.
+//! The instructions a repository writes for agents working in it.
 //!
-//! The CLI drivers start the model with the repository's own instruction loader switched off
-//! (`--setting-sources ""`, hooks disabled), so without this the agent enters a repository with
-//! none of its rules. `ProjectDirectives` reads the files a repository writes for agents
-//! (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, and the `rules_file` / `procedure_file` its
-//! `refactor.toml` names) and renders them as one tagged text item. The item goes into a user
-//! message, never the system prompt, so the system prompt stays byte-identical for KV prefix
-//! caching; it is sent once per distinct set of files and sent again when compaction drops it or
-//! the session moves to a repository with different files.
+//! The command-line drivers start the model with the repository's own instruction loader switched off
+//! (`--setting-sources ""`, hooks disabled), so without this the agent enters a repository with none of its
+//! rules. `ProjectDirectives` reads the files a repository writes for agents (`CLAUDE.md`, `.claude/CLAUDE.md`,
+//! `AGENTS.md`, and the `rules_file` / `procedure_file` its `refactor.toml` names) within a size budget; the
+//! directives plugin puts them in the agent's system prompt as one section. The tags are how compaction tells
+//! context the harness added to a user turn in an older conversation from what the user wrote.
 
-use rig_core::completion::message::{Message, Text, UserContent};
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
@@ -161,17 +158,14 @@ impl ProjectDirectives {
         self.files.is_empty() && self.over_budget.is_empty()
     }
 
-    fn marker(&self) -> String {
-        format!("{DIRECTIVES_TAG} fingerprint={}", self.fingerprint)
-    }
-
-    pub fn render(&self) -> String {
+    /// The directives as the body of a system prompt section: what they are, each file in full, and the files
+    /// left out for their size.
+    pub fn section(&self) -> String {
         let mut out = format!(
-            "{} root={}]\nThese are this repository's own instructions for agents working in it. \
+            "These are the instructions the repository at {} writes for agents working in it. \
              Follow them in every change and recommendation you make here. Where one names a tool \
              or hook this harness does not have, follow its intent with the tools you have; the \
              harness's guardrail verdicts still decide what a tool call may do.\n",
-            self.marker(),
             self.root.display()
         );
         for file in &self.files {
@@ -180,79 +174,15 @@ impl ProjectDirectives {
             out.push('\n');
         }
         if !self.over_budget.is_empty() {
-            let names: Vec<String> = self
-                .over_budget
-                .iter()
-                .map(|p| p.display().to_string())
-                .collect();
+            let names: Vec<String> = self.over_budget.iter().map(|path| path.display().to_string()).collect();
             out.push_str(&format!(
-                "\nNot included (over the {} KB budget); read them with read_file when the work reaches them: {}\n",
+                "\nNot included (over the {} KB budget); read them with `read` when the work reaches them: {}\n",
                 DIRECTIVES_BUDGET_BYTES / 1024,
                 names.join(", ")
             ));
         }
-        out.push_str("[/PROJECT_DIRECTIVES]");
-        out
+        out.trim_end().to_string()
     }
-
-    /// Whether this exact set of directives is already somewhere in the conversation.
-    pub fn present_in(&self, messages: &[Message]) -> bool {
-        let marker = self.marker();
-        messages.iter().any(|m| match m {
-            Message::User { content } => content.iter().any(|item| match item {
-                UserContent::Text(t) => t.text.starts_with(&marker),
-                UserContent::ToolResult(tr) => tr.content.iter().any(|c| match c {
-                    rig_core::completion::message::ToolResultContent::Text(t) => {
-                        t.text.contains(&marker)
-                    }
-                    _ => false,
-                }),
-                _ => false,
-            }),
-            _ => false,
-        })
-    }
-
-    /// Puts the directives back at the head of a compacted conversation when compaction dropped
-    /// them: into the first user message after the checkpoint, or as a new one if there is none.
-    pub fn restore_after_compaction(&self, messages: &mut Vec<Message>) -> bool {
-        if self.is_empty() || self.present_in(messages) {
-            return false;
-        }
-        let item = UserContent::Text(Text::from(self.render()));
-        let first_after_system = messages
-            .iter()
-            .position(|m| !matches!(m, Message::System { .. }))
-            .unwrap_or(messages.len());
-        match messages.get_mut(first_after_system) {
-            Some(Message::User { content }) => {
-                content.insert(0, item);
-            }
-            _ => messages.insert(first_after_system, Message::User { content: vec![item] }),
-        }
-        true
-    }
-}
-
-/// The `[SESSION_STATE ...]` line the system prompt tells the model to honour.
-pub fn session_state_line(project_dir: &Path, permission_mode: &str, backend: &str) -> String {
-    format!(
-        "{SESSION_STATE_TAG} cwd={} permission_mode={permission_mode} backend={backend}]",
-        project_dir.display()
-    )
-}
-
-/// The last session-state line the conversation carries, if any.
-pub fn last_session_state(messages: &[Message]) -> Option<String> {
-    messages.iter().rev().find_map(|m| match m {
-        Message::User { content } => content.iter().rev().find_map(|item| match item {
-            UserContent::Text(t) if t.text.starts_with(SESSION_STATE_TAG) => {
-                Some(t.text.lines().next().unwrap_or("").to_string())
-            }
-            _ => None,
-        }),
-        _ => None,
-    })
 }
 
 #[cfg(test)]
@@ -300,34 +230,9 @@ mod tests {
                 ".claude/design-rules.md"
             ]
         );
-        let rendered = directives.render();
-        assert!(rendered.starts_with(DIRECTIVES_TAG));
-        assert!(rendered.contains("Never use ternary operators."));
-
-        let messages = vec![Message::user("hello")];
-        assert!(!directives.present_in(&messages));
-        let with = vec![Message::User {
-            content: vec![UserContent::Text(Text::from(rendered))],
-        }];
-        assert!(directives.present_in(&with));
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn restores_directives_dropped_by_compaction() {
-        let dir = scratch();
-        fs::write(dir.join("CLAUDE.md"), "Rule A.\n").unwrap();
-        let directives = ProjectDirectives::discover(&dir);
-        let mut messages = vec![
-            Message::System {
-                content: "[COMPACTION_CHECKPOINT] summary".into(),
-            },
-            Message::user("continue the work"),
-        ];
-        assert!(directives.restore_after_compaction(&mut messages));
-        assert!(directives.present_in(&messages));
-        assert_eq!(messages.len(), 2);
-        assert!(!directives.restore_after_compaction(&mut messages));
+        let section = directives.section();
+        assert!(section.contains("design-rules.md"), "{section}");
+        assert!(section.contains("Never use ternary operators."));
         let _ = fs::remove_dir_all(&dir);
     }
 }

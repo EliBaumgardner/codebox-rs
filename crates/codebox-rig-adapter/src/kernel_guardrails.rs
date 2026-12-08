@@ -22,7 +22,7 @@ use rig_ecs::prelude::*;
 use rig_harness::services::TokioRuntime;
 use serde_json::Value;
 
-use crate::agent_loop::{
+use crate::checks::{
     guardrail_rejection_text, mutating_refactor_tool, orphaned_caller_verdict, post_edit_findings, refactor_write_refusal, stop_findings,
 };
 use crate::config::HarnessConfig;
@@ -70,9 +70,10 @@ impl Plugin for GuardrailsPlugin {
             .add_observer(|added: On<Add<Agent>>, harness: Res<Harness>, mut commands: Commands| {
                 commands.entity(added.entity).try_insert(TurnPolicy(harness.0.base.clone()));
             })
-            .add_observer(|decided: On<Insert<TurnDecision>>, decisions: Query<&TurnDecision>, harness: Res<Harness>, mut commands: Commands| {
-                if let Ok(TurnDecision(start)) = decisions.get(decided.entity) {
-                    let policy = decided_policy(start, harness.0.base.clone(), &harness.0.config);
+            .add_observer(|decided: On<Insert<TurnDecision>>, decisions: Query<(&TurnDecision, Option<&BasePolicy>)>, harness: Res<Harness>, mut commands: Commands| {
+                if let Ok((TurnDecision(start), classified)) = decisions.get(decided.entity) {
+                    let base = classified.map_or_else(|| harness.0.base.clone(), |classified| classified.0.clone());
+                    let policy = decided_policy(start, base, &harness.0.config);
                     commands.entity(decided.entity).try_insert(TurnPolicy(policy));
                 }
             })
@@ -99,6 +100,11 @@ struct Harness(Arc<Settings>);
 /// On an agent: the policy its turn runs under, which says whether it may write and which guardrails run.
 #[derive(Component, Clone, Debug)]
 pub struct TurnPolicy(pub TurnPolicyBridge);
+
+/// On an agent: the policy classified for the message that started its turn, which the project's flow decides
+/// from. Without it the flow decides from the policy the harness was given.
+#[derive(Component, Clone, Debug)]
+pub struct BasePolicy(pub TurnPolicyBridge);
 
 /// On a turn: the files it changed, as they were before it and as it left them, and the citations its
 /// replies were already told are not on disk.
