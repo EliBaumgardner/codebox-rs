@@ -1,8 +1,8 @@
 # The harness is hand-written where Rig's harness crates provide it
 
-- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Steps 1 and 2 of the order of work are built and verified: the project's flow, the seven guardrails and the harness's own tools run as plugins on Rig's kernel. The agent people run still uses the hand-written loop, since the kernel app has no model driver or front yet (steps 3 and 4).
+- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Steps 1 to 3 of the order of work are built and verified: the project's flow, the seven guardrails, the harness's own tools and its models run on Rig's kernel. The agent people run still uses the hand-written loop, since the kernel app has no front yet (step 4), and no run against a real model has been made on the kernel.
 - **Priority:** P1. The plan put the loop on Rig's kernel, the manifests and documents say it is there, and it is not. Each feature added to the hand-written loop is one more thing to move.
-- **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the seven guardrails and the harness's three tools running as Rig plugins (runs with controls, below).
+- **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the seven guardrails, the harness's three tools and its model providers running on Rig's kernel (runs with controls, below). Not verified against a real model or a real command line.
 - **Found:** 2026-12-07 at `c149f0d`; re-read and extended 2026-12-07 at `475003e`, Rig 0.47.2; checked against the plan 2026-12-07 at `aef581f` after the owner's correction that guardrails are applied per turn.
 - **Related:** the plan, [`../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md); [`guardrails-chosen-by-permission-mode-not-per-turn.md`](guardrails-chosen-by-permission-mode-not-per-turn.md); [`decision-runtime-connections-open.md`](decision-runtime-connections-open.md); *Framework first* in [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md).
 
@@ -106,6 +106,36 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 - Not covered by a run: a `refactor.*` command actually run (the commands are not part of this repository), and the `subprocess` backend of `run_gates`.
 - Not built: the loop's file and shell tools are not registered on the kernel, since Rig's own are used there (the inventory row above), and the comparison of the two sets is step 4. The subagent tools are a later row.
 
+## Step 3 is built: the models are providers of Rig's connector (verified)
+
+`crates/codebox-rig-adapter/src/kernel_models.rs` (behind the `tui` feature). An agent on the kernel has a `ModelChoice` (`vendor/model`), and Rig's connector resolves it (`rig-ecs/src/model.rs:308`). The harness adds to the connector and writes no model selection of its own.
+
+| Configured provider | Vendor on the kernel | Served by |
+|---|---|---|
+| `openai` with a key | `openai` | Rig's provider, given the harness's key (`ConnectOptions`) |
+| `anthropic` | `anthropic` | Rig's provider, Anthropic's own Messages format |
+| `gemini` | `gcp.gemini` (Rig's name for it) | Rig's provider, Gemini's own format |
+| an address with no vendor of its own (`CODEBOX_BASE_URL`) | `llamacpp` | Rig's provider for a local `llama-server`: Chat Completions with an optional key, which is what the loop sends |
+| `claude-cli`, `agy-cli`, `gemini-cli`, `codex-cli` and their other spellings | declared under those four names | `DriverModel` around the loop's `SubprocessCliDriver` |
+| `bridge` | declared `bridge` | `DriverModel` around `BridgeDriver` |
+
+- `configured_models(config, session, tokio)` reads the harness's provider settings and returns the connector and the choice. `provide_driver` registers any turn driver as a vendor. `ModelsPlugin` gives the connector to the app and the choice to each agent that has none.
+- `DriverModel` implements Rig's handler interface (`Serve`, `rig-core/src/serve/handler.rs:79`) for completions. It hands the driver the system messages as one prompt, the rest of the conversation and the kernel's tool definitions, runs the driver on the tokio runtime, and answers with the driver's text, tool calls and token counts. Rig's model interface (a wire and a transport) was not used: Rig has no completion wire for an in-process model outside its test utilities (`rig-core/src/driver/local.rs:15`), and the handler interface is what its documentation gives a host for this.
+- Verified by a run: `crates/codebox-rig-adapter/tests/kernel_models.rs`, 5 tests. A recording driver serves a turn with a tool call and receives the system prompt, the conversation and the kernel's tools. A fake `agy` script runs as a subprocess twice under the kernel and its tool call is carried out. A driver that fails ends the turn failed with its reason. Eight provider settings give the expected vendor and each connects. A turn against a local HTTP server standing in for `llama-server` gets `POST /v1/chat/completions` with `Authorization: Bearer` and the harness's key, the model's name, the prompt and the kernel's tools, and the server's reply ends the turn.
+- The 16 earlier kernel tests now reach their scripted model through the connector and `ModelsPlugin` too (`tests/kernel_support/mod.rs`), and pass unchanged.
+- Controls: 11 behaviours were removed in turn (tool calls carried, the system prompt split out, the driver run on tokio, a failure reported, the key sent, the address sent, the local vendor, an unlisted model listed, the default model name, the choice given to the agent, the vendor by name), and each time a test failed. Without the driver run on tokio the subprocess test fails, so that is required and not a precaution.
+- Run it: `cargo test -p codebox-rig-adapter --features tui --test kernel_flow --test kernel_guardrails --test kernel_tools --test kernel_models`.
+
+Differences from the loop:
+
+- The loop sends OpenAI Chat Completions to every API model, with Anthropic and Gemini reached at their OpenAI-compatible addresses and `max_tokens` 4096 (`agent_loop.rs` `RigCoreDriver`). The kernel uses each vendor's own format through Rig, OpenAI's Responses route for `openai`, and sets no token cap.
+- A driver's reply arrives whole. Rig's own providers stream.
+- A command line is given the kernel's tool names (`read`, `edit`, `write`, `shell`), where the loop gives its own (`read_file`, `edit_file`), and the loop's renaming of a model's tool names (`canonicalize_tool_call`) is not applied.
+- With no key and no address the loop answers from its heuristic mode. On the kernel the agent's model is refused with Rig's notice, unless the vendor's own environment variable holds a key.
+- One driver serves every call of the app, so a command line's session carries across turns. A separate driver for each subagent (the loop's `SubagentFactory`) is not built, as subagents on the kernel are not.
+
+Not covered by a run: a real command line or a real API (they need the owner's accounts and are step 4's runs), the bridge (it needs the desktop bridge running), Anthropic's and Gemini's own formats against a server (only connecting is checked), and the token counts reaching the kernel's usage totals.
+
 ## Where each hand-written part would come from
 
 "Lands as" is how the part that is codebox's own survives on the kernel. A cell marked *not compared* means the two were not read side by side.
@@ -121,7 +151,7 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 | Session storage, `session_store.rs` (940 lines) | `rig-memory` `Store` (`src/store.rs:76`), `rig_basics::sessions` | Staging to a Dropbox archive | An implementation of `Store` |
 | Effect recording, `cassette.rs` | `rig-cassette` `effect_log`, `rig_basics::telemetry`, `rig_basics::redact` | *not compared* | Rig's |
 | Instruction files, `directives.rs` | `rig_basics::agents_md` (reads `AGENTS.md`), `PromptSection` (`rig-ecs/src/prompt.rs:24`) | Other instruction files, delivered in the user turn | A plugin |
-| Model drivers, `cli_driver.rs`, `claude_cli.rs`, `bridge_driver.rs` (3,807 lines) | `Models` and `Connector::provide` (`rig-core/src/catalog/connector.rs:272`), the `Provide` trait (`:54`) | The subscription CLI and bridge transports | One `Provide` each |
+| Model drivers, `cli_driver.rs`, `claude_cli.rs`, `bridge_driver.rs` (3,807 lines) | `Models` and `Connector::provide` (`rig-core/src/catalog/connector.rs:272`), the `Provide` trait (`:54`) | The subscription CLI and bridge transports | Built (`kernel_models.rs`): one handler type, `DriverModel`, serves every turn driver, so the transports are not rewritten; the loop's API driver (`RigCoreDriver`) has no kernel counterpart because Rig's providers replace it |
 | Turn classifier, profiles, `TurnPolicyBridge` | `PrepareSystems::Edit` (a request's tools), `Gate` decisions, `NeedsApproval` (`rig-basics/src/approval.rs:48`) | The decisions themselves, made per turn | A `Prepare` edit of each request's tools from the turn's profile, and `Gate` systems |
 | Terminal view, `tui.rs` (3,923 lines) | `rig-tui` (`TuiPlugin`, `src/lib.rs:120`; panels, transcript looks, status items, key bindings) | *not compared* | Panels and looks on Rig's view |
 | Daemon and reattach, `daemon.rs` (1,775 lines) | `rig_basics::reload` (rebuild and restart in the same session), `rig_basics::sessions`, the launcher protocol | Keeping a turn running while the view restarts | *not compared*; Rig runs one session per process |
@@ -145,7 +175,7 @@ Each step lands with its measurement, and the hand-written part it replaces is d
 
 1. Done 2026-12-07: the flow as a plugin, all four points on a kernel app with a scripted model, in the adapter behind the `tui` feature.
 2. Done 2026-12-07: the guardrails are systems the turn's policy switches on, with the flow's turn-tree action choosing them, and the harness's own tools (`verify_claims`, `run_gates`, `refactor_tool`) are kernel tools on the same app.
-3. The model drivers as providers.
+3. Done 2026-12-07: a model behind an API is served by Rig's own provider for its vendor, and the subscription command lines and the bridge are vendors the harness declares and serves with their turn drivers.
 4. A headless front that writes the evaluation suite's trace format, then the same task set run on both loops.
 5. The terminal view and the daemon's purpose on Rig's view, sessions and reload.
 6. Removal of the hand-written loop, tools, compaction and session store that the comparison did not favour.
@@ -157,5 +187,6 @@ The flow's remaining connections (the turn tree's owed trees and checks, in `dec
 - Done: step 1 passing with all four flow points covered and a control for each.
 - Done: the seven guardrails on the kernel, each acting only on a turn whose policy switched it on, with a control for each behaviour.
 - Done: the harness's three tools on the kernel, each with a control.
+- Done: the model providers on the kernel, each behaviour with a control.
 - The step 4 comparison on the evaluation suite's task set, with the selection rule written first.
 - The six `tui` feature dependencies in use, and `cargo xtask check-boundaries` fencing imports that exist.

@@ -105,6 +105,7 @@ Where each mechanic is in Rig 0.47.2:
 - The agent people run is still the hand-written loop. The first part on the kernel is the project's flow (`crates/codebox-rig-adapter/src/kernel_flow.rs`, behind the `tui` feature), and it is the worked example of a plugin with async decisions: a hold on the effect, the question on the kernel's tokio runtime, the answer applied in the stage. `ongoing-issues/loop-hand-written-where-rig-provides.md` holds the inventory and the order of work.
 - A check on what a tool call would write reads Rig's preview of the call, and a check on what it did write reads the facts the tool published. `crates/codebox-rig-adapter/src/kernel_guardrails.rs` is the worked example: it puts `rig_basics::preview::Preview` on a call whose `Footprint` names the files it writes, reads each `FileChange`'s `before_text` and `after_text()`, and reads `FilesChanged` from a settled call's `Published`. A check written this way holds for every tool, so the result of a tool is never recomputed by hand for one tool's arguments. What the kernel plugins share (a question asked off the main thread behind a hold, a turn sent back with feedback) is in `kernel_hold.rs`; a new plugin uses it.
 - A tool of the harness's own is registered the way its needs say. One that needs only the directory its call works in is built per call (`add_tool_per_call`, `PerCallTool::at`). One that needs the app's data, such as the lines a turn changed, is an open tool that a system answers (`add_open_tool`, `ToolCalled`). `crates/codebox-rig-adapter/src/kernel_tools.rs` has one of each. What the tool does stays one function that the hand-written loop and the kernel tool both call, until the loop is removed.
+- A model is reached through Rig's connector by a `vendor/model` choice. A vendor Rig serves (its catalog lists them, such as `openai`, `anthropic`, `gcp.gemini`, `llamacpp`) is given the harness's key and address with `ConnectOptions`. A transport Rig does not have is a vendor declared with `ProviderId::declare` and served through `Connector::provide`. `crates/codebox-rig-adapter/src/kernel_models.rs` does both. Read the vendor's name from Rig's catalog (`rig-core/src/catalog/models.json`): Gemini's is `gcp.gemini`.
 - A control that leaves its test passing is a finding about the test. Rewrite the test until the control fails it, and say so in the issue file.
 - Before adding a mechanic to the hand-written loop, terminal view or daemon, check the table. When the kernel has it, the addition is built as a plugin, or the reason it cannot be yet is written in that issue file.
 
@@ -151,7 +152,7 @@ Run all of these before reporting work done, and report their results exactly:
 
 ```bash
 cargo test --workspace
-cargo test -p codebox-rig-adapter --features tui --test kernel_flow --test kernel_guardrails --test kernel_tools
+cargo test -p codebox-rig-adapter --features tui --test kernel_flow --test kernel_guardrails --test kernel_tools --test kernel_models
 cargo xtask check-boundaries
 cargo clippy -p codebox-guardrails -p codebox-runtime -p codebox-cxx -p codebox-rig-adapter --all-targets
 cargo clippy -p codebox-cli --all-targets
