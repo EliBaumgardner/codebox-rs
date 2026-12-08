@@ -34,6 +34,7 @@ use crate::config::HarnessConfig;
 use crate::kernel_flow::FlowPlugin;
 use crate::kernel_guardrails::{GuardrailsPlugin, TurnChanges, TurnPolicy};
 use crate::kernel_models::{configured_models, ModelsPlugin};
+use crate::kernel_session::SessionPlugin;
 use crate::kernel_tools::HarnessToolsPlugin;
 use crate::{HarnessRunner, HeadlessRunOutput, RunTraceEvent, RunTraceWriter, TraceObservation, TraceToolCall, TraceUsage, TurnPolicyBridge};
 
@@ -42,9 +43,9 @@ pub const KERNEL_ENGINE: &str = "rust-rig-kernel";
 
 /// The system prompt for work in a project on the kernel: the loop's, naming the tools the kernel has.
 pub const KERNEL_WORKSPACE_PROMPT: &str = "You are codebox-rig, a disciplined software engineering agent. \
-     Inspect before acting using the mounted workspace tools (`list`, `search`, `read`). \
+     Inspect before acting using the mounted workspace tools (`list`, `search`, `read`, `change_directory`). \
      When writes are permitted, always use `edit` or `write` (never `shell` sed/redirects) so CodeBox guardrails apply. \
-     Keep tool calls minimal and accurate.";
+     Keep tool calls minimal and accurate. The `session_state` section gives the directory the tools work in, the permission mode and the backend.";
 
 /// The start of a message a plugin sent the agent, as Rig labels one.
 const PLUGIN_MESSAGE: &str = "[Output of ";
@@ -83,6 +84,7 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
         .insert_resource(ProjectRoot(config.project_dir.clone()))
         .add_plugins(ModelsPlugin::new(models, choice))
         .add_plugins(GuardrailsPlugin::new(config.clone(), policy))
+        .add_plugins(SessionPlugin::new(config.clone()))
         .add_plugins(HarnessToolsPlugin::new(config, tokio))
         .add_tool_per_call(Read::default(), ToolOptions::default())
         .add_tool_per_call(List::default(), ToolOptions::default())

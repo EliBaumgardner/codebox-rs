@@ -109,7 +109,11 @@ Where each mechanic is in Rig 0.47.2:
 - The harness on the kernel is composed in one place, `add_harness` in `crates/codebox-rig-adapter/src/kernel_run.rs`: a front and the kernel tests both call it, so a new plugin or tool is added there once. A run nobody sits at uses Rig's own loop for one (`rig_basics::print::AppHeadlessExt::run_headless` on `rig_harness::HeadlessPlugins`), not a frame loop of the harness's own.
 - The binary runs a headless prompt on either loop: `codebox-rig -p ... --json --trace-out ...` is the hand-written loop, and the same with `--kernel` is Rig's kernel (a build with `--features kernel`). A change to what a run does is checked on both with the same scripted task, as `tests/kernel_run.rs` does.
 - The trace names a tool in the hand-written loop's words (`read_file`, `run_shell`), whichever harness ran it, because the evaluation suite reads those names (`eval-train/eval_suite/tool_surface.py`). A kernel tool with a new job gets its trace name in `traced_name`.
-- A local model run and a build are not run at the same time: on 2026-12-07 Ollama with `qwen3:4b` loaded stopped answering while test builds ran beside it (cause not found). Run the builds first, then the model.
+- What a turn's policy says about the session goes through `SessionPlugin` (`crates/codebox-rig-adapter/src/kernel_session.rs`): the tools a turn offers are the policy's (`policy_tools`), cut from each request in Rig's `PrepareSystems::Edit`, so a tool left out is not offered and a call of it still reaches the guardrails; the directory is the agent's `WorkDir`; what the model is told of both is a `PromptSection`. A new tool is added to `policy_tools` or the model never sees it.
+- The calls of one reply run side by side on the kernel unless one declares that it changes something (`ToolOptions { footprint }`), and each is placed when it is admitted. A tool whose effect later calls of the same reply depend on declares a write and rebuilds the calls that have not started, as `change_directory` does.
+- A test file of the kernel starts with `#![cfg(feature = "tui")]`. Without it `cargo test --workspace` does not build.
+- A comparison of the two loops is run with `eval-train/run_eval.py token-matrix --arms codebox-rig --binary <binary>` once for each loop, each from a copy of its binary, with nothing else using the model. A trial with a provider error is not a result: drop it from `<out>.trials.json` and run again with `--resume`. On 2026-12-07 the local Ollama server was ended several times during such runs and the cause was not found.
+- More than one session may be working in this repository at once. Before staging, read `git status` for changes that are not this session's and commit only this session's own.
 - A test's scratch folder is named by the process and a counter, never by the clock: two tests of `crates/codebox-guardrails/src/shell_writes.rs` shared a clock-named folder and one deleted it under the other, 37 failures in 400 runs before the change and 0 after.
 - A control that leaves its test passing is a finding about the test. Rewrite the test until the control fails it, and say so in the issue file.
 - Before adding a mechanic to the hand-written loop, terminal view or daemon, check the table. When the kernel has it, the addition is built as a plugin, or the reason it cannot be yet is written in that issue file.
@@ -157,7 +161,7 @@ Run all of these before reporting work done, and report their results exactly:
 
 ```bash
 cargo test --workspace
-cargo test -p codebox-rig-adapter --features tui --test kernel_flow --test kernel_guardrails --test kernel_tools --test kernel_models --test kernel_run
+cargo test -p codebox-rig-adapter --features tui --test kernel_flow --test kernel_guardrails --test kernel_tools --test kernel_models --test kernel_run --test kernel_session
 cargo xtask check-boundaries
 cargo clippy -p codebox-guardrails -p codebox-runtime -p codebox-cxx -p codebox-rig-adapter --all-targets
 cargo clippy -p codebox-cli --all-targets
