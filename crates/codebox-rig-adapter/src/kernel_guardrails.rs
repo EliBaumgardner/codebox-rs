@@ -9,11 +9,12 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use codebox_guardrails::{AgentRole, GuardVerdict, ShellWriteCheck, TestsDelegationGuard, TouchedLinesMap, TurnDiffTracker};
+use codebox_cxx::layout::{divide, GroupModel};
 use codebox_runtime::{
-    GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS, GUARD_REPLY_PATHS, GUARD_SHELL_WRITES, GUARD_STOP_GATES,
+    GUARD_DECLARATION_GROUPS, GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS, GUARD_REPLY_PATHS, GUARD_SHELL_WRITES, GUARD_STOP_GATES,
     GUARD_TESTS_DELEGATION,
 };
 use rig_basics::preview::{Preview, PreviewPlugin, Previewed};
@@ -38,6 +39,9 @@ use crate::{is_cxx_source_path, TurnPolicyBridge};
 pub const GUARD_AUTHOR: &str = "codebox-guardrails";
 
 const HOLD_NAME: &str = "the harness's guardrails";
+
+/// The bundled declaration-group model, read once.
+static GROUP_MODEL: LazyLock<Option<GroupModel>> = LazyLock::new(|| GroupModel::bundled().ok());
 
 /// Runs the guardrails a turn's policy switched on. The app provides a `TokioRuntime` and a `ProjectRoot`.
 pub struct GuardrailsPlugin {
@@ -289,10 +293,39 @@ fn apply_edit_verdict(
     }
 }
 
+/// Opens the blank lines between the declaration groups the bundled model is sure of, in the runs the turn
+/// wrote in one file, keeps that change on the turn, and says what it did and which lines it was not sure of.
+/// `None` when the file is left as it is and nothing is in doubt.
+fn open_declaration_groups(tracker: &mut TurnDiffTracker, rel: &Path, path: &Path, written: &str) -> Option<String> {
+    let model = GROUP_MODEL.as_ref()?;
+    let touched: HashSet<usize> = tracker.touched_lines().get(rel)?.iter().copied().collect();
+    let divided = divide(written, model, Some(&touched)).ok()?;
+    let now_at = |line: usize| line + divided.opened.iter().filter(|opened| **opened <= line).count();
+    let listed = |lines: Vec<usize>| lines.into_iter().map(|line| now_at(line).to_string()).collect::<Vec<_>>().join(", ");
+    let mut notes = Vec::new();
+    if !divided.opened.is_empty() {
+        std::fs::write(path, &divided.source).ok()?;
+        tracker.record_edit(rel, written, &divided.source);
+        notes.push(format!(
+            "[DECLARATION_GROUPS] The harness put a blank line above line {} of {} and realigned the group on each side of it. The line numbers are the file's as it now stands: read those lines again before you edit them.",
+            listed(divided.opened.clone()),
+            rel.display()
+        ));
+    }
+    if !divided.unsure.is_empty() {
+        notes.push(format!(
+            "[DECLARATION_GROUPS] The harness could not tell whether line {} of {} starts a new group of declarations. Put a blank line above each of those lines whose declaration does not share a name word, an initializer call or one idea with the declaration above it, and leave the others.",
+            listed(divided.unsure.iter().map(|pair| pair.line).collect()),
+            rel.display()
+        ));
+    }
+    (!notes.is_empty()).then(|| notes.join("\n\n"))
+}
+
 /// Review: the files a call changed are kept on its turn, and on a turn that checks edits the result waits
 /// while the C++ checks run on the lines the turn changed in them.
 fn note_changes(
-    calls: Query<(Entity, &Published, &Outcome, &ForAgent), (ReadyToSettle, ToolCalls, Without<Applied<Noted>>)>,
+    mut calls: Query<(Entity, &Published, &mut Outcome, &ForAgent), (ReadyToSettle, ToolCalls, Without<Applied<Noted>>)>,
     agents: Query<(&TurnPolicy, &ActiveTurn)>,
     mut turns: Query<&mut TurnChanges>,
     harness: Res<Harness>,
@@ -300,22 +333,29 @@ fn note_changes(
     wake: Res<Wake>,
     mut commands: Commands,
 ) {
-    for (call, published, outcome, &ForAgent(agent)) in &calls {
+    for (call, published, mut outcome, &ForAgent(agent)) in &mut calls {
         commands.entity(call).insert(Applied::<Noted>::new());
         let Ok(Some(FilesChanged(changes))) = published.0.get::<FilesChanged>() else { continue };
         let Ok((TurnPolicy(policy), active)) = agents.get(agent) else { continue };
         let Ok(mut turn) = turns.get_mut(active.turn()) else { continue };
         let project = harness.0.config.project_dir.clone();
-        let mut checked = Vec::new();
+        let failed = said(&outcome).1;
+        let grouping = !failed && policy.profile.guard_active(GUARD_DECLARATION_GROUPS);
+        let (mut checked, mut grouped) = (Vec::new(), Vec::new());
         for change in &changes {
             let rel = project_path(&project, &change.path);
             let Some(post) = change.after_text().or_else(|| std::fs::read_to_string(&change.path).ok()) else { continue };
             turn.tracker.record_edit(&rel, change.before_text.as_deref().unwrap_or_default(), &post);
             if is_cxx_source_path(&rel) {
+                if grouping {
+                    grouped.extend(open_declaration_groups(&mut turn.tracker, &rel, Path::new(&change.path), &post));
+                }
                 checked.push(rel);
             }
         }
-        if said(outcome).1 || !policy.profile.guard_active(GUARD_POST_EDIT_CHECKS) || !policy.cxx_backend_enabled {
+        let grouped: Vec<&str> = grouped.iter().map(String::as_str).collect();
+        add_to_result(&mut outcome, &grouped);
+        if failed || !policy.profile.guard_active(GUARD_POST_EDIT_CHECKS) || !policy.cxx_backend_enabled {
             continue;
         }
         let touched = turn.tracker.touched_lines();

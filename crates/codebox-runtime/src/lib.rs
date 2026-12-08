@@ -23,7 +23,7 @@ pub use classifier::{
 };
 pub use profile::{
     BatchFieldScore, BatchTriageDecision, BatchTriageEvaluator, PermissionMode, SubagentRoute,
-    TurnMode, TurnProfile, GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS,
+    TurnMode, TurnProfile, GUARD_DECLARATION_GROUPS, GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS,
     GUARD_REPLY_PATHS, GUARD_SHELL_WRITES, GUARD_STOP_GATES, GUARD_TESTS_DELEGATION,
 };
 pub use storage::JsonFileSessionStorage;

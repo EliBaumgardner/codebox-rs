@@ -361,6 +361,8 @@ impl LanguageBackend for PythonAstBackend {
 
 pub mod clangd_lsp;
 #[cfg(feature = "native-cxx")]
+pub mod layout;
+#[cfg(feature = "native-cxx")]
 pub mod native_cxx;
 
 #[cfg(feature = "native-cxx")]

@@ -707,6 +707,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "bosk"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "548537beb3c32b122a8f81d35165e184377163181c02e8eec6cc62725e67b3d9"
+
+[[package]]
 name = "bstr"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -924,8 +930,10 @@ name = "codebox-cxx"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "bosk",
  "codebox-guardrails",
  "rayon",
+ "regex",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
