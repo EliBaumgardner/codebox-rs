@@ -1,6 +1,7 @@
-//! A run of the harness on Rig's kernel with nobody at it: it answers its prompt, returns what the hand-written
-//! loop's headless run returns and writes the evaluation suite's trace, event for event as the loop writes it
-//! for the same scripted task. A session turn starts from the conversation so far and stops when asked.
+//! A run of the harness on Rig's kernel with nobody at it: it answers its prompt, returns the run's totals and
+//! writes the evaluation suite's trace, with the events, keys and tool names the suite reads. What the project's
+//! flow reports for the person follows the answer. A session turn starts from the conversation so far and stops
+//! when asked.
 
 mod kernel_support;
 
@@ -8,7 +9,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use codebox_rig_adapter::agent_loop::{run_multi_turn_agent, ModelTurnDriver, ModelTurnResponse, ScriptedDriver};
+use codebox_rig_adapter::model_driver::{ModelTurnDriver, ModelTurnResponse, ScriptedDriver};
 use codebox_rig_adapter::kernel_models::provide_driver;
 use codebox_rig_adapter::kernel_run::{run_on_kernel, run_session_turn, SessionTurn, KERNEL_ENGINE};
 use codebox_rig_adapter::TraceToolCall;
@@ -22,7 +23,7 @@ fn step(text: &str, call: Option<(&str, &str, Value)>, tokens: (u64, u64)) -> Mo
 }
 
 /// One task as a model would work it: read the file, try to append to it from the shell, edit it, answer.
-/// `names` are the read, shell and edit tools of the loop it is scripted for.
+/// `names` are the read, shell and edit tools it is scripted with.
 fn task(names: [&str; 3]) -> Vec<ModelTurnResponse> {
     vec![
         step("Reading.", Some(("c1", names[0], json!({"path": "Source/Engine.cpp"}))), (100, 5)),
@@ -84,24 +85,32 @@ fn shape(events: &[Value]) -> Vec<EventShape> {
     events.iter().map(|event| (event["source"].as_str().unwrap().to_string(), names(event), count(event, "observations"), keys(event), event.get("usage").cloned().unwrap_or(Value::Null))).collect()
 }
 
+/// The shapes of the events of a task of three tool steps and an answer, as the evaluation suite reads them.
+fn task_shape() -> Vec<EventShape> {
+    let usage = |prompt: u64, completion: u64| json!({"prompt_tokens": prompt, "completion_tokens": completion, "cost_usd": 0.0});
+    let keys = |names: &[&str]| names.iter().map(|name| name.to_string()).collect::<Vec<_>>();
+    let step = |tool: &str, tokens: Value| ("agent".to_string(), vec![tool.to_string()], 1, keys(&["session_id", "source", "message", "tool_calls", "observations", "usage"]), tokens);
+    vec![
+        ("user".to_string(), Vec::new(), 0, keys(&["session_id", "source", "message"]), Value::Null),
+        step("read_file", usage(100, 5)),
+        step("run_shell", usage(120, 6)),
+        step("edit_file", usage(140, 7)),
+        ("agent".to_string(), Vec::new(), 0, keys(&["session_id", "source", "message", "usage"]), usage(160, 8)),
+    ]
+}
+
 #[test]
-fn the_kernel_writes_the_trace_event_for_event_as_the_loop_does_for_the_same_task() {
+fn the_trace_of_a_task_has_the_events_keys_and_tool_names_the_evaluation_suite_reads() {
     let runtime = runtime();
-    let kernel_dir = cxx_project(ENGINE);
-    let kernel_out = kernel_dir.join("trace.jsonl");
-    let run = kernel_run(&kernel_dir, &runtime, Arc::new(ScriptedDriver::new(task(["read", "shell", "edit"]))));
-    let kernel = run_on_kernel(run, "session-k", "make pick add one", Some(kernel_out.clone()), runtime.handle().clone()).unwrap();
+    let dir = cxx_project(ENGINE);
+    let out = dir.join("trace.jsonl");
+    let run = kernel_run(&dir, &runtime, Arc::new(ScriptedDriver::new(task(["read", "shell", "edit"]))));
+    let output = run_on_kernel(run, "session-k", "make pick add one", Some(out.clone()), runtime.handle().clone()).unwrap();
 
-    let loop_dir = cxx_project(ENGINE);
-    let loop_out = loop_dir.join("trace.jsonl");
-    let driver = ScriptedDriver::new(task(["read_file", "run_shell", "edit_file"]));
-    let looped = runtime.block_on(run_multi_turn_agent(&driver, "session-l", "make pick add one", HarnessConfig::for_project(&loop_dir), write_policy(&loop_dir), Some(&loop_out))).unwrap();
-
-    assert_eq!(shape(&trace(&kernel_out)), shape(&trace(&loop_out)));
-    assert_eq!((kernel.turns_executed, kernel.guardrail_interventions, kernel.prompt_tokens, kernel.completion_tokens), (looped.turns_executed, looped.guardrail_interventions, looped.total_prompt_tokens, looped.total_completion_tokens));
-    assert_eq!(kernel.touched_files, looped.touched_files);
-    assert_eq!(kernel.response, looped.response);
-    assert_eq!(fs::read_to_string(kernel_dir.join("Source/Engine.cpp")).unwrap(), fs::read_to_string(loop_dir.join("Source/Engine.cpp")).unwrap());
+    assert_eq!(shape(&trace(&out)), task_shape());
+    assert_eq!((output.turns_executed, output.guardrail_interventions, output.prompt_tokens, output.completion_tokens), (4, 1, 520, 26));
+    assert_eq!((output.touched_files, output.response.as_str()), (vec!["Source/Engine.cpp".to_string()], "pick now adds one"));
+    assert_eq!(fs::read_to_string(dir.join("Source/Engine.cpp")).unwrap(), "int Engine::pick(int a) {\n    return a + 1;\n}\n");
 }
 
 fn held(event: &Value) -> (bool, bool) {
@@ -110,24 +119,38 @@ fn held(event: &Value) -> (bool, bool) {
 }
 
 #[test]
-fn an_ending_sent_back_is_recorded_on_the_step_it_held_as_the_loop_records_it() {
+fn an_ending_sent_back_is_recorded_on_the_step_it_held() {
     let runtime = runtime();
-    let replies = || vec![step("pick is in Source/Missing.cpp:3", None, (50, 4)), step("pick is in Source/Engine.cpp:1", None, (60, 5))];
-    let kernel_dir = cxx_project(ENGINE);
-    let kernel_out = kernel_dir.join("trace.jsonl");
-    let run = kernel_run(&kernel_dir, &runtime, Arc::new(ScriptedDriver::new(replies())));
-    let kernel = run_on_kernel(run, "session-k", "where is pick?", Some(kernel_out.clone()), runtime.handle().clone()).unwrap();
+    let dir = cxx_project(ENGINE);
+    let out = dir.join("trace.jsonl");
+    let replies = vec![step("pick is in Source/Missing.cpp:3", None, (50, 4)), step("pick is in Source/Engine.cpp:1", None, (60, 5))];
+    let run = kernel_run(&dir, &runtime, Arc::new(ScriptedDriver::new(replies)));
+    let output = run_on_kernel(run, "session-k", "where is pick?", Some(out.clone()), runtime.handle().clone()).unwrap();
 
-    let loop_dir = cxx_project(ENGINE);
-    let loop_out = loop_dir.join("trace.jsonl");
-    let driver = ScriptedDriver::new(replies());
-    runtime.block_on(run_multi_turn_agent(&driver, "session-l", "where is pick?", HarnessConfig::for_project(&loop_dir), write_policy(&loop_dir), Some(&loop_out))).unwrap();
+    let events = trace(&out);
+    let sources: Vec<&str> = events.iter().map(|event| event["source"].as_str().unwrap()).collect();
+    assert_eq!(sources, ["user", "agent", "agent"]);
+    assert_eq!((&events[1]["usage"], &events[2]["usage"]), (&json!({"prompt_tokens": 50, "completion_tokens": 4, "cost_usd": 0.0}), &json!({"prompt_tokens": 60, "completion_tokens": 5, "cost_usd": 0.0})));
+    assert_eq!((held(&events[1]), held(&events[2])), ((true, true), (false, false)), "{}", events[1]);
+    assert!(output.response.contains("Source/Engine.cpp:1") && output.turns_executed == 2, "{}", output.response);
+}
 
-    let (kernel_events, loop_events) = (trace(&kernel_out), trace(&loop_out));
-    assert_eq!(shape(&kernel_events), shape(&loop_events));
-    assert_eq!((held(&kernel_events[1]), held(&kernel_events[2])), ((true, true), (false, false)), "{}", kernel_events[1]);
-    assert_eq!((held(&loop_events[1]), held(&loop_events[2])), ((true, true), (false, false)), "{}", loop_events[1]);
-    assert!(kernel.response.contains("Source/Engine.cpp:1") && kernel.turns_executed == 2, "{}", kernel.response);
+#[test]
+fn what_the_flow_reports_for_the_person_follows_the_answer() {
+    let runtime = runtime();
+    let dir = cxx_project(ENGINE);
+    let ran = vec![step("", Some(("t1", "run_tree", json!({"tree_id": "helper", "state": {}}))), (40, 3)), step("done", None, (50, 4))];
+    let mut run = kernel_run(&dir, &runtime, Arc::new(ScriptedDriver::new(ran)));
+    run.flow = Some(handing_flow(&dir));
+    let output = run_on_kernel(run, "session-f", "fix pick", None, runtime.handle().clone()).unwrap();
+    assert_eq!(output.response, "done\n\n[codebox] helper ran");
+
+    let skipped = vec![step("done", None, (40, 3)), step("done", None, (50, 4))];
+    let mut run = kernel_run(&dir, &runtime, Arc::new(ScriptedDriver::new(skipped)));
+    run.flow = Some(handing_flow(&dir));
+    let output = run_on_kernel(run, "session-g", "fix pick", None, runtime.handle().clone()).unwrap();
+    assert!(output.response.contains("Tree helper was handed to the agent (before you finish) and was not run"), "{}", output.response);
+    assert_eq!(output.turns_executed, 2, "a turn that ends without the tree it was handed is sent back once, then stopped with the reason");
 }
 
 #[test]

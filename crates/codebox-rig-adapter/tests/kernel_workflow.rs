@@ -5,7 +5,7 @@ mod kernel_support;
 
 use std::sync::Arc;
 
-use codebox_rig_adapter::agent_loop::{ModelTurnDriver, ModelTurnResponse, ScriptedDriver};
+use codebox_rig_adapter::model_driver::{ModelTurnDriver, ModelTurnResponse, ScriptedDriver};
 use codebox_rig_adapter::{ModelStageRunner, SubagentFactory, TraceToolCall};
 use codebox_runtime::{OuterWorkflowState, StageRunner, WorkflowStage};
 use kernel_support::*;
@@ -15,7 +15,10 @@ fn reply(text: &str, call: Option<(&str, Value)>) -> ModelTurnResponse {
     ModelTurnResponse { text: text.to_string(), tool_calls, prompt_tokens: 10, completion_tokens: 2, ..Default::default() }
 }
 
+/// A stage runner whose model answers from `replies`. The project names no decision model, so the scripted
+/// replies are not sent to the account of whoever runs the test for judging.
 fn runner(dir: &Path, replies: Vec<ModelTurnResponse>) -> ModelStageRunner {
+    fs::write(dir.join(".treejev.json"), json!({"evaluationMode": "mock"}).to_string()).unwrap();
     let mut config = HarnessConfig::for_project(dir);
     let replies = Arc::new(std::sync::Mutex::new(Some(replies)));
     config.subagent_factory = Some(SubagentFactory(Arc::new(move || {

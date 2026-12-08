@@ -111,6 +111,10 @@ struct Cli {
     #[arg(long = "no-hot-reload")]
     no_hot_reload: bool,
 
+    /// Open Rig's own terminal view in this process, in place of the daemon and its ratatui client
+    #[arg(long = "rig-view")]
+    rig_view: bool,
+
     #[arg(long = "daemon-socket", hide = true)]
     daemon_socket: Option<PathBuf>,
 
@@ -563,6 +567,10 @@ async fn main() -> Result<()> {
         cli.trace_out
     };
 
+    if cli.rig_view {
+        return rig_view(config, &session_id, effective_trace_out, auto_archive.then_some(&session_store)).await;
+    }
+
     if let Some(sock_path) = cli.daemon_socket {
         let restored = cli
             .resume
@@ -991,6 +999,43 @@ async fn headless(config: HarnessConfig, prompt: &str, trace_out: Option<PathBuf
     let tokio = tokio::runtime::Handle::current();
     let run = KernelRun::configured(config, session, prompt, tokio.clone()).await?;
     tokio::task::block_in_place(|| run_on_kernel(run, session, prompt, trace_out, tokio))
+}
+
+/// The session on Rig's own terminal view, in this process: one kernel app for every prompt of the session.
+/// With `archive`, a session that sent a prompt is archived when the person quits.
+async fn rig_view(config: HarnessConfig, session_id: &str, trace_out: Option<PathBuf>, archive: Option<&SessionStore>) -> Result<()> {
+    use codebox_rig_adapter::kernel_models::SessionLinks;
+    use codebox_rig_adapter::kernel_run::KernelRun;
+    use codebox_rig_adapter::kernel_view::run_view;
+    let started_at = SystemTime::now().duration_since(UNIX_EPOCH).map(|since| since.as_secs()).unwrap_or(0);
+    let tokio = tokio::runtime::Handle::current();
+    let policy = codebox_rig_adapter::heuristic_turn_policy("", &config);
+    let (project_dir, provider) = (config.project_dir.clone(), config.provider.clone());
+    let run = KernelRun::with_policy(config, session_id, policy, SessionLinks::default(), tokio.clone()).await?;
+    let traced = trace_out.clone();
+    let report = tokio::task::block_in_place(|| run_view(run, session_id, traced, tokio))?;
+    let Some(store) = archive.filter(|_| report.prompts() > 0) else { return Ok(()) };
+    let meta = codebox_rig_adapter::SessionMetadata {
+        session_id: session_id.to_string(),
+        started_at,
+        ended_at: SystemTime::now().duration_since(UNIX_EPOCH).map(|since| since.as_secs()).unwrap_or(started_at),
+        project_dir: project_dir.display().to_string(),
+        provider: provider.provider,
+        model: provider.model,
+        prompts_completed: report.prompts(),
+        guardrail_interventions: report.refusals(),
+        first_prompt_preview: codebox_rig_adapter::truncate_preview(&report.first_prompt(), 80),
+        storage_tier: "active".to_string(),
+        trace_file: trace_out.as_ref().and_then(|path| path.file_name()).map(|name| name.to_string_lossy().to_string()).unwrap_or_default(),
+        size_bytes: trace_out.as_ref().and_then(|path| std::fs::metadata(path).ok()).map(|file| file.len()).unwrap_or(0),
+    };
+    if let Ok(archived) = store.finalize_session(session_id, meta)
+        && archived.archived
+        && let Some(path) = archived.archive_path
+    {
+        eprintln!("[session archived -> {} ({}, {} bytes)]", path.display(), archived.storage_tier, archived.size_bytes);
+    }
+    Ok(())
 }
 
 /// The harness configuration every model path uses (headless, interactive, daemon, workflow):

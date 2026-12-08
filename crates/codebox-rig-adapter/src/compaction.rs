@@ -18,13 +18,54 @@
 //! - Per-provider defaults (`CompactionConfig::for_provider`) account for model-harness
 //!   interaction differences (Li et al., 2026, arXiv:2610.00917).
 
-use crate::agent_loop::estimate_message_tokens;
 use crate::directives::is_harness_context;
 use rig_core::completion::message::{
     AssistantContent, Message, Text, ToolResultContent, UserContent,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashSet};
+
+/// Estimates token count (~4 chars/token) for a conversation history when a driver
+/// does not return provider-reported token usage (e.g. desktop bridge or heuristic mode).
+pub fn estimate_message_tokens(messages: &[Message]) -> u64 {
+    let mut chars: usize = 0;
+    for msg in messages {
+        match msg {
+            Message::System { content } => chars += content.len(),
+            Message::User { content } => {
+                for item in content {
+                    match item {
+                        UserContent::Text(t) => chars += t.text.len(),
+                        UserContent::ToolResult(tr) => {
+                            chars += tr.name.as_str().len();
+                            for c in &tr.content {
+                                if let ToolResultContent::Text(t) = c {
+                                    chars += t.text.len();
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Message::Assistant(assistant) => {
+                for item in &assistant.content {
+                    match item {
+                        AssistantContent::Text(t) => chars += t.text.len(),
+                        AssistantContent::ToolCall(tc) => {
+                            chars += tc.function.name.as_str().len();
+                            chars += serde_json::to_string(&tc.function.arguments)
+                                .map(|s| s.len())
+                                .unwrap_or(0);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    (chars as u64).div_ceil(4)
+}
 
 /// Default user-facing compaction target (200k tokens).
 pub const DEFAULT_COMPACTION_TARGET_TOKENS: u64 = 200_000;

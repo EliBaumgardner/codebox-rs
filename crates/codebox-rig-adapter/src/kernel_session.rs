@@ -20,7 +20,7 @@ use rig_harness::per_call::{CallPlace, PerCallTools};
 use rig_harness::services::{ProjectRoot, WorkDir};
 use serde::Deserialize;
 
-use crate::agent_loop::preserves_kv_prefix_cache;
+use crate::prompt::preserves_kv_prefix_cache;
 use crate::config::HarnessConfig;
 use crate::kernel_guardrails::TurnPolicy;
 use crate::TurnPolicyBridge;
@@ -75,15 +75,21 @@ struct Session(Arc<HarnessConfig>);
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct Offered(pub Vec<&'static str>);
 
+/// The tools every request keeps whatever its turn's policy: a tool a plugin registers for its own decisions,
+/// such as the flow's tree tool, which no policy lists.
+#[derive(Resource, Default)]
+pub struct AlwaysOffered(pub Vec<&'static str>);
+
 /// The requests of a turn that were admitted since the last pass, each with its agent.
 type NewRequests<'w, 's> = Query<'w, 's, (&'static mut ModelRequest, &'static ForAgent), (Added<Admitted>, With<TurnCall>)>;
 
 /// Before a request is sent: its tools are cut to those its agent is offered.
-fn offer(mut requests: NewRequests, agents: Query<&Offered>) {
+fn offer(mut requests: NewRequests, agents: Query<&Offered>, always: Option<Res<AlwaysOffered>>) {
     for (mut call, &ForAgent(agent)) in &mut requests {
         let Ok(Offered(names)) = agents.get(agent) else { continue };
-        if call.request.tools.iter().any(|tool| !names.contains(&tool.name.as_str())) {
-            call.request_mut().tools.retain(|tool| names.contains(&tool.name.as_str()));
+        let kept = |name: &str| names.contains(&name) || always.as_ref().is_some_and(|always| always.0.contains(&name));
+        if call.request.tools.iter().any(|tool| !kept(tool.name.as_str())) {
+            call.request_mut().tools.retain(|tool| kept(tool.name.as_str()));
         }
     }
 }

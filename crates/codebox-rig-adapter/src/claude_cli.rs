@@ -13,7 +13,7 @@
 //!   `CLAUDE.md`, `.mcp.json`, and repo hooks do not contaminate `codebox-rig` turns.
 //! - Pipes the rendered prompt over `stdin` to avoid OS `ARG_MAX` limits on multi-turn histories.
 
-use crate::agent_loop::{ModelTurnDriver, ModelTurnResponse};
+use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
 use crate::config::ModelProviderConfig;
 use crate::TraceToolCall;
 use anyhow::{anyhow, Context, Result};
@@ -520,7 +520,8 @@ impl ModelTurnDriver for ClaudeCliDriver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent_loop::run_multi_turn_agent;
+    use crate::kernel_run::run_with_driver;
+    use std::sync::Arc;
     use crate::config::HarnessConfig;
     use crate::TurnPolicyBridge;
     use codebox_runtime::TurnProfile;
@@ -596,7 +597,7 @@ mod tests {
     }
 
     #[cfg(unix)]
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn claude_cli_driver_executes_multi_turn_loop_and_strips_api_key_and_bare() {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -629,7 +630,11 @@ COUNT=$((COUNT + 1))
 echo "$COUNT" > "{state_file}"
 if [ "$COUNT" -eq 1 ]; then
   cat <<'JSON'
-{{"type":"result","subtype":"success","is_error":false,"result":"","structured_output":{{"text":"Updating Engine.cpp.","tool_calls":[{{"id":"c1","name":"edit_file","arguments":{{"path":"Source/Engine.cpp","old_text":"    commit();","new_text":"    commit_safe();"}}}}]}},"usage":{{"input_tokens":100,"output_tokens":30}}}}
+{{"type":"result","subtype":"success","is_error":false,"result":"","structured_output":{{"text":"Reading Engine.cpp.","tool_calls":[{{"id":"c0","name":"read","arguments":{{"path":"Source/Engine.cpp"}}}}]}},"usage":{{"input_tokens":80,"output_tokens":10}}}}
+JSON
+elif [ "$COUNT" -eq 2 ]; then
+  cat <<'JSON'
+{{"type":"result","subtype":"success","is_error":false,"result":"","structured_output":{{"text":"Updating Engine.cpp.","tool_calls":[{{"id":"c1","name":"edit","arguments":{{"path":"Source/Engine.cpp","edits":[{{"old_text":"    commit();","new_text":"    commit_safe();"}}]}}}}]}},"usage":{{"input_tokens":100,"output_tokens":30}}}}
 JSON
 else
   cat <<'JSON'
@@ -657,18 +662,10 @@ fi
             "cxx",
         ));
 
-        let res = run_multi_turn_agent(
-            &driver,
-            "sess-claude-cli",
-            "implement commit_safe in Source/Engine.cpp",
-            cfg,
-            policy,
-            None,
-        )
-        .await
-        .unwrap();
+        let driver = Arc::new(driver);
+        let res = run_with_driver(driver.clone(), "sess-claude-cli", "implement commit_safe in Source/Engine.cpp", cfg, policy).await.unwrap();
 
-        assert_eq!(res.turns_executed, 2);
+        assert_eq!(res.turns_executed, 3);
         assert_eq!(res.response, "Edited Engine.cpp safely.");
         assert_eq!(res.touched_files, vec!["Source/Engine.cpp"]);
         assert!(fs::read_to_string(&src_file)

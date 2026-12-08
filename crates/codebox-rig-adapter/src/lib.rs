@@ -4,36 +4,33 @@
 //! permitted to import `rig-harness`, `rig-ecs`, `rig-tui`, `rig-tools`, `rig-basics`,
 //! `rig-cassette`, or `rig-rmcp`.
 
-pub mod agent_loop;
 pub mod bridge_driver;
 pub mod cassette;
+pub mod checks;
 pub mod claude_cli;
 pub mod cli_driver;
 pub mod compaction;
 pub mod config;
 pub mod directives;
 pub mod flow_gate;
+pub mod kernel_directives;
 pub mod kernel_flow;
 pub mod kernel_guardrails;
 mod kernel_hold;
 pub mod kernel_models;
+pub mod kernel_policy;
 pub mod kernel_response;
 pub mod kernel_run;
 pub mod kernel_session;
 pub mod kernel_tools;
+pub mod kernel_view;
 pub mod ledger;
+pub mod model_driver;
+pub mod prompt;
 pub mod session_store;
 pub mod workflow_runner;
 
-pub use agent_loop::{
-    build_deferred_tool_stub, build_tool_definitions, canonicalize_tool_call,
-    compute_token_budget_breakdown, estimate_message_tokens, expand_user_path,
-    foundation_tool_definitions, head_tail_truncate, run_multi_turn_agent,
-    run_multi_turn_agent_with_history, run_verified_subagent_handoff, build_subagent_driver,
-    reply_path_problems, subagent_tool_definitions, MAX_STOP_HOLDS, ModelTurnDriver,
-    ModelTurnResponse, MultiTurnRunResult, RigCoreDriver, ScriptedDriver, TokenBudgetBreakdown,
-    ToolExecutionResult, WorkspaceToolExecutor,
-};
+pub use checks::{harness_tool_definitions, head_tail_truncate, reply_path_problems, ToolExecutionResult, MAX_STOP_HOLDS};
 pub use bridge_driver::{
     run_nudge_command, BridgeConfig, BridgeDriver, BridgeSettings, BridgeTurnRequest,
     DEFAULT_MACOS_NOTIFY_CMD,
@@ -45,7 +42,7 @@ pub use cli_driver::{
     CliInvocation, CliSessionState, CodexCliBackend, GeminiCliBackend, SubprocessCliDriver,
 };
 pub use compaction::{
-    compact_messages_if_needed, extract_side_constraints, mask_stale_observations,
+    compact_messages_if_needed, estimate_message_tokens, extract_side_constraints, mask_stale_observations,
     CompactionConfig, CompactionReport, ObservationMaskReport, COMPACTION_SAFETY_RESERVE_TOKENS,
     DEFAULT_COMPACTION_TARGET_TOKENS,
 };
@@ -53,9 +50,10 @@ pub use config::{
     HarnessConfig, ModelProviderConfig, SubagentFactory, TurnClassifierChoice, TurnProfileOverride,
 };
 pub use directives::{ProjectDirectives, DIRECTIVES_TAG, SESSION_STATE_TAG};
-pub use flow_gate::{flow_tool_event, FlowTurn};
+pub use flow_gate::flow_tool_event;
 pub use workflow_runner::ModelStageRunner;
 pub use ledger::{assign_split, FailureCapsule, FailureLedger};
+pub use model_driver::{ModelTurnDriver, ModelTurnResponse, ScriptedDriver};
 pub use session_store::{
     detect_dropbox_root, read_trace_events_from_path, truncate_preview, FinalizeReport,
     SessionMetadata, SessionStore, SessionStoreConfig, SyncReport,
@@ -161,6 +159,22 @@ impl RunTraceWriter {
     }
 }
 
+/// Expands a leading `~` or `~/...` against `$HOME`.
+pub fn expand_user_path(raw: &str) -> PathBuf {
+    let trimmed = raw.trim();
+    if trimmed == "~"
+        && let Ok(home) = std::env::var("HOME")
+    {
+        return PathBuf::from(home);
+    }
+    if let Some(rest) = trimmed.strip_prefix("~/")
+        && let Ok(home) = std::env::var("HOME")
+    {
+        return PathBuf::from(home).join(rest);
+    }
+    PathBuf::from(trimmed)
+}
+
 /// Detects whether `project_dir` looks like a C/C++ project so C++-specific
 /// domain tools (`run_gates`, `refactor_tool`) are only mounted when relevant.
 pub fn detect_cxx_workspace(project_dir: &Path) -> bool {
@@ -197,8 +211,8 @@ pub struct TurnPolicyBridge {
     pub permission_mode: PermissionMode,
     pub allow_writes: bool,
     pub cxx_backend_enabled: bool,
-    /// Whether `consult_analyst` and `run_inquiry` are mounted: a subagent driver can be built
-    /// and this run is not itself a subagent.
+    /// Whether the turn may hand work to subagents: a subagent driver can be built and this run is not
+    /// itself a subagent. No kernel tool reads it yet.
     #[serde(default)]
     pub subagents_enabled: bool,
     /// Which classifier decided the profile, with its confidences or why it fell back.
@@ -349,52 +363,14 @@ pub struct HeadlessRunOutput {
     pub response_outcome: Option<String>,
 }
 
-fn run_output_from_multi_turn(
-    run: MultiTurnRunResult,
-    execution_mode: String,
-    prompt: &str,
-    history: Option<&[rig_core::completion::message::Message]>,
-) -> HeadlessRunOutput {
-    let estimated = run.total_prompt_tokens == 0 && run.total_completion_tokens == 0;
-    let (prompt_tokens, completion_tokens, context_tokens) = if estimated {
-        let est_completion = (run.response.len() as u64).div_ceil(4);
-        match history {
-            Some(msgs) => {
-                let est_ctx = estimate_message_tokens(msgs);
-                let est_prompt = est_ctx.saturating_sub(est_completion);
-                (est_prompt, est_completion, est_ctx)
-            }
-            None => {
-                let est_prompt = (prompt.len() as u64).div_ceil(4);
-                (est_prompt, est_completion, est_prompt + est_completion)
-            }
-        }
-    } else {
-        (
-            run.total_prompt_tokens,
-            run.total_completion_tokens,
-            run.last_prompt_tokens + run.last_completion_tokens,
-        )
-    };
-    HeadlessRunOutput {
-        session_id: run.session_id,
-        engine: run.engine,
-        execution_mode,
-        policy: run.policy,
-        response: run.response,
-        project_dir: run.project_dir,
-        turns_executed: run.turns_executed,
-        guardrail_interventions: run.guardrail_interventions,
-        touched_files: run.touched_files,
-        prompt_tokens,
-        completion_tokens,
-        cache_read_tokens: run.total_cache_read_tokens,
-        cache_creation_tokens: run.total_cache_creation_tokens,
-        context_tokens,
-        tokens_estimated: estimated,
-        stop_findings: run.unresolved_stop_findings,
-        response_outcome: None,
-    }
+/// The policy the heuristic gives `prompt` in `config`'s project, with the explicit overrides: what a turn runs
+/// under when no classifier is asked.
+pub fn heuristic_turn_policy(prompt: &str, config: &HarnessConfig) -> TurnPolicyBridge {
+    let backend = if detect_cxx_workspace(&config.project_dir) { "cxx" } else { "general" };
+    let profile = config.turn_profile_override.apply_to(TurnProfile::classify_heuristic(prompt, backend));
+    let mut policy = TurnPolicyBridge::from_profile_for_project(profile, &config.project_dir);
+    policy.classifier = ClassifierOutcome::Heuristic;
+    policy
 }
 
 pub struct HarnessRunner {
@@ -457,151 +433,6 @@ impl HarnessRunner {
         policy
     }
 
-    pub fn classify_with_overrides(
-        &mut self,
-        prompt: &str,
-        backend_name: &str,
-        override_cfg: &TurnProfileOverride,
-    ) -> TurnPolicyBridge {
-        let raw_profile = TurnProfile::classify_heuristic(prompt, backend_name);
-        let profile = override_cfg.apply_to(raw_profile);
-        TurnPolicyBridge::from_profile(profile)
-    }
-
-    pub fn execute_headless(
-        &mut self,
-        session_id: &str,
-        prompt: &str,
-        backend_name: &str,
-        trace_out: Option<&Path>,
-    ) -> Result<HeadlessRunOutput> {
-        let policy =
-            self.classify_with_overrides(prompt, backend_name, &TurnProfileOverride::default());
-
-        let response = format!(
-            "codebox-rig classified turn as {:?} (permission_mode={:?}, cxx_backend={})",
-            policy.profile.mode, policy.permission_mode, policy.cxx_backend_enabled
-        );
-
-        if let Some(path) = trace_out {
-            let writer = RunTraceWriter::new(path)?;
-            writer.append(&RunTraceEvent {
-                session_id: session_id.to_string(),
-                source: "user".to_string(),
-                message: prompt.to_string(),
-                tool_calls: vec![],
-                observations: vec![],
-                usage: None,
-                extra: None,
-            })?;
-            writer.append(&RunTraceEvent {
-                session_id: session_id.to_string(),
-                source: "agent".to_string(),
-                message: response.clone(),
-                tool_calls: vec![],
-                observations: vec![],
-                usage: Some(TraceUsage::default()),
-                extra: Some(serde_json::to_value(&policy)?),
-            })?;
-        }
-
-        let est_prompt = (prompt.len() as u64).div_ceil(4);
-        let est_completion = (response.len() as u64).div_ceil(4);
-        Ok(HeadlessRunOutput {
-            session_id: session_id.to_string(),
-            engine: "rust".to_string(),
-            execution_mode: "heuristic_no_api_key".to_string(),
-            policy,
-            response,
-            project_dir: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
-            turns_executed: 1,
-            guardrail_interventions: 0,
-            touched_files: vec![],
-            prompt_tokens: est_prompt,
-            completion_tokens: est_completion,
-            cache_read_tokens: 0,
-            cache_creation_tokens: 0,
-            context_tokens: est_prompt + est_completion,
-            tokens_estimated: true,
-            stop_findings: Vec::new(),
-            response_outcome: None,
-        })
-    }
-
-    /// Executes the live multi-turn `rig-core` agent loop when provider credentials or a local
-    /// `CODEBOX_BASE_URL` are configured; otherwise falls back cleanly to heuristic mode.
-    pub async fn execute_headless_configured(
-        &mut self,
-        session_id: &str,
-        prompt: &str,
-        _backend_name: &str,
-        config: HarnessConfig,
-        trace_out: Option<&Path>,
-    ) -> Result<HeadlessRunOutput> {
-        let policy = self.classify_turn(prompt, &config).await;
-
-        if config.provider.is_cli_driver() {
-            let driver = build_cli_driver(&config.provider)?;
-            let mode_name = format!("live_{}", driver.backend_name());
-            let run = run_multi_turn_agent(
-                &driver,
-                session_id,
-                prompt,
-                config,
-                policy,
-                trace_out,
-            )
-            .await?;
-            return Ok(run_output_from_multi_turn(run, mode_name, prompt, None));
-        }
-
-        if config.provider.is_bridge() {
-            let launched_ms = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis())
-                .unwrap_or(0);
-            let chat_key = format!("{session_id}-{launched_ms}");
-            let bridge_cfg =
-                BridgeConfig::from_env(&config.project_dir, &config.provider.model, chat_key);
-            let driver = BridgeDriver::start(bridge_cfg).await?;
-            let run = run_multi_turn_agent(
-                &driver,
-                session_id,
-                prompt,
-                config,
-                policy,
-                trace_out,
-            )
-            .await?;
-            return Ok(run_output_from_multi_turn(
-                run,
-                "live_desktop_bridge".to_string(),
-                prompt,
-                None,
-            ));
-        }
-
-        if config.provider.is_live_configured() {
-            let driver = RigCoreDriver::new(config.provider.clone());
-            let run = run_multi_turn_agent(
-                &driver,
-                session_id,
-                prompt,
-                config,
-                policy,
-                trace_out,
-            )
-            .await?;
-            return Ok(run_output_from_multi_turn(
-                run,
-                "live_rig_core".to_string(),
-                prompt,
-                None,
-            ));
-        }
-
-        self.execute_headless(session_id, prompt, "general", trace_out)
-    }
 }
 
 impl Default for HarnessRunner {
@@ -1017,62 +848,5 @@ impl InteractiveSession {
             }
         }
         Ok(run_res)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    #[test]
-    fn headless_runner_emits_valid_jsonl_trace_and_enforces_read_only_policy() {
-        let stamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let trace_path = std::env::temp_dir().join(format!("codebox_trace_{stamp}.jsonl"));
-
-        let mut runner = HarnessRunner::new();
-        let out = runner
-            .execute_headless(
-                "sess-1",
-                "find all callers of processBlock",
-                "cxx",
-                Some(&trace_path),
-            )
-            .unwrap();
-
-        assert!(!out.policy.allow_writes);
-        let guard = TestsDelegationGuard::new(Vec::<String>::new());
-        let verdict = out.policy.pre_tool_guard(
-            AgentRole::Primary,
-            Path::new("Source/Main.cpp"),
-            None,
-            None,
-            &guard,
-        );
-        assert!(verdict.is_block());
-
-        let raw = fs::read_to_string(&trace_path).unwrap();
-        let lines: Vec<&str> = raw.lines().collect();
-        assert_eq!(lines.len(), 2);
-        let parsed: RunTraceEvent = serde_json::from_str(lines[1]).unwrap();
-        assert_eq!(parsed.source, "agent");
-
-        let _ = fs::remove_file(&trace_path);
-    }
-
-    #[test]
-    fn turn_profile_toml_override_applies_permission_mode_to_runner() {
-        let ov = TurnProfileOverride::from_toml_str(
-            "max_turns = 12\npermission_mode = \"workspace_write\"\n",
-        )
-        .unwrap();
-        let mut runner = HarnessRunner::new();
-        let policy = runner.classify_with_overrides("hello", "cxx", &ov);
-        assert!(policy.allow_writes);
-        assert_eq!(policy.permission_mode, PermissionMode::WorkspaceWrite);
-        assert_eq!(ov.max_turns, 12);
     }
 }

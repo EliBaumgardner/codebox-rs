@@ -1,7 +1,7 @@
 # The harness is hand-written where Rig's harness crates provide it
 
-- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Every prompt now runs on Rig's kernel: the terminal app's daemon, the REPL, a headless run and the workflow's model stages (section *Every prompt runs on the kernel*), and the kernel is part of every build. The hand-written loop is reached by no command; removing its code is step 6. The terminal view and the daemon are still codebox's own (step 5's view part).
-- **Priority:** P1. The plan put the loop on Rig's kernel, the manifests and documents say it is there, and it is not. Each feature added to the hand-written loop is one more thing to move.
+- **Status:** Open, steps 1 to 4 and 6 done and step 5 half done (2026-12-07). The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here, and the kernel is the only loop. Every prompt runs on Rig's kernel, and the hand-written loop, its tool executor, its subagent runs and its flow adapter are deleted (section *The loop is removed*). A terminal view built from Rig's `rig-tui` runs the same harness (`--rig-view`, section *Rig's view as a front*); codebox's own terminal app and daemon are still the default front until the owner has looked at the new one. Open: what the list at the end of *The loop is removed* names.
+- **Priority:** P2 since the loop's removal. What is left is one front the owner has to judge by eye and the parts of the loop the kernel does not have yet.
 - **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the guardrails, the tools, the model providers, the session and the headless run on Rig's kernel (runs with controls, below). The comparison of the two loops is one model (`qwen3:1.7b`), nine tasks, three repeats: enough to find what the kernel lacked, too small to rank the loops on pass rate.
 - **Found:** 2026-12-07 at `c149f0d`; re-read and extended 2026-12-07 at `475003e`, Rig 0.47.2; checked against the plan 2026-12-07 at `aef581f` after the owner's correction that guardrails are applied per turn.
 - **Related:** the plan, [`../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md); [`guardrails-chosen-by-permission-mode-not-per-turn.md`](guardrails-chosen-by-permission-mode-not-per-turn.md); [`decision-runtime-connections-open.md`](decision-runtime-connections-open.md); *Framework first* in [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md).
@@ -206,8 +206,7 @@ What the first run showed the kernel lacked, from its traces, each now built in 
 
 Open, and what it needs:
 
-- A run that can rank the loops: more tasks or a stronger model. The stronger models spend the owner's accounts.
-- Until then, step 6 removes nothing.
+- A run that can rank the loops was not made: the owner decided on 2026-12-07 that the kernel is the only loop (record: the public repository's `main` at `366e20d`), and step 6 removed the hand-written one. The 27-run comparison above stays the record of the two side by side: 14 against 17 passes, not separable (p = 0.58), the kernel cheaper and faster.
 
 ## Every prompt runs on the kernel (verified, 2026-12-07)
 
@@ -218,7 +217,62 @@ Open, and what it needs:
 - Verified by a run: `tests/kernel_run.rs` (a second prompt starts from the first one's conversation and the model is given it; a raised stop ends a run waiting on a 60 s model in under 20 s), `tests/kernel_workflow.rs` (an analysis stage's write is refused; Implement's edit lands and its changed line reaches Verify), and the daemon's three tests on a stand-in `claude`. Controls: without the history given to the agent, without the stop system, without the touched lines, and with the analysis stage allowed to write, each test failed.
 - Live, the release binary as a daemon over its socket, local `qwen3:1.7b` (2026-12-07): "hello" answered in 7.6 s; "My name is Ada. Just say ok." answered "OK!"; "What is my name?" answered "Ada!", so the conversation carries from prompt to prompt.
 - The daemon's tests write `{"evaluationMode":"mock"}` to their project's `.treejev.json`, so a machine with a judge's credential does not have the response tree judged live in them (it made a turn of the stand-in model take longer than the test waits).
-- Not on the kernel yet, from the loop: the subagent tools (`consult_analyst`, `run_inquiry`), `--cassette-out`, and the offline heuristic answers with no model configured. A `change_directory` move does not reach the session's directory for the next prompt (the session's `/cd` does).
+- Not on the kernel, from the loop: the subagent tools (`consult_analyst`, `run_inquiry`), `--cassette-out`, and the offline heuristic answers with no model configured. A `change_directory` move does reach the session's next prompt: `InteractiveSession::send` takes the directory the run ended in (`tests/kernel_run.rs`, `a_run_returns_the_directory_the_agent_moved_to_so_the_session_starts_its_next_prompt_there`); an earlier version of this line said it did not.
+
+## Review of the switch to the kernel (`0ea3d59`), 2026-12-07
+
+Read against the plan and run: `cargo test --workspace --no-fail-fast` at `0ea3d59` gave 192 passed, 0 failed. Nothing in it blocks the plan. What the review found, and what was done about each:
+
+- **A command the agent ran inherited the harness's keys.** The loop removed eight variables from every shell child (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `CODEBOX_API_KEY`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`); Rig's launcher removes only its own `RIG_SECRET_*` variables (`rig-harness-protocol/src/lib.rs:260`, `secret_variables`). measured: a kernel run's `shell` printed the value of a variable set in the harness's environment. Fixed with Rig's own switch, `Processes::set` with `Launcher::without_env` (`HELD_KEYS` in `kernel_run.rs`); `tests/kernel_tools.rs`, `a_command_the_agent_runs_does_not_inherit_the_keys_the_harness_holds`.
+- **A project's instruction files no longer reached the model.** `ProjectDirectives` was used only by the loop. Fixed: section *Instruction files on the kernel*.
+- **A flow that hands a tree to the agent asked for a tool the kernel did not have.** The flow's turn tree said "Run tree helper (the run_tree tool ...)", no `run_tree` existed, and the flow then sent the turn back and stopped it for not running the tree. Fixed: section *The flow's tree tool and its reports*.
+- **One test judged a scripted reply with a live decision model.** `tests/kernel_workflow.rs` built its run with the bundled response check, which is judged live when the machine has an account configured (`~/.treejev/config.json`). measured: 4 of 48 runs of the test binary failed on this machine, with the reply sent back by the live judge; 0 of 48 after the test's project names `evaluationMode: mock`.
+- **The policy was decided once per run.** Right for one kernel app per prompt, wrong for an app that takes many prompts. Fixed for such an app: `PolicyPlugin` (section *Rig's view as a front*).
+- **One kernel app per prompt** means Rig's plugins that live across prompts (its view, its sessions, its reload) are not used by the daemon. That is the design the daemon's reattach needs today; the view front below is the other shape.
+- Stale after the switch and corrected here: the `change_directory` line above; the evaluation arm's message that told the reader to build the binary "with its default features" (`eval-train/eval_suite/token_efficiency.py`), which now says the binary was built before the kernel became the only loop.
+
+## Instruction files on the kernel (verified, 2026-12-07)
+
+- `DirectivesPlugin` (`crates/codebox-rig-adapter/src/kernel_directives.rs`), added in `add_harness`: an agent as it is made, and again when it moves (`On<Insert<WorkDir>>`), is given the files its repository writes for agents (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, the rule files `refactor.toml` names) as one `PromptSection` at `ORDER_PROJECT`. A repository with none gets no section, and a move to one with none removes the section.
+- Rig's `agents_md` plugin was read first: it reads `AGENTS.md` only and belongs to `BasicPlugins`, which the harness does not add; the section mechanism it uses is the one used here.
+- The loop put the files in the user turn and restored them after compaction; a system prompt section is not compacted away, so `render`, `present_in`, `restore_after_compaction` and the session state line are deleted from `directives.rs`.
+- Verified by a run: `tests/kernel_directives.rs` (3 tests). Controls: without the observer on a new agent, without the one on a move, and with a section written for a bare repository, each test failed.
+
+## The flow's tree tool and its reports (verified, 2026-12-07)
+
+- A flow that hands trees to the agent gives it `run_tree`, registered by `FlowPlugin` with `add_open_tool` and offered on every request whatever the turn's policy (`AlwaysOffered` in `kernel_session.rs`, which a plugin adds its own tool to). The flow is not asked about its own tool at the gate, as the loop did not ask it.
+- What the flow reports for the person running the turn (at the turn's start, from a tree the agent ran, with its judgement of an ending) is sent as the kernel's `Notice`, which a view shows and the model never reads, and kept on the agent (`FlowReports`) so a run nobody sits at puts it after its answer (`[codebox] ...`), as the loop did.
+- Verified by a run: `tests/kernel_run.rs`, `what_the_flow_reports_for_the_person_follows_the_answer` (the answer ends `done` then `[codebox] helper ran`; a turn that ends without the tree is sent back once and then stopped with the flow's reason); `tests/kernel_view.rs`, `what_the_flow_reports_for_the_person_is_shown_when_the_turn_ends`; `tests/kernel_session.rs`, `a_tool_the_flow_registers_is_offered_whatever_the_turns_policy`. Controls: the tool dropped by the offer, the flow gating its own tool, the reports not told, not kept and not appended: each test failed.
+
+## Rig's view as a front (step 5, built 2026-12-07; the owner's look is open)
+
+- `codebox-rig --rig-view` runs the harness under Rig's terminal view: `run_view` in `crates/codebox-rig-adapter/src/kernel_view.rs` builds one kernel app for the whole session with `add_harness`, Rig's `TuiPlugins` (view, status line, key hints, terminal title, sticky prompt) and `BasicCommandsPlugin` (`/help`, `/quit`). Rig's launcher is not needed: the view takes the terminal from an `Invoked` the binary inserts.
+- Each prompt is classified as it arrives, because one app takes many (`PolicyPlugin`, `kernel_policy.rs`): a message the user sends waits at `Gate` while the heuristic, or the Jev classifier when the session is set to it, gives it a policy; a message sent while a turn runs leaves that turn's policy alone; a prompt after a move is classified in the directory the agent works in. A flow that leaves writing open decides from the prompt's policy (`BasePolicy` in `kernel_guardrails.rs`).
+- The status line says the turn's mode, backend and directory (`show_policy`, a `StatusItem`), dim for a turn that may not write.
+- The trace is written as the session goes (`add_trace` in `kernel_run.rs`), and the session is archived at exit when a prompt was sent.
+- Verified by a run: `tests/kernel_view.rs` (8 tests on Rig's test screen): a typed prompt is answered on the screen; the status line; each prompt gets the policy its words ask for, with a write refused on a read-only one; the trace. Controls: 7 of 7 removed behaviours failed their test.
+- Live, the debug binary on a 110 by 30 pseudo-terminal, local `qwen3:1.7b` (2026-12-07): "hello" was answered on the screen ("Hello! How can I assist you today?"), the status line read `workspace_write · general · project` in bold (an interactive session defaults to a mode that may write, as the REPL and the daemon do, `main.rs`), the trace has 1 user event and 2 agent events, and `/quit` ended the process with code 0.
+- Not on the view: resuming a session and reloading. Rig's `sessions` and `reload` plugins work through Rig's launcher (a switch exits the process with `ExitReason::Switch` for the launcher to start again), which the codebox binary is not started by. Codebox's slash commands (`/cd`, `/mode`, the provider, the gates, the bridge) are not ported. The daemon keeps a turn running while the view restarts; the view front has no counterpart.
+- The owner's terminal app (`tui.rs`) and the daemon (`daemon.rs`) are untouched and remain the default. They are removed only after the owner has used the view and said so: a view is judged by eye.
+
+## The loop is removed (step 6, 2026-12-07)
+
+- Deleted: `agent_loop.rs` (3,939 lines) with `run_turn_loop`, `run_multi_turn_agent`, `WorkspaceToolExecutor` and its eleven tools, `RigCoreDriver`, the subagent runs (`run_verified_subagent_handoff`, `run_inquiry_worker`) and the loop's 14 in-file tests; `FlowTurn` in `flow_gate.rs`; `HarnessRunner::execute_headless`, `execute_headless_configured` and `classify_with_overrides` in `lib.rs`; `tests/wiring.rs` and `tests/flow_loop.rs`.
+- Kept, in the files that say what they hold: `model_driver.rs` (`ModelTurnDriver`, `ModelTurnResponse`, `ScriptedDriver`, which the kernel's `DriverModel` serves), `checks.rs` (the stop findings, the reply's citations, the post-edit and orphaned-caller checks, the results of the harness's three tools and their definitions), `prompt.rs` (the system prompt). `estimate_message_tokens` moved to `compaction.rs`, `expand_user_path` to the crate root.
+- measured: `crates/codebox-rig-adapter/src` is 11,170 lines, from 14,529 at `0ea3d59` (`cat src/*.rs | wc -l`).
+- The six driver tests that used the loop as their host (the bridge's two, the command lines' three, the Claude command line's one) run on the kernel through `run_with_driver` (`kernel_run.rs`, test only), with the kernel's tool names in their stand-in models. They now check what production sends: a command line's first request carries only the prompt on stdin, with the session's directory and mode in the system prompt, and its second resumes with only the tool result.
+- The two comparisons of the kernel's trace with the loop's keep the loop's values as fixed expectations, recorded from the loop before it was deleted (`tests/kernel_run.rs`, `task_shape`).
+- measured: `cargo test --workspace --no-fail-fast` after the removal: 226 passed, 0 failed, 35 result lines; `python3 -m pytest -q tests` in `eval-train` without the polyglot import test: 61 passed. `cargo xtask check-boundaries` passes.
+- Not removed: `compaction.rs` and `session_store.rs`. The session and the daemon use both, and neither was compared with Rig's (`rig_basics::compaction`, `rig-memory`'s `Store`); the plan deletes a part only after its comparison.
+
+Open, each the kernel's to gain or the owner's to drop:
+
+- The subagent tools (`consult_analyst`, `run_inquiry`). Rig's `subagents` plugin (`task`, `message`, `wait`) is the part to build them from; the roles and the blind-position check are codebox's own (`codebox-runtime/src/subagents.rs`).
+- `--cassette-out`: the flag is accepted and records nothing. Rig's `telemetry::effect_log` is the part to read.
+- The loop's stuck-loop nudge (a note to the model on its third identical failing call) and its cap on a turn's model steps (`max_turns`). Rig's `budget` plugin is the part to read for the cap.
+- Compaction inside a turn: the session compacts between prompts with `compaction.rs`; a long turn is not compacted.
+- An answer with no model configured: the loop's offline heuristic reply is gone, and such a run ends with the provider's error.
+- On the view front: resume, reload, codebox's slash commands, and the owner's look.
 
 ## Where each hand-written part would come from
 
@@ -226,21 +280,21 @@ Open, and what it needs:
 
 | Hand-written here | Rig's part | Codebox's own, as far as read | Lands as |
 |---|---|---|---|
-| Turn loop and stop holds, `agent_loop.rs:2527` `run_turn_loop` | `rig_ecs::AgentPlugin`, the `AgentPass` stages | The flow's turn start and end, the stop checks | `Prepare` and `Review` systems |
-| Tool catalog and dispatch, `agent_loop.rs:355`, `:501`, `:843` (`read_file`, `edit_file`, `write_file`, `run_shell`, `list_dir`, `find_files`, `search_files`) | `rig-tools` (`Read`, `Write`, `Edit`, `Search`, `List`, `Shell`, `Delete`), `rig_basics::coding_tools`, `add_tool_per_call` (`rig-harness/src/per_call.rs:283`) | Tool names and descriptions the evaluation runs were measured on; a catalog kept byte-stable for prompt caching; `load_tools` | Rig's tools, re-measured |
+| Turn loop and stop holds (was `run_turn_loop` in `agent_loop.rs`, deleted) | `rig_ecs::AgentPlugin`, the `AgentPass` stages | The flow's turn start and end, the stop checks | Built and the loop removed: `Gate` and `Review` systems (`kernel_flow.rs`, `kernel_guardrails.rs`, `kernel_hold.rs`) |
+| Tool catalog and dispatch (was `WorkspaceToolExecutor`, deleted: `read_file`, `edit_file`, `write_file`, `run_shell`, `list_dir`, `find_files`, `search_files`) | `rig-tools` (`Read`, `Write`, `Edit`, `Search`, `List`, `Shell`, `Delete`), `rig_basics::coding_tools`, `add_tool_per_call` (`rig-harness/src/per_call.rs:283`) | Tool names and descriptions the evaluation runs were measured on; a catalog kept byte-stable for prompt caching; `load_tools` | Rig's tools, re-measured |
 | Guardrails in `execute`, `codebox-guardrails` | None. Rig has approval (`rig_basics::approval`) and write preview (`rig_basics::preview`) | All of it | `Gate` and `Review` systems that act only on a turn whose profile switched the check on (plan line 35; `guardrails-chosen-by-permission-mode-not-per-turn.md`), reading the diffs Rig's tools publish (`rig-core/src/tool/facts.rs:3`, `FilesChanged`) |
 | C++ tools (`run_gates`, `refactor_tool`, `verify_claims`) | None | All of it | Built (`kernel_tools.rs`): `verify_claims` and `refactor_tool` registered with `add_tool_per_call`, `run_gates` with `add_open_tool` because it reads the turn's changed lines |
-| Subagent tools and `run_child_loop`, `agent_loop.rs:2978` | `rig_basics::subagents` (`task`, `message`, `wait`), `rig_basics::helpers` | The analyst and inquiry roles | *not compared* |
+| Subagent tools (was `run_child_loop`, deleted with the loop) | `rig_basics::subagents` (`task`, `message`, `wait`), `rig_basics::helpers` | The analyst and inquiry roles | Open: not on the kernel |
 | Compaction, `compaction.rs` (961 lines) | `rig_basics::compaction`, `rig_memory::prepare_compaction` (`compaction/pi.rs:323`) | Observation masking and its thresholds | A replacement plugin if the measurement favours it (`PLUGINS.md`, "Turning off or replacing") |
 | Session storage, `session_store.rs` (940 lines) | `rig-memory` `Store` (`src/store.rs:76`), `rig_basics::sessions` | Staging to a Dropbox archive | An implementation of `Store` |
 | Effect recording, `cassette.rs` | `rig-cassette` `effect_log`, `rig_basics::telemetry`, `rig_basics::redact` | *not compared* | Rig's |
-| Instruction files, `directives.rs` | `rig_basics::agents_md` (reads `AGENTS.md`), `PromptSection` (`rig-ecs/src/prompt.rs:24`) | Other instruction files, delivered in the user turn | A plugin |
-| Model drivers, `cli_driver.rs`, `claude_cli.rs`, `bridge_driver.rs` (3,807 lines) | `Models` and `Connector::provide` (`rig-core/src/catalog/connector.rs:272`), the `Provide` trait (`:54`) | The subscription CLI and bridge transports | Built (`kernel_models.rs`): one handler type, `DriverModel`, serves every turn driver, so the transports are not rewritten; the loop's API driver (`RigCoreDriver`) has no kernel counterpart because Rig's providers replace it |
+| Instruction files, `directives.rs` | `rig_basics::agents_md` (reads `AGENTS.md`), `PromptSection` (`rig-ecs/src/prompt.rs:24`) | The other instruction files and the size budget | Built (`kernel_directives.rs`): a `PromptSection` per agent, rewritten on a move |
+| Model drivers, `cli_driver.rs`, `claude_cli.rs`, `bridge_driver.rs` (3,807 lines) | `Models` and `Connector::provide` (`rig-core/src/catalog/connector.rs:272`), the `Provide` trait (`:54`) | The subscription CLI and bridge transports | Built (`kernel_models.rs`): one handler type, `DriverModel`, serves every turn driver, so the transports are not rewritten; the loop's API driver (`RigCoreDriver`) is deleted because Rig's providers replace it |
 | Turn classifier, profiles, `TurnPolicyBridge` | `PrepareSystems::Edit` (a request's tools), `Gate` decisions, `NeedsApproval` (`rig-basics/src/approval.rs:48`) | The decisions themselves, made per turn | A `Prepare` edit of each request's tools from the turn's profile, and `Gate` systems |
-| Terminal view, `tui.rs` (3,923 lines) | `rig-tui` (`TuiPlugin`, `src/lib.rs:120`; panels, transcript looks, status items, key bindings) | *not compared* | Panels and looks on Rig's view |
-| Daemon and reattach, `daemon.rs` (1,775 lines) | `rig_basics::reload` (rebuild and restart in the same session), `rig_basics::sessions`, the launcher protocol | Keeping a turn running while the view restarts | *not compared*; Rig runs one session per process |
+| Terminal view, `tui.rs` (3,923 lines) | `rig-tui` (`TuiPlugin`, `src/lib.rs:120`; panels, transcript looks, status items, key bindings) | The policy's status, the slash commands, the look the owner chose | Built as a second front (`kernel_view.rs`, `--rig-view`) with the policy's status item; `tui.rs` stays until the owner has looked |
+| Daemon and reattach, `daemon.rs` (1,775 lines) | `rig_basics::reload` (rebuild and restart in the same session), `rig_basics::sessions`, the launcher protocol | Keeping a turn running while the view restarts | Read: both of Rig's plugins need Rig's launcher, which does not start the codebox binary, so neither is used; the daemon stays |
 | Headless `--json --trace-out`, `main.rs` | `rig_basics::print` (`-p`, `--json`), `add_front` (`rig-harness/src/host/cli.rs:431`) | The trace format the evaluation suite reads | Built (`kernel_run.rs`): Rig's headless loop (`run_headless`) runs the app and a recorder writes the trace. Rig's `--json` protocol and its launcher are not used |
-| The flow in the loop, `flow_gate.rs` | The stages | All of it | One plugin; the tool gate is verified above |
+| The flow in the loop (was `FlowTurn` in `flow_gate.rs`, deleted) | The stages, `add_open_tool`, `Notice` | All of it | Built: one plugin (`kernel_flow.rs`) with the flow's four points, its tree tool and its reports |
 
 ## Not established
 
@@ -261,8 +315,8 @@ Each step lands with its measurement, and the hand-written part it replaces is d
 2. Done 2026-12-07: the guardrails are systems the turn's policy switches on, with the flow's turn-tree action choosing them, and the harness's own tools (`verify_claims`, `run_gates`, `refactor_tool`) are kernel tools on the same app.
 3. Done 2026-12-07: a model behind an API is served by Rig's own provider for its vendor, and the subscription command lines and the bridge are vendors the harness declares and serves with their turn drivers.
 4. Done 2026-12-07: the headless front writes the evaluation suite's trace format and is reached with `--kernel`; the suite's validation tasks ran on both loops on a local model, and what the run showed the kernel lacked is built (the section on the session, below). Open: the same run on a model strong enough to separate the loops, which spends the owner's model accounts.
-5. The terminal view and the daemon's purpose on Rig's view, sessions and reload.
-6. Removal of the hand-written loop, tools, compaction and session store that the comparison did not favour.
+5. Half done 2026-12-07: Rig's view runs the harness as a second front (`--rig-view`) with a policy per prompt, the policy's status and the trace. Open: the owner's look at it, then resume, reload and the slash commands on it, then the removal of `tui.rs` and `daemon.rs`. Rig's `sessions` and `reload` need Rig's launcher, so the daemon's purpose is not on Rig's parts.
+6. Done 2026-12-07 for the loop, its tools, its subagent runs and its flow adapter, after the owner's decision that the kernel is the only loop. Open: `compaction.rs` and `session_store.rs`, which are in use and not compared with Rig's.
 
 The flow's remaining connections (the turn tree's owed trees and checks, in `decision-runtime-connections-open.md`) are built on the plugin from step 1, so they are not written twice.
 
@@ -272,5 +326,8 @@ The flow's remaining connections (the turn tree's owed trees and checks, in `dec
 - Done: the seven guardrails on the kernel, each acting only on a turn whose policy switched it on, with a control for each behaviour.
 - Done: the harness's three tools on the kernel, each with a control.
 - Done: the model providers on the kernel, each behaviour with a control.
-- The step 4 comparison on the evaluation suite's task set, with the selection rule written first.
-- The six `tui` feature dependencies in use, and `cargo xtask check-boundaries` fencing imports that exist.
+- Superseded: the step 4 comparison on a model that can rank the loops. The owner decided the kernel is the only loop and the hand-written one is deleted.
+- Done: the kernel's crates in use in every build, and `cargo xtask check-boundaries` fencing imports that exist.
+- Done: the hand-written loop deleted with every test passing (226, 2026-12-07).
+- The owner's look at `codebox-rig --rig-view`, and with it the decision whether codebox's terminal app and daemon are replaced, kept beside it, or kept instead of it.
+- Each open item under *The loop is removed* built on the kernel with its control, or dropped by the owner.

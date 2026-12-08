@@ -16,8 +16,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use tokio::runtime::Handle;
 
-use crate::agent_loop::{
-    cxx_tool_definitions, foundation_tool_definitions, mutating_refactor_tool, refactor_tool_result, run_gates_result, verify_claims_result,
+use crate::checks::{
+    harness_tool_definitions, mutating_refactor_tool, refactor_tool_result, run_gates_result, verify_claims_result,
     ToolExecutionResult,
 };
 use crate::config::HarnessConfig;
@@ -57,9 +57,9 @@ struct HarnessTools {
 
 const RUN_GATES: &str = "run_gates";
 
-/// The description and parameters the hand-written loop gives the tool `name`.
+/// The description and parameters of the harness's tool `name`.
 fn defined(name: &str) -> (String, Value) {
-    let found = foundation_tool_definitions().into_iter().chain(cxx_tool_definitions()).find(|definition| definition.name.as_str() == name);
+    let found = harness_tool_definitions().into_iter().find(|definition| definition.name.as_str() == name);
     found.map(|definition| (definition.description, definition.parameters)).unwrap_or_default()
 }
 

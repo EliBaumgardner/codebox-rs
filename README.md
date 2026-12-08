@@ -8,7 +8,7 @@ Agents working on this repository follow [`AGENT_PROCEDURES.md`](AGENT_PROCEDURE
 
 **Framework: [`rig`](https://crates.io/crates/rig).** A third-party Rust library that supplies the building blocks for talking to language models: message and tool-call types, model clients, and streaming. It doesn't decide anything about how the agent behaves. `rig` is still pre-1.0 and its API changes between releases, so only one crate here is allowed to import it. `cargo xtask check-boundaries` fails the build if another crate does, which means a `rig` upgrade touches one crate instead of the whole workspace.
 
-**Harness: `crates/codebox-rig-adapter`.** The harness runs the agent loop. It sends the conversation to the model, carries out the tool calls the model asks for, and feeds the results back until the turn is done. Guardrails are applied here, at the moment a tool call would change something on disk. The harness also holds the provider drivers (subscription CLIs, direct APIs and the desktop bridge), counts tokens, and writes the session record.
+**Harness: `crates/codebox-rig-adapter`.** The harness runs the agent on Rig's kernel, as plugins: the kernel sends the conversation to the model, carries out the tool calls the model asks for, and feeds the results back until the turn is done, and the harness's plugins decide at the kernel's stages. Guardrails are applied there, at the moment a tool call would change something on disk. The harness also holds the provider drivers (subscription CLIs and the desktop bridge; a model behind an API is served by Rig's own provider), counts tokens, and writes the session record.
 
 **Runtime: `crates/codebox-runtime`.** The runtime holds policy: what a given turn is allowed to do, rather than how it is carried out. A turn profile sets the kind of turn (chat, inquiry, analysis, code or deep), whether files may be written, whether work goes to subagents, and which guardrails are active. The harness reads the profile and enforces it. A project's flow can choose the guardrails of each action its turn tree can take (`guardrails` on the flow's turn step); otherwise the list follows the write permission, where the design has the policy choose it turn by turn (`ongoing-issues/guardrails-chosen-by-permission-mode-not-per-turn.md`). The profile comes from a classifier: by default the CLI asks Jev (through `rig-typesafeai`) what kind of turn a request is and whether it asks for changes, and falls back to a keyword heuristic when Jev is unavailable or unsure; an unsure answer never grants writes. `CODEBOX_CLASSIFIER=heuristic` turns Jev off. The runtime also owns the multi-stage workflow (analyze, review, second opinion, propose, implement, verify), which pauses for approval before implementing and saves its progress so it can be resumed. Each model stage runs as a fresh agent turn: the reading stages are read-only, implement runs with every edit check, and verify runs the C++ checks on the lines implement changed.
 
@@ -31,7 +31,7 @@ When the project is C++, the model gets two extra tools. `run_gates` runs those 
 
 ## Repository instructions
 
-At the start of a conversation the harness sends the repository's instruction files (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, and the rule files `refactor.toml` names) to the model as part of the user turn, so the system prompt and tool list stay identical between turns for prompt caching. They are sent again after the history is compacted and when the agent moves into another repository with `change_directory`.
+The harness puts the repository's instruction files (`CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, and the rule files `refactor.toml` names) in the model's system prompt as one section. When the agent moves into another repository with `change_directory`, the section becomes that repository's.
 
 ## Edit checks
 
@@ -51,7 +51,7 @@ Two more checks run after the fact:
 - **After each C++ edit**, the design and readability checks run on the lines this turn changed in that file, and any findings are added to the tool result.
 - **Before a reply is accepted**, the C++ checks run on every line the turn changed, and each `file:line` the reply cites must exist on disk. A reply that fails is sent back with the findings, at most twice; findings still failing after that are attached to the reply, and a pass after a hold is noted on it.
 
-When subagents are available the model also gets `consult_analyst`, which gets a second reader's answer without showing it the model's own position (that position must first cite lines that exist on disk), and `run_inquiry`, which runs one read-only collector per folder in parallel. Every quote either returns is checked on disk.
+The second-reader tools the hand-written loop had (`consult_analyst`, `run_inquiry`) are not on the kernel yet ([`ongoing-issues/loop-hand-written-where-rig-provides.md`](ongoing-issues/loop-hand-written-where-rig-provides.md), *The loop is removed*).
 
 ## Model providers
 
@@ -95,9 +95,10 @@ cargo build --release
 ./target/release/codebox-rig --project-dir ~/code/app --mode readonly
 ./target/release/codebox-rig --provider anthropic --model sonnet
 ./target/release/codebox-rig -p "Find all callers of processBlock" --json --trace-out trace.jsonl
+./target/release/codebox-rig --rig-view            # the same harness under Rig's own terminal view
 ```
 
-The last form runs one request headless and is what the evaluation suite calls. Every prompt runs on Rig's kernel: the terminal UI's, the REPL's, this headless form's and the workflow's stages. `--kernel` is still accepted from older scripts and changes nothing. The hand-written loop that ran them before is kept in the public repository's `main` at `366e20d` ([`ongoing-issues/loop-hand-written-where-rig-provides.md`](ongoing-issues/loop-hand-written-where-rig-provides.md)). Inside the terminal UI, `/help` lists the commands, `/mode` switches between read-only and write, and `/restart` rebuilds the binary and reopens the session with its history intact.
+The last form runs one request headless and is what the evaluation suite calls. Every prompt runs on Rig's kernel: the terminal UI's, the REPL's, this headless form's and the workflow's stages. `--kernel` is still accepted from older scripts and changes nothing. `--rig-view` is a second terminal front built from Rig's `rig-tui`: it classifies each prompt as it arrives, shows the turn's mode, backend and directory in its status line, and has `/help` and `/quit`; it has no resume, reload or codebox slash commands yet. The hand-written loop that ran prompts before is deleted from this repository and kept in the public repository's `main` at `366e20d` ([`ongoing-issues/loop-hand-written-where-rig-provides.md`](ongoing-issues/loop-hand-written-where-rig-provides.md)). Inside the terminal UI, `/help` lists the commands, `/mode` switches between read-only and write, and `/restart` rebuilds the binary and reopens the session with its history intact.
 
 Subcommands:
 

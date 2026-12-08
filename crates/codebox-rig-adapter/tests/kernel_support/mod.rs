@@ -82,6 +82,78 @@ pub fn edit(id: &str, path: &str, old: &str, new: &str) -> Vec<MockStreamEvent> 
     call(id, "edit", json!({"path": path, "edits": [{"old_text": old, "new_text": new}]}))
 }
 
+pub fn action(id: &str, parent: &str, extra: Value) -> Value {
+    let mut config = json!({"kind": "action", "description": id});
+    config.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    json!({"id": id, "label": id, "parentId": parent, "position": {"x": 0, "y": 0}, "config": config})
+}
+
+/// A flow whose turn tree takes a prompt that starts with "fix" as `code` and any other as `light`. When it
+/// `chooses`, it lets both write and gives `code` the shell-write check and `light` no check. Its stop tree
+/// sends a reply back once unless it starts with "done".
+pub fn project_flow(dir: &Path, chooses: bool) -> FlowHarness {
+    flow_of(dir, chooses, false)
+}
+
+/// The same flow, handing the agent the `helper` tree on `code`: the tree reports "helper ran" when the agent
+/// runs it, and a `code` turn that ends without running it is sent back.
+pub fn handing_flow(dir: &Path) -> FlowHarness {
+    flow_of(dir, false, true)
+}
+
+fn flow_of(dir: &Path, chooses: bool, hands: bool) -> FlowHarness {
+    let base = dir.join("tooling/treejev");
+    fs::create_dir_all(base.join("trees")).unwrap();
+    fs::create_dir_all(base.join("flows")).unwrap();
+    let root = json!({"id": "isFix", "label": "isFix", "position": {"x": 0, "y": 0}, "config": {
+        "kind": "noul", "statement": "isFix", "threshold": 0.5, "match": {"field": "prompt", "prefix": "fix"}, "trueChildId": "code", "falseChildId": "light"}});
+    let tree = json!({"id": "turn", "name": "turn", "rootId": "isFix", "edges": {}, "globalState": {}, "nodes": {
+        "isFix": root,
+        "code": action("code", "isFix", match hands {
+            true => json!({"directive": "Fix {{prompt}}.", "effects": {"delegate": [{"treeId": "helper", "instruction": "before you finish"}]}}),
+            false => json!({"directive": "Fix {{prompt}}."}),
+        }),
+        "light": action("light", "isFix", json!({"directive": "Answer {{prompt}}."})),
+    }});
+    let finish = json!({"id": "finish", "name": "finish", "rootId": "isDone", "edges": {}, "globalState": {}, "nodes": {
+        "isDone": {"id": "isDone", "label": "isDone", "position": {"x": 0, "y": 0}, "config": {
+            "kind": "noul", "statement": "isDone", "threshold": 0.5, "match": {"field": "reply", "prefix": "done"}, "trueChildId": "release", "falseChildId": "hold"}},
+        "release": action("release", "isDone", json!({})),
+        "hold": action("hold", "isDone", json!({"effects": {"block": "Say done first."}})),
+    }});
+    let turn_step = match chooses {
+        true => json!({"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn", "writes": ["code", "light"], "guardrails": {"code": ["shell_writes"], "light": []}}),
+        false => json!({"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn"}),
+    };
+    // The flow gates its own tree tool shut: the flow is not asked about a tree it handed over itself.
+    let gate = json!({"id": "closed", "label": "Closed", "kind": "command", "matcher": "run_tree", "command": "echo '{\"block\":\"not through the gate\"}'"});
+    let flow = json!({"id": "codebox_flow", "name": "Codebox flow", "lanes": {
+        "UserPromptSubmit": {"steps": [turn_step]},
+        "PreToolUse": {"steps": if hands { vec![gate] } else { Vec::new() }},
+        "Stop": {"steps": [{"id": "finish", "label": "Finish", "kind": "tree", "treeId": "finish",
+            "when": {"all": [{"path": "payload.stop_hook_active", "equals": false}]}}]},
+    }});
+    let helper = json!({"id": "helper", "name": "helper", "rootId": "helped", "edges": {}, "globalState": {}, "nodes": {
+        "helped": {"id": "helped", "label": "helped", "position": {"x": 0, "y": 0}, "config": {"kind": "action", "description": "Helped", "effects": {"report": "helper ran"}}},
+    }});
+    fs::write(base.join("trees/helper.json"), helper.to_string()).unwrap();
+    fs::write(base.join("trees/turn.json"), tree.to_string()).unwrap();
+    fs::write(base.join("trees/finish.json"), finish.to_string()).unwrap();
+    fs::write(base.join("flows/codebox_flow.json"), flow.to_string()).unwrap();
+    fs::write(base.join("config.json"), json!({"harnessFlows": {"codebox": "codebox_flow"}}).to_string()).unwrap();
+    fs::write(dir.join(".treejev.json"), json!({"evaluationMode": "mock"}).to_string()).unwrap();
+    let state = std::env::temp_dir().join(format!("codebox-kernel-guardrails-state-{}", std::process::id()));
+    unsafe { std::env::set_var("CODEBOX_FLOW_STATE_DIR", &state) };
+    FlowHarness::discover(dir, "chosen-checks").unwrap().expect("the project names a harness flow")
+}
+
+/// The system prompt request `index` carried.
+pub fn system(kernel: &Kernel, index: usize) -> String {
+    let request = kernel.model.requests().into_iter().nth(index).unwrap_or_else(|| panic!("the model was asked {} times", index + 1));
+    let parts: Vec<String> = request.chat_history.iter().filter_map(|message| match message.as_ref() { rig_core::completion::Message::System { content } => Some(content.clone()), _ => None }).collect();
+    parts.join("\n\n")
+}
+
 /// The turn endings the kernel settled, in order.
 #[derive(Resource, Default)]
 pub struct Ended(pub Vec<TurnOutcome>);

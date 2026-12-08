@@ -18,7 +18,7 @@ use rig_ecs::prelude::*;
 use rig_harness::services::TokioRuntime;
 use serde_json::Value;
 
-use crate::agent_loop::MAX_STOP_HOLDS;
+use crate::checks::MAX_STOP_HOLDS;
 
 /// How the findings still failing are set apart from a reply they are left on.
 pub(crate) const STOP_NOTE: &str = "\n\n[codebox] Stop checks still failing";

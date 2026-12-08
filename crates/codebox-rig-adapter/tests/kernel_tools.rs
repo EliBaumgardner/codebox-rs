@@ -6,7 +6,7 @@
 
 mod kernel_support;
 
-use codebox_rig_adapter::agent_loop::{cxx_tool_definitions, foundation_tool_definitions};
+use codebox_rig_adapter::checks::harness_tool_definitions;
 use kernel_support::*;
 
 fn claim(quote: &str) -> Value {
@@ -69,8 +69,7 @@ fn the_cxx_tools_are_offered_only_in_a_cxx_project_and_as_the_loop_defines_them(
     let mut kernel = Kernel::new(&cxx, read_policy(&cxx), None, vec![say("done")]);
     kernel.turn("hello");
     let tools = offered(&kernel);
-    let defined = foundation_tool_definitions().into_iter().chain(cxx_tool_definitions());
-    for definition in defined.filter(|definition| ["verify_claims", "refactor_tool", "run_gates"].contains(&definition.name.as_str())) {
+    for definition in harness_tool_definitions() {
         let (_, description, parameters) = tools.iter().find(|(name, ..)| name == definition.name.as_str()).unwrap_or_else(|| panic!("{} is offered", definition.name.as_str()));
         assert_eq!(description, &definition.description);
         if definition.name.as_str() != "run_gates" {
@@ -83,4 +82,14 @@ fn the_cxx_tools_are_offered_only_in_a_cxx_project_and_as_the_loop_defines_them(
     kernel.turn("hello");
     let names: Vec<String> = offered(&kernel).into_iter().map(|(name, ..)| name).collect();
     assert!(names.contains(&"verify_claims".to_string()) && !names.contains(&"run_gates".to_string()) && !names.contains(&"refactor_tool".to_string()), "{names:?}");
+}
+
+#[test]
+fn a_command_the_agent_runs_does_not_inherit_the_keys_the_harness_holds() {
+    unsafe { std::env::set_var("AWS_SESSION_TOKEN", "held-by-the-harness") };
+    let dir = plain_project();
+    let mut kernel = Kernel::new(&dir, write_policy(&dir), None, vec![call("s1", "shell", json!({"command": "echo \"[${AWS_SESSION_TOKEN:-unset}]\""})), say("done")]);
+    kernel.turn("run it");
+    let said = kernel.said();
+    assert!(said.contains("[unset]") && !said.contains("held-by-the-harness"), "{said}");
 }

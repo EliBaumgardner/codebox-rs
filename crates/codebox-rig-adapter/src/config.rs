@@ -260,7 +260,7 @@ impl ModelProviderConfig {
 /// conversation and a second opinion is really blind.
 #[derive(Clone)]
 pub struct SubagentFactory(
-    pub std::sync::Arc<dyn Fn() -> Option<Box<dyn crate::agent_loop::ModelTurnDriver>> + Send + Sync>,
+    pub std::sync::Arc<dyn Fn() -> Option<Box<dyn crate::model_driver::ModelTurnDriver>> + Send + Sync>,
 );
 
 impl std::fmt::Debug for SubagentFactory {

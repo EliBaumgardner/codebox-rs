@@ -10,7 +10,7 @@
 //! Optionally invokes `CODEBOX_BRIDGE_NUDGE_CMD` if a turn sits unclaimed past
 //! `CODEBOX_BRIDGE_NUDGE_DELAY_MS`.
 
-use crate::agent_loop::{ModelTurnDriver, ModelTurnResponse};
+use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
 use crate::cli_driver::{
     extract_structured_turn, render_turn_prompt, strip_markdown_json_fence, turn_output_json_schema,
 };
@@ -751,12 +751,12 @@ async fn write_http_response(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent_loop::run_multi_turn_agent;
+    use crate::kernel_run::run_with_driver;
     use crate::config::HarnessConfig;
     use crate::TurnPolicyBridge;
     use codebox_runtime::TurnProfile;
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn http_dispatcher_handles_health_poll_mismatch_and_multi_turn_reply() {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -818,7 +818,7 @@ mod tests {
                     json!({
                         "turn_id": req.turn_id,
                         "text": "Searching for render.",
-                        "tool_calls": [{"name": "search_files", "arguments": {"pattern": "render"}}]
+                        "tool_calls": [{"name": "search", "arguments": {"pattern": "render"}}]
                     })
                     .to_string()
                 } else {
@@ -849,16 +849,8 @@ mod tests {
             "find Engine::render",
             "cxx",
         ));
-        let res = run_multi_turn_agent(
-            &driver,
-            "sess-bridge-http",
-            "find Engine::render",
-            cfg,
-            policy,
-            None,
-        )
-        .await
-        .unwrap();
+        let driver = Arc::new(driver);
+        let res = run_with_driver(driver.clone(), "sess-bridge-http", "find Engine::render", cfg, policy).await.unwrap();
 
         client.await.unwrap();
         assert_eq!(res.turns_executed, 2);
@@ -867,7 +859,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn file_drop_bridge_invokes_nudge_hook_and_accepts_response_file() {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -900,16 +892,8 @@ mod tests {
             "summarize architecture",
             "general",
         ));
-        let res = run_multi_turn_agent(
-            &driver,
-            "sess-bridge-file",
-            "summarize architecture",
-            cfg,
-            policy,
-            None,
-        )
-        .await
-        .unwrap();
+        let driver = Arc::new(driver);
+        let res = run_with_driver(driver.clone(), "sess-bridge-file", "summarize architecture", cfg, policy).await.unwrap();
 
         assert_eq!(res.turns_executed, 1);
         assert!(res.response.contains("Replied from desktop Neon via file bridge."));

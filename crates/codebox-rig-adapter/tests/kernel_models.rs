@@ -10,7 +10,7 @@ use std::io::{Read as _, Write as _};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use codebox_rig_adapter::agent_loop::{ModelTurnDriver, ModelTurnResponse};
+use codebox_rig_adapter::model_driver::{ModelTurnDriver, ModelTurnResponse};
 use codebox_rig_adapter::cli_driver::{AgyCliBackend, SubprocessCliDriver};
 use codebox_rig_adapter::config::ModelProviderConfig;
 use codebox_rig_adapter::kernel_models::{configured_models, provide_driver};
