@@ -1,0 +1,337 @@
+//! A run of the harness on Rig's kernel with nobody at it: one prompt in, the answer and the evaluation
+//! suite's trace out. `add_harness` composes the harness on a kernel app (the models, the guardrails, the
+//! harness's tools beside Rig's file, search and shell tools, the project's flow and the system prompt of the turn's
+//! policy), and is what the kernel tests build too. `run_on_kernel` runs that app with Rig's own loop for a run
+//! nobody sits at. The recorder reads the agent's conversation as it grows and writes one trace event for the
+//! prompt and one for each model step with its tool calls, their results and the tokens the step used, in the
+//! format the hand-written loop writes. An ending a check sent back is recorded on the step it held.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use anyhow::{anyhow, Result};
+use rig_basics::print::{AppHeadlessExt, HeadlessEnded};
+use rig_core::completion::message::{AssistantContent, Message, ToolResultContent, UserContent};
+use rig_core::completion::Usage;
+use rig_ecs::prelude::*;
+use rig_ecs::session_log::SessionStore;
+use rig_harness::clock::ClockPlugin;
+use rig_harness::host::exit::ExitPlugin;
+use rig_harness::per_call::{AppPerCallExt, PerCallShell};
+use rig_harness::run::RunPlugin;
+use rig_harness::services::{ProjectRoot, TokioRuntime};
+use rig_harness::{HeadlessPlugins, PluginGroup};
+use rig_memory::MemoryStore;
+use rig_tools::{Edit, List, Read, Search, Shell, Write};
+use serde_json::json;
+use tokio::runtime::Handle;
+
+use codebox_runtime::flow::FlowHarness;
+
+use crate::agent_loop::{build_system_prompt, WORKSPACE_PROMPT};
+use crate::config::HarnessConfig;
+use crate::kernel_flow::FlowPlugin;
+use crate::kernel_guardrails::{GuardrailsPlugin, TurnChanges, TurnPolicy};
+use crate::kernel_models::{configured_models, ModelsPlugin};
+use crate::kernel_tools::HarnessToolsPlugin;
+use crate::{HarnessRunner, HeadlessRunOutput, RunTraceEvent, RunTraceWriter, TraceObservation, TraceToolCall, TraceUsage, TurnPolicyBridge};
+
+/// The engine a kernel run names itself in its output and its trace.
+pub const KERNEL_ENGINE: &str = "rust-rig-kernel";
+
+/// The system prompt for work in a project on the kernel: the loop's, naming the tools the kernel has.
+pub const KERNEL_WORKSPACE_PROMPT: &str = "You are codebox-rig, a disciplined software engineering agent. \
+     Inspect before acting using the mounted workspace tools (`list`, `search`, `read`). \
+     When writes are permitted, always use `edit` or `write` (never `shell` sed/redirects) so CodeBox guardrails apply. \
+     Keep tool calls minimal and accurate.";
+
+/// The start of a message a plugin sent the agent, as Rig labels one.
+const PLUGIN_MESSAGE: &str = "[Output of ";
+
+/// What the harness is made of for one app.
+pub struct KernelRun {
+    pub config: HarnessConfig,
+    /// The policy of a turn the project's flow does not decide.
+    pub policy: TurnPolicyBridge,
+    pub flow: Option<FlowHarness>,
+    pub models: Models,
+    /// The `vendor/model` the agent uses.
+    pub choice: String,
+}
+
+impl KernelRun {
+    /// The run the harness's settings describe for `prompt`: the provider's model, the policy the turn
+    /// classifier gives the prompt and the flow the project names, as the hand-written loop's headless run
+    /// takes them.
+    pub async fn configured(config: HarnessConfig, session_id: &str, prompt: &str, tokio: Handle) -> Result<Self> {
+        let policy = HarnessRunner::new().classify_turn(prompt, &config).await;
+        let flow = FlowHarness::discover(&config.project_dir, session_id).map_err(|failure| anyhow!("the project's flow could not start: {failure}"))?;
+        let (models, choice) = configured_models(&config, session_id, tokio).await?;
+        Ok(Self { config, policy, flow, models, choice })
+    }
+}
+
+/// Adds Rig's kernel and the harness to `app`. `tokio` runs what needs a runtime: a model's driver, a
+/// subprocess, the flow's questions.
+pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
+    let KernelRun { config, policy, flow, models, choice } = run;
+    let prompted = config.clone();
+    app.add_plugins((AgentPlugin, SessionLogPlugin))
+        .insert_resource(SessionStore::new(MemoryStore::default()))
+        .insert_resource(TokioRuntime(tokio.clone()))
+        .insert_resource(ProjectRoot(config.project_dir.clone()))
+        .add_plugins(ModelsPlugin::new(models, choice))
+        .add_plugins(GuardrailsPlugin::new(config.clone(), policy))
+        .add_plugins(HarnessToolsPlugin::new(config, tokio))
+        .add_tool_per_call(Read::default(), ToolOptions::default())
+        .add_tool_per_call(List::default(), ToolOptions::default())
+        .add_tool_per_call(Search::default(), ToolOptions::default())
+        .add_tool_per_call(Edit::default(), ToolOptions::default())
+        .add_tool_per_call(Write::default(), ToolOptions::default())
+        .add_observer(move |decided: On<Insert<TurnPolicy>>, agents: Query<(&TurnPolicy, &Conversation)>, mut commands: Commands| {
+            let Ok((TurnPolicy(policy), conversation)) = agents.get(decided.entity) else { return };
+            let worked = conversation.messages().iter().any(|message| matches!(message.as_ref(), Message::Assistant(reply) if reply.content.iter().any(|block| matches!(block, AssistantContent::ToolCall(_)))));
+            let looped = build_system_prompt(&prompted, policy, worked);
+            let prompt = if looped == WORKSPACE_PROMPT { KERNEL_WORKSPACE_PROMPT.to_string() } else { looped };
+            commands.entity(decided.entity).try_insert(SystemPrompt(prompt));
+        });
+    if let Some(flow) = flow {
+        app.add_plugins(FlowPlugin::new(flow));
+    }
+    let shell = PerCallShell::new(Shell::default(), app.world_mut());
+    app.add_tool_per_call(shell, ToolOptions::default());
+}
+
+/// Runs `prompt` to its answer on a kernel app and returns what the hand-written loop's headless run returns.
+/// With `trace_out`, writes the trace there as the run goes.
+pub fn run_on_kernel(run: KernelRun, session_id: &str, prompt: &str, trace_out: Option<PathBuf>, tokio: Handle) -> Result<HeadlessRunOutput> {
+    let report = Arc::new(Mutex::new(RunReport::default()));
+    let writer = trace_out.map(RunTraceWriter::new).transpose()?;
+    let recorder = Recorder { writer, session_id: session_id.to_string(), config: run.config.clone(), seen: 0, written: 0, usage: HashMap::new(), report: report.clone() };
+    let (project_dir, base, choice) = (run.config.project_dir.clone(), run.policy.clone(), run.choice.clone());
+
+    let mut app = App::new();
+    // The binary sets up its own log before a run, so Bevy's is left out.
+    app.add_plugins(HeadlessPlugins.build().disable::<bevy_log::LogPlugin>()).add_plugins((ExitPlugin, ClockPlugin, RunPlugin));
+    add_harness(&mut app, run, tokio);
+    let ended = report.clone();
+    app.insert_resource(recorder)
+        .add_systems(Update, record.after(AgentLoop))
+        .add_observer(move |end: On<HeadlessEnded>| {
+            let mut report = ended.lock().expect("the run's report");
+            (report.answer, report.why) = (end.answer.clone(), end.why.clone());
+        })
+        .run_headless(Some(prompt.to_string()));
+    app.run();
+
+    let report = std::mem::take(&mut *report.lock().expect("the run's report"));
+    let Some(response) = report.answer else {
+        return Err(anyhow!("the run ended with no answer: {}", report.why.unwrap_or_else(|| "no reason was given".to_string())));
+    };
+    // A model that reports no tokens has them estimated from the prompt and the answer, as the loop does.
+    let estimated = report.prompt_tokens == 0 && report.completion_tokens == 0;
+    let (prompt_tokens, completion_tokens, context_tokens) = if estimated {
+        let (asked, answered) = ((prompt.len() as u64).div_ceil(4), (response.len() as u64).div_ceil(4));
+        (asked, answered, asked + answered)
+    } else {
+        (report.prompt_tokens, report.completion_tokens, report.context_tokens)
+    };
+    Ok(HeadlessRunOutput {
+        session_id: session_id.to_string(),
+        engine: KERNEL_ENGINE.to_string(),
+        execution_mode: format!("kernel_{choice}"),
+        policy: report.policy.unwrap_or(base),
+        response,
+        project_dir,
+        turns_executed: report.steps,
+        guardrail_interventions: report.refusals,
+        touched_files: report.touched.into_iter().collect(),
+        prompt_tokens,
+        completion_tokens,
+        cache_read_tokens: report.cache_read_tokens,
+        cache_creation_tokens: report.cache_creation_tokens,
+        context_tokens,
+        tokens_estimated: estimated,
+        stop_findings: Vec::new(),
+    })
+}
+
+/// What a run adds up as its trace is written.
+#[derive(Default)]
+struct RunReport {
+    answer: Option<String>,
+    why: Option<String>,
+    policy: Option<TurnPolicyBridge>,
+    touched: BTreeSet<String>,
+    steps: usize,
+    refusals: usize,
+    prompt_tokens: u64,
+    completion_tokens: u64,
+    cache_read_tokens: u64,
+    cache_creation_tokens: u64,
+    context_tokens: u64,
+}
+
+#[derive(Resource)]
+struct Recorder {
+    writer: Option<RunTraceWriter>,
+    session_id: String,
+    config: HarnessConfig,
+    /// How many of the conversation's messages the recorder has looked at.
+    seen: usize,
+    /// How many it has written events for.
+    written: usize,
+    /// The tokens of the model step whose reply is the message at each index.
+    usage: HashMap<usize, Usage>,
+    report: Arc<Mutex<RunReport>>,
+}
+
+/// The texts and the tool results of a user message.
+fn user_parts(content: &[UserContent]) -> (Vec<String>, Vec<TraceObservation>) {
+    let mut texts = Vec::new();
+    let mut results = Vec::new();
+    for part in content {
+        match part {
+            UserContent::Text(text) => texts.push(text.text.clone()),
+            UserContent::ToolResult(result) => {
+                let said: Vec<String> = result.content.iter().map(|item| match item {
+                    ToolResultContent::Text(text) => text.text.clone(),
+                    ToolResultContent::Json { value, .. } => value.to_string(),
+                    _ => "[content that is not text]".to_string(),
+                }).collect();
+                results.push(TraceObservation { call_id: result.call.to_string(), content: said.join("\n"), full_content: None });
+            }
+            _ => {}
+        }
+    }
+    (texts, results)
+}
+
+/// The name the trace files a kernel tool under: the trace names a tool by what it does, in the hand-written
+/// loop's words, whichever harness ran it, and the evaluation suite reads those names.
+fn traced_name(tool: &str) -> &str {
+    match tool {
+        "read" => "read_file",
+        "list" => "list_dir",
+        "search" => "search_files",
+        "edit" => "edit_file",
+        "write" => "write_file",
+        "shell" => "run_shell",
+        other => other,
+    }
+}
+
+/// A plugin's refusal of a call, as the guardrails and the flow word one.
+fn refused(observation: &TraceObservation) -> bool {
+    observation.content.contains("BLOCKED [") || observation.content.contains("[FLOW_DENIED]")
+}
+
+impl Recorder {
+    fn event(&self, source: &str, message: String) -> RunTraceEvent {
+        RunTraceEvent { session_id: self.session_id.clone(), source: source.to_string(), message, tool_calls: Vec::new(), observations: Vec::new(), usage: None, extra: Some(json!({"engine": KERNEL_ENGINE})) }
+    }
+
+    fn append(&self, event: &RunTraceEvent) {
+        if let Some(writer) = &self.writer
+            && let Err(error) = writer.append(event)
+        {
+            tracing::warn!("the trace could not be written: {error:#}");
+        }
+    }
+
+    /// Writes the user's prompt with the policy of its turn. What a plugin sent the agent is no event of its
+    /// own: it is on the step it sent back.
+    fn write_prompt(&mut self, texts: Vec<String>, policy: &TurnPolicyBridge) {
+        let texts: Vec<String> = texts.into_iter().filter(|text| !text.starts_with(PLUGIN_MESSAGE)).collect();
+        if texts.is_empty() {
+            return;
+        }
+        let provider = &self.config.provider;
+        let mut event = self.event("user", texts.join("\n"));
+        event.extra = Some(json!({"turn_policy": policy, "project_dir": self.config.project_dir.display().to_string(), "provider": provider.provider, "model": provider.model, "engine": KERNEL_ENGINE}));
+        self.append(&event);
+    }
+
+    /// Writes the model step whose reply is at `written` and whose tool results are in `after`. `next` is the
+    /// message that follows them: when a plugin sent it, the step's ending was sent back with it.
+    fn write_step(&mut self, reply: &[AssistantContent], after: &[Arc<Message>], next: Option<&Message>) {
+        let mut event = self.event("agent", String::new());
+        let mut texts = Vec::new();
+        for block in reply {
+            match block {
+                AssistantContent::Text(text) => texts.push(text.text.clone()),
+                AssistantContent::ToolCall(call) => event.tool_calls.push(TraceToolCall { id: call.id.to_string(), name: traced_name(call.function.name.as_str()).to_string(), arguments: serde_json::Value::Object(call.function.arguments.clone()) }),
+                _ => {}
+            }
+        }
+        event.message = texts.join("\n");
+        for message in after {
+            if let Message::User { content } = message.as_ref() {
+                event.observations.extend(user_parts(content).1);
+            }
+        }
+        if let Some(Message::User { content }) = next {
+            let sent: Vec<String> = user_parts(content).0.into_iter().filter(|text| text.starts_with(PLUGIN_MESSAGE)).collect();
+            if !sent.is_empty() {
+                event.extra = Some(json!({"engine": KERNEL_ENGINE, "stop_gate": {"findings": sent, "held": true}}));
+            }
+        }
+        let used = self.usage.remove(&self.written).unwrap_or_default();
+        event.usage = Some(TraceUsage { prompt_tokens: used.input_tokens.unwrap_or(0), completion_tokens: used.output_tokens.unwrap_or(0), cost_usd: 0.0 });
+        self.append(&event);
+
+        let mut report = self.report.lock().expect("the run's report");
+        report.steps += 1;
+        report.refusals += event.observations.iter().filter(|observation| refused(observation)).count();
+        report.prompt_tokens += used.input_tokens.unwrap_or(0);
+        report.completion_tokens += used.output_tokens.unwrap_or(0);
+        report.cache_read_tokens += used.cached_input_tokens.unwrap_or(0);
+        report.cache_creation_tokens += used.cache_creation_input_tokens.unwrap_or(0);
+        report.context_tokens = used.input_tokens.unwrap_or(0) + used.output_tokens.unwrap_or(0);
+    }
+}
+
+/// Whether the message carries a tool's result, which belongs to the step before it.
+fn is_result(message: &Message) -> bool {
+    matches!(message, Message::User { content } if content.iter().any(|part| matches!(part, UserContent::ToolResult(_))))
+}
+
+/// After the agent loop: notes the tokens of each new reply, then writes every message and every model step
+/// that is whole. A step is whole once something follows its tool results or its turn has ended.
+fn record(mut recorder: ResMut<Recorder>, agents: Query<(&Conversation, &LastUsage, &TurnPolicy, Option<&ActiveTurn>), With<Agent>>, turns: Query<&TurnChanges>) {
+    let Some((conversation, last, TurnPolicy(policy), active)) = agents.iter().next() else { return };
+    let messages = conversation.messages();
+    let seen = recorder.seen;
+    for (index, message) in messages.iter().enumerate().skip(seen) {
+        if let (Message::Assistant(_), Some(used)) = (message.as_ref(), last.usage()) {
+            recorder.usage.insert(index, *used);
+        }
+    }
+    recorder.seen = messages.len();
+    {
+        let mut report = recorder.report.lock().expect("the run's report");
+        report.policy = Some(policy.clone());
+        if let Some(changes) = active.and_then(|active| turns.get(active.turn()).ok()) {
+            report.touched.extend(changes.touched_lines().keys().map(|path| path.display().to_string()));
+        }
+    }
+    while let Some(message) = messages.get(recorder.written) {
+        match message.as_ref() {
+            Message::Assistant(reply) => {
+                let first = recorder.written + 1;
+                let end = first + messages[first..].iter().take_while(|next| is_result(next)).count();
+                if end == messages.len() && active.is_some() {
+                    return;
+                }
+                recorder.write_step(&reply.content, &messages[first..end], messages.get(end).map(Arc::as_ref));
+                recorder.written = end;
+            }
+            Message::User { content } => {
+                recorder.write_prompt(user_parts(content).0, policy);
+                recorder.written += 1;
+            }
+            Message::System { .. } => recorder.written += 1,
+        }
+    }
+}

@@ -2495,7 +2495,13 @@ fn preserves_kv_prefix_cache(config: &HarnessConfig) -> bool {
     config.provider.is_claude_cli() || config.provider.provider == "anthropic"
 }
 
-fn build_system_prompt(
+/// The loop's system prompt for work in a project. It names the loop's own tools.
+pub(crate) const WORKSPACE_PROMPT: &str = "You are codebox-rig, a disciplined software engineering agent. \
+     Inspect before acting using the mounted workspace tools (`list_dir`, `find_files`, `read_file`, `search_files`, `change_directory`). \
+     When writes are permitted, always use `edit_file` or `write_file` (never `run_shell` sed/redirects) so CodeBox guardrails apply. \
+     Keep tool calls minimal and accurate. If a `[SESSION_STATE ...]` line appears in a user message, honor its updated directory, permission mode, and backend.";
+
+pub(crate) fn build_system_prompt(
     config: &HarnessConfig,
     policy: &TurnPolicyBridge,
     has_prior_tool_activity: bool,
@@ -2518,11 +2524,7 @@ fn build_system_prompt(
 
     // Byte-immutable workspace system prompt so `--resume` KV prefix caches never bust
     // when `cwd`, `permission_mode`, or `TurnMode` shifts mid-session.
-    "You are codebox-rig, a disciplined software engineering agent. \
-     Inspect before acting using the mounted workspace tools (`list_dir`, `find_files`, `read_file`, `search_files`, `change_directory`). \
-     When writes are permitted, always use `edit_file` or `write_file` (never `run_shell` sed/redirects) so CodeBox guardrails apply. \
-     Keep tool calls minimal and accurate. If a `[SESSION_STATE ...]` line appears in a user message, honor its updated directory, permission mode, and backend."
-        .to_string()
+    WORKSPACE_PROMPT.to_string()
 }
 
 /// One turn of the main agent. A project that names a flow for this harness has that flow decide the turn

@@ -1,8 +1,8 @@
 # The harness is hand-written where Rig's harness crates provide it
 
-- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Steps 1 to 3 of the order of work are built and verified: the project's flow, the seven guardrails, the harness's own tools and its models run on Rig's kernel. The agent people run still uses the hand-written loop, since the kernel app has no front yet (step 4), and no run against a real model has been made on the kernel.
+- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Steps 1 to 3 of the order of work are built and verified, and step 4's front is built: the project's flow, the seven guardrails, the harness's tools and its models run on Rig's kernel, and the binary runs a headless prompt on either loop (`--kernel`). The evaluation suite's task set has not been run on both loops, so nothing hand-written has been removed, and the agent people run interactively still uses the hand-written loop.
 - **Priority:** P1. The plan put the loop on Rig's kernel, the manifests and documents say it is there, and it is not. Each feature added to the hand-written loop is one more thing to move.
-- **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the seven guardrails, the harness's three tools and its model providers running on Rig's kernel (runs with controls, below). Not verified against a real model or a real command line.
+- **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the guardrails, the tools, the model providers and the headless run on Rig's kernel (runs with controls, below). One run against a real model on each loop; no measured comparison of the two.
 - **Found:** 2026-12-07 at `c149f0d`; re-read and extended 2026-12-07 at `475003e`, Rig 0.47.2; checked against the plan 2026-12-07 at `aef581f` after the owner's correction that guardrails are applied per turn.
 - **Related:** the plan, [`../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md); [`guardrails-chosen-by-permission-mode-not-per-turn.md`](guardrails-chosen-by-permission-mode-not-per-turn.md); [`decision-runtime-connections-open.md`](decision-runtime-connections-open.md); *Framework first* in [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md).
 
@@ -136,6 +136,47 @@ Differences from the loop:
 
 Not covered by a run: a real command line or a real API (they need the owner's accounts and are step 4's runs), the bridge (it needs the desktop bridge running), Anthropic's and Gemini's own formats against a server (only connecting is checked), and the token counts reaching the kernel's usage totals.
 
+## Step 4, the front, is built: a headless run on the kernel writes the suite's trace (verified); the task set is not yet run
+
+`crates/codebox-rig-adapter/src/kernel_run.rs` (behind the `tui` feature), reached from the binary with `codebox-rig -p ... --json --trace-out ... --kernel` in a build with `--features kernel` (`crates/codebox-cli/src/main.rs` `headless_on_kernel`).
+
+- `add_harness` composes the harness on a kernel app in one place: the models, the guardrails, the harness's tools, Rig's `read`, `list`, `search`, `edit`, `write` and `shell`, the project's flow, and the system prompt of the turn's policy. The kernel tests build their app with it too.
+- `run_on_kernel` runs one prompt with Rig's own loop for a run nobody sits at (`rig_basics::print::AppHeadlessExt::run_headless`, `rig-basics/src/print.rs:498`, on `rig_harness::HeadlessPlugins`), and returns the `HeadlessRunOutput` the hand-written loop returns.
+- The recorder (`record`) reads the agent's conversation after each pass of the agent loop and writes one `user` event for the prompt, with the turn's policy, and one `agent` event for each model step, with its tool calls, their results and its tokens (`LastUsage`). A step is written once something follows its results or its turn ended. An ending a check sent back is on the step it held, as `extra.stop_gate`, which is where the loop puts it.
+- `KernelRun::configured` takes the provider, the classifier's policy and the project's flow from the same settings as the loop's headless run.
+- Verified by a run: `crates/codebox-rig-adapter/tests/kernel_run.rs`, 5 tests. For one scripted task (read, a shell write that is refused, an edit, an answer) the kernel's trace and the loop's are equal event for event in source, tool names, result counts, keys and tokens, and the two runs agree on steps, refusals, tokens, files touched, the answer and the edited file. The same holds for an ending sent back once. A failing model returns its reason, and a model that reports no tokens has them estimated and marked so, as the loop does.
+- Controls: 15 behaviours were removed in turn, and each time a test failed. Leaving Bevy's log plugin out of the run has no test: the built binary wrote 200 bytes of a logger error to stderr with it and 0 without.
+- The built binary, both loops, a fake `agy` command line (scratch project, 2026-12-07): 3 steps, the same trace shape, the same edit and the same answer on each; tokens estimated 5 and 5 on each.
+- One real task on a real model, both loops (local Ollama `qwen3:1.7b`, read-only, "What does the function pick in Source/Engine.cpp return? Read the file first.", one run each, 2026-12-07):
+
+| | Kernel | Hand-written loop |
+|---|---|---|
+| Answer | Correct (returns `a`) | Correct (returns `a`) |
+| Model steps | 2 | 5 |
+| Tool calls | `read_file` | `list_dir`, `read_file`, `consult_analyst` three times |
+| Prompt tokens, completion tokens | 3,637, 621 | 7,542, 2,518 |
+| Wall time | 18 s | 123 s |
+
+  One run each says the kernel works against a real model through Rig's `llamacpp` provider. It does not say which loop is better: the loop spent three of its five steps on `consult_analyst`, a tool the kernel does not have.
+
+What had to change to get there, each found by the run it broke:
+
+- The loop's system prompt names the loop's tools, so the kernel has its own (`KERNEL_WORKSPACE_PROMPT`), with the kernel's names. A custom inquiry or analyst prompt is used as it is.
+- The kernel had no listing or search tool. Rig ships `list` and `search` (`rig-tools/src/list.rs`, `search.rs`), which take the place of the loop's `list_dir`, `find_files` and `search_files`.
+- The trace names a tool in the loop's words (`traced_name`), because the suite reads those names (`eval-train/eval_suite/tool_surface.py:29`, `:104`, `:176`). The arguments are the kernel tool's own, so an edit carries an `edits` list.
+
+Differences from the loop:
+
+- An `agent` event's `extra` has `engine` and, on a held step, `stop_gate` with the findings. It has no `token_allocation`, `latency_ms`, `guardrail_verdicts` or `holds_so_far`, so the suite's token-allocation columns are empty for a kernel run (`eval-train/eval_suite/token_efficiency.py:844` skips an event without one).
+- `guardrail_interventions` counts the tool results a plugin refused, by their wording (`BLOCKED [`, `[FLOW_DENIED]`).
+- `engine` is `rust-rig-kernel` and `execution_mode` is `kernel_<vendor/model>`.
+- Not on the kernel: `--cassette-out`, the session archive, the turn cap, compaction, the project's directives and session-state lines, `change_directory`, `load_tools`, and the subagent tools (`consult_analyst`, `run_inquiry`). The session is kept in memory only.
+
+Open, and what it needs:
+
+- The suite's task set on both loops. `run_eval.py token-matrix --arms codebox-rig --binary <binary>` runs the loop; the kernel needs a binary that adds `--kernel`, since the arm takes no extra arguments from the command line (`token_efficiency.py:639`). On this machine `qwen3:4b` took 186 s and 283 s for its first two steps on the loop, and Ollama then stopped answering while test builds ran beside it (its third request and all five of the kernel's failed to send; no log was found, so the cause is a guess), so the run is made with nothing else running.
+- Until that run, step 6 removes nothing.
+
 ## Where each hand-written part would come from
 
 "Lands as" is how the part that is codebox's own survives on the kernel. A cell marked *not compared* means the two were not read side by side.
@@ -155,7 +196,7 @@ Not covered by a run: a real command line or a real API (they need the owner's a
 | Turn classifier, profiles, `TurnPolicyBridge` | `PrepareSystems::Edit` (a request's tools), `Gate` decisions, `NeedsApproval` (`rig-basics/src/approval.rs:48`) | The decisions themselves, made per turn | A `Prepare` edit of each request's tools from the turn's profile, and `Gate` systems |
 | Terminal view, `tui.rs` (3,923 lines) | `rig-tui` (`TuiPlugin`, `src/lib.rs:120`; panels, transcript looks, status items, key bindings) | *not compared* | Panels and looks on Rig's view |
 | Daemon and reattach, `daemon.rs` (1,775 lines) | `rig_basics::reload` (rebuild and restart in the same session), `rig_basics::sessions`, the launcher protocol | Keeping a turn running while the view restarts | *not compared*; Rig runs one session per process |
-| Headless `--json --trace-out`, `main.rs` | `rig_basics::print` (`-p`, `--json`), `add_front` (`rig-harness/src/host/cli.rs:431`) | The trace format the evaluation suite reads | A front or recorder writing that format |
+| Headless `--json --trace-out`, `main.rs` | `rig_basics::print` (`-p`, `--json`), `add_front` (`rig-harness/src/host/cli.rs:431`) | The trace format the evaluation suite reads | Built (`kernel_run.rs`): Rig's headless loop (`run_headless`) runs the app and a recorder writes the trace. Rig's `--json` protocol and its launcher are not used |
 | The flow in the loop, `flow_gate.rs` | The stages | All of it | One plugin; the tool gate is verified above |
 
 ## Not established
@@ -176,7 +217,7 @@ Each step lands with its measurement, and the hand-written part it replaces is d
 1. Done 2026-12-07: the flow as a plugin, all four points on a kernel app with a scripted model, in the adapter behind the `tui` feature.
 2. Done 2026-12-07: the guardrails are systems the turn's policy switches on, with the flow's turn-tree action choosing them, and the harness's own tools (`verify_claims`, `run_gates`, `refactor_tool`) are kernel tools on the same app.
 3. Done 2026-12-07: a model behind an API is served by Rig's own provider for its vendor, and the subscription command lines and the bridge are vendors the harness declares and serves with their turn drivers.
-4. A headless front that writes the evaluation suite's trace format, then the same task set run on both loops.
+4. In part, 2026-12-07: the headless front is built, writes the evaluation suite's trace format and is reached with `--kernel`; one real task ran on both loops. Open: the suite's task set on both loops.
 5. The terminal view and the daemon's purpose on Rig's view, sessions and reload.
 6. Removal of the hand-written loop, tools, compaction and session store that the comparison did not favour.
 
