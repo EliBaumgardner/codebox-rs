@@ -19,6 +19,8 @@ pub mod kernel_flow;
 pub mod kernel_guardrails;
 #[cfg(feature = "tui")]
 mod kernel_hold;
+#[cfg(feature = "tui")]
+pub mod kernel_tools;
 pub mod ledger;
 pub mod session_store;
 pub mod workflow_runner;

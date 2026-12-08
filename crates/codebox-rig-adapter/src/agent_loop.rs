@@ -491,6 +491,34 @@ pub fn subagent_tool_definitions() -> Vec<ToolDefinition> {
     ]
 }
 
+/// The two tools a C++ project adds: the gates on the lines a turn changed, and the `refactor.*` commands.
+pub fn cxx_tool_definitions() -> Vec<ToolDefinition> {
+    vec![
+        ToolDefinition::new(
+            ToolName::new("run_gates").unwrap(),
+            "Run CodeBox C++ design-rules and readability gates on touched lines.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "backend": { "type": "string", "enum": ["native-cxx", "subprocess"] }
+                }
+            }),
+        ),
+        ToolDefinition::new(
+            ToolName::new("refactor_tool").unwrap(),
+            "Invoke a CodeBox refactor.* CLI wrapper (read-only tools always allowed; mutating tools require workspace_write mode).",
+            json!({
+                "type": "object",
+                "properties": {
+                    "tool": { "type": "string" },
+                    "args": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["tool"]
+            }),
+        ),
+    ]
+}
+
 /// Builds the active tool catalog for a turn:
 /// 1. Always mounts `foundation_tool_definitions()` (stable across `SubagentRoute` transitions
 ///    so `--system-prompt` hashes never bust CLI `--resume` / KV prefix caches).
@@ -506,28 +534,7 @@ pub fn build_tool_definitions(policy: &TurnPolicyBridge) -> Vec<ToolDefinition> 
     }
 
     if policy.cxx_backend_enabled {
-        defs.push(ToolDefinition::new(
-            ToolName::new("run_gates").unwrap(),
-            "Run CodeBox C++ design-rules and readability gates on touched lines.",
-            json!({
-                "type": "object",
-                "properties": {
-                    "backend": { "type": "string", "enum": ["native-cxx", "subprocess"] }
-                }
-            }),
-        ));
-        defs.push(ToolDefinition::new(
-            ToolName::new("refactor_tool").unwrap(),
-            "Invoke a CodeBox refactor.* CLI wrapper (read-only tools always allowed; mutating tools require workspace_write mode).",
-            json!({
-                "type": "object",
-                "properties": {
-                    "tool": { "type": "string" },
-                    "args": { "type": "array", "items": { "type": "string" } }
-                },
-                "required": ["tool"]
-            }),
-        ));
+        defs.extend(cxx_tool_definitions());
     }
 
     if policy.allow_writes {
@@ -1690,116 +1697,25 @@ impl WorkspaceToolExecutor {
             .get("backend")
             .and_then(|v| v.as_str())
             .unwrap_or("native-cxx");
-        let touched = self.diff_tracker.touched_lines();
-        let report_res = if backend_choice == "subprocess" {
-            SubprocessCodeBoxBackend::new(&self.config.codebox_dir, &self.config.project_dir)
-                .verify_build_and_gates(&self.config.project_dir, &touched)
-                .await
-        } else {
-            NativeCxxBackend::new(&self.config.project_dir)
-                .verify_build_and_gates(&self.config.project_dir, &touched)
-                .await
-        };
-
-        const MAX_GATES_BYTES: usize = 12 * 1024;
-        match report_res {
-            Ok(report) => {
-                let raw = serde_json::to_string_pretty(&report).unwrap_or_default();
-                let (model_body, was_truncated) = head_tail_truncate(&raw, MAX_GATES_BYTES);
-                ToolExecutionResult {
-                    output: model_body,
-                    full_output: if was_truncated { Some(raw) } else { None },
-                    is_error: !report.passed,
-                    guardrail_verdict: None,
-                }
-            }
-            Err(e) => ToolExecutionResult {
-                output: format!("run_gates failed: {e}"),
-                is_error: true,
-                guardrail_verdict: None,
-                full_output: None,
-            },
-        }
+        run_gates_result(&self.config, backend_choice, &self.diff_tracker.touched_lines()).await
     }
 
     async fn exec_refactor_tool(&self, args: &serde_json::Value) -> ToolExecutionResult {
-        let Some(tool_name) = args.get("tool").and_then(|v| v.as_str()) else {
-            return ToolExecutionResult {
-                output: "Missing `tool` name".into(),
-                is_error: true,
-                guardrail_verdict: None,
-                full_output: None,
-            };
-        };
-        let catalog = codebox_refactor_tool_catalog();
-        let Some(spec) = catalog
-            .iter()
-            .find(|t| t.cli_binary == tool_name || t.name == tool_name)
-        else {
-            return ToolExecutionResult {
-                output: format!("Unknown refactor tool `{tool_name}`"),
-                is_error: true,
-                guardrail_verdict: None,
-                full_output: None,
-            };
-        };
-
-        if !spec.read_only && !self.policy.allow_writes {
+        if !self.policy.allow_writes
+            && let Some(cli_binary) = mutating_refactor_tool(args)
+        {
             let verdict = GuardVerdict::Block {
                 rule: "read_only_permission_mode".into(),
-                reason: format!(
-                    "Mutating refactor tool `{}` blocked in ReadOnly mode",
-                    spec.cli_binary
-                ),
+                reason: format!("Mutating refactor tool `{cli_binary}` blocked in ReadOnly mode"),
             };
             return ToolExecutionResult {
-                output: format!(
-                    "BLOCKED [read_only_permission_mode]: mutating tool `{}` not permitted",
-                    spec.cli_binary
-                ),
+                output: refactor_write_refusal(&cli_binary),
                 is_error: true,
                 guardrail_verdict: Some(verdict),
                 full_output: None,
             };
         }
-
-        let cli_args: Vec<String> = args
-            .get("args")
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|x| x.as_str().map(ToOwned::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        match Command::new(&spec.cli_binary)
-            .args(&cli_args)
-            .current_dir(&self.config.project_dir)
-            .env("CODEBOX_PROJECT_DIR", &self.config.project_dir)
-            .output()
-            .await
-        {
-            Ok(out) => {
-                const MAX_REFACTOR_BYTES: usize = 12 * 1024;
-                let stdout = String::from_utf8_lossy(&out.stdout);
-                let stderr = String::from_utf8_lossy(&out.stderr);
-                let raw = format!("{stdout}{stderr}").trim().to_string();
-                let (model_body, was_truncated) = head_tail_truncate(&raw, MAX_REFACTOR_BYTES);
-                ToolExecutionResult {
-                    output: model_body,
-                    full_output: if was_truncated { Some(raw) } else { None },
-                    is_error: !out.status.success(),
-                    guardrail_verdict: Some(GuardVerdict::Allow),
-                }
-            }
-            Err(e) => ToolExecutionResult {
-                output: format!("Failed to invoke `{}`: {e}", spec.cli_binary),
-                is_error: true,
-                guardrail_verdict: None,
-                full_output: None,
-            },
-        }
+        refactor_tool_result(&self.config.project_dir, args).await
     }
 
     async fn exec_run_shell(&self, args: &serde_json::Value) -> ToolExecutionResult {
@@ -2062,42 +1978,7 @@ impl WorkspaceToolExecutor {
     }
 
     fn exec_verify_claims(&self, args: &serde_json::Value) -> ToolExecutionResult {
-        let Some(raw_claims) = args.get("claims") else {
-            return ToolExecutionResult {
-                output: "Missing required argument `claims` array".into(),
-                is_error: true,
-                guardrail_verdict: None,
-                full_output: None,
-            };
-        };
-        let claims: Vec<ClaimRef> = match serde_json::from_value(raw_claims.clone()) {
-            Ok(c) => c,
-            Err(e) => {
-                return ToolExecutionResult {
-                    output: format!("Invalid `claims` payload: {e}"),
-                    is_error: true,
-                    guardrail_verdict: None,
-                    full_output: None,
-                };
-            }
-        };
-        match verify_claims_on_disk(&self.config.project_dir, &claims) {
-            Ok(()) => ToolExecutionResult {
-                output: format!("Verified {} claim(s) on disk.", claims.len()),
-                is_error: false,
-                guardrail_verdict: None,
-                full_output: None,
-            },
-            Err(errs) => {
-                let lines: Vec<String> = errs.iter().map(ToString::to_string).collect();
-                ToolExecutionResult {
-                    output: format!("Claim verification failed:\n{}", lines.join("\n")),
-                    is_error: true,
-                    guardrail_verdict: None,
-                    full_output: None,
-                }
-            }
-        }
+        verify_claims_result(&self.config.project_dir, args)
     }
 }
 
@@ -2320,6 +2201,121 @@ pub(crate) async fn stop_findings(
         }
     }
     findings
+}
+
+/// The C++ gates on the lines a turn changed, as the `run_gates` tool reports them.
+pub(crate) async fn run_gates_result(config: &HarnessConfig, backend_choice: &str, touched: &TouchedLinesMap) -> ToolExecutionResult {
+    let report_res = if backend_choice == "subprocess" {
+        SubprocessCodeBoxBackend::new(&config.codebox_dir, &config.project_dir)
+            .verify_build_and_gates(&config.project_dir, touched)
+            .await
+    } else {
+        NativeCxxBackend::new(&config.project_dir)
+            .verify_build_and_gates(&config.project_dir, touched)
+            .await
+    };
+
+    const MAX_GATES_BYTES: usize = 12 * 1024;
+    match report_res {
+        Ok(report) => {
+            let raw = serde_json::to_string_pretty(&report).unwrap_or_default();
+            let (model_body, was_truncated) = head_tail_truncate(&raw, MAX_GATES_BYTES);
+            ToolExecutionResult {
+                output: model_body,
+                full_output: if was_truncated { Some(raw) } else { None },
+                is_error: !report.passed,
+                guardrail_verdict: None,
+            }
+        }
+        Err(e) => ToolExecutionResult {
+            output: format!("run_gates failed: {e}"),
+            is_error: true,
+            guardrail_verdict: None,
+            full_output: None,
+        },
+    }
+}
+
+/// The `refactor.*` command a `refactor_tool` call names, when it is one that changes files.
+pub(crate) fn mutating_refactor_tool(args: &serde_json::Value) -> Option<String> {
+    let tool_name = args.get("tool").and_then(|v| v.as_str())?;
+    codebox_refactor_tool_catalog()
+        .into_iter()
+        .find(|t| t.cli_binary == tool_name || t.name == tool_name)
+        .filter(|spec| !spec.read_only)
+        .map(|spec| spec.cli_binary)
+}
+
+/// What the model reads when a turn that may not write calls a `refactor.*` command that changes files.
+pub(crate) fn refactor_write_refusal(cli_binary: &str) -> String {
+    format!("BLOCKED [read_only_permission_mode]: mutating tool `{cli_binary}` not permitted")
+}
+
+/// Runs the `refactor.*` command a `refactor_tool` call names, in the project's directory.
+pub(crate) async fn refactor_tool_result(project_dir: &Path, args: &serde_json::Value) -> ToolExecutionResult {
+    let failed = |output: String| ToolExecutionResult { output, is_error: true, guardrail_verdict: None, full_output: None };
+    let Some(tool_name) = args.get("tool").and_then(|v| v.as_str()) else {
+        return failed("Missing `tool` name".into());
+    };
+    let catalog = codebox_refactor_tool_catalog();
+    let Some(spec) = catalog
+        .iter()
+        .find(|t| t.cli_binary == tool_name || t.name == tool_name)
+    else {
+        return failed(format!("Unknown refactor tool `{tool_name}`"));
+    };
+
+    let cli_args: Vec<String> = args
+        .get("args")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| x.as_str().map(ToOwned::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    match Command::new(&spec.cli_binary)
+        .args(&cli_args)
+        .current_dir(project_dir)
+        .env("CODEBOX_PROJECT_DIR", project_dir)
+        .output()
+        .await
+    {
+        Ok(out) => {
+            const MAX_REFACTOR_BYTES: usize = 12 * 1024;
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let raw = format!("{stdout}{stderr}").trim().to_string();
+            let (model_body, was_truncated) = head_tail_truncate(&raw, MAX_REFACTOR_BYTES);
+            ToolExecutionResult {
+                output: model_body,
+                full_output: if was_truncated { Some(raw) } else { None },
+                is_error: !out.status.success(),
+                guardrail_verdict: Some(GuardVerdict::Allow),
+            }
+        }
+        Err(e) => failed(format!("Failed to invoke `{}`: {e}", spec.cli_binary)),
+    }
+}
+
+/// Checks the `file:line` quotes a `verify_claims` call lists against the files on disk.
+pub(crate) fn verify_claims_result(project_dir: &Path, args: &serde_json::Value) -> ToolExecutionResult {
+    let answered = |output: String, is_error: bool| ToolExecutionResult { output, is_error, guardrail_verdict: None, full_output: None };
+    let Some(raw_claims) = args.get("claims") else {
+        return answered("Missing required argument `claims` array".into(), true);
+    };
+    let claims: Vec<ClaimRef> = match serde_json::from_value(raw_claims.clone()) {
+        Ok(c) => c,
+        Err(e) => return answered(format!("Invalid `claims` payload: {e}"), true),
+    };
+    match verify_claims_on_disk(project_dir, &claims) {
+        Ok(()) => answered(format!("Verified {} claim(s) on disk.", claims.len()), false),
+        Err(errs) => {
+            let lines: Vec<String> = errs.iter().map(ToString::to_string).collect();
+            answered(format!("Claim verification failed:\n{}", lines.join("\n")), true)
+        }
+    }
 }
 
 /// What the model reads when a guardrail turns a call down.

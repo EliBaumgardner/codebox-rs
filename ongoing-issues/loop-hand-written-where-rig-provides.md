@@ -1,8 +1,8 @@
 # The harness is hand-written where Rig's harness crates provide it
 
-- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Step 1 of the order of work (the flow as a plugin on the kernel) and the guardrails half of step 2 are built and verified. The agent people run still uses the hand-written loop.
+- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Steps 1 and 2 of the order of work are built and verified: the project's flow, the seven guardrails and the harness's own tools run as plugins on Rig's kernel. The agent people run still uses the hand-written loop, since the kernel app has no model driver or front yet (steps 3 and 4).
 - **Priority:** P1. The plan put the loop on Rig's kernel, the manifests and documents say it is there, and it is not. Each feature added to the hand-written loop is one more thing to move.
-- **Confidence:** Verified for what is imported, for what Rig ships, for the flow running as a Rig plugin at all four of its points and for the seven guardrails running as a Rig plugin (runs with controls, below).
+- **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the seven guardrails and the harness's three tools running as Rig plugins (runs with controls, below).
 - **Found:** 2026-12-07 at `c149f0d`; re-read and extended 2026-12-07 at `475003e`, Rig 0.47.2; checked against the plan 2026-12-07 at `aef581f` after the owner's correction that guardrails are applied per turn.
 - **Related:** the plan, [`../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md); [`guardrails-chosen-by-permission-mode-not-per-turn.md`](guardrails-chosen-by-permission-mode-not-per-turn.md); [`decision-runtime-connections-open.md`](decision-runtime-connections-open.md); *Framework first* in [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md).
 
@@ -22,7 +22,7 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 
 **What codebox-rs uses.**
 - `crates/codebox-rig-adapter/Cargo.toml:11`, quote: `tui = ["dep:rig-ecs", "dep:rig-harness", "dep:rig-tools", "dep:rig-basics", "dep:rig-tui", "dep:rig-rmcp"]`.
-- measured at `aef581f`: `grep -rlE '\brig_(tools|basics|harness|ecs|tui|rmcp|agent|memory|cassette)\b' crates --include='*.rs'` returned 0 files. Since steps 1 and 2, `kernel_flow.rs`, `kernel_hold.rs`, `kernel_guardrails.rs` and their tests import `rig_ecs`, `rig_harness`, `rig_basics`, `rig_tools` and `rig_memory`; `rig-tui` and `rig-rmcp` are still imported nowhere.
+- measured at `aef581f`: `grep -rlE '\brig_(tools|basics|harness|ecs|tui|rmcp|agent|memory|cassette)\b' crates --include='*.rs'` returned 0 files. Since steps 1 and 2, `kernel_flow.rs`, `kernel_hold.rs`, `kernel_guardrails.rs`, `kernel_tools.rs` and their tests import `rig_ecs`, `rig_harness`, `rig_basics`, `rig_tools` and `rig_memory`; `rig-tui` and `rig-rmcp` are still imported nowhere.
 - measured: 13 files name `rig_core` (message and tool-definition types, one provider) and 2 name `rig_typesafeai`.
 - `xtask/src/main.rs:5-11` fences `rig-harness`, `rig-ecs`, `rig-tui`, `rig-tools` and `rig-basics` inside the adapter. With no import anywhere, `cargo xtask check-boundaries` passes without checking anything that exists.
 - measured: `cargo build -p codebox-rig-adapter --features tui` succeeds (1m 09s, 245 crates compiled), so the declared set builds on this toolchain.
@@ -87,6 +87,25 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
   - No count of interventions is kept. The trace is step 4.
 - Not covered by a run: `tests_delegation` (a delegate agent's write under a tests folder, and its commands), a failed preview (the call is left to run and fail as the tool does), and a deleted file.
 
+## Step 2, the tools, is built: the harness's own tools are kernel tools (verified)
+
+`crates/codebox-rig-adapter/src/kernel_tools.rs` (`HarnessToolsPlugin`, behind the `tui` feature) registers the three tools the loop adds to the file and shell tools. What each tool does is the loop's own code: `agent_loop.rs` exposes `verify_claims_result`, `refactor_tool_result` and `run_gates_result`, and both call them. Names and descriptions come from the loop's definitions (`foundation_tool_definitions`, `cxx_tool_definitions`).
+
+| Tool | How it is registered | Why |
+|---|---|---|
+| `verify_claims` | `add_tool_per_call`, footprint `Reads` | It needs only the directory the call works in. |
+| `refactor_tool` | `add_tool_per_call`; footprint `Writes` for a command that changes files, else `Reads`; the command runs on tokio | The same. On a turn that may not write, the guardrails plugin refuses a command that changes files at `Gate` (`guard_refactor`). |
+| `run_gates` | `add_open_tool`, answered by the system `on_run_gates` | It reads the lines the calling agent's turn changed, which are on the turn (`TurnChanges`), so a system has to answer it. |
+
+- `refactor_tool` and `run_gates` are registered only for a C++ project (`detect_cxx_workspace`), as in the loop.
+- Verified by a run: `crates/codebox-rig-adapter/tests/kernel_tools.rs`, 4 tests. `verify_claims` confirms a true quote and rejects a false one. `run_gates` reports the ternary on the line the turn changed and not the one in a file the turn left alone. A read-only turn has `refactor.encap` refused, and an unknown command is answered as the loop answers it. A C++ project is offered all three with the loop's descriptions, and a project that is not C++ is offered only `verify_claims`.
+- Controls: 4 behaviours were removed in turn (the gates reading the turn's lines, the refusal, the claim check, the C++ condition), and each time its test failed. The first version of the `run_gates` test passed with its control applied, because the gates scan every file when given no lines; the test was rewritten with an untouched file that has a finding.
+- The three kernel test files share one test app, `crates/codebox-rig-adapter/tests/kernel_support/mod.rs`.
+- Run it: `cargo test -p codebox-rig-adapter --features tui --test kernel_flow --test kernel_guardrails --test kernel_tools`.
+- Differences from the loop: the parameters of `run_gates` are derived from its argument type, where the loop writes the schema by hand (the description is the same; `verify_claims` and `refactor_tool` carry the loop's schema unchanged). A tool that fails answers with an error result whose text is the loop's output.
+- Not covered by a run: a `refactor.*` command actually run (the commands are not part of this repository), and the `subprocess` backend of `run_gates`.
+- Not built: the loop's file and shell tools are not registered on the kernel, since Rig's own are used there (the inventory row above), and the comparison of the two sets is step 4. The subagent tools are a later row.
+
 ## Where each hand-written part would come from
 
 "Lands as" is how the part that is codebox's own survives on the kernel. A cell marked *not compared* means the two were not read side by side.
@@ -96,7 +115,7 @@ Rig 0.47.2 ships a whole coding-agent harness built from plugins on a public plu
 | Turn loop and stop holds, `agent_loop.rs:2527` `run_turn_loop` | `rig_ecs::AgentPlugin`, the `AgentPass` stages | The flow's turn start and end, the stop checks | `Prepare` and `Review` systems |
 | Tool catalog and dispatch, `agent_loop.rs:355`, `:501`, `:843` (`read_file`, `edit_file`, `write_file`, `run_shell`, `list_dir`, `find_files`, `search_files`) | `rig-tools` (`Read`, `Write`, `Edit`, `Search`, `List`, `Shell`, `Delete`), `rig_basics::coding_tools`, `add_tool_per_call` (`rig-harness/src/per_call.rs:283`) | Tool names and descriptions the evaluation runs were measured on; a catalog kept byte-stable for prompt caching; `load_tools` | Rig's tools, re-measured |
 | Guardrails in `execute`, `codebox-guardrails` | None. Rig has approval (`rig_basics::approval`) and write preview (`rig_basics::preview`) | All of it | `Gate` and `Review` systems that act only on a turn whose profile switched the check on (plan line 35; `guardrails-chosen-by-permission-mode-not-per-turn.md`), reading the diffs Rig's tools publish (`rig-core/src/tool/facts.rs:3`, `FilesChanged`) |
-| C++ tools (`run_gates`, `refactor_tool`, `verify_claims`) | None | All of it | Tools registered with `add_tool_per_call` |
+| C++ tools (`run_gates`, `refactor_tool`, `verify_claims`) | None | All of it | Built (`kernel_tools.rs`): `verify_claims` and `refactor_tool` registered with `add_tool_per_call`, `run_gates` with `add_open_tool` because it reads the turn's changed lines |
 | Subagent tools and `run_child_loop`, `agent_loop.rs:2978` | `rig_basics::subagents` (`task`, `message`, `wait`), `rig_basics::helpers` | The analyst and inquiry roles | *not compared* |
 | Compaction, `compaction.rs` (961 lines) | `rig_basics::compaction`, `rig_memory::prepare_compaction` (`compaction/pi.rs:323`) | Observation masking and its thresholds | A replacement plugin if the measurement favours it (`PLUGINS.md`, "Turning off or replacing") |
 | Session storage, `session_store.rs` (940 lines) | `rig-memory` `Store` (`src/store.rs:76`), `rig_basics::sessions` | Staging to a Dropbox archive | An implementation of `Store` |
@@ -125,7 +144,7 @@ It named `rig-agent`'s runner and `AgentHook` as the target, and `AGENT_PROCEDUR
 Each step lands with its measurement, and the hand-written part it replaces is deleted only after the comparison.
 
 1. Done 2026-12-07: the flow as a plugin, all four points on a kernel app with a scripted model, in the adapter behind the `tui` feature.
-2. In part, 2026-12-07: the guardrails are systems the turn's policy switches on, with the flow's turn-tree action choosing them (done, below). Open: the C++ tools as kernel tools on the same app.
+2. Done 2026-12-07: the guardrails are systems the turn's policy switches on, with the flow's turn-tree action choosing them, and the harness's own tools (`verify_claims`, `run_gates`, `refactor_tool`) are kernel tools on the same app.
 3. The model drivers as providers.
 4. A headless front that writes the evaluation suite's trace format, then the same task set run on both loops.
 5. The terminal view and the daemon's purpose on Rig's view, sessions and reload.
@@ -137,5 +156,6 @@ The flow's remaining connections (the turn tree's owed trees and checks, in `dec
 
 - Done: step 1 passing with all four flow points covered and a control for each.
 - Done: the seven guardrails on the kernel, each acting only on a turn whose policy switched it on, with a control for each behaviour.
+- Done: the harness's three tools on the kernel, each with a control.
 - The step 4 comparison on the evaluation suite's task set, with the selection rule written first.
 - The six `tui` feature dependencies in use, and `cargo xtask check-boundaries` fencing imports that exist.
