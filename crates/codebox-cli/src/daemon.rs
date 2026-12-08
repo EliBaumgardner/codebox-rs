@@ -1735,7 +1735,11 @@ mod tests {
         unsafe { std::env::set_var("CODEBOX_CLAUDE_BIN", &bin) };
     }
 
+    /// A session on the stand-in `claude`, in a project whose trees are judged without a live model, so a
+    /// machine with a judge's credential runs these tests as one without.
     fn claude_cli_session(id: &str, project: &Path, trace: Option<PathBuf>) -> InteractiveSession {
+        fs::create_dir_all(project).unwrap();
+        fs::write(project.join(".treejev.json"), r#"{"evaluationMode":"mock"}"#).unwrap();
         let mut config = HarnessConfig::for_project(project);
         config.provider.provider = "claude-cli".to_string();
         config.provider.model = "sonnet".to_string();

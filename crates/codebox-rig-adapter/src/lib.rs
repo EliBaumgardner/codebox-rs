@@ -13,19 +13,13 @@ pub mod compaction;
 pub mod config;
 pub mod directives;
 pub mod flow_gate;
-#[cfg(feature = "tui")]
 pub mod kernel_flow;
-#[cfg(feature = "tui")]
 pub mod kernel_guardrails;
-#[cfg(feature = "tui")]
 mod kernel_hold;
-#[cfg(feature = "tui")]
 pub mod kernel_models;
-#[cfg(feature = "tui")]
+pub mod kernel_response;
 pub mod kernel_run;
-#[cfg(feature = "tui")]
 pub mod kernel_session;
-#[cfg(feature = "tui")]
 pub mod kernel_tools;
 pub mod ledger;
 pub mod session_store;
@@ -349,6 +343,10 @@ pub struct HeadlessRunOutput {
     /// Stop-gate findings still failing when the run ended.
     #[serde(default)]
     pub stop_findings: Vec<String>,
+    /// The outcome the response check found the answer states: `done`, `partly`, `needsYou` or `tooBig`. None
+    /// when no response tree judged the answer.
+    #[serde(default)]
+    pub response_outcome: Option<String>,
 }
 
 fn run_output_from_multi_turn(
@@ -395,6 +393,7 @@ fn run_output_from_multi_turn(
         context_tokens,
         tokens_estimated: estimated,
         stop_findings: run.unresolved_stop_findings,
+        response_outcome: None,
     }
 }
 
@@ -525,6 +524,7 @@ impl HarnessRunner {
             context_tokens: est_prompt + est_completion,
             tokens_estimated: true,
             stop_findings: Vec::new(),
+            response_outcome: None,
         })
     }
 
@@ -643,6 +643,15 @@ pub struct SessionSnapshot {
     pub model: String,
     pub permission_mode: Option<PermissionMode>,
     pub bridge_settings: BridgeSettings,
+}
+
+/// Raises the stop flag of a kernel run when the turn that started it is dropped.
+struct StopOnDrop(Arc<std::sync::atomic::AtomicBool>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 /// Stateful multi-turn interactive session for the `codebox-rig` REPL and TUI.
@@ -890,6 +899,11 @@ impl InteractiveSession {
     pub fn clear_history(&mut self) {
         self.history.clear();
         self.context_tokens = 0;
+        self.total_prompt_tokens = 0;
+        self.total_completion_tokens = 0;
+        self.total_cache_read_tokens = 0;
+        self.total_cache_creation_tokens = 0;
+        self.tokens_estimated = false;
         self.chat_generation += 1;
         if let Ok(mut st) = self.cli_session_state.lock() {
             st.reset();
@@ -959,73 +973,27 @@ impl InteractiveSession {
         }
     }
 
+    /// Runs `prompt` as the session's next turn on Rig's kernel. The agent starts from the conversation so far
+    /// and the session keeps the conversation the turn ends with. Dropping the returned future, as cancelling
+    /// the turn does, stops the run where it is and leaves the conversation as it was before the prompt.
     pub async fn send(&mut self, prompt: &str) -> Result<HeadlessRunOutput> {
         // Auto-compact cleanly between user turns if context crossed the model-safe threshold.
         let _ = self.compact_history(false);
         let policy = self.runner.classify_turn(prompt, &self.config).await;
-
-        let run_res = if self.config.provider.is_cli_driver() {
-            let driver = build_cli_driver_with_state(
-                &self.config.provider,
-                std::sync::Arc::clone(&self.cli_session_state),
-            )?;
-            let mode_name = format!("live_{}", driver.backend_name());
-            let run = run_multi_turn_agent_with_history(
-                &driver,
-                &self.session_id,
-                prompt,
-                self.config.clone(),
-                policy,
-                self.trace_out.as_deref(),
-                &mut self.history,
-            )
-            .await?;
-            run_output_from_multi_turn(run, mode_name, prompt, Some(&self.history))
-        } else if self.config.provider.is_bridge() {
-            let bridge_cfg = self.bridge_settings.to_config(
-                &self.config.project_dir,
-                &self.config.provider.model,
-                self.bridge_chat_key(),
-            );
-            let driver = BridgeDriver::start(bridge_cfg).await?;
-            let run = run_multi_turn_agent_with_history(
-                &driver,
-                &self.session_id,
-                prompt,
-                self.config.clone(),
-                policy,
-                self.trace_out.as_deref(),
-                &mut self.history,
-            )
-            .await?;
-            run_output_from_multi_turn(
-                run,
-                "live_desktop_bridge".to_string(),
-                prompt,
-                Some(&self.history),
-            )
-        } else if self.config.provider.is_live_configured() {
-            let driver = RigCoreDriver::new(self.config.provider.clone());
-            let run = run_multi_turn_agent_with_history(
-                &driver,
-                &self.session_id,
-                prompt,
-                self.config.clone(),
-                policy,
-                self.trace_out.as_deref(),
-                &mut self.history,
-            )
-            .await?;
-            run_output_from_multi_turn(
-                run,
-                "live_rig_core".to_string(),
-                prompt,
-                Some(&self.history),
-            )
-        } else {
-            self.runner
-                .execute_headless(&self.session_id, prompt, "general", self.trace_out.as_deref())?
+        let tokio = tokio::runtime::Handle::current();
+        let links = kernel_models::SessionLinks {
+            bridge: Some(self.bridge_settings.to_config(&self.config.project_dir, &self.config.provider.model, self.bridge_chat_key())),
+            command_line: Some(Arc::clone(&self.cli_session_state)),
         };
+        let run = kernel_run::KernelRun::with_policy(self.config.clone(), &self.session_id, policy, links, tokio.clone()).await?;
+        let stop = StopOnDrop(Arc::new(std::sync::atomic::AtomicBool::new(false)));
+        let turn = kernel_run::SessionTurn { earlier: self.history.clone(), stop: stop.0.clone() };
+        let (session_id, trace_out, asked) = (self.session_id.clone(), self.trace_out.clone(), prompt.to_string());
+        let ended = tokio::task::spawn_blocking(move || kernel_run::run_session_turn(run, &session_id, &asked, trace_out, tokio, turn))
+            .await
+            .map_err(|failure| anyhow!("the turn's run ended without a result: {failure}"))??;
+        self.history = ended.conversation;
+        let run_res = ended.output;
 
         // Propagate any `change_directory` move back into the persistent session.
         self.config.project_dir = run_res.project_dir.clone();

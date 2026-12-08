@@ -29,7 +29,6 @@ rig-cassette = { version = "0.47", default-features = false }
 rig-core = { version = "0.47", features = ["reqwest"] }
 rig-ecs = "0.47"
 rig-harness = "0.47"
-rig-rmcp = "0.47"
 rig-tools = "0.47"
 rig-tui = "0.47"
 rig-typesafeai = { version = "0.47", features = ["reqwest"] }

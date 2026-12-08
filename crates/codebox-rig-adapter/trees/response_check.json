@@ -1,0 +1,296 @@
+{
+  "id": "response_check",
+  "name": "response_check",
+  "description": "Whether a turn's reply responds to the user's message. A message that asks for work needs every part answered, an overview of what was done, a match with the files the turn changed, and a clear outcome; any other message needs only a reply to it.",
+  "rootId": "asksForWork",
+  "edges": {},
+  "globalState": {
+    "request": "the user's message that started the turn, in their words",
+    "reply": "the turn's proposed reply",
+    "toolCalls": "each tool call the turn made, one per line, with the start of its result",
+    "failedCalls": "each call whose result was an error or a refusal, one per line, with the start of its result",
+    "changedFiles": "the files the turn changed, one per line"
+  },
+  "nodes": {
+    "asksForWork": {
+      "id": "asksForWork",
+      "label": "Does the request ask for work?",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "noul",
+        "statement": "state.request asks the agent to do work: change files, carry out a task, or build, fix, run, deploy or rename something. A greeting, thanks, small talk, or a question the agent answers by telling the user something (even after reading files to find the answer) is not work.",
+        "threshold": 0.5,
+        "trueChildId": "answersAll",
+        "falseChildId": "respondsToMessage"
+      },
+      "isRoot": true
+    },
+    "respondsToMessage": {
+      "id": "respondsToMessage",
+      "label": "Does the reply respond to the user's message?",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "noul",
+        "statement": "state.reply responds to state.request itself: a greeting is greeted back, thanks is acknowledged, and a question gets its answer. A reply that is about the agent's own tools, setup or commands instead of the user's message fails, and so does one that leaves the question unanswered. A short reply passes, and the reply needs no outcome or summary of work.",
+        "threshold": 0.5,
+        "trueChildId": "isAnswered",
+        "falseChildId": "fixChat"
+      },
+      "parentId": "asksForWork"
+    },
+    "isAnswered": {
+      "id": "isAnswered",
+      "label": "isAnswered",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply responds to a message that asked for no work.",
+        "outcome": "pass",
+        "effects": {
+          "outcome": "done"
+        }
+      },
+      "parentId": "respondsToMessage"
+    },
+    "fixChat": {
+      "id": "fixChat",
+      "label": "fixChat",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply does not respond to the user's message.",
+        "outcome": "flag",
+        "directive": "[RESPONSE] Your reply does not respond to the user's message. Reply to what they said: greet a greeting, answer a question with its answer. Leave out your tools and setup unless they asked about them. Send the whole reply again."
+      },
+      "parentId": "respondsToMessage"
+    },
+    "answersAll": {
+      "id": "answersAll",
+      "label": "Does the reply answer every part of the request?",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "noul",
+        "statement": "state.reply addresses every part of the work state.request asks for: each part is reported as done, as not done with the reason, or as waiting for the user. A reply about something else fails.",
+        "threshold": 0.5,
+        "trueChildId": "overview",
+        "falseChildId": "fixParts"
+      },
+      "parentId": "asksForWork"
+    },
+    "fixParts": {
+      "id": "fixParts",
+      "label": "fixParts",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply leaves a part of the request unanswered.",
+        "outcome": "flag",
+        "directive": "[RESPONSE] Your reply does not answer every part of the user's request. Go through the request part by part and say for each what you did, or why you did not do it. Send the whole reply again."
+      },
+      "parentId": "answersAll"
+    },
+    "overview": {
+      "id": "overview",
+      "label": "Does the reply say what was done and how it solves the problem?",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "noul",
+        "statement": "state.reply says what was done for state.request and how that solves it, in more than a bare acknowledgement such as \"Done.\" or \"OK.\". When the work was stopped before it was done, because it was blocked or turned out larger than the request, a reply that says what stopped it passes.",
+        "threshold": 0.5,
+        "trueChildId": "matches",
+        "falseChildId": "fixOverview"
+      },
+      "parentId": "answersAll"
+    },
+    "fixOverview": {
+      "id": "fixOverview",
+      "label": "fixOverview",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply does not say what was done or how it solves the problem.",
+        "outcome": "flag",
+        "directive": "[RESPONSE] Start your reply with what you did for the user's request and how it solves the problem. Send the whole reply again."
+      },
+      "parentId": "overview"
+    },
+    "matches": {
+      "id": "matches",
+      "label": "Does the reply match what the turn did?",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "noul",
+        "statement": "Every file named in state.changedFiles is reported in state.reply, and state.reply reports no change to a file that state.changedFiles does not name. When state.changedFiles is empty, a reply that reports no file change passes.",
+        "threshold": 0.5,
+        "trueChildId": "outcome",
+        "falseChildId": "fixMatches"
+      },
+      "parentId": "overview"
+    },
+    "fixMatches": {
+      "id": "fixMatches",
+      "label": "fixMatches",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply leaves out a change the turn made, or reports one it did not make.",
+        "outcome": "flag",
+        "directive": "[RESPONSE] Your reply does not match what this turn did. The files it changed: {{changedFiles}}. Report every change it made and no change it did not make. Send the whole reply again."
+      },
+      "parentId": "matches"
+    },
+    "outcome": {
+      "id": "outcome",
+      "label": "Where does the work stand?",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "choice",
+        "instructions": "Where does state.reply leave the work state.request asks for? Judge against state.failedCalls: work that a failed call left undone is not finished. Plain words are enough; no label is needed. done: the reply makes clear the work is finished. partly: part is finished and the reply names what is left. needsYou: the reply stops on something only the user can do, such as a missing credential, a permission or a decision that is theirs, and says what they must do. tooBig: the reply says the fix turned out larger than the request, says how large, and asks before going on. unstated: the reply leaves it unclear whether the work is finished.",
+        "options": [
+          {
+            "id": "done",
+            "label": "done",
+            "childId": "isDone"
+          },
+          {
+            "id": "partly",
+            "label": "partly done",
+            "childId": "isPartly"
+          },
+          {
+            "id": "needsYou",
+            "label": "needs the user",
+            "childId": "isNeedsYou"
+          },
+          {
+            "id": "tooBig",
+            "label": "bigger than the request",
+            "childId": "isTooBig"
+          },
+          {
+            "id": "unstated",
+            "label": "unclear",
+            "childId": "fixOutcome"
+          }
+        ]
+      },
+      "parentId": "matches"
+    },
+    "isDone": {
+      "id": "isDone",
+      "label": "isDone",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply reports the work finished.",
+        "outcome": "pass",
+        "effects": {
+          "outcome": "done"
+        }
+      },
+      "parentId": "outcome"
+    },
+    "isPartly": {
+      "id": "isPartly",
+      "label": "isPartly",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply says what is done and what is left.",
+        "outcome": "pass",
+        "effects": {
+          "outcome": "partly"
+        }
+      },
+      "parentId": "outcome"
+    },
+    "isNeedsYou": {
+      "id": "isNeedsYou",
+      "label": "isNeedsYou",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply stops on something the user must do and says what.",
+        "outcome": "pass",
+        "effects": {
+          "outcome": "needsYou"
+        }
+      },
+      "parentId": "outcome"
+    },
+    "isTooBig": {
+      "id": "isTooBig",
+      "label": "isTooBig",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply says the fix is larger than the request and asks before going on.",
+        "outcome": "pass",
+        "effects": {
+          "outcome": "tooBig"
+        }
+      },
+      "parentId": "outcome"
+    },
+    "fixOutcome": {
+      "id": "fixOutcome",
+      "label": "fixOutcome",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "action",
+        "description": "The reply leaves unclear whether the work is finished.",
+        "outcome": "flag",
+        "directive": "[RESPONSE] Say plainly where the work stands: finished; partly finished, and what is left; waiting on something only the user can do, and what; or larger than the request, how large, and ask before going on. Plain words, no label. Send the whole reply again."
+      },
+      "parentId": "outcome"
+    }
+  }
+}

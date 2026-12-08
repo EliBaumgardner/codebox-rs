@@ -1,16 +1,16 @@
 //! A run of the harness on Rig's kernel with nobody at it: it answers its prompt, returns what the hand-written
 //! loop's headless run returns and writes the evaluation suite's trace, event for event as the loop writes it
-//! for the same scripted task. Run with `--features tui`.
-#![cfg(feature = "tui")]
+//! for the same scripted task. A session turn starts from the conversation so far and stops when asked.
 
 mod kernel_support;
 
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use codebox_rig_adapter::agent_loop::{run_multi_turn_agent, ModelTurnDriver, ModelTurnResponse, ScriptedDriver};
 use codebox_rig_adapter::kernel_models::provide_driver;
-use codebox_rig_adapter::kernel_run::{run_on_kernel, KERNEL_ENGINE};
+use codebox_rig_adapter::kernel_run::{run_on_kernel, run_session_turn, SessionTurn, KERNEL_ENGINE};
 use codebox_rig_adapter::TraceToolCall;
 use kernel_support::*;
 use rig_core::completion::message::Message;
@@ -43,7 +43,7 @@ fn trace(path: &Path) -> Vec<Value> {
 fn kernel_run(dir: &Path, runtime: &tokio::runtime::Runtime, driver: Arc<dyn ModelTurnDriver>) -> KernelRun {
     let mut connector = Connector::default();
     let choice = provide_driver(&mut connector, "scripted-driver", "one", driver, runtime.handle().clone()).unwrap();
-    KernelRun { config: HarnessConfig::for_project(dir), policy: write_policy(dir), flow: None, models: Models(connector), choice }
+    KernelRun { config: HarnessConfig::for_project(dir), policy: write_policy(dir), flow: None, response: None, models: Models(connector), choice }
 }
 
 #[test]
@@ -151,12 +151,98 @@ impl ModelTurnDriver for Unreachable {
 }
 
 #[test]
-fn a_run_whose_model_fails_returns_the_reason() {
+fn a_run_whose_model_fails_answers_that_it_needs_the_user_and_why() {
     let dir = cxx_project(ENGINE);
     let runtime = runtime();
     let run = kernel_run(&dir, &runtime, Arc::new(Unreachable));
 
-    let failed = run_on_kernel(run, "session-2", "make pick add one", None, runtime.handle().clone()).map(|output| output.response).map_err(|error| format!("{error:#}"));
+    let output = run_on_kernel(run, "session-2", "make pick add one", None, runtime.handle().clone()).unwrap();
 
-    assert!(matches!(&failed, Err(why) if why.contains("the run ended with no answer") && why.contains("the model cannot be reached")), "{failed:?}");
+    assert!(output.response.contains("needs you") && output.response.contains("the model cannot be reached"), "{}", output.response);
+    assert_eq!(output.response_outcome.as_deref(), Some("needsYou"));
+}
+
+/// Keeps the conversation each request gave it and answers each from its replies, waiting `wait` first.
+struct Remembering {
+    asked: std::sync::Mutex<Vec<Vec<Message>>>,
+    replies: std::sync::Mutex<std::collections::VecDeque<ModelTurnResponse>>,
+    wait: std::time::Duration,
+}
+
+impl Remembering {
+    fn new(replies: &[&str], wait: std::time::Duration) -> Self {
+        let replies = replies.iter().map(|text| step(text, None, (10, 2))).collect();
+        Self { asked: std::sync::Mutex::new(Vec::new()), replies: std::sync::Mutex::new(replies), wait }
+    }
+}
+
+#[async_trait]
+impl ModelTurnDriver for Remembering {
+    async fn next_turn(&self, _: &str, messages: &[Message], _: &[ToolDefinition]) -> anyhow::Result<ModelTurnResponse> {
+        self.asked.lock().unwrap().push(messages.to_vec());
+        tokio::time::sleep(self.wait).await;
+        self.replies.lock().unwrap().pop_front().ok_or_else(|| anyhow::anyhow!("the driver has no reply left"))
+    }
+}
+
+fn said(messages: &[Message]) -> String {
+    serde_json::to_string(messages).unwrap()
+}
+
+#[test]
+fn a_session_turn_starts_from_the_conversation_so_far_and_gives_back_the_one_it_ends_with() {
+    let dir = cxx_project(ENGINE);
+    let runtime = runtime();
+    let driver = Arc::new(Remembering::new(&["Noted, Ada.", "Your name is Ada."], std::time::Duration::ZERO));
+    let fresh = || SessionTurn { earlier: Vec::new(), stop: Arc::new(AtomicBool::new(false)) };
+
+    let first = kernel_run(&dir, &runtime, driver.clone());
+    let after_first = run_session_turn(first, "session-3", "my name is Ada", None, runtime.handle().clone(), fresh()).unwrap().conversation;
+    assert!(said(&after_first).contains("my name is Ada") && said(&after_first).contains("Noted, Ada."), "{}", said(&after_first));
+
+    let out = dir.join("second.jsonl");
+    let second = kernel_run(&dir, &runtime, driver.clone());
+    let turn = SessionTurn { earlier: after_first.clone(), ..fresh() };
+    let ended = run_session_turn(second, "session-3", "what is my name?", Some(out.clone()), runtime.handle().clone(), turn).unwrap();
+    let (output, after_second) = (ended.output, ended.conversation);
+
+    assert!(output.response.contains("Your name is Ada."), "{}", output.response);
+    let asked = driver.asked.lock().unwrap();
+    assert!(said(&asked[1]).contains("my name is Ada") && said(&asked[1]).contains("what is my name?"), "{}", said(&asked[1]));
+    assert_eq!(&after_second[..after_first.len()], &after_first[..]);
+    assert!(said(&after_second[after_first.len()..]).contains("Your name is Ada."), "{}", said(&after_second));
+    let events = trace(&out);
+    let sources: Vec<&str> = events.iter().map(|event| event["source"].as_str().unwrap()).collect();
+    assert_eq!((sources, &events[0]["message"]), (vec!["user", "agent"], &json!("what is my name?")));
+}
+
+#[test]
+fn a_session_turn_whose_stop_is_raised_ends_without_waiting_for_the_model() {
+    let dir = cxx_project(ENGINE);
+    let runtime = runtime();
+    let run = kernel_run(&dir, &runtime, Arc::new(Remembering::new(&["too late"], std::time::Duration::from_secs(60))));
+    let stop = Arc::new(AtomicBool::new(false));
+    let raise = stop.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        raise.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+
+    let started = std::time::Instant::now();
+    let ended = run_session_turn(run, "session-4", "make pick add one", None, runtime.handle().clone(), SessionTurn { earlier: Vec::new(), stop });
+
+    assert!(started.elapsed() < std::time::Duration::from_secs(20), "the run waited {:?}", started.elapsed());
+    assert!(ended.is_err_and(|why| why.to_string().contains("stopped")));
+}
+
+#[test]
+fn a_run_returns_the_directory_the_agent_moved_to_so_the_session_starts_its_next_prompt_there() {
+    let dir = cxx_project(ENGINE);
+    let runtime = runtime();
+    let moves = vec![step("Moving.", Some(("m1", "change_directory", json!({"path": "Source"}))), (10, 2)), step("Now in Source.", None, (12, 2))];
+    let run = kernel_run(&dir, &runtime, Arc::new(ScriptedDriver::new(moves)));
+
+    let output = run_on_kernel(run, "session-5", "work in Source", None, runtime.handle().clone()).unwrap();
+
+    assert_eq!(fs::canonicalize(&output.project_dir).unwrap(), fs::canonicalize(dir.join("Source")).unwrap(), "{}", output.response);
 }

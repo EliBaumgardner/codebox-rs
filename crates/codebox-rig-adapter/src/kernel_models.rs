@@ -4,7 +4,7 @@
 //! harness's key and address. A model reached through a subscription command line or the desktop bridge has no
 //! provider in Rig, so its vendor is declared here and served by the turn driver the hand-written loop uses.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{anyhow, Result};
 use rig_core::catalog::{Catalog, Connector, ModelSpec, Transport};
@@ -20,7 +20,7 @@ use tokio::runtime::Handle;
 
 use crate::agent_loop::{ModelTurnDriver, ModelTurnResponse};
 use crate::bridge_driver::{BridgeConfig, BridgeDriver};
-use crate::cli_driver::build_cli_driver;
+use crate::cli_driver::{build_cli_driver, build_cli_driver_with_state, CliSessionState};
 use crate::config::{HarnessConfig, ModelProviderConfig};
 
 /// The wire format a turn driver's replies are filed under.
@@ -57,14 +57,34 @@ impl Plugin for ModelsPlugin {
 /// The connector for the provider the harness is configured with, and the `vendor/model` an agent chooses to
 /// use it. `tokio` runs a driver's subprocess or connection.
 pub async fn configured_models(config: &HarnessConfig, session_id: &str, tokio: Handle) -> Result<(Models, String)> {
+    configured_models_for_session(config, session_id, SessionLinks::default(), tokio).await
+}
+
+/// What an interactive session keeps for its model across prompts.
+#[derive(Default)]
+pub struct SessionLinks {
+    /// The session's bridge settings and chat, for the bridge. Without them the environment's are used.
+    pub bridge: Option<BridgeConfig>,
+    /// The command line's session, which it resumes with only the new messages. Without it each run starts one.
+    pub command_line: Option<Arc<Mutex<CliSessionState>>>,
+}
+
+/// As `configured_models`, with the bridge and the command line's session the interactive session keeps.
+pub async fn configured_models_for_session(config: &HarnessConfig, session_id: &str, links: SessionLinks, tokio: Handle) -> Result<(Models, String)> {
+    let SessionLinks { bridge, command_line } = links;
     let provider = &config.provider;
     let mut connector = Connector::default();
     let reference = if provider.is_cli_driver() {
-        let driver = Arc::new(build_cli_driver(provider)?);
+        let driver = Arc::new(match command_line {
+            Some(state) => build_cli_driver_with_state(provider, state)?,
+            None => build_cli_driver(provider)?,
+        });
         provide_driver(&mut connector, command_line_vendor(&provider.provider)?, &provider.model, driver, tokio)?
     } else if provider.is_bridge() {
-        let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|since| since.as_millis()).unwrap_or(0);
-        let bridge = BridgeConfig::from_env(&config.project_dir, &provider.model, format!("{session_id}-{started}"));
+        let bridge = bridge.unwrap_or_else(|| {
+            let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|since| since.as_millis()).unwrap_or(0);
+            BridgeConfig::from_env(&config.project_dir, &provider.model, format!("{session_id}-{started}"))
+        });
         let driver = Arc::new(BridgeDriver::start(bridge).await?);
         provide_driver(&mut connector, "bridge", &provider.model, driver, tokio)?
     } else {

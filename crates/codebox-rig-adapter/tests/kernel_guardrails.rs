@@ -3,7 +3,6 @@
 //! switched it on, a change a check turns down never reaches the disk, a finding on a changed line is added to
 //! the call's result and holds the turn's ending, and the project's flow chooses the checks per action of its
 //! turn tree. Run with `--features tui`.
-#![cfg(feature = "tui")]
 
 mod kernel_support;
 
