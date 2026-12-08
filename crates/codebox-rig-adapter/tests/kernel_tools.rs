@@ -3,7 +3,6 @@
 //! refused on a turn that may not write, and the two C++ tools are offered only in a C++ project, each with the
 //! description and parameters the loop gives it where the kernel takes them from the tool. Run with
 //! `--features tui`.
-#![cfg(feature = "tui")]
 
 mod kernel_support;
 

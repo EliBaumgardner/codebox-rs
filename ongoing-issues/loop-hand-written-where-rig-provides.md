@@ -1,6 +1,6 @@
 # The harness is hand-written where Rig's harness crates provide it
 
-- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Steps 1 to 4 of the order of work are built and verified: the project's flow, the seven guardrails, the harness's tools, its models, the session's tools and directory, and a headless run with the suite's trace run on Rig's kernel, and the binary runs a headless prompt on either loop (`--kernel`). The suite's nine validation tasks were run on both loops on a local model. Nothing hand-written has been removed, and the agent people run interactively still uses the hand-written loop.
+- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Every prompt now runs on Rig's kernel: the terminal app's daemon, the REPL, a headless run and the workflow's model stages (section *Every prompt runs on the kernel*), and the kernel is part of every build. The hand-written loop is reached by no command; removing its code is step 6. The terminal view and the daemon are still codebox's own (step 5's view part).
 - **Priority:** P1. The plan put the loop on Rig's kernel, the manifests and documents say it is there, and it is not. Each feature added to the hand-written loop is one more thing to move.
 - **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the guardrails, the tools, the model providers, the session and the headless run on Rig's kernel (runs with controls, below). The comparison of the two loops is one model (`qwen3:1.7b`), nine tasks, three repeats: enough to find what the kernel lacked, too small to rank the loops on pass rate.
 - **Found:** 2026-12-07 at `c149f0d`; re-read and extended 2026-12-07 at `475003e`, Rig 0.47.2; checked against the plan 2026-12-07 at `aef581f` after the owner's correction that guardrails are applied per turn.
@@ -208,6 +208,17 @@ Open, and what it needs:
 
 - A run that can rank the loops: more tasks or a stronger model. The stronger models spend the owner's accounts.
 - Until then, step 6 removes nothing.
+
+## Every prompt runs on the kernel (verified, 2026-12-07)
+
+- `InteractiveSession::send` (`crates/codebox-rig-adapter/src/lib.rs`), which the daemon and the REPL call for each prompt, runs it with `run_session_turn` (`kernel_run.rs`): the agent's `Conversation` is given the session's history as it is made (`start_from_earlier`), and the session keeps the conversation the run ends with. The run is on a blocking thread, and dropping the turn's future, as the daemon's cancel does by aborting its task, raises the run's stop flag, which a system turns into the app's exit (`stop_when_asked`).
+- The session hands the kernel's model what it keeps across prompts (`SessionLinks` in `kernel_models.rs`): its bridge settings and chat, and the command line's resume state, so a command line resumes its own session with only the new messages.
+- The workflow's model stages (`workflow_runner.rs`) run on the kernel with a fresh model each, and Implement gives Verify the lines it changed (`TurnEnd::touched_lines`). A run whose stop checks still fail after its last hold returns them in `stop_findings`, which the stage reads as not passed.
+- The adapter's `tui` feature and the binary's `kernel` feature are removed: the kernel's crates are ordinary dependencies, `cargo test --workspace` runs every kernel test, and `--kernel` is accepted and changes nothing.
+- Verified by a run: `tests/kernel_run.rs` (a second prompt starts from the first one's conversation and the model is given it; a raised stop ends a run waiting on a 60 s model in under 20 s), `tests/kernel_workflow.rs` (an analysis stage's write is refused; Implement's edit lands and its changed line reaches Verify), and the daemon's three tests on a stand-in `claude`. Controls: without the history given to the agent, without the stop system, without the touched lines, and with the analysis stage allowed to write, each test failed.
+- Live, the release binary as a daemon over its socket, local `qwen3:1.7b` (2026-12-07): "hello" answered in 7.6 s; "My name is Ada. Just say ok." answered "OK!"; "What is my name?" answered "Ada!", so the conversation carries from prompt to prompt.
+- The daemon's tests write `{"evaluationMode":"mock"}` to their project's `.treejev.json`, so a machine with a judge's credential does not have the response tree judged live in them (it made a turn of the stand-in model take longer than the test waits).
+- Not on the kernel yet, from the loop: the subagent tools (`consult_analyst`, `run_inquiry`), `--cassette-out`, and the offline heuristic answers with no model configured. A `change_directory` move does not reach the session's directory for the next prompt (the session's `/cd` does).
 
 ## Where each hand-written part would come from
 

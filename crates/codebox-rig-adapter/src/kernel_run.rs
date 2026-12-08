@@ -5,9 +5,12 @@
 //! nobody sits at. The recorder reads the agent's conversation as it grows and writes one trace event for the
 //! prompt and one for each model step with its tool calls, their results and the tokens the step used, in the
 //! format the hand-written loop writes. An ending a check sent back is recorded on the step it held.
+//! `run_session_turn` runs one prompt of a session that goes on across prompts: the agent starts from the
+//! conversation so far, the run gives back the conversation it ends with, and a flag the session raises stops it.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{anyhow, Result};
@@ -20,20 +23,23 @@ use rig_harness::clock::ClockPlugin;
 use rig_harness::host::exit::ExitPlugin;
 use rig_harness::per_call::{AppPerCallExt, PerCallShell};
 use rig_harness::run::RunPlugin;
-use rig_harness::services::{ProjectRoot, TokioRuntime};
+use rig_harness::services::{ProjectRoot, TokioRuntime, WorkDir};
 use rig_harness::{HeadlessPlugins, PluginGroup};
 use rig_memory::MemoryStore;
 use rig_tools::{Edit, List, Read, Search, Shell, Write};
 use serde_json::json;
 use tokio::runtime::Handle;
 
+use codebox_guardrails::TouchedLinesMap;
 use codebox_runtime::flow::FlowHarness;
 
 use crate::agent_loop::{build_system_prompt, WORKSPACE_PROMPT};
 use crate::config::HarnessConfig;
 use crate::kernel_flow::FlowPlugin;
 use crate::kernel_guardrails::{GuardrailsPlugin, TurnChanges, TurnPolicy};
-use crate::kernel_models::{configured_models, ModelsPlugin};
+use crate::kernel_hold::STOP_NOTE;
+use crate::kernel_models::{configured_models_for_session, ModelsPlugin, SessionLinks};
+use crate::kernel_response::{LastResponse, ResponseCheck, ResponsePlugin};
 use crate::kernel_session::SessionPlugin;
 use crate::kernel_tools::HarnessToolsPlugin;
 use crate::{HarnessRunner, HeadlessRunOutput, RunTraceEvent, RunTraceWriter, TraceObservation, TraceToolCall, TraceUsage, TurnPolicyBridge};
@@ -48,7 +54,7 @@ pub const KERNEL_WORKSPACE_PROMPT: &str = "You are codebox-rig, a disciplined so
      Keep tool calls minimal and accurate. The `session_state` section gives the directory the tools work in, the permission mode and the backend.";
 
 /// The start of a message a plugin sent the agent, as Rig labels one.
-const PLUGIN_MESSAGE: &str = "[Output of ";
+pub(crate) const PLUGIN_MESSAGE: &str = "[Output of ";
 
 /// What the harness is made of for one app.
 pub struct KernelRun {
@@ -56,6 +62,8 @@ pub struct KernelRun {
     /// The policy of a turn the project's flow does not decide.
     pub policy: TurnPolicyBridge,
     pub flow: Option<FlowHarness>,
+    /// The response tree every answered turn's reply is held to. With none, only an empty reply goes back.
+    pub response: Option<ResponseCheck>,
     pub models: Models,
     /// The `vendor/model` the agent uses.
     pub choice: String,
@@ -67,16 +75,28 @@ impl KernelRun {
     /// takes them.
     pub async fn configured(config: HarnessConfig, session_id: &str, prompt: &str, tokio: Handle) -> Result<Self> {
         let policy = HarnessRunner::new().classify_turn(prompt, &config).await;
+        Self::with_policy(config, session_id, policy, SessionLinks::default(), tokio).await
+    }
+
+    /// The run for a turn whose policy is already classified: the provider's model, reached through what the
+    /// session keeps for it (`links`), and the flow the project names.
+    pub async fn with_policy(config: HarnessConfig, session_id: &str, policy: TurnPolicyBridge, links: SessionLinks, tokio: Handle) -> Result<Self> {
+        let (models, choice) = configured_models_for_session(&config, session_id, links, tokio).await?;
+        Self::with_models(config, session_id, policy, models, choice)
+    }
+
+    /// The run for a turn whose policy and model are already chosen, with the flow the project names.
+    pub fn with_models(config: HarnessConfig, session_id: &str, policy: TurnPolicyBridge, models: Models, choice: String) -> Result<Self> {
         let flow = FlowHarness::discover(&config.project_dir, session_id).map_err(|failure| anyhow!("the project's flow could not start: {failure}"))?;
-        let (models, choice) = configured_models(&config, session_id, tokio).await?;
-        Ok(Self { config, policy, flow, models, choice })
+        let response = ResponseCheck::bundled(&config.project_dir)?;
+        Ok(Self { config, policy, flow, response, models, choice })
     }
 }
 
 /// Adds Rig's kernel and the harness to `app`. `tokio` runs what needs a runtime: a model's driver, a
 /// subprocess, the flow's questions.
 pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
-    let KernelRun { config, policy, flow, models, choice } = run;
+    let KernelRun { config, policy, flow, response, models, choice } = run;
     let prompted = config.clone();
     app.add_plugins((AgentPlugin, SessionLogPlugin))
         .insert_resource(SessionStore::new(MemoryStore::default()))
@@ -84,6 +104,7 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
         .insert_resource(ProjectRoot(config.project_dir.clone()))
         .add_plugins(ModelsPlugin::new(models, choice))
         .add_plugins(GuardrailsPlugin::new(config.clone(), policy))
+        .add_plugins(ResponsePlugin::new(response))
         .add_plugins(SessionPlugin::new(config.clone()))
         .add_plugins(HarnessToolsPlugin::new(config, tokio))
         .add_tool_per_call(Read::default(), ToolOptions::default())
@@ -108,9 +129,47 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
 /// Runs `prompt` to its answer on a kernel app and returns what the hand-written loop's headless run returns.
 /// With `trace_out`, writes the trace there as the run goes.
 pub fn run_on_kernel(run: KernelRun, session_id: &str, prompt: &str, trace_out: Option<PathBuf>, tokio: Handle) -> Result<HeadlessRunOutput> {
+    let turn = SessionTurn { earlier: Vec::new(), stop: Arc::new(AtomicBool::new(false)) };
+    run_session_turn(run, session_id, prompt, trace_out, tokio, turn).map(|ended| ended.output)
+}
+
+/// What a session turn ends with.
+pub struct TurnEnd {
+    /// What the headless run returns.
+    pub output: HeadlessRunOutput,
+    /// The agent's conversation, the prompt and its answer included.
+    pub conversation: Vec<Message>,
+    /// The lines the turn added or changed, by file.
+    pub touched_lines: TouchedLinesMap,
+}
+
+/// What a prompt of a session that goes on across prompts starts from.
+pub struct SessionTurn {
+    /// The conversation so far, which the agent starts from.
+    pub earlier: Vec<Message>,
+    /// Raised to stop the run: its turn ends where it is and the run returns.
+    pub stop: Arc<AtomicBool>,
+}
+
+/// The conversation the agent starts from, until the agent is made.
+#[derive(Resource)]
+struct Earlier(Option<Vec<Message>>);
+
+/// The flag that stops the run.
+#[derive(Resource)]
+struct Stop(Arc<AtomicBool>);
+
+/// The exit code of a run its session stopped, as for an interrupt.
+const STOPPED: u8 = 130;
+
+/// Runs `prompt` as the next prompt of a session: the agent starts from `turn.earlier`, the trace is appended to
+/// `trace_out`, and the run returns what the headless run returns with the conversation it ended with and the
+/// lines it changed. A run whose `turn.stop` was raised ends at once with an error.
+pub fn run_session_turn(run: KernelRun, session_id: &str, prompt: &str, trace_out: Option<PathBuf>, tokio: Handle, turn: SessionTurn) -> Result<TurnEnd> {
+    let SessionTurn { earlier, stop } = turn;
     let report = Arc::new(Mutex::new(RunReport::default()));
     let writer = trace_out.map(RunTraceWriter::new).transpose()?;
-    let recorder = Recorder { writer, session_id: session_id.to_string(), config: run.config.clone(), seen: 0, written: 0, usage: HashMap::new(), report: report.clone() };
+    let recorder = Recorder { writer, session_id: session_id.to_string(), config: run.config.clone(), seen: earlier.len(), written: earlier.len(), usage: HashMap::new(), report: report.clone() };
     let (project_dir, base, choice) = (run.config.project_dir.clone(), run.policy.clone(), run.choice.clone());
 
     let mut app = App::new();
@@ -118,8 +177,18 @@ pub fn run_on_kernel(run: KernelRun, session_id: &str, prompt: &str, trace_out: 
     app.add_plugins(HeadlessPlugins.build().disable::<bevy_log::LogPlugin>()).add_plugins((ExitPlugin, ClockPlugin, RunPlugin));
     add_harness(&mut app, run, tokio);
     let ended = report.clone();
+    let moved = report.clone();
     app.insert_resource(recorder)
-        .add_systems(Update, record.after(AgentLoop))
+        .add_observer(move |placed: On<Insert<WorkDir>>, dirs: Query<&WorkDir, With<Agent>>| {
+            if let Ok(WorkDir(dir)) = dirs.get(placed.entity) {
+                moved.lock().expect("the run's report").work_dir = Some(dir.clone());
+            }
+        })
+        .insert_resource(Earlier(Some(earlier.clone())))
+        .insert_resource(Stop(stop.clone()))
+        .add_observer(start_from_earlier)
+        .add_systems(AgentPass, note_usage)
+        .add_systems(Update, (stop_when_asked, record.after(AgentLoop)))
         .add_observer(move |end: On<HeadlessEnded>| {
             let mut report = ended.lock().expect("the run's report");
             (report.answer, report.why) = (end.answer.clone(), end.why.clone());
@@ -128,8 +197,16 @@ pub fn run_on_kernel(run: KernelRun, session_id: &str, prompt: &str, trace_out: 
     app.run();
 
     let report = std::mem::take(&mut *report.lock().expect("the run's report"));
-    let Some(response) = report.answer else {
-        return Err(anyhow!("the run ended with no answer: {}", report.why.unwrap_or_else(|| "no reason was given".to_string())));
+    if stop.load(Ordering::SeqCst) {
+        return Err(anyhow!("the turn was stopped"));
+    }
+    let conversation = if report.conversation.is_empty() { earlier } else { report.conversation.iter().map(|message| message.as_ref().clone()).collect() };
+    let said = report.answer.as_deref().and_then(|answer| answer.split(STOP_NOTE).next()).map(str::trim).unwrap_or_default();
+    // A turn whose stop checks still failed after its last hold has them added to its answer after the note.
+    let stop_findings: Vec<String> = report.answer.as_deref().and_then(|answer| answer.split_once(STOP_NOTE)).map(|(_, findings)| findings.trim()).filter(|findings| !findings.is_empty()).map(|findings| vec![findings.to_string()]).unwrap_or_default();
+    let (response, response_outcome) = match &report.answer {
+        Some(answer) if !said.is_empty() => (answer.clone(), report.outcome.clone()),
+        _ => (unanswered_response(&report), Some(NEEDS_YOU.to_string())),
     };
     // A model that reports no tokens has them estimated from the prompt and the answer, as the loop does.
     let estimated = report.prompt_tokens == 0 && report.completion_tokens == 0;
@@ -139,13 +216,13 @@ pub fn run_on_kernel(run: KernelRun, session_id: &str, prompt: &str, trace_out: 
     } else {
         (report.prompt_tokens, report.completion_tokens, report.context_tokens)
     };
-    Ok(HeadlessRunOutput {
+    let output = HeadlessRunOutput {
         session_id: session_id.to_string(),
         engine: KERNEL_ENGINE.to_string(),
         execution_mode: format!("kernel_{choice}"),
         policy: report.policy.unwrap_or(base),
         response,
-        project_dir,
+        project_dir: report.work_dir.unwrap_or(project_dir),
         turns_executed: report.steps,
         guardrail_interventions: report.refusals,
         touched_files: report.touched.into_iter().collect(),
@@ -155,8 +232,38 @@ pub fn run_on_kernel(run: KernelRun, session_id: &str, prompt: &str, trace_out: 
         cache_creation_tokens: report.cache_creation_tokens,
         context_tokens,
         tokens_estimated: estimated,
-        stop_findings: Vec::new(),
-    })
+        stop_findings,
+        response_outcome,
+    };
+    Ok(TurnEnd { output, conversation, touched_lines: report.touched_lines })
+}
+
+/// Gives the agent the conversation so far as it is made, before the prompt reaches it.
+fn start_from_earlier(made: On<Add<Conversation>>, mut earlier: ResMut<Earlier>, mut agents: Query<&mut Conversation, With<Agent>>) {
+    let Ok(mut conversation) = agents.get_mut(made.entity) else { return };
+    if let Some(messages) = earlier.0.take() {
+        conversation.0.extend(messages);
+    }
+}
+
+/// Ends the run once its session raised the stop flag.
+fn stop_when_asked(stop: Res<Stop>, mut exit: MessageWriter<AppExit>) {
+    if stop.0.load(Ordering::SeqCst) {
+        exit.write(AppExit::from_code(STOPPED));
+    }
+}
+
+/// The outcome of a run the model ended without answering.
+const NEEDS_YOU: &str = "needsYou";
+
+/// The response the rig writes when the model ended a run without one, from what the run did.
+fn unanswered_response(report: &RunReport) -> String {
+    let why = report.why.clone().unwrap_or_else(|| "the model gave no text".to_string());
+    let changed = if report.touched.is_empty() { "none".to_string() } else { report.touched.iter().cloned().collect::<Vec<_>>().join(", ") };
+    format!(
+        "[codebox] The model ended this run without answering, so the rig wrote this from what the run did.\n- Outcome: needs you. The request was not answered: {why}\n- Files changed: {changed}\n- Model steps: {}; calls refused: {}",
+        report.steps, report.refusals
+    )
 }
 
 /// What a run adds up as its trace is written.
@@ -168,11 +275,19 @@ struct RunReport {
     touched: BTreeSet<String>,
     steps: usize,
     refusals: usize,
+    /// The outcome the response check found the last reply states.
+    outcome: Option<String>,
     prompt_tokens: u64,
     completion_tokens: u64,
     cache_read_tokens: u64,
     cache_creation_tokens: u64,
     context_tokens: u64,
+    /// The agent's conversation as the run last saw it.
+    conversation: Vec<Arc<Message>>,
+    /// The lines the run's turns added or changed, by file.
+    touched_lines: TouchedLinesMap,
+    /// The directory the agent last worked in, which `change_directory` moves.
+    work_dir: Option<PathBuf>,
 }
 
 #[derive(Resource)]
@@ -180,7 +295,7 @@ struct Recorder {
     writer: Option<RunTraceWriter>,
     session_id: String,
     config: HarnessConfig,
-    /// How many of the conversation's messages the recorder has looked at.
+    /// How many messages the conversation had before the run: their tokens are not the run's.
     seen: usize,
     /// How many it has written events for.
     written: usize,
@@ -299,23 +414,44 @@ fn is_result(message: &Message) -> bool {
     matches!(message, Message::User { content } if content.iter().any(|part| matches!(part, UserContent::ToolResult(_))))
 }
 
-/// After the agent loop: notes the tokens of each new reply, then writes every message and every model step
-/// that is whole. A step is whole once something follows its tool results or its turn has ended.
-fn record(mut recorder: ResMut<Recorder>, agents: Query<(&Conversation, &LastUsage, &TurnPolicy, Option<&ActiveTurn>), With<Agent>>, turns: Query<&TurnChanges>) {
-    let Some((conversation, last, TurnPolicy(policy), active)) = agents.iter().next() else { return };
-    let messages = conversation.messages();
-    let seen = recorder.seen;
-    for (index, message) in messages.iter().enumerate().skip(seen) {
-        if let (Message::Assistant(_), Some(used)) = (message.as_ref(), last.usage()) {
-            recorder.usage.insert(index, *used);
+/// What the recorder reads of the agent.
+type Recorded<'w, 's> = Query<'w, 's, (&'static Conversation, &'static TurnPolicy, Option<&'static ActiveTurn>, Option<&'static LastResponse>), With<Agent>>;
+
+/// The agents whose last reply's tokens changed.
+type Replied<'w, 's> = Query<'w, 's, (&'static Conversation, &'static LastUsage), (With<Agent>, Changed<LastUsage>)>;
+
+/// In each pass of the agent loop: files the tokens of the agent's last reply under the reply's place in the
+/// conversation. `LastUsage` holds only the last reply's, and an agent has one model call at a time, so a
+/// reply's tokens are read in the pass after it arrives, before another can replace them.
+fn note_usage(mut recorder: ResMut<Recorder>, agents: Replied) {
+    for (conversation, LastUsage(anchor)) in &agents {
+        if let Some(anchor) = anchor
+            && let Some(index) = conversation.0.index_of(anchor.through)
+            && index >= recorder.seen
+        {
+            recorder.usage.entry(index).or_insert(anchor.usage);
         }
     }
-    recorder.seen = messages.len();
+}
+
+/// After the agent loop: notes the tokens of each new reply, then writes every message and every model step
+/// that is whole. A step is whole once something follows its tool results or its turn has ended.
+fn record(mut recorder: ResMut<Recorder>, agents: Recorded, turns: Query<&TurnChanges>) {
+    let Some((conversation, TurnPolicy(policy), active, response)) = agents.iter().next() else { return };
+    let messages = conversation.messages();
     {
         let mut report = recorder.report.lock().expect("the run's report");
+        report.conversation = messages.to_vec();
         report.policy = Some(policy.clone());
+        report.outcome = response.and_then(|response| response.outcome.clone());
         if let Some(changes) = active.and_then(|active| turns.get(active.turn()).ok()) {
-            report.touched.extend(changes.touched_lines().keys().map(|path| path.display().to_string()));
+            for (path, lines) in changes.touched_lines() {
+                report.touched.insert(path.display().to_string());
+                let kept = report.touched_lines.entry(path).or_default();
+                kept.extend(lines);
+                kept.sort_unstable();
+                kept.dedup();
+            }
         }
     }
     while let Some(message) = messages.get(recorder.written) {
@@ -335,5 +471,19 @@ fn record(mut recorder: ResMut<Recorder>, agents: Query<(&Conversation, &LastUsa
             }
             Message::System { .. } => recorder.written += 1,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_run_without_an_answer_is_reported_from_what_it_did() {
+        let mut report = RunReport { why: Some("the model ended the turn without a message".to_string()), steps: 3, refusals: 1, ..RunReport::default() };
+        report.touched.insert("src/calc.py".to_string());
+        let response = unanswered_response(&report);
+        assert!(response.contains("needs you") && response.contains("the model ended the turn without a message"), "{response}");
+        assert!(response.contains("Files changed: src/calc.py") && response.contains("Model steps: 3; calls refused: 1"), "{response}");
     }
 }

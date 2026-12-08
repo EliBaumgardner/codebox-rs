@@ -1,0 +1,7 @@
+date	split	tree_hash	n	correct	accuracy	note	run_dir
+2026-12-07 21:20:56	dev	78342ee07a1876ea5ef435acb9280ed78c8f1898a95ad60df5559cdf8f0bee80	17	0	0.0000	before: the first response tree as shipped; it fails the structural check, so every case errors	runs/response_check-20261207-212056-dev
+2026-12-07 21:21:10	dev	c0b097870beef0cd6a5daf0822320ca155c35e3ce62427f942e2388521a992f2	17	6	0.3529	before: the first response tree, parent links added, wording unchanged	runs/response_check-20261207-212110-dev
+2026-12-07 21:21:53	test	c0b097870beef0cd6a5daf0822320ca155c35e3ce62427f942e2388521a992f2	12	3	0.2500	before: the first response tree, parent links added, wording unchanged	runs/response_check-20261207-212153-test
+2026-12-07 21:21:41	dev	c7b59ce50b63a23ab5021f61691c2cbfb78c36625696df46c5df2277f4cadf76	17	16	0.9412	asksForWork splits work from messages that ask for none; dev run 1	runs/response_check-20261207-212141-dev
+2026-12-07 21:21:43	dev	c7b59ce50b63a23ab5021f61691c2cbfb78c36625696df46c5df2277f4cadf76	17	16	0.9412	same tree; dev run 2, to see the noise	runs/response_check-20261207-212143-dev
+2026-12-07 21:21:52	test	c7b59ce50b63a23ab5021f61691c2cbfb78c36625696df46c5df2277f4cadf76	12	9	0.7500	same tree; the held-back test split, scored once	runs/response_check-20261207-212152-test

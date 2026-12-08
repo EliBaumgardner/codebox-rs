@@ -554,6 +554,48 @@ def test_codebox_rig_arm_passes_the_api_key_to_the_rig(tmp_path: Path, monkeypat
     assert seen.read_text(encoding="utf-8") == "sk-test-456"
 
 
+def test_codebox_rig_arm_runs_the_rig_on_its_kernel_loop(tmp_path: Path) -> None:
+    from eval_suite.token_efficiency import run_codebox_rig_arm
+
+    seen = tmp_path / "args.txt"
+    fake = tmp_path / "codebox-rig"
+    fake.write_text(f'#!/bin/sh\nprintf \'%s\\n\' "$@" > "{seen}"\n', encoding="utf-8")
+    fake.chmod(0o755)
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    run_codebox_rig_arm(_key_ctx(tmp_path, workspace, codebox_bin=fake))
+    assert "--kernel" in seen.read_text(encoding="utf-8").splitlines()
+
+
+def test_codebox_rig_arm_keeps_the_rigs_response_outcome(tmp_path: Path) -> None:
+    from eval_suite.token_efficiency import run_codebox_rig_arm
+
+    fake = tmp_path / "codebox-rig"
+    fake.write_text('#!/bin/sh\nprintf \'{"response": "Hello!", "touched_files": [], "response_outcome": "done"}\'\n', encoding="utf-8")
+    fake.chmod(0o755)
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    out = run_codebox_rig_arm(_key_ctx(tmp_path, workspace, codebox_bin=fake))
+    assert out.response_text == "Hello!"
+    assert out.response_outcome == "done"
+
+
+def test_matrix_stops_before_any_trial_when_the_rig_has_no_kernel_loop(tmp_path: Path) -> None:
+    from eval_suite.token_efficiency import run_token_matrix
+
+    fake = tmp_path / "codebox-rig"
+    fake.write_text("#!/bin/sh\necho 'Usage: codebox-rig [OPTIONS]'\n", encoding="utf-8")
+    fake.chmod(0o755)
+    tasks = [t for t in load_dataset_tasks(suite="chat_triage", split="val") if t.task_id == "chat_hello"]
+    model = ModelSpec(name="m", provider="openai", model_id="m", base_url=None)
+    try:
+        run_token_matrix(arms=["codebox-rig"], models=[model], tasks=tasks, repeats=1, codebox_bin=fake, use_proxy=False)
+    except ValueError as error:
+        assert "no kernel loop" in str(error)
+    else:
+        raise AssertionError("the matrix ran with a rig that has no kernel loop")
+
+
 def test_registry_has_a_haiku_model_on_the_anthropic_api() -> None:
     from eval_suite.token_efficiency import default_models_registry
 

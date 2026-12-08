@@ -197,3 +197,13 @@ def test_without_resume_the_matrix_gets_no_skip_set(tmp_path: Path) -> None:
         run_eval.run_token_matrix, sys.argv = saved_fn, saved_argv
     assert seen["jobs"] == 1
     assert seen["skip"] == set()
+
+
+def test_a_trial_record_keeps_the_arms_response_outcome(tmp_path: Path) -> None:
+    def _answering_arm(ctx):
+        return ArmExecutionOutput(returncode=0, response_text="ok", touched_files=[], wall_sec=0.01, trace_events=[], response_outcome="needsYou")
+
+    register_arm("outcome_arm", _answering_arm)
+    tasks = _make_tasks(tmp_path / "tasks", 1)
+    records = run_token_matrix(arms=["outcome_arm"], models=[MODEL], tasks=tasks, repeats=1, use_proxy=False)
+    assert records[0].response_outcome == "needsYou"

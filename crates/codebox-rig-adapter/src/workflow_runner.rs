@@ -1,13 +1,17 @@
 //! Model-backed stages for the runtime's outer workflow.
 //!
 //! `codebox-runtime` owns the stage order, the pause for approval and the JSON checkpoints; this
-//! runner does each stage's work. Every model stage is a full tool-loop run on a fresh driver
+//! runner does each stage's work. Every model stage is a run on Rig's kernel with a fresh model
 //! (no shared `--resume` state), so Second Opinion is a reader that has not seen the review.
 //! Analysis stages are read-only; Implement runs with writes and every write guardrail, and its
 //! own Stop gate; Verify is deterministic and gates exactly the lines Implement changed.
 
-use crate::agent_loop::{build_subagent_driver, run_multi_turn_agent, ModelTurnDriver, MultiTurnRunResult};
 use crate::config::HarnessConfig;
+use crate::kernel_models::{configured_models, provide_driver};
+use crate::kernel_run::{run_session_turn, KernelRun, SessionTurn, TurnEnd};
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+use tokio::runtime::Handle;
 use crate::{detect_cxx_workspace, is_cxx_source_path, TurnPolicyBridge};
 use anyhow::{anyhow, Result};
 use std::path::PathBuf;
@@ -39,17 +43,18 @@ impl ModelStageRunner {
         self
     }
 
-    fn driver(&self) -> Result<Box<dyn ModelTurnDriver>> {
-        let built = match &self.config.subagent_factory {
-            Some(factory) => (factory.0)(),
-            None => build_subagent_driver(&self.config.provider),
-        };
-        built.ok_or_else(|| {
-            anyhow!(
-                "workflow stages need a model provider that can start a fresh conversation (claude-cli, agy-cli, gemini-cli, codex-cli or an API provider); `{}` cannot",
-                self.config.provider.provider
-            )
-        })
+    /// The stage's model: the one the configuration's subagent factory builds, else the provider's, each new
+    /// for the stage.
+    async fn models(&self, session_id: &str, tokio: Handle) -> Result<(rig_ecs::prelude::Models, String)> {
+        match &self.config.subagent_factory {
+            Some(factory) => {
+                let driver = (factory.0)().ok_or_else(|| anyhow!("the workflow's model factory built no model"))?;
+                let mut connector = rig_core::catalog::Connector::default();
+                let choice = provide_driver(&mut connector, "workflow", &self.config.provider.model, Arc::from(driver), tokio)?;
+                Ok((rig_ecs::prelude::Models(connector), choice))
+            }
+            None => configured_models(&self.config, session_id, tokio).await,
+        }
     }
 
     async fn model_stage(
@@ -58,8 +63,7 @@ impl ModelStageRunner {
         permission_mode: PermissionMode,
         mode: TurnMode,
         prompt: String,
-    ) -> Result<MultiTurnRunResult> {
-        let driver = self.driver()?;
+    ) -> Result<TurnEnd> {
         let mut config = self.config.clone();
         config.turn_profile_override.mode = Some(mode);
         config.turn_profile_override.permission_mode = Some(permission_mode);
@@ -80,15 +84,13 @@ impl ModelStageRunner {
             }
             None => None,
         };
-        run_multi_turn_agent(
-            driver.as_ref(),
-            &session_id,
-            &prompt,
-            config,
-            policy,
-            trace.as_deref(),
-        )
-        .await
+        let tokio = Handle::current();
+        let (models, choice) = self.models(&session_id, tokio.clone()).await?;
+        let run = KernelRun::with_models(config, &session_id, policy, models, choice)?;
+        let turn = SessionTurn { earlier: Vec::new(), stop: Arc::new(AtomicBool::new(false)) };
+        tokio::task::spawn_blocking(move || run_session_turn(run, &session_id, &prompt, trace, tokio, turn))
+            .await
+            .map_err(|failure| anyhow!("the stage's run ended without a result: {failure}"))?
     }
 
     async fn read_only(&self, stage: WorkflowStage, prompt: String) -> Result<StageOutcome> {
@@ -96,8 +98,8 @@ impl ModelStageRunner {
             .model_stage(stage, PermissionMode::ReadOnly, TurnMode::Analysis, prompt)
             .await?;
         Ok(StageOutcome {
-            text: run.response,
-            passed: run.unresolved_stop_findings.is_empty(),
+            text: run.output.response,
+            passed: run.output.stop_findings.is_empty(),
             touched_lines: TouchedLinesMap::new(),
         })
     }
@@ -208,15 +210,15 @@ impl StageRunner for ModelStageRunner {
                         PermissionMode::WorkspaceWrite,
                         TurnMode::Code,
                         format!(
-                            "The owner approved this plan. Implement it step by step with edit_file/write_file (or \
+                            "The owner approved this plan. Implement it step by step with edit/write (or \
                              refactor_tool), then report each change by file and function.\n\n{}",
                             section("Approved plan", state.proposal_markdown.as_deref())
                         ),
                     )
                     .await?;
                 Ok(StageOutcome {
-                    text: run.response,
-                    passed: run.unresolved_stop_findings.is_empty(),
+                    text: run.output.response,
+                    passed: run.output.stop_findings.is_empty(),
                     touched_lines: run.touched_lines,
                 })
             }

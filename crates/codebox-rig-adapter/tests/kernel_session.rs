@@ -1,6 +1,5 @@
 //! The session's part of a turn on the kernel: the tools the policy offers, the one tool of a turn that only
 //! talks, the directory the tools work in, and what the system prompt says of both. Run with `--features tui`.
-#![cfg(feature = "tui")]
 
 mod kernel_support;
 

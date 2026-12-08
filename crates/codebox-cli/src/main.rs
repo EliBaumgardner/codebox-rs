@@ -6,7 +6,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use codebox_cxx::{LanguageBackend, NativeCxxBackend, PythonAstBackend, SubprocessCodeBoxBackend};
 use codebox_guardrails::TouchedLinesMap;
 use codebox_rig_adapter::{
-    FailureCapsule, FailureLedger, HarnessConfig, HarnessRunner, InteractiveSession,
+    FailureCapsule, FailureLedger, HarnessConfig, InteractiveSession,
     ModelProviderConfig, ModelStageRunner, SessionStore, TurnClassifierChoice,
 };
 use codebox_runtime::{PermissionMode, WorkflowController};
@@ -56,7 +56,7 @@ struct Cli {
     #[arg(long)]
     json: bool,
 
-    /// Run the headless prompt on Rig's kernel instead of the hand-written loop (a build with the `kernel` feature)
+    /// Accepted for scripts written when the kernel was optional: every prompt runs on Rig's kernel.
     #[arg(long)]
     kernel: bool,
 
@@ -537,20 +537,10 @@ async fn main() -> Result<()> {
     let config = build_harness_config(&cli, &project_dir)?;
 
     if let Some(prompt) = cli.prompt {
-        let output = if cli.kernel {
-            headless_on_kernel(config, &prompt, cli.trace_out.clone()).await?
-        } else {
-            let mut runner = HarnessRunner::new();
-            runner
-                .execute_headless_configured(
-                    "codebox-rig-headless",
-                    &prompt,
-                    "general",
-                    config,
-                    cli.trace_out.as_deref(),
-                )
-                .await?
-        };
+        if cli.kernel {
+            tracing::debug!("--kernel is not needed: every prompt runs on Rig's kernel");
+        }
+        let output = headless(config, &prompt, cli.trace_out.clone()).await?;
 
         if cli.json {
             println!("{}", serde_json::to_string_pretty(&output)?);
@@ -994,19 +984,13 @@ fn restart_args(args: impl Iterator<Item = OsString>, state_path: &Path) -> Vec<
     kept
 }
 
-/// The headless prompt on Rig's kernel: the same settings, output and trace as the hand-written loop's run.
-#[cfg(feature = "kernel")]
-async fn headless_on_kernel(config: HarnessConfig, prompt: &str, trace_out: Option<PathBuf>) -> Result<codebox_rig_adapter::HeadlessRunOutput> {
+/// The headless prompt on Rig's kernel, with the suite's trace.
+async fn headless(config: HarnessConfig, prompt: &str, trace_out: Option<PathBuf>) -> Result<codebox_rig_adapter::HeadlessRunOutput> {
     use codebox_rig_adapter::kernel_run::{run_on_kernel, KernelRun};
     let session = "codebox-rig-headless";
     let tokio = tokio::runtime::Handle::current();
     let run = KernelRun::configured(config, session, prompt, tokio.clone()).await?;
     tokio::task::block_in_place(|| run_on_kernel(run, session, prompt, trace_out, tokio))
-}
-
-#[cfg(not(feature = "kernel"))]
-async fn headless_on_kernel(_: HarnessConfig, _: &str, _: Option<PathBuf>) -> Result<codebox_rig_adapter::HeadlessRunOutput> {
-    anyhow::bail!("this build has no kernel loop: build codebox-cli with `--features kernel`")
 }
 
 /// The harness configuration every model path uses (headless, interactive, daemon, workflow):
@@ -1050,6 +1034,12 @@ mod tests {
 
     fn os(args: &[&str]) -> Vec<OsString> {
         args.iter().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn scripts_that_still_pass_kernel_are_accepted() {
+        let cli = Cli::try_parse_from(["codebox-rig", "-p", "hello", "--json", "--kernel"]).unwrap();
+        assert!(cli.kernel && cli.prompt.as_deref() == Some("hello"));
     }
 
     #[test]

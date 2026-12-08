@@ -2,7 +2,6 @@
 //! is given the system prompt, the conversation and the kernel's tools; a subscription command line runs as a
 //! subprocess under the kernel; the configured provider decides the vendor; and a model behind an address is
 //! reached through Rig's own provider with the harness's key. Run with `--features tui`.
-#![cfg(feature = "tui")]
 
 mod kernel_support;
 

@@ -19,6 +19,9 @@ use rig_harness::services::TokioRuntime;
 use serde_json::Value;
 
 use crate::agent_loop::MAX_STOP_HOLDS;
+
+/// How the findings still failing are set apart from a reply they are left on.
+pub(crate) const STOP_NOTE: &str = "\n\n[codebox] Stop checks still failing";
 use crate::flow_gate::last_reply;
 
 /// On an effect: the question `T` was asked about it, or it needs no asking.
@@ -222,7 +225,7 @@ fn send_back(
         if sent.0 >= MAX_STOP_HOLDS {
             if let TurnOutcome::Answered(Message::Assistant(reply)) = &mut *outcome {
                 let findings: Vec<&str> = holds.iter().flat_map(|(_, judged)| *judged).map(|judged| judged.0.as_str()).collect();
-                let note = format!("\n\n[codebox] Stop checks still failing after {} hold(s):\n{}", sent.0, findings.join("\n\n"));
+                let note = format!("{STOP_NOTE} after {} hold(s):\n{}", sent.0, findings.join("\n\n"));
                 reply.content.push(AssistantContent::Text(Text::from(note)));
             }
             for (hold, _) in holds {

@@ -69,6 +69,22 @@ While a session runs, its trace stays in `~/.local/share/codebox-rig/active/`. W
 
 A noteworthy turn can be promoted into the failure ledger (`codebox-rig sessions promote`, or `/capsule` inside a session), where it becomes a test case for the evaluation suite.
 
+### Evaluation output is kept in Dropbox, not in the repository
+
+The files the evaluation suite writes are moved out of the working copy to save laptop disk, so `eval-train/artifacts/` and `eval-train/trials/` are normally empty. Look in Dropbox before concluding that a result is missing.
+
+| What | Local folder (emptied) | Where it is now | What it holds |
+|---|---|---|---|
+| Evaluation artifacts | `eval-train/artifacts/` | `~/Dropbox/codebox-rig/eval-artifacts/artifacts-<date>-<time>.tar.gz` | Token-matrix scorecards and trial files, invalid-run records, proxy logs, benchmark output |
+| Training trials | `eval-train/trials/` | `~/Dropbox/codebox-rig/training/trials-<date>-<time>.tar.gz` | Trial exports for training |
+| Session traces | `~/.local/share/codebox-rig/active/` | `~/Dropbox/codebox-rig/sessions/` | One compressed trace per finished session |
+
+- **Moving more in.** Run `./scripts/sync-dropbox-storage.sh`. Each run packs what is in the two local folders into a new dated archive, empties them and makes every archive online-only. It needs the Xcode command line tools (`xcrun`) for the online-only step. Archives pile up, one per run, and each holds only what was local when it ran.
+- **Getting a file back.** Dropbox keeps the archives online-only, so the first read downloads them and needs a connection. To restore everything from one archive into a scratch folder: `mkdir /tmp/eval-restore && tar -xzf ~/Dropbox/codebox-rig/eval-artifacts/<archive>.tar.gz -C /tmp/eval-restore`. To see what an archive holds without unpacking: `tar -tzf <archive>`.
+- **Putting results back where the suite reads them.** Extract into `eval-train/artifacts/` instead, for example to resume a benchmark that reads job folders from `eval-train/artifacts/benchmarks/<split>/` (`eval-train/benchmark_arms.py`) or to rescore a trials file. Extract the archive that has the folder, and run the script again afterwards to move the result out. Scorecards such as `baseline_v1.json` are written there as output.
+- **Not moved.** The task files under `eval-train/tasks/` stay in the repository because a run reads them. They are not part of this move. The held-out folders in them are ignored by git and exist only on the machine they were made on.
+- **Without Dropbox.** The script stops with an error if it cannot find `~/Library/CloudStorage/Dropbox` or `~/Dropbox`. Set `CODEBOX_DROPBOX_DIR` to the folder to use another place.
+
 ## Getting started
 
 You need a Rust toolchain, plus either a model CLI you're signed in to or an API key.
@@ -81,7 +97,7 @@ cargo build --release
 ./target/release/codebox-rig -p "Find all callers of processBlock" --json --trace-out trace.jsonl
 ```
 
-The last form runs one request headless and is what the evaluation suite calls; it goes through the same agent loop as an interactive session. In a build with `cargo build --release -p codebox-cli --features kernel`, adding `--kernel` runs that request on Rig's kernel instead, with the same output and trace format, so the two loops can be compared on the same tasks ([`ongoing-issues/loop-hand-written-where-rig-provides.md`](ongoing-issues/loop-hand-written-where-rig-provides.md)). Inside the terminal UI, `/help` lists the commands, `/mode` switches between read-only and write, and `/restart` rebuilds the binary and reopens the session with its history intact.
+The last form runs one request headless and is what the evaluation suite calls. Every prompt runs on Rig's kernel: the terminal UI's, the REPL's, this headless form's and the workflow's stages. `--kernel` is still accepted from older scripts and changes nothing. The hand-written loop that ran them before is kept in the public repository's `main` at `366e20d` ([`ongoing-issues/loop-hand-written-where-rig-provides.md`](ongoing-issues/loop-hand-written-where-rig-provides.md)). Inside the terminal UI, `/help` lists the commands, `/mode` switches between read-only and write, and `/restart` rebuilds the binary and reopens the session with its history intact.
 
 Subcommands:
 

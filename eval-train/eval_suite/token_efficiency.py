@@ -137,6 +137,7 @@ class MatrixTrialRecord:
     fail_detail: str = ""
     timed_out: bool = False
     evidence_reached: bool | None = None
+    response_outcome: str | None = None
 
 
 @dataclass
@@ -160,6 +161,8 @@ class ArmExecutionOutput:
     trace_events: list[dict[str, Any]]
     proxy_records: list[WireTokenAllocation] = field(default_factory=list)
     error: str | None = None
+    # The outcome the harness's own response check found its answer states, for a harness that has one
+    response_outcome: str | None = None
 
 
 ArmRunnerFn = Callable[[ArmExecutionContext], ArmExecutionOutput]
@@ -620,6 +623,7 @@ def run_codebox_rig_arm(ctx: ArmExecutionContext) -> ArmExecutionOutput:
     """S2: `codebox-rig` binary (supports `--turn-profile` ablations and proxy accounting)."""
     cmd = [
         str(ctx.codebox_bin),
+        "--kernel",
         "--project-dir",
         str(ctx.workspace_dir),
         "--provider",
@@ -672,11 +676,13 @@ def run_codebox_rig_arm(ctx: ArmExecutionContext) -> ArmExecutionOutput:
 
     response_text = ""
     touched_files: list[str] = []
+    response_outcome: str | None = None
     if proc.returncode == 0 and proc.stdout.strip():
         try:
             payload = json.loads(proc.stdout)
             response_text = str(payload.get("response", ""))
             touched_files = list(payload.get("touched_files") or [])
+            response_outcome = payload.get("response_outcome")
         except json.JSONDecodeError:
             response_text = proc.stdout
 
@@ -690,6 +696,7 @@ def run_codebox_rig_arm(ctx: ArmExecutionContext) -> ArmExecutionOutput:
         trace_events=events,
         proxy_records=proxy_recs,
         error=proc.stderr.strip() if proc.returncode != 0 else None,
+        response_outcome=response_outcome,
     )
 
 
@@ -1064,7 +1071,21 @@ def _run_matrix_trial(trial: _MatrixTrial, proxy: TokenAllocationProxy | None) -
                 fail_detail=fail_detail,
                 timed_out=timed_out,
                 evidence_reached=evidence_reached,
+                response_outcome=out.response_outcome,
             )
+        )
+
+
+def _require_kernel_loop(codebox_bin: Path) -> None:
+    """Stops before any trial when the rig binary was built without its kernel loop, which every rig trial runs on."""
+    try:
+        shown = subprocess.run([str(codebox_bin), "--help"], capture_output=True, text=True, timeout=60)
+    except OSError as error:
+        raise ValueError(f"the rig binary {codebox_bin} cannot run: {error}") from error
+    if "--kernel" not in shown.stdout:
+        raise ValueError(
+            f"the rig binary {codebox_bin} has no kernel loop: build it with its default features, "
+            "`cargo build --release -p codebox-cli`"
         )
 
 
@@ -1091,6 +1112,8 @@ def run_token_matrix(
             raise ValueError(
                 f"Unknown arm `{arm_spec}` (registered: {sorted(ARM_REGISTRY)})"
             )
+    if any(arm_spec.split(":", 1)[0] == "codebox-rig" for arm_spec in arms):
+        _require_kernel_loop(codebox_bin)
     records: list[MatrixTrialRecord] = []
     profiles = turn_profiles or {}
     done_keys = skip or set()

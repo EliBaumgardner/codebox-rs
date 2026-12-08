@@ -8,30 +8,28 @@ description = "Fenced Layer 1 adapter isolating all pre-1.0 rig-harness/rig-ecs/
 
 [features]
 default = []
-tui = ["dep:rig-ecs", "dep:rig-harness", "dep:rig-tools", "dep:rig-basics", "dep:rig-tui", "dep:rig-rmcp", "dep:rig-memory", "dep:bevy_app", "dep:bevy_ecs", "dep:bevy_log", "dep:bevy_tasks"]
 cassette = ["dep:rig-cassette"]
 
 [dependencies]
 anyhow.workspace = true
 async-trait.workspace = true
-bevy_app = { version = "=0.20.1", default-features = false, features = ["std", "bevy_reflect"], optional = true }
-bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std", "multi_threaded", "bevy_reflect"], optional = true }
-bevy_log = { version = "=0.20.1", default-features = false, optional = true }
-bevy_tasks = { version = "=0.20.1", default-features = false, features = ["multi_threaded"], optional = true }
+bevy_app = { version = "=0.20.1", default-features = false, features = ["std", "bevy_reflect"] }
+bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std", "multi_threaded", "bevy_reflect"] }
+bevy_log = { version = "=0.20.1", default-features = false }
+bevy_tasks = { version = "=0.20.1", default-features = false, features = ["multi_threaded"] }
 codebox-cxx = { path = "../codebox-cxx", features = ["native-cxx"] }
 codebox-guardrails.workspace = true
 codebox-runtime = { workspace = true, features = ["typesafeai"] }
 futures.workspace = true
 regex.workspace = true
-rig-basics = { workspace = true, optional = true }
+rig-basics = { workspace = true }
 rig-cassette = { workspace = true, optional = true }
 rig-core.workspace = true
-rig-ecs = { workspace = true, optional = true }
-rig-harness = { workspace = true, optional = true }
-rig-memory = { version = "0.47", optional = true }
-rig-rmcp = { workspace = true, optional = true }
-rig-tools = { workspace = true, optional = true }
-rig-tui = { workspace = true, optional = true }
+rig-ecs = { workspace = true }
+rig-harness = { workspace = true }
+rig-memory = { version = "0.47" }
+rig-tools = { workspace = true }
+rig-tui = { workspace = true }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

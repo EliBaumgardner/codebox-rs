@@ -2,7 +2,6 @@
 //! goes to the model with the user's message, the gate tree denies a tool call, a post-tool step's note is
 //! added to a result, and the stop tree sends the turn back once before it ends. Every tree decides by a local
 //! match, so no decision model is called. Run with `--features tui`.
-#![cfg(feature = "tui")]
 
 use std::fs;
 use std::path::{Path, PathBuf};
