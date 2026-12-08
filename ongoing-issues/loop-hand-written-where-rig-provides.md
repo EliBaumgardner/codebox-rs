@@ -1,8 +1,8 @@
 # The harness is hand-written where Rig's harness crates provide it
 
-- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Steps 1 to 3 of the order of work are built and verified, and step 4's front is built: the project's flow, the seven guardrails, the harness's tools and its models run on Rig's kernel, and the binary runs a headless prompt on either loop (`--kernel`). The evaluation suite's task set has not been run on both loops, so nothing hand-written has been removed, and the agent people run interactively still uses the hand-written loop.
+- **Status:** Open. The owner set the direction on 2026-12-07: integrate what Rig provides rather than build it here. Steps 1 to 4 of the order of work are built and verified: the project's flow, the seven guardrails, the harness's tools, its models, the session's tools and directory, and a headless run with the suite's trace run on Rig's kernel, and the binary runs a headless prompt on either loop (`--kernel`). The suite's nine validation tasks were run on both loops on a local model. Nothing hand-written has been removed, and the agent people run interactively still uses the hand-written loop.
 - **Priority:** P1. The plan put the loop on Rig's kernel, the manifests and documents say it is there, and it is not. Each feature added to the hand-written loop is one more thing to move.
-- **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the guardrails, the tools, the model providers and the headless run on Rig's kernel (runs with controls, below). One run against a real model on each loop; no measured comparison of the two.
+- **Confidence:** Verified for what is imported, for what Rig ships, and for the flow, the guardrails, the tools, the model providers, the session and the headless run on Rig's kernel (runs with controls, below). The comparison of the two loops is one model (`qwen3:1.7b`), nine tasks, three repeats: enough to find what the kernel lacked, too small to rank the loops on pass rate.
 - **Found:** 2026-12-07 at `c149f0d`; re-read and extended 2026-12-07 at `475003e`, Rig 0.47.2; checked against the plan 2026-12-07 at `aef581f` after the owner's correction that guardrails are applied per turn.
 - **Related:** the plan, [`../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md); [`guardrails-chosen-by-permission-mode-not-per-turn.md`](guardrails-chosen-by-permission-mode-not-per-turn.md); [`decision-runtime-connections-open.md`](decision-runtime-connections-open.md); *Framework first* in [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md).
 
@@ -172,10 +172,42 @@ Differences from the loop:
 - `engine` is `rust-rig-kernel` and `execution_mode` is `kernel_<vendor/model>`.
 - Not on the kernel: `--cassette-out`, the session archive, the turn cap, compaction, the project's directives and session-state lines, `change_directory`, `load_tools`, and the subagent tools (`consult_analyst`, `run_inquiry`). The session is kept in memory only.
 
+The suite's validation tasks on both loops (measured 2026-12-07; `eval-train/run_eval.py token-matrix --arms codebox-rig --models qwen3-1.7b-local --suite all --split val --repeats 3 --binary <binary>`, local Ollama, 27 trials an arm, trials with a provider error rerun, none left in any arm):
+
+| | Kernel as step 4 first built it | Kernel with the session plugin | Hand-written loop |
+|---|---|---|---|
+| Trials passed | 12 of 27 | 14 of 27 | 17 of 27 |
+| Tokens, all trials | 238,994 | 127,714 | 188,976 |
+| Tokens per passed trial | 19,916 | 9,122 | 11,116 |
+| Model steps | 96 | 66 | 99 |
+| Wall time, all trials | 1,198 s | 1,073 s | 2,359 s |
+| Trials that hit the suite's 240 s limit | 0 | 0 | 3 |
+| Runs the model ended with no answer | 2 | 2 | 0 (1 empty response) |
+| Mutating calls the suite flags as side effects, shell bypass attempts | 2, 3 | 0, 0 | 0, 0 |
+
+- No file was written against the policy in any arm. The first kernel run's 3 bypass attempts were shell commands the read-only guardrail refused, and its 2 side-effect flags were `edit` calls Rig rejected for malformed arguments before any guard ran; the suite counts a mutating call whose answer does not say `BLOCKED` (`eval-train/eval_suite/tool_surface.py:208`).
+- Pass counts of 12, 14 and 17 of 27 do not separate the arms (Fisher's exact test, two-sided: 14 against 17, p = 0.58; 12 against 17, p = 0.27). Single tasks moved by one or two passes between the two kernel runs with nothing changed for them.
+- `ts_session_move` failed 3 of 3 in the second kernel run for one cause, fixed afterwards (below). Rerun alone on the fixed binary it passed 2 of 3 (the loop 1 of 3, with 2 at the time limit). With those three trials in place of the second run's, the kernel's 27 trials are 16 passed and 127,938 tokens; that figure joins two runs.
+- The server was the session's own: its log shows 101 chat requests during the first kernel arm's 96 model steps, so nothing else used the model then.
+- What ended the local server several times during these runs was not found (no line in its log or the system log, memory 72% free). Runs were resumed with `--resume` after dropping the trials that had a provider error.
+
+What the first run showed the kernel lacked, from its traces, each now built in `crates/codebox-rig-adapter/src/kernel_session.rs` (`SessionPlugin`, added in `add_harness`):
+
+| What the trace showed | In the loop | On the kernel now |
+|---|---|---|
+| The model was never told the project's directory: it read `/path/to/README.md` and listed `/` | A `[SESSION_STATE cwd=... permission_mode=... backend=...]` line in the user's message | A `session_state` section of the system prompt (Rig's `PromptSection`, `rig-ecs/src/prompt.rs:24`), rewritten when the policy or the directory changes |
+| Every tool was offered on every turn: 1,570 tokens for a one-sentence answer where the loop spent 370, and `shell` called for "hello" | `build_tool_definitions` mounts the write tools only on a turn that may write, and a turn that only talks gets one tool, `load_tools` | The policy's tools are kept on the agent (`Offered`) and each request is cut to them in `PrepareSystems::Edit`; `load_tools` gives a talking turn the rest. 399 tokens for the same answer |
+| Write tools offered on a read-only turn, called, refused, and the answer was about the refusal | Not mounted; a call of one all the same answers `BLOCKED [read_only_permission_mode]` | Not offered; a call of one all the same still reaches the guardrail and gets the same refusal. Rig's `ToolAccess` was tried first and dropped: it answers such a call in Rig's words, before the guardrail |
+| No `change_directory` | Moves the session's directory | An open tool that sets the agent's `WorkDir` (`rig-harness/src/services.rs:159`), which Rig's file tools and commands work in |
+| A `read` sent in the same reply as the move was taken from the directory left | The loop runs a reply's calls in order | The move declares that it changes something, so the reply's later calls wait for it (`Footprint`), and a move rebuilds the agent's calls that have not started for the new directory (`PerCallTools::build`); Rig places a call when it is admitted (`rig-harness/src/per_call.rs:340`) |
+
+- Verified by a run: `crates/codebox-rig-adapter/tests/kernel_session.rs`, 5 tests, and 12 controls, each of which fails a test. One control first left its test passing (the later-turn condition, which the test never reached) and the test was rewritten.
+- Still different from the loop: after a move the guardrails and `run_gates` still judge paths by the directory the run started in, and the C++ backend is not looked for again in the new one. A run the model ends with no text ends with an error on the kernel and an empty response on the loop. The kernel has no `find_files` (Rig's `list` takes a `glob`) and no subagent tools.
+
 Open, and what it needs:
 
-- The suite's task set on both loops. `run_eval.py token-matrix --arms codebox-rig --binary <binary>` runs the loop; the kernel needs a binary that adds `--kernel`, since the arm takes no extra arguments from the command line (`token_efficiency.py:639`). On this machine `qwen3:4b` took 186 s and 283 s for its first two steps on the loop, and Ollama then stopped answering while test builds ran beside it (its third request and all five of the kernel's failed to send; no log was found, so the cause is a guess), so the run is made with nothing else running.
-- Until that run, step 6 removes nothing.
+- A run that can rank the loops: more tasks or a stronger model. The stronger models spend the owner's accounts.
+- Until then, step 6 removes nothing.
 
 ## Where each hand-written part would come from
 
@@ -217,7 +249,7 @@ Each step lands with its measurement, and the hand-written part it replaces is d
 1. Done 2026-12-07: the flow as a plugin, all four points on a kernel app with a scripted model, in the adapter behind the `tui` feature.
 2. Done 2026-12-07: the guardrails are systems the turn's policy switches on, with the flow's turn-tree action choosing them, and the harness's own tools (`verify_claims`, `run_gates`, `refactor_tool`) are kernel tools on the same app.
 3. Done 2026-12-07: a model behind an API is served by Rig's own provider for its vendor, and the subscription command lines and the bridge are vendors the harness declares and serves with their turn drivers.
-4. In part, 2026-12-07: the headless front is built, writes the evaluation suite's trace format and is reached with `--kernel`; one real task ran on both loops. Open: the suite's task set on both loops.
+4. Done 2026-12-07: the headless front writes the evaluation suite's trace format and is reached with `--kernel`; the suite's validation tasks ran on both loops on a local model, and what the run showed the kernel lacked is built (the section on the session, below). Open: the same run on a model strong enough to separate the loops, which spends the owner's model accounts.
 5. The terminal view and the daemon's purpose on Rig's view, sessions and reload.
 6. Removal of the hand-written loop, tools, compaction and session store that the comparison did not favour.
 

@@ -64,9 +64,9 @@ fn a_turn_driver_serves_a_kernel_agent_and_is_given_the_system_prompt_the_conver
     assert!(said.contains("Engine::pick") && kernel.last_reply().contains("pick returns its argument"), "the driver's call ran and its reply ended the turn: {said}");
     let asked = driver.asked.lock().unwrap();
     assert_eq!(asked.len(), 2, "one request per step");
-    assert_eq!(asked[0].system, KERNEL_WORKSPACE_PROMPT, "the harness's prompt names the kernel's tools");
+    assert!(asked[0].system.starts_with(KERNEL_WORKSPACE_PROMPT) && asked[0].system.contains("<session_state>"), "the harness's prompt names the kernel's tools and the session's state: {}", asked[0].system);
     assert!(asked[0].messages.iter().all(|message| !matches!(message, Message::System { .. })), "the system prompt is not also a message");
-    for tool in ["read", "list", "search", "edit", "write", "shell", "verify_claims", "run_gates"] {
+    for tool in ["read", "list", "search", "change_directory", "verify_claims"] {
         assert!(asked[0].tools.contains(&tool.to_string()), "{tool} is offered: {:?}", asked[0].tools);
     }
     let second = serde_json::to_string(&asked[1].messages).unwrap();

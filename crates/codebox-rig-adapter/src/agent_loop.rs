@@ -2491,7 +2491,7 @@ pub async fn run_multi_turn_agent(
 
 /// Providers with server-side KV prefix caching + persistent `--resume` benefit far more
 /// from a byte-immutable system prompt & tool catalog than from a smaller Turn-1 Chat stub.
-fn preserves_kv_prefix_cache(config: &HarnessConfig) -> bool {
+pub(crate) fn preserves_kv_prefix_cache(config: &HarnessConfig) -> bool {
     config.provider.is_claude_cli() || config.provider.provider == "anthropic"
 }
 
