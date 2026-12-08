@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use codebox_guardrails::{AgentRole, GuardVerdict, ShellWriteCheck, TestsDelegationGuard, TurnDiffTracker};
+use codebox_guardrails::{AgentRole, GuardVerdict, ShellWriteCheck, TestsDelegationGuard, TouchedLinesMap, TurnDiffTracker};
 use codebox_runtime::{
     GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS, GUARD_REPLY_PATHS, GUARD_SHELL_WRITES, GUARD_STOP_GATES,
     GUARD_TESTS_DELEGATION,
@@ -22,7 +22,9 @@ use rig_ecs::prelude::*;
 use rig_harness::services::TokioRuntime;
 use serde_json::Value;
 
-use crate::agent_loop::{guardrail_rejection_text, orphaned_caller_verdict, post_edit_findings, stop_findings};
+use crate::agent_loop::{
+    guardrail_rejection_text, mutating_refactor_tool, orphaned_caller_verdict, post_edit_findings, refactor_write_refusal, stop_findings,
+};
 use crate::config::HarnessConfig;
 use crate::flow_gate::decided_policy;
 use crate::kernel_flow::{flow_event, TurnDecision};
@@ -85,7 +87,7 @@ impl Plugin for GuardrailsPlugin {
                     (keep_cited, take_ending::<StopFindings>).chain().in_set(TakeEndings),
                 ),
             )
-            .add_systems(AgentPass, (guard_shell, guard_writes, ask_edit_verdict, apply_edit_verdict).in_set(Stage::Gate))
+            .add_systems(AgentPass, (guard_shell, guard_writes, guard_refactor, ask_edit_verdict, apply_edit_verdict).in_set(Stage::Gate))
             .add_systems(AgentPass, (note_changes, apply_post_edit).in_set(ReviewSystems::Edit))
             .add_systems(AgentPass, ask_stop_findings.in_set(ReviewSystems::Act));
     }
@@ -101,13 +103,21 @@ pub struct TurnPolicy(pub TurnPolicyBridge);
 /// On a turn: the files it changed, as they were before it and as it left them, and the citations its
 /// replies were already told are not on disk.
 #[derive(Component, Default)]
-struct TurnChanges {
+pub(crate) struct TurnChanges {
     tracker: TurnDiffTracker,
     reported: HashSet<String>,
 }
 
+impl TurnChanges {
+    /// The lines the turn added or changed, by file.
+    pub(crate) fn touched_lines(&self) -> TouchedLinesMap {
+        self.tracker.touched_lines()
+    }
+}
+
 struct ShellChecked;
 struct WriteChecked;
+struct RefactorChecked;
 struct Noted;
 
 #[derive(Clone)]
@@ -194,6 +204,24 @@ fn guard_writes(
         }
         if [GUARD_TESTS_DELEGATION, GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER].iter().any(|guard| policy.profile.guard_active(guard)) {
             commands.entity(call).insert(Preview);
+        }
+    }
+}
+
+/// Gate: a `refactor.*` command that changes files is refused on a turn that may not write.
+fn guard_refactor(
+    mut calls: Query<(Entity, &ToolRequest, &ForAgent, &mut Decision), (ReadyToStart, ToolCalls, Without<Applied<RefactorChecked>>)>,
+    policies: Query<&TurnPolicy>,
+    mut commands: Commands,
+) {
+    for (call, request, &ForAgent(agent), mut decision) in &mut calls {
+        commands.entity(call).insert(Applied::<RefactorChecked>::new());
+        let Ok(TurnPolicy(policy)) = policies.get(agent) else { continue };
+        if policy.allow_writes || request.call.function.name.as_str() != "refactor_tool" {
+            continue;
+        }
+        if let Some(command) = mutating_refactor_tool(&Value::Object(request.call.function.arguments.clone())) {
+            decision.decide(Decider::plugin(GUARD_AUTHOR), Outcome::refused(refactor_write_refusal(&command)));
         }
     }
 }
