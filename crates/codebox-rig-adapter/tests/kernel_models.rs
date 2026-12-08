@@ -15,6 +15,7 @@ use codebox_rig_adapter::agent_loop::{ModelTurnDriver, ModelTurnResponse};
 use codebox_rig_adapter::cli_driver::{AgyCliBackend, SubprocessCliDriver};
 use codebox_rig_adapter::config::ModelProviderConfig;
 use codebox_rig_adapter::kernel_models::{configured_models, provide_driver};
+use codebox_rig_adapter::kernel_run::KERNEL_WORKSPACE_PROMPT;
 use codebox_rig_adapter::TraceToolCall;
 use kernel_support::*;
 use rig_core::completion::message::Message;
@@ -57,16 +58,15 @@ fn a_turn_driver_serves_a_kernel_agent_and_is_given_the_system_prompt_the_conver
     assert_eq!(choice, "recorded/one");
 
     let mut kernel = Kernel::on(&dir, read_policy(&dir), None, runtime, Models(connector), &choice);
-    kernel.app.world_mut().entity_mut(kernel.agent).insert(SystemPrompt("You are the harness's agent.".to_string()));
     kernel.turn("what does pick return?");
 
     let said = kernel.said();
     assert!(said.contains("Engine::pick") && kernel.last_reply().contains("pick returns its argument"), "the driver's call ran and its reply ended the turn: {said}");
     let asked = driver.asked.lock().unwrap();
     assert_eq!(asked.len(), 2, "one request per step");
-    assert!(asked[0].system.contains("You are the harness's agent."), "{}", asked[0].system);
+    assert_eq!(asked[0].system, KERNEL_WORKSPACE_PROMPT, "the harness's prompt names the kernel's tools");
     assert!(asked[0].messages.iter().all(|message| !matches!(message, Message::System { .. })), "the system prompt is not also a message");
-    for tool in ["read", "edit", "write", "shell", "verify_claims", "run_gates"] {
+    for tool in ["read", "list", "search", "edit", "write", "shell", "verify_claims", "run_gates"] {
         assert!(asked[0].tools.contains(&tool.to_string()), "{tool} is offered: {:?}", asked[0].tools);
     }
     let second = serde_json::to_string(&asked[1].messages).unwrap();

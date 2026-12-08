@@ -81,7 +81,7 @@ cargo build --release
 ./target/release/codebox-rig -p "Find all callers of processBlock" --json --trace-out trace.jsonl
 ```
 
-The last form runs one request headless and is what the evaluation suite calls; it goes through the same agent loop as an interactive session. Inside the terminal UI, `/help` lists the commands, `/mode` switches between read-only and write, and `/restart` rebuilds the binary and reopens the session with its history intact.
+The last form runs one request headless and is what the evaluation suite calls; it goes through the same agent loop as an interactive session. In a build with `cargo build --release -p codebox-cli --features kernel`, adding `--kernel` runs that request on Rig's kernel instead, with the same output and trace format, so the two loops can be compared on the same tasks ([`ongoing-issues/loop-hand-written-where-rig-provides.md`](ongoing-issues/loop-hand-written-where-rig-provides.md)). Inside the terminal UI, `/help` lists the commands, `/mode` switches between read-only and write, and `/restart` rebuilds the binary and reopens the session with its history intact.
 
 Subcommands:
 

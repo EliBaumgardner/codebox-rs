@@ -952,6 +952,7 @@ dependencies = [
  "async-trait",
  "bevy_app",
  "bevy_ecs",
+ "bevy_log",
  "bevy_tasks",
  "codebox-cxx",
  "codebox-guardrails",

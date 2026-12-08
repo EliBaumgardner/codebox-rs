@@ -22,6 +22,8 @@ mod kernel_hold;
 #[cfg(feature = "tui")]
 pub mod kernel_models;
 #[cfg(feature = "tui")]
+pub mod kernel_run;
+#[cfg(feature = "tui")]
 pub mod kernel_tools;
 pub mod ledger;
 pub mod session_store;

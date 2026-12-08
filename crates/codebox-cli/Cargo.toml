@@ -10,6 +10,11 @@ description = "codebox-rig binary (interactive TUI, headless --json --trace-out,
 name = "codebox-rig"
 path = "src/main.rs"
 
+[features]
+default = []
+# The headless run on Rig's kernel (`--kernel`), beside the hand-written loop.
+kernel = ["codebox-rig-adapter/tui"]
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true

@@ -451,14 +451,15 @@ impl ShellWriteCheck {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
+    static REPOS: AtomicUsize = AtomicUsize::new(0);
+
+    /// A folder of the test's own: tests run side by side and each deletes its folder at the end.
     fn scratch_repo() -> PathBuf {
-        let stamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("codebox_shell_writes_{stamp}"));
+        let number = REPOS.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("codebox_shell_writes_{}_{number}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join(".git")).unwrap();
         fs::create_dir_all(dir.join("Source")).unwrap();
         fs::create_dir_all(dir.join("Tests")).unwrap();

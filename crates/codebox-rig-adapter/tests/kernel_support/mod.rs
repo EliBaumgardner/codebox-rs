@@ -10,6 +10,7 @@ pub use bevy_app::TaskPoolPlugin;
 pub use codebox_rig_adapter::kernel_flow::FlowPlugin;
 pub use codebox_rig_adapter::kernel_guardrails::{GuardrailsPlugin, TurnPolicy};
 pub use codebox_rig_adapter::kernel_models::ModelsPlugin;
+pub use codebox_rig_adapter::kernel_run::{add_harness, KernelRun};
 pub use codebox_rig_adapter::kernel_tools::HarnessToolsPlugin;
 pub use codebox_rig_adapter::{HarnessConfig, TurnPolicyBridge};
 pub use codebox_runtime::flow::FlowHarness;
@@ -88,6 +89,22 @@ pub fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap()
 }
 
+/// The choice of the model `scripted` serves.
+pub const SCRIPTED: &str = "scripted/model";
+
+/// A scripted model and the connector that reaches it as `SCRIPTED`.
+pub fn scripted(turns: Vec<Vec<MockStreamEvent>>) -> (MockCompletionModel, Models) {
+    let model = MockCompletionModel::from_stream_turns(turns);
+    let vendor = ProviderId::declare("scripted").unwrap();
+    let served = model.clone();
+    let mut connector = Connector::default();
+    connector.catalog_mut().insert(ModelSpec::new(vendor, "model").with_tools(true));
+    connector.provide(vendor, move |spec: &ModelSpec, _: &Catalog, _: &Transport| -> Result<ErasedHandler, ConnectError> {
+        Ok(ErasedHandler::new(ModelAdapter::<Completion>::new(spec.reference(), served.clone())))
+    });
+    (model, Models(connector))
+}
+
 pub struct Kernel {
     pub app: App,
     pub agent: Entity,
@@ -98,15 +115,8 @@ pub struct Kernel {
 impl Kernel {
     /// A kernel whose agent talks to a scripted model, reached through the connector as any model is.
     pub fn new(dir: &Path, policy: TurnPolicyBridge, flow: Option<FlowHarness>, turns: Vec<Vec<MockStreamEvent>>) -> Self {
-        let model = MockCompletionModel::from_stream_turns(turns);
-        let vendor = ProviderId::declare("scripted").unwrap();
-        let served = model.clone();
-        let mut connector = Connector::default();
-        connector.catalog_mut().insert(ModelSpec::new(vendor, "model").with_tools(true));
-        connector.provide(vendor, move |spec: &ModelSpec, _: &Catalog, _: &Transport| -> Result<ErasedHandler, ConnectError> {
-            Ok(ErasedHandler::new(ModelAdapter::<Completion>::new(spec.reference(), served.clone())))
-        });
-        let mut kernel = Self::on(dir, policy, flow, runtime(), Models(connector), "scripted/model");
+        let (model, models) = scripted(turns);
+        let mut kernel = Self::on(dir, policy, flow, runtime(), models, SCRIPTED);
         kernel.model = model;
         kernel
     }
@@ -116,22 +126,10 @@ impl Kernel {
         let model = MockCompletionModel::from_stream_turns(Vec::<Vec<MockStreamEvent>>::new());
 
         let mut app = App::new();
-        app.add_plugins((TaskPoolPlugin::default(), AgentPlugin, SessionLogPlugin))
-            .insert_resource(SessionStore::new(MemoryStore::default()))
-            .insert_resource(TokioRuntime(runtime.handle().clone()))
-            .insert_resource(ProjectRoot(dir.to_path_buf()))
-            .init_resource::<Ended>()
-            .add_plugins(ModelsPlugin::new(models, choice))
-            .add_plugins(GuardrailsPlugin::new(HarnessConfig::for_project(dir), policy))
-            .add_plugins(HarnessToolsPlugin::new(HarnessConfig::for_project(dir), runtime.handle().clone()))
-            .add_tool_per_call(Read::default(), ToolOptions::default())
-            .add_tool_per_call(Edit::default(), ToolOptions::default())
-            .add_tool_per_call(Write::default(), ToolOptions::default());
-        if let Some(flow) = flow {
-            app.add_plugins(FlowPlugin::new(flow));
-        }
-        let shell = PerCallShell::new(Shell::default(), app.world_mut());
-        app.add_tool_per_call(shell, ToolOptions::default())
+        app.add_plugins(TaskPoolPlugin::default()).init_resource::<Ended>();
+        let run = KernelRun { config: HarnessConfig::for_project(dir), policy, flow, models, choice: choice.to_string() };
+        add_harness(&mut app, run, runtime.handle().clone());
+        app
             .add_observer(|settled: On<Add<Settled>>, turns: Query<&TurnOutcome>, mut ended: ResMut<Ended>| {
                 ended.0.extend(turns.get(settled.entity).cloned());
             });
