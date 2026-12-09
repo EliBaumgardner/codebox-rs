@@ -8,11 +8,16 @@ use super::js::{interpolate, split_whitespace, string_of, stringify_state, to_fi
 use super::live::LiveJev;
 use super::model::{ChoiceConfig, DecisionConfig, NoulConfig, State, TreeNode, UnitOutcome};
 
+/// Who decides a node that no field of the state settles. `Local` is nobody: a node that matches a field is
+/// decided from it as always, and a walk that reaches a node needing a judgement ends in an error.
 #[derive(Debug, Clone)]
 pub enum Evaluator {
     Mock,
     Live(LiveJev),
+    Local,
 }
+
+const NEEDS_JUDGEMENT: &str = "the node needs a judgement, and this walk asks for none";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActionResult {
@@ -87,6 +92,7 @@ pub async fn evaluate_noul(config: &NoulConfig, state: &State, evaluator: &Evalu
     } else {
         match evaluator {
             Evaluator::Mock => (mock_probability(&config.statement, state), None, None),
+            Evaluator::Local => bail!(NEEDS_JUDGEMENT),
             Evaluator::Live(jev) => {
                 let live = jev.noul(&config.statement, state).await?;
                 (live.probability, Some(live.model), live.usage)
@@ -139,6 +145,7 @@ pub async fn evaluate_choice(config: &ChoiceConfig, state: &State, evaluator: &E
                 };
                 (opt, conf, None, None)
             }
+            Evaluator::Local => bail!(NEEDS_JUDGEMENT),
             Evaluator::Live(jev) => {
                 let live = jev.choice(&config.instructions, &config.options, state).await?;
                 let opt = config

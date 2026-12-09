@@ -12,6 +12,7 @@ use codebox_cxx::{
 };
 use codebox_guardrails::{GuardVerdict, OrphanedCallerCheck, RemovedDefinition, TouchedLinesMap};
 use codebox_runtime::flow::{FlowHarness, FlowUnitCheck};
+use codebox_runtime::trees::UnitVerdict;
 use codebox_runtime::{verify_claims_on_disk, ClaimRef, GUARD_FULL_GATES, GUARD_REPLY_PATHS, GUARD_STOP_GATES};
 use rig_core::completion::message::ToolName;
 use rig_core::completion::ToolDefinition;
@@ -243,6 +244,7 @@ pub fn reply_path_problems(project_dir: &Path, reply: &str) -> Vec<String> {
 
 /// The unit checks a turn's policy switched on: the project's flow declares each (the command that measures
 /// its facts and the tree that judges them) and its trees do the judging.
+#[derive(Clone)]
 pub(crate) struct UnitChecks {
     flow: Arc<FlowHarness>,
     on: Vec<(String, FlowUnitCheck)>,
@@ -258,6 +260,34 @@ impl UnitChecks {
         let on: Vec<(String, FlowUnitCheck)> = flow.unit_checks().into_iter().filter(|(name, _)| policy.profile.guard_active(name)).collect();
         (!on.is_empty()).then(|| Self { flow: flow.clone(), on })
     }
+}
+
+fn flagged_line(verdict: &UnitVerdict) -> String {
+    format!("- {}", verdict.directive.clone().unwrap_or_else(|| format!("{}: flagged ({})", verdict.id, verdict.action)))
+}
+
+/// What the unit checks say about the lines one edit wrote, as notes for that edit's result: the facts the
+/// project's tree flags from what was measured alone, told while the agent is still in the file. A fact the tree
+/// would ask a model about waits for the turn's end, when the code around it is final, and so does word of a
+/// check that could not run.
+pub(crate) async fn edit_unit_findings(checks: &UnitChecks, config: &HarnessConfig, written: &TouchedLinesMap) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (name, check) in &checks.on {
+        let Ok(facts) = SubprocessCodeBoxBackend::new(&config.codebox_dir, &config.project_dir).unit_facts(&check.measure, written).await else { continue };
+        if facts.is_empty() {
+            continue;
+        }
+        let Ok(report) = checks.flow.settle_units(&check.tree, &facts).await else { continue };
+        if report.flagged.is_empty() {
+            continue;
+        }
+        let lines: Vec<String> = report.flagged.iter().map(flagged_line).collect();
+        notes.push(format!(
+            "[UNIT_CHECK] {name}: the project's tree flags these on the lines this edit wrote (fix them now; one that still stands when the turn ends holds its ending):\n{}",
+            lines.join("\n")
+        ));
+    }
+    notes
 }
 
 /// What one unit check holds a turn's ending for: the facts its command measures on the lines the turn changed
@@ -287,7 +317,7 @@ async fn unit_check_finding(
     let mut lines = Vec::new();
     for verdict in &report.flagged {
         if first_time(&verdict.id) {
-            lines.push(format!("- {}", verdict.directive.clone().unwrap_or_else(|| format!("{}: flagged ({})", verdict.id, verdict.action))));
+            lines.push(flagged_line(verdict));
         }
     }
     for verdict in &report.uncertain {

@@ -1,7 +1,7 @@
-//! The project's unit checks at a turn's end, on Rig's kernel with a scripted model: a check the project's flow
-//! declares runs on a turn whose action names it, measures only the lines the turn changed, and holds the
-//! turn's ending once for each fact the project's tree flags. A turn whose action does not name the check, and
-//! a turn that changes no source line, measure nothing.
+//! The project's unit checks on Rig's kernel with a scripted model: a check the project's flow declares runs on
+//! a turn whose action names it. The agent is told of a fact the project's tree flags in the result of the edit
+//! that wrote it, and a fact still standing when the turn ends holds the ending once. A turn whose action does
+//! not name the check, and a turn that changes no source line, measure nothing.
 
 mod kernel_support;
 
@@ -10,8 +10,9 @@ use kernel_support::*;
 const FLAGGED: &str = "Source/Engine.cpp:2:crowded: put a blank line between them.";
 
 /// A project whose flow takes a prompt that starts with "fix" as `code`, which names the `grouping` unit
-/// check, and any other as `light`, which names no check. The check's command notes that it ran and prints
-/// one fact on line 2 of the engine and one on line 1; its tree flags a fact whose check is `crowded`.
+/// check, and any other as `light`, which names no check. The check's command notes that it ran and, while the
+/// engine adds one, prints one fact on line 2 of the engine and one on line 1; its tree flags a fact whose check
+/// is `crowded`.
 fn checked_project() -> (PathBuf, FlowHarness) {
     let dir = cxx_project(ENGINE);
     let base = dir.join("tooling/treejev");
@@ -38,7 +39,8 @@ fn checked_project() -> (PathBuf, FlowHarness) {
         {"id": "Source/Engine.cpp:1:crowded", "check": "crowded", "file": "Source/Engine.cpp", "line": 1, "statements": "1  int Engine::pick(int a) {"},
     ]);
     let measure = dir.join("measure.sh");
-    fs::write(&measure, "echo \"$@\" >> \"$(dirname \"$0\")/measured\"\ncat \"$(dirname \"$0\")/facts.json\"\n").unwrap();
+    let script = "here=\"$(dirname \"$0\")\"\necho \"$@\" >> \"$here/measured\"\nif grep -q 'a + 1' \"$here/Source/Engine.cpp\"; then cat \"$here/facts.json\"; else echo '[]'; fi\n";
+    fs::write(&measure, script).unwrap();
     fs::write(dir.join("facts.json"), measured.to_string()).unwrap();
     let flow = json!({"id": "codebox_flow", "name": "Codebox flow",
         "unitChecks": {"grouping": {"tree": "facts", "measure": ["sh", measure.to_string_lossy()]}},
@@ -62,19 +64,51 @@ fn add_one(then: &[&str]) -> Vec<Vec<MockStreamEvent>> {
     script
 }
 
+const AFTER_EDIT: &str = "on the lines this edit wrote";
+const AT_THE_END: &str = "on lines this turn changed";
+
 #[test]
-fn a_fact_the_tree_flags_on_a_changed_line_holds_the_ending_once() {
+fn a_flagged_fact_is_told_in_the_result_of_the_edit_that_wrote_it_and_left_standing_holds_the_ending_once() {
     let (dir, flow) = checked_project();
     let mut kernel = Kernel::new(&dir, write_policy(&dir), Some(flow), add_one(&["Done.", "The return is one statement; nothing to separate.", "unused"]));
     kernel.turn("fix the pick");
     let said = kernel.said();
     assert_eq!(kernel.guardrails(), vec!["grouping".to_string()]);
-    assert!(said.contains("[UNIT_CHECK] grouping") && said.contains(FLAGGED), "the turn was sent back with the tree's directive: {said}");
+    assert!(said.contains(FLAGGED), "the agent was given the tree's directive: {said}");
     assert!(!said.contains("Source/Engine.cpp:1:crowded"), "a fact on a line the turn did not change is not the turn's: {said}");
-    assert_eq!(said.matches("[UNIT_CHECK]").count(), 1, "a fact the turn was told about does not hold it again: {said}");
+    assert_eq!((said.matches(AFTER_EDIT).count(), said.matches(AT_THE_END).count()), (1, 1), "told once with the edit and held once at the end: {said}");
+    assert!(said.find(AFTER_EDIT) < said.find("Done."), "the edit's result carried it before the agent answered: {said}");
     assert!(kernel.last_reply().contains("nothing to separate"), "{}", kernel.last_reply());
     assert_eq!((kernel.app.world().resource::<Ended>().0.len(), kernel.model.request_count()), (1, 4));
     assert_eq!(fs::read_to_string(dir.join("measured")).unwrap().lines().next(), Some("Source/Engine.cpp"), "the changed file is what the command was given");
+}
+
+#[test]
+fn a_fact_fixed_after_the_edit_that_told_it_never_holds_the_ending() {
+    let (dir, flow) = checked_project();
+    let mut script = add_one(&[]);
+    script.push(edit("e2", "Source/Engine.cpp", "    return a + 1;", "    return a + 2;"));
+    script.push(say("Done."));
+    script.push(say("unused"));
+    let mut kernel = Kernel::new(&dir, write_policy(&dir), Some(flow), script);
+    kernel.turn("fix the pick");
+    let said = kernel.said();
+    assert_eq!((said.matches(AFTER_EDIT).count(), said.matches(AT_THE_END).count()), (1, 0), "told with the first edit, and nothing stood at the end: {said}");
+    assert!(kernel.last_reply().contains("Done."), "the first answer ended the turn: {}", kernel.last_reply());
+    assert_eq!((kernel.app.world().resource::<Ended>().0.len(), kernel.model.request_count()), (1, 4));
+}
+
+#[test]
+fn an_edit_answers_for_the_lines_it_wrote_and_not_for_an_earlier_edits() {
+    let (dir, flow) = checked_project();
+    let mut script = add_one(&[]);
+    script.push(edit("e2", "Source/Engine.cpp", "int Engine::pick(int a) {", "int Engine::pick(const int a) {"));
+    script.extend([say("Done."), say("Both stand as written."), say("unused")]);
+    let mut kernel = Kernel::new(&dir, write_policy(&dir), Some(flow), script);
+    kernel.turn("fix the pick");
+    let said = kernel.said();
+    assert_eq!(said.matches(AFTER_EDIT).count(), 2, "each edit wrote a line a fact stands on: {said}");
+    assert_eq!(said.matches(FLAGGED).count(), 2, "the fact on line 2 came with the edit that wrote line 2 and at the end, not again with the edit of line 1: {said}");
 }
 
 #[test]

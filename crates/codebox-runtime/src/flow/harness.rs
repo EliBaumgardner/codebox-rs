@@ -192,9 +192,20 @@ impl FlowHarness {
     /// Judges `units` with the project's tree `tree_id`, one walk per unit, and says which the tree flags, which
     /// it passes and which it is not sure of.
     pub async fn judge_units(&self, tree_id: &str, units: &[Value]) -> Result<UnitRunReport, FlowFailure> {
-        let failed = |reason: String| FlowFailure { reason, event: "Stop".to_string(), step_id: None };
+        self.units_walked(tree_id, units, &self.options.evaluator, "Stop").await
+    }
+
+    /// Judges `units` as far as their measured fields settle them, asking no model: a unit whose walk reaches a
+    /// node that needs a judgement is left undecided, among the report's rejected. This is what can be said
+    /// about a fact straight after the edit that wrote it, while the code around it is still changing.
+    pub async fn settle_units(&self, tree_id: &str, units: &[Value]) -> Result<UnitRunReport, FlowFailure> {
+        self.units_walked(tree_id, units, &Evaluator::Local, "PostToolUse").await
+    }
+
+    async fn units_walked(&self, tree_id: &str, units: &[Value], evaluator: &Evaluator, event: &str) -> Result<UnitRunReport, FlowFailure> {
+        let failed = |reason: String| FlowFailure { reason, event: event.to_string(), step_id: None };
         let graph = load_tree(&project_paths(&self.project_dir).trees_dir, tree_id).map_err(|error| failed(format!("tree \"{tree_id}\" does not load: {error}")))?;
-        run_tree_over_units(&graph, tree_id, units, &State::new(), &self.options.evaluator, DEFAULT_MAX_STEPS, DEFAULT_UNIT_CONCURRENCY)
+        run_tree_over_units(&graph, tree_id, units, &State::new(), evaluator, DEFAULT_MAX_STEPS, DEFAULT_UNIT_CONCURRENCY)
             .await
             .map_err(|error| failed(error.to_string()))
     }

@@ -274,3 +274,28 @@ async fn a_unit_check_the_flow_declares_is_a_guardrail_an_action_can_name_and_it
     let refused = harness(&dir, "no-unit-spec").turn_start("fix the bug", None).await.unwrap_err();
     assert!(refused.reason.contains("Unit check \"grouping\" is judged by tree \"helper\", which declares no unit spec"), "{refused}");
 }
+
+#[tokio::test]
+async fn settling_units_decides_what_a_measured_field_settles_and_leaves_the_rest_undecided() {
+    let asked = json!({"id": "isStray", "label": "isStray", "parentId": "isCrowded", "position": {"x": 0, "y": 0}, "config": {
+        "kind": "noul", "statement": "The blank line separates nothing.", "threshold": 0.5, "trueChildId": "stray", "falseChildId": "leave"}});
+    let mut facts = tree("facts", matched("isCrowded", "check", "crowded", "separate", "isStray"), vec![
+        asked,
+        action("separate", "isCrowded", json!({"outcome": "flag"})),
+        action("stray", "isStray", json!({"outcome": "flag"})),
+        action("leave", "isStray", json!({"outcome": "pass"})),
+    ]);
+    facts["unitSpec"] = json!({"kind": "grouping fact", "fields": [{"name": "check", "description": "the fact measured", "required": true}]});
+    let dir = project(Some(unit_check_flow("facts")));
+    fs::write(dir.join("tooling/treejev/trees/facts.json"), facts.to_string()).unwrap();
+    let flow = harness(&dir, "settled-units");
+    let units = [json!({"id": "A.cpp:3:crowded", "check": "crowded"}), json!({"id": "A.cpp:9:split", "check": "split"})];
+
+    let settled = flow.settle_units("facts", &units).await.unwrap();
+    let undecided: Vec<&str> = settled.rejected.iter().map(|unit| unit.id.as_str()).collect();
+    assert_eq!((settled.flagged.len(), settled.flagged[0].id.as_str(), undecided), (1, "A.cpp:3:crowded", vec!["A.cpp:9:split"]));
+    assert!(settled.passed.is_empty() && settled.uncertain.is_empty(), "nothing was decided for the fact that needs a judgement: {settled:?}");
+
+    let judged = flow.judge_units("facts", &units).await.unwrap();
+    assert_eq!(judged.flagged.len() + judged.passed.len() + judged.uncertain.len(), 2, "at the turn's end every fact is judged: {judged:?}");
+}
