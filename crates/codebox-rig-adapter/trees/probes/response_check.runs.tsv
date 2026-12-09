@@ -5,3 +5,8 @@ date	split	tree_hash	n	correct	accuracy	note	run_dir
 2026-12-07 21:21:41	dev	c7b59ce50b63a23ab5021f61691c2cbfb78c36625696df46c5df2277f4cadf76	17	16	0.9412	asksForWork splits work from messages that ask for none; dev run 1	runs/response_check-20261207-212141-dev
 2026-12-07 21:21:43	dev	c7b59ce50b63a23ab5021f61691c2cbfb78c36625696df46c5df2277f4cadf76	17	16	0.9412	same tree; dev run 2, to see the noise	runs/response_check-20261207-212143-dev
 2026-12-07 21:21:52	test	c7b59ce50b63a23ab5021f61691c2cbfb78c36625696df46c5df2277f4cadf76	12	9	0.7500	same tree; the held-back test split, scored once	runs/response_check-20261207-212152-test
+2026-12-08 13:25:57	dev	fe51092a603f9401a94daca3a1d33657ac640e63f994fc429eef78e01d5736aa	17	16	0.9412	directives quote the user's latest message and say to write a new reply, not to send the reply again; dev run 1	runs/response_check-20261208-132557-dev
+2026-12-08 13:25:59	dev	fe51092a603f9401a94daca3a1d33657ac640e63f994fc429eef78e01d5736aa	17	16	0.9412	same tree; dev run 2, to see the noise	runs/response_check-20261208-132559-dev
+2026-12-08 13:26:03	test	fe51092a603f9401a94daca3a1d33657ac640e63f994fc429eef78e01d5736aa	12	9	0.7500	same tree; the held-back test split, scored once	runs/response_check-20261208-132603-test
+2026-12-08 13:26:35	dev	fe51092a603f9401a94daca3a1d33657ac640e63f994fc429eef78e01d5736aa	18	17	0.9444	with the case answers-earlier-question added from the 2026-12-07 live failure; dev run 1	runs/response_check-20261208-132635-dev
+2026-12-08 13:26:36	dev	fe51092a603f9401a94daca3a1d33657ac640e63f994fc429eef78e01d5736aa	18	17	0.9444	same tree and cases; dev run 2, to see the noise	runs/response_check-20261208-132636-dev

@@ -46,6 +46,29 @@ A claim about the harness (what a function does, who calls it, whether a check r
 5. **State confidence.** *Verified*: read and run. *Traced*: followed end to end but not run. *Suspected*: worth checking, with what would settle it. Keep inference apart from fact.
 6. **Never print secrets.** Credentials (API keys, the Jev token in `~/.treejev/config.json`) are checked by length or prefix only.
 
+## Instructions to a model are literal
+
+A model does what an instruction's words say, not what its writer meant by them. Every text the harness sends a model is therefore written as the exact action wanted and checked by reading it literally. That covers a tree's directive (`crates/codebox-rig-adapter/trees/*.json` and a project's trees), a check's feedback (`checks.rs`, the `kernel_*` plugins), a system prompt or prompt section (`prompt.rs`, `kernel_run.rs`, `kernel_session.rs`), a tool's description, and the layout of a rendered prompt (`cli_driver.rs`).
+
+The owner's words (2026-12-08): "If the harness says 'send the full reply', it is going to do what that logically means, not interpret it. Instructions need to be specific, they are not vague, general interpretations." The failure behind them: on 2026-12-07 (session `codebox-rig-repl-1796698288`) the model answered an earlier question in place of the user's new message. The response check held the reply with "Send the whole reply again", the model sent the same answer again, twice, and the user saw a repeat of the previous answer.
+
+1. **Name the action as the output wanted.** "Write a new reply to that message", never a phrase whose literal reading is a different action. "Send the reply again" literally means resend the same reply.
+2. **Name the object.** Quote what the instruction is about: the user's message (`{{request}}` in a tree's directive), the file, the line, the turn's number. "The request" alone is not enough where the model may have taken another message for it.
+3. **State the facts the instruction rests on.** If the model needs a fact to do the right thing, the instruction says it ("The user sees only your new reply").
+4. **Read it literally before it ships.** Write down what a model that does exactly what the words say would produce. If that differs from what is wanted, rewrite the instruction. Do the same for any instruction found in passing, and log one that is not fixed in the same change.
+5. **A rendered prompt names the message to answer.** A transport that sends the conversation as one text (a command line's `-p`) ends it with the user's latest message and its turn number, and labels tool output as tool output, never as the user's (`render_turn_prompt_with_system` in `cli_driver.rs`).
+6. **A changed directive in a bundled tree is measured like any tree change** (*Verifying a change*), and the live failure that prompted it is added to the tree's probe set.
+
+## One contract for every model transport
+
+A model transport (Rig's provider for an API, a command line, the bridge) is a module behind one contract. It is never a separate path that sends the model something different without the user being told. The owner's words (2026-12-08): "This was supposed to be a modular, deterministic mechanism that can be applied across models, not a cross procedural bridge that does entirely different things without even telling the user." The failure behind them: the Claude command line resumed its session and was sent only the new messages, while the `agy` command line was sent the whole conversation at every model step, on every tool call. On 2026-12-07 that was a 550 KB prompt for one short message. Nothing told the user, because `supports_session_resume` defaulted to `false`.
+
+1. **A backend states every behaviour that changes what the model is sent.** It never inherits a default. A command-line backend states its `continuity` (`Continuity::Resumes` or `Continuity::ResendsHistory`, `CliBackend` in `cli_driver.rs`) and implements `build_invocation_with_resume`. A trait method that decides what the model receives has no default body.
+2. **The user can see which behaviour ran.** Each step is counted (`resumed_steps` and `full_history_steps` in `CliSessionState`). Each reply's status line shows the prompt's counts (`sent=<n> full/<m> resumed`), and `/status` shows the session's. A new behaviour that changes what the model is sent gets the same treatment before it ships.
+3. **A capability one backend has is checked for every backend.** When a backend gains session resume, real token counts or a structured envelope, check each other backend's CLI for the same thing in its documentation, changelog (`agy changelog`) or help, and confirm with one run. Then build it, or log the backend that lacks it in `ongoing-issues/` with what was checked.
+4. **The shared driver does the work; the backend supplies only the CLI's flags and envelope.** Resume, the fallback to a whole-conversation resend when a resume fails, the step counts and the prompt layout live in `SubprocessCliDriver` once, so every backend that declares `Resumes` behaves the same way.
+5. **A test covers the contract on each backend that declares `Resumes`:** the first step sends the whole conversation, the next sends only the new messages with the session ID, and the counts match (`agy_cli_backend_runs_multi_turn_loop_and_strips_gemini_api_key`, `claude_backend_uses_single_turn_without_json_schema_and_resumes_with_delta`).
+
 ## Decision values are measured, not chosen
 
 A threshold, confidence floor, headroom, weight, node wording or routing rule decides what the agent does, so its value is a claim about behaviour and is settled by measurement like any other claim. It is never chosen by feel, copied from a comment, or handed to the owner as a matter of opinion.

@@ -1,0 +1,130 @@
+{
+  "n": 18,
+  "correct": 17,
+  "accuracy": 0.9444444444444444,
+  "baseline_label": "isAnswered",
+  "baseline_accuracy": 0.2777777777777778,
+  "errors": 0,
+  "per_label": {
+    "fixChat": {
+      "support": 3,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "fixMatches": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "fixOutcome": {
+      "support": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "recall": 0.0,
+      "precision": null
+    },
+    "fixOverview": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "fixParts": {
+      "support": 2,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isAnswered": {
+      "support": 5,
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isDone": {
+      "support": 2,
+      "tp": 2,
+      "fp": 1,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 0.6666666666666666
+    },
+    "isNeedsYou": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isPartly": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isTooBig": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    }
+  },
+  "confusion": {
+    "isAnswered": {
+      "isAnswered": 5
+    },
+    "fixChat": {
+      "fixChat": 3
+    },
+    "isDone": {
+      "isDone": 2
+    },
+    "fixParts": {
+      "fixParts": 2
+    },
+    "fixMatches": {
+      "fixMatches": 1
+    },
+    "fixOverview": {
+      "fixOverview": 1
+    },
+    "isNeedsYou": {
+      "isNeedsYou": 1
+    },
+    "isTooBig": {
+      "isTooBig": 1
+    },
+    "isPartly": {
+      "isPartly": 1
+    },
+    "fixOutcome": {
+      "isDone": 1
+    }
+  },
+  "misses": [
+    {
+      "id": "tests-unclear-outcome",
+      "label": "fixOutcome",
+      "predicted": "isDone",
+      "confidence": 0.54
+    }
+  ]
+}

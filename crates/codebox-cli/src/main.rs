@@ -792,8 +792,9 @@ async fn main() -> Result<()> {
         match session.send(input).await {
             Ok(out) => {
                 println!("\n{}", out.response);
+                let history_note = session.last_turn_history_note().map(|note| format!(" {note}")).unwrap_or_default();
                 eprintln!(
-                    "[dir={} perm={} turns={} guardrails={} touched={}]",
+                    "[dir={} perm={} turns={}{history_note} guardrails={} touched={}]",
                     out.project_dir.display(),
                     out.policy.permission_mode.as_str(),
                     out.turns_executed,

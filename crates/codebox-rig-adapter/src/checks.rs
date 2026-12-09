@@ -386,7 +386,7 @@ pub(crate) async fn stop_findings(
             .collect();
         if !fresh.is_empty() {
             findings.push(format!(
-                "[REPLY_PATHS] These citations in your reply are not on disk. Check each and send the reply again with only those lines corrected:\n- {}",
+                "[REPLY_PATHS] These citations in your last reply are not on disk. Check each one with your tools. Then write a new reply that is your last reply with each of these citations replaced by the correct one, or removed if there is none, and nothing else changed. The user sees only your new reply:\n- {}",
                 fresh.join("\n- ")
             ));
         }

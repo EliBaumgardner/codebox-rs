@@ -599,8 +599,11 @@ pub async fn run_daemon(
                             } else {
                                 0
                             };
+                            // How this prompt's conversation reached a command-line model: whole, or only
+                            // the new messages of a resumed session.
+                            let history_note = s.last_turn_history_note().map(|note| format!(" {note}")).unwrap_or_default();
                             let meta = format!(
-                                "[perm={} turns={} tok={tok_prefix}{}{cache_note} ctx={ctx_prefix}{}/{} ({ctx_pct}%) guardrails={} touched={}]",
+                                "[perm={} turns={} tok={tok_prefix}{}{cache_note} ctx={ctx_prefix}{}/{} ({ctx_pct}%){history_note} guardrails={} touched={}]",
                                 out.policy.permission_mode.as_str(),
                                 out.turns_executed,
                                 format_compact_tokens(new_turn_tokens),
@@ -1294,7 +1297,7 @@ async fn handle_daemon_prompt(
                 st.entries.clear();
                 st.entries.push(ChatEntry {
                     kind: EntryKind::System,
-                    text: "Conversation history and transcript cleared (context reset to 0; session token total retained).".to_string(),
+                    text: "Conversation history and transcript cleared (context and session token counters reset to 0).".to_string(),
                 });
                 st.entries.clone()
             };
@@ -1319,11 +1322,12 @@ async fn handle_daemon_prompt(
                     0
                 };
                 let cli_st = s.cli_session_state_snapshot();
-                let resume_status = if cli_st.resume_session_id.is_some() {
-                    "on"
-                } else {
-                    "off"
-                };
+                let resume_status = format!(
+                    "{} (session steps: {} sent whole, {} resumed)",
+                    if cli_st.resume_session_id.is_some() { "on" } else { "off" },
+                    cli_st.full_history_steps,
+                    cli_st.resumed_steps
+                );
                 format!(
                     "dir={} perm={} provider={} model={} prompts={} history_msgs={} tokens={prefix}{} (in={}, out={}, cache_read={}) context={prefix}{}/{} ({pct}%, compact_at={}) compactions={} cli_resume={resume_status} schema_repairs={} guardrail_interventions={} touched_files={:?}",
                     s.project_dir().display(),
