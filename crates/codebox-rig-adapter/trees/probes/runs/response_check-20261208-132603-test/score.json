@@ -1,0 +1,142 @@
+{
+  "n": 12,
+  "correct": 9,
+  "accuracy": 0.75,
+  "baseline_label": "fixChat",
+  "baseline_accuracy": 0.16666666666666666,
+  "errors": 0,
+  "per_label": {
+    "fixChat": {
+      "support": 2,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "fixMatches": {
+      "support": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "recall": 0.0,
+      "precision": null
+    },
+    "fixOutcome": {
+      "support": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "recall": 0.0,
+      "precision": null
+    },
+    "fixOverview": {
+      "support": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "recall": 0.0,
+      "precision": null
+    },
+    "fixParts": {
+      "support": 1,
+      "tp": 1,
+      "fp": 2,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 0.3333333333333333
+    },
+    "isAnswered": {
+      "support": 2,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isDone": {
+      "support": 1,
+      "tp": 1,
+      "fp": 1,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 0.5
+    },
+    "isNeedsYou": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isPartly": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isTooBig": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    }
+  },
+  "confusion": {
+    "isAnswered": {
+      "isAnswered": 2
+    },
+    "fixChat": {
+      "fixChat": 2
+    },
+    "isDone": {
+      "isDone": 1
+    },
+    "fixParts": {
+      "fixParts": 1
+    },
+    "fixMatches": {
+      "fixParts": 1
+    },
+    "fixOverview": {
+      "fixParts": 1
+    },
+    "isNeedsYou": {
+      "isNeedsYou": 1
+    },
+    "isTooBig": {
+      "isTooBig": 1
+    },
+    "isPartly": {
+      "isPartly": 1
+    },
+    "fixOutcome": {
+      "isDone": 1
+    }
+  },
+  "misses": [
+    {
+      "id": "fix-claims-failed-edit",
+      "label": "fixMatches",
+      "predicted": "fixParts",
+      "confidence": 0.85
+    },
+    {
+      "id": "fix-ok-only",
+      "label": "fixOverview",
+      "predicted": "fixParts",
+      "confidence": 0.6599999999999999
+    },
+    {
+      "id": "fix-unclear-outcome",
+      "label": "fixOutcome",
+      "predicted": "isDone",
+      "confidence": 0.92
+    }
+  ]
+}

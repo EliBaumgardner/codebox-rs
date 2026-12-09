@@ -220,11 +220,14 @@ pub fn run_session_turn(run: KernelRun, session_id: &str, prompt: &str, trace_ou
     if !report.flow_reports.is_empty() {
         response.push_str(&format!("\n\n{REPORT_MARK}{}", report.flow_reports.join("\n")));
     }
-    // A model that reports no tokens has them estimated from the prompt and the answer, as the loop does.
+    // A model that reports no tokens has them estimated: the turn's from the prompt and the answer, the
+    // context from the whole conversation the next prompt starts from, so compaction and the status line
+    // see its real size. On 2026-12-07 the context was estimated from the prompt and the answer alone and
+    // read ~1.1k while the agy command line was sent ~135k tokens.
     let estimated = report.prompt_tokens == 0 && report.completion_tokens == 0;
     let (prompt_tokens, completion_tokens, context_tokens) = if estimated {
         let (asked, answered) = ((prompt.len() as u64).div_ceil(4), (response.len() as u64).div_ceil(4));
-        (asked, answered, asked + answered)
+        (asked, answered, conversation_chars(&conversation).div_ceil(4).max(asked + answered))
     } else {
         (report.prompt_tokens, report.completion_tokens, report.context_tokens)
     };
@@ -265,6 +268,41 @@ fn start_from_earlier(made: On<Add<Conversation>>, mut earlier: ResMut<Earlier>,
     if let Some(messages) = earlier.0.take() {
         conversation.0.extend(messages);
     }
+}
+
+/// The characters of a conversation's text, tool calls and tool results.
+fn conversation_chars(messages: &[Message]) -> u64 {
+    let mut chars = 0usize;
+    for message in messages {
+        match message {
+            Message::System { content } => chars += content.len(),
+            Message::User { content } => {
+                for part in content {
+                    match part {
+                        UserContent::Text(text) => chars += text.text.len(),
+                        UserContent::ToolResult(result) => {
+                            for block in &result.content {
+                                if let ToolResultContent::Text(text) = block {
+                                    chars += text.text.len();
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Message::Assistant(reply) => {
+                for block in &reply.content {
+                    match block {
+                        AssistantContent::Text(text) => chars += text.text.len(),
+                        AssistantContent::ToolCall(call) => chars += serde_json::Value::Object(call.function.arguments.clone()).to_string().len(),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    chars as u64
 }
 
 /// Ends the run once its session raised the stop flag.

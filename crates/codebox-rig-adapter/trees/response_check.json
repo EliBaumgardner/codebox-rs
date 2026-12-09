@@ -72,7 +72,7 @@
         "kind": "action",
         "description": "The reply does not respond to the user's message.",
         "outcome": "flag",
-        "directive": "[RESPONSE] Your reply does not respond to the user's message. Reply to what they said: greet a greeting, answer a question with its answer. Leave out your tools and setup unless they asked about them. Send the whole reply again."
+        "directive": "[RESPONSE] Your last reply does not respond to the user's latest message. The user's latest message is: \"{{request}}\". Write a new reply to that message: to a greeting, greet back; to a question, give its answer. Do not mention your tools or setup unless that message asks about them. Do not repeat your last reply. The user sees only your new reply, not the one this message refers to."
       },
       "parentId": "respondsToMessage"
     },
@@ -103,7 +103,7 @@
         "kind": "action",
         "description": "The reply leaves a part of the request unanswered.",
         "outcome": "flag",
-        "directive": "[RESPONSE] Your reply does not answer every part of the user's request. Go through the request part by part and say for each what you did, or why you did not do it. Send the whole reply again."
+        "directive": "[RESPONSE] Your last reply does not answer every part of the user's latest message. The user's latest message is: \"{{request}}\". Write a new reply to that message. In it, name each part of that message and say for each what you did, or why you did not do it. Do not repeat your last reply. The user sees only your new reply, not the one this message refers to."
       },
       "parentId": "answersAll"
     },
@@ -134,7 +134,7 @@
         "kind": "action",
         "description": "The reply does not say what was done or how it solves the problem.",
         "outcome": "flag",
-        "directive": "[RESPONSE] Start your reply with what you did for the user's request and how it solves the problem. Send the whole reply again."
+        "directive": "[RESPONSE] Your last reply does not open with what you did. The user's latest message is: \"{{request}}\". Write a new reply to that message whose first sentence says what you did for it and how that solves the problem, followed by everything else the user needs from the reply. The user sees only your new reply, not the one this message refers to."
       },
       "parentId": "overview"
     },
@@ -165,7 +165,7 @@
         "kind": "action",
         "description": "The reply leaves out a change the turn made, or reports one it did not make.",
         "outcome": "flag",
-        "directive": "[RESPONSE] Your reply does not match what this turn did. The files it changed: {{changedFiles}}. Report every change it made and no change it did not make. Send the whole reply again."
+        "directive": "[RESPONSE] Your last reply does not match what this turn did. The user's latest message is: \"{{request}}\". The files this turn changed: {{changedFiles}}. Write a new reply to that message that reports every change made to those files and claims no change to any other file. The user sees only your new reply, not the one this message refers to."
       },
       "parentId": "matches"
     },
@@ -288,7 +288,7 @@
         "kind": "action",
         "description": "The reply leaves unclear whether the work is finished.",
         "outcome": "flag",
-        "directive": "[RESPONSE] Say plainly where the work stands: finished; partly finished, and what is left; waiting on something only the user can do, and what; or larger than the request, how large, and ask before going on. Plain words, no label. Send the whole reply again."
+        "directive": "[RESPONSE] Your last reply does not say where the work stands. Write a new reply that keeps everything your last reply said and adds one plain sentence saying which of these is true: the work is finished; it is partly finished, and what is left; it is waiting on something only the user can do, and what that is; or it is larger than the request, how large, and you ask before going on. Do not write it as a label. The user sees only your new reply, not the one this message refers to."
       },
       "parentId": "outcome"
     }

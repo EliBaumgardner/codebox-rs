@@ -13,11 +13,15 @@ use codebox_rig_adapter::{context_window_for_model, expand_user_path};
 use crossterm::{
     event::{
         self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
-        Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
-        MouseEventKind,
+        Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, KeyboardEnhancementFlags,
+        MouseButton, MouseEvent, MouseEventKind, PopKeyboardEnhancementFlags,
+        PushKeyboardEnhancementFlags,
     },
     execute,
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
+    terminal::{
+        disable_raw_mode, enable_raw_mode, supports_keyboard_enhancement, EnterAlternateScreen,
+        LeaveAlternateScreen,
+    },
 };
 use ratatui::{
     backend::CrosstermBackend,
@@ -31,6 +35,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -1320,7 +1325,7 @@ impl RigBuild {
     }
 
     fn tui_source_time(&self) -> Option<SystemTime> {
-        newest_source_time(&self.workspace.join("crates/codebox-cli"))
+        newest_build_input_time(&self.workspace.join("crates/codebox-cli"))
     }
 
     fn built_time(&self) -> Option<SystemTime> {
@@ -1359,7 +1364,7 @@ impl RigBuild {
             "codebox-runtime",
             "codebox-rig-adapter",
         ] {
-            if newest_source_time(&self.workspace.join("crates").join(crate_name))
+            if newest_build_input_time(&self.workspace.join("crates").join(crate_name))
                 .is_some_and(|newest| newest > built)
             {
                 return true;
@@ -1367,6 +1372,22 @@ impl RigBuild {
         }
         false
     }
+}
+
+/// The newest time among the files `cargo build` compiles into a crate's binary: its manifest, its
+/// build script and everything under `src/`. Files under `tests/`, `benches/` and `examples/` are
+/// left out: a build of the binary never compiles them, so the binary's time would not move after
+/// one changed and a restart could never clear the staleness it reported.
+fn newest_build_input_time(crate_dir: &Path) -> Option<SystemTime> {
+    let modified = |path: PathBuf| fs::metadata(path).and_then(|m| m.modified()).ok();
+    [
+        modified(crate_dir.join("Cargo.toml")),
+        modified(crate_dir.join("build.rs")),
+        newest_source_time(&crate_dir.join("src")),
+    ]
+    .into_iter()
+    .max()
+    .flatten()
 }
 
 fn newest_source_time(dir: &Path) -> Option<SystemTime> {
@@ -1385,6 +1406,14 @@ fn newest_source_time(dir: &Path) -> Option<SystemTime> {
     newest
 }
 
+static KEYBOARD_ENHANCEMENT_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+fn pop_keyboard_enhancement_if_active(stdout: &mut io::Stdout) {
+    if KEYBOARD_ENHANCEMENT_ACTIVE.swap(false, Ordering::SeqCst) {
+        let _ = execute!(stdout, PopKeyboardEnhancementFlags);
+    }
+}
+
 struct TerminalGuard;
 
 impl TerminalGuard {
@@ -1397,6 +1426,14 @@ impl TerminalGuard {
             EnableMouseCapture,
             EnableBracketedPaste
         )?;
+        if supports_keyboard_enhancement().unwrap_or(false) {
+            let flags = KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                | KeyboardEnhancementFlags::REPORT_ALTERNATE_KEYS
+                | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES;
+            if execute!(stdout, PushKeyboardEnhancementFlags(flags)).is_ok() {
+                KEYBOARD_ENHANCEMENT_ACTIVE.store(true, Ordering::SeqCst);
+            }
+        }
         let backend = CrosstermBackend::new(stdout);
         let terminal = Terminal::new(backend)?;
         Ok(terminal)
@@ -1407,6 +1444,7 @@ impl Drop for TerminalGuard {
     fn drop(&mut self) {
         let _ = disable_raw_mode();
         let mut stdout = io::stdout();
+        pop_keyboard_enhancement_if_active(&mut stdout);
         let _ = execute!(
             stdout,
             LeaveAlternateScreen,
@@ -2510,13 +2548,15 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     let visible_input_lines = input_box_visible_lines(input_layout.lines.len(), area.height);
     let input_height = visible_input_lines + 2;
 
+    let has_footer_notice =
+        app.active_clipboard_notice().is_some() || app.active_hot_reload_notice().is_some();
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(4),
             Constraint::Min(5),
             Constraint::Length(input_height),
-            Constraint::Length(1),
+            Constraint::Length(if has_footer_notice { 1 } else { 0 }),
         ])
         .split(area);
 
@@ -2552,7 +2592,7 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     };
     let header_info_line = Line::from(Span::styled(
         format!(
-            " codebox-rig | dir: {} | perm: {} | {} ({}){} | guard: {} | files: {}",
+            " dir: {} | perm: {} | {} ({}){} | guard: {} | files: {}",
             app.project_name,
             app.permission_mode,
             app.provider,
@@ -2575,11 +2615,9 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     );
     let header_title = if app.hot_reload_building {
         let spin = SPINNER[app.spinner_idx % SPINNER.len()];
-        format!(" Harness Status  {spin} Hot-reloading TUI ")
-    } else if app.hot_reload_enabled {
-        " Harness Status [hot-reload: on] ".to_string()
+        format!(" codebox-rig  {spin} reloading ")
     } else {
-        " Harness Status ".to_string()
+        " codebox-rig ".to_string()
     };
     let header = Paragraph::new(vec![header_info_line, token_context_line]).block(
         Block::default()
@@ -2633,9 +2671,9 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
             .busy_since
             .map(|t| t.elapsed().as_secs_f32())
             .unwrap_or(0.0);
-        format!(" Transcript  {spin} {label} ({secs:.1}s) [Esc to cancel] ")
+        format!(" Transcript  {spin} {label} ({secs:.1}s) ")
     } else if app.normalized_transcript_selection().is_some() {
-        " Transcript [Selection: Ctrl+C copy | Esc clear] ".to_string()
+        " Transcript (selection) ".to_string()
     } else {
         " Transcript ".to_string()
     };
@@ -2718,10 +2756,7 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         } else {
             String::new()
         };
-        let popup_title = format!(
-            "{}{count_hint} (↑/↓ select | Tab fill | Enter select/run | Esc close) ",
-            menu.title.trim_end()
-        );
+        let popup_title = format!(" {}{count_hint} ", menu.title.trim());
 
         frame.render_widget(Clear, popup_rect);
         let popup = Paragraph::new(popup_lines).block(
@@ -2752,14 +2787,12 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     };
     let input_sel = app.input_selection_range();
     let input_title = if app.busy_label.is_some() {
-        format!(" Input{line_badge} (busy — press Esc to cancel) ")
+        format!(" Input{line_badge} (busy) ")
     } else if let Some((s, e)) = input_sel {
         let sel_chars = app.input[s..e].chars().count();
-        format!(
-            " Input{line_badge} [selected {sel_chars} chars: Ctrl+C copy | Ctrl+X cut | Backspace del] "
-        )
+        format!(" Input{line_badge} ({sel_chars} selected) ")
     } else {
-        format!(" Input{line_badge} (/ or Tab: commands | Enter: send | Alt+Enter / Ctrl+J: newline) ")
+        format!(" Input{line_badge} ")
     };
     let rendered_input_lines: Vec<Line<'static>> = input_layout
         .lines
@@ -2790,20 +2823,16 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         (chunks[2].y + 1 + input_layout.cursor_row.saturating_sub(input_scroll) as u16).min(max_y);
     frame.set_cursor_position(Position::new(cursor_x, cursor_y));
 
-    // 4. Footer
-    let footer = if let Some(notice) = app.active_clipboard_notice() {
-        Paragraph::new(format!(" {notice}"))
-            .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD))
+    // 4. Transient notice bar (only shown when a notice is active)
+    if let Some(notice) = app.active_clipboard_notice() {
+        let footer = Paragraph::new(format!(" {notice}"))
+            .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD));
+        frame.render_widget(footer, chunks[3]);
     } else if let Some(notice) = app.active_hot_reload_notice() {
-        Paragraph::new(format!(" {notice}"))
-            .style(Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))
-    } else {
-        Paragraph::new(
-            " / or Tab: cmds | /reload: hot-swap TUI | Shift+Arrows/Drag: select | Ctrl+A/C/X/V | PgUp/PgDn | Ctrl+G: gates | Ctrl+C: quit",
-        )
-        .style(Style::default().fg(Color::DarkGray))
-    };
-    frame.render_widget(footer, chunks[3]);
+        let footer = Paragraph::new(format!(" {notice}"))
+            .style(Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD));
+        frame.render_widget(footer, chunks[3]);
+    }
 }
 
 pub async fn run_tui_client(
@@ -2816,6 +2845,7 @@ pub async fn run_tui_client(
     std::panic::set_hook(Box::new(move |info| {
         let _ = disable_raw_mode();
         let mut stdout = io::stdout();
+        pop_keyboard_enhancement_if_active(&mut stdout);
         let _ = execute!(
             stdout,
             LeaveAlternateScreen,
@@ -3089,6 +3119,18 @@ fn paste_clipboard_into_input(app: &mut AppState) {
     }
 }
 
+fn input_char_for_key(key: &KeyEvent) -> Option<char> {
+    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+    let super_mod = key.modifiers.contains(KeyModifiers::SUPER);
+    let alt = key.modifiers.contains(KeyModifiers::ALT);
+    let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+    match key.code {
+        KeyCode::Char(' ') if shift && !ctrl && !alt && !super_mod => Some('\n'),
+        KeyCode::Char(c) if !ctrl && !super_mod => Some(c),
+        _ => None,
+    }
+}
+
 async fn handle_key(
     key: KeyEvent,
     app: &mut AppState,
@@ -3195,10 +3237,6 @@ async fn handle_key(
             KeyCode::Char('d') if app.input.is_empty() => {
                 let _ = client.send(&ClientCommand::Shutdown).await;
                 app.loop_state = LoopState::Quit;
-                return;
-            }
-            KeyCode::Char('j') => {
-                app.insert_char('\n');
                 return;
             }
             KeyCode::Char('g') => {
@@ -3323,7 +3361,11 @@ async fn handle_key(
                 app.history_next();
             }
         }
-        KeyCode::Char(c) => app.insert_char(c),
+        KeyCode::Char(_) => {
+            if let Some(c) = input_char_for_key(&key) {
+                app.insert_char(c);
+            }
+        }
         _ => {}
     }
 }
@@ -3492,6 +3534,7 @@ async fn submit_local_or_daemon(
                 ));
             }
             help_lines.push_str("\nText editing & selection:\n");
+            help_lines.push_str("  Shift+Space / Shift+Enter       Insert newline in input\n");
             help_lines.push_str("  Shift+Arrows / Shift+Home/End   Select text in input (Alt+Shift+Left/Right by word)\n");
             help_lines.push_str("  Mouse drag (input/transcript)   Select text in input box or transcript\n");
             help_lines.push_str("  Ctrl+A / Cmd+A                  Select all input text\n");
@@ -3542,6 +3585,83 @@ async fn submit_local_or_daemon(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A scratch workspace laid out like the real one, with the binary stamped one step after the
+    /// first-written files so each test can write one file after it.
+    struct ScratchWorkspace {
+        root: PathBuf,
+        built: SystemTime,
+    }
+
+    impl ScratchWorkspace {
+        fn new(name: &str) -> Self {
+            let root = std::env::temp_dir().join(format!("codebox-stale-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            let old = SystemTime::now() - Duration::from_secs(1000);
+            let built = old + Duration::from_secs(100);
+            let scratch = Self { root, built };
+            for rel in [
+                "crates/codebox-rig-adapter/Cargo.toml",
+                "crates/codebox-rig-adapter/src/lib.rs",
+                "crates/codebox-cli/Cargo.toml",
+                "crates/codebox-cli/src/main.rs",
+            ] {
+                scratch.write(rel, old);
+            }
+            scratch.write("target/release/codebox-rig", built);
+            scratch
+        }
+
+        fn write(&self, rel: &str, modified: SystemTime) {
+            let path = self.root.join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let file = fs::File::create(&path).unwrap();
+            file.set_modified(modified).unwrap();
+        }
+
+        fn after_build(&self) -> SystemTime {
+            self.built + Duration::from_secs(100)
+        }
+
+        fn build(&self) -> RigBuild {
+            RigBuild {
+                workspace: self.root.clone(),
+                exe: self.root.join("target/release/codebox-rig"),
+                profile: BuildProfile::Release,
+            }
+        }
+    }
+
+    impl Drop for ScratchWorkspace {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn a_test_file_newer_than_the_binary_is_not_stale() {
+        let ws = ScratchWorkspace::new("tests-dir");
+        ws.write("crates/codebox-rig-adapter/tests/kernel.rs", ws.after_build());
+        ws.write("crates/codebox-cli/tests/cli.rs", ws.after_build());
+        let build = ws.build();
+        assert!(!build.is_harness_stale(), "cargo build never compiles tests/, so /restart could not clear this");
+        assert!(!build.is_tui_stale());
+    }
+
+    #[test]
+    fn a_source_file_newer_than_the_binary_is_stale() {
+        let ws = ScratchWorkspace::new("src-dir");
+        ws.write("crates/codebox-rig-adapter/src/kernel_session.rs", ws.after_build());
+        assert!(ws.build().is_harness_stale());
+        assert!(!ws.build().is_tui_stale());
+    }
+
+    #[test]
+    fn a_manifest_newer_than_the_binary_is_stale() {
+        let ws = ScratchWorkspace::new("manifest");
+        ws.write("crates/codebox-cli/Cargo.toml", ws.after_build());
+        assert!(ws.build().is_tui_stale());
+    }
 
     #[test]
     fn bare_slash_shows_top_level_commands_not_hardcoded_presets() {
@@ -3919,5 +4039,32 @@ mod tests {
         assert!(zoom.items.iter().any(|i| i.insert_text == "/zoom in"));
         assert!(zoom.items.iter().any(|i| i.insert_text == "/zoom out"));
         assert!(zoom.items.iter().any(|i| i.insert_text == "/zoom reset"));
+    }
+
+    #[test]
+    fn input_chrome_omits_embedded_instructions_and_idle_footer() {
+        let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
+        let rows = render_rows(&mut app, 100, 24);
+        let input_border = rows.iter().find(|r| r.contains("Input")).unwrap();
+        assert!(!input_border.contains("Enter: send"));
+        assert!(!input_border.contains("Ctrl+J"));
+        assert!(!input_border.contains("commands"));
+        assert!(rows.last().unwrap().starts_with('└'));
+
+        app.set_clipboard_notice("Copied 5 chars");
+        let rows_with_notice = render_rows(&mut app, 100, 24);
+        assert!(rows_with_notice.last().unwrap().contains("Copied 5 chars"));
+    }
+
+    #[test]
+    fn shift_space_inserts_newline_and_ctrl_j_does_not() {
+        let shift_space = KeyEvent::new(KeyCode::Char(' '), KeyModifiers::SHIFT);
+        let plain_space = KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE);
+        let ctrl_j = KeyEvent::new(KeyCode::Char('j'), KeyModifiers::CONTROL);
+        let uppercase_a = KeyEvent::new(KeyCode::Char('A'), KeyModifiers::NONE);
+        assert_eq!(input_char_for_key(&shift_space), Some('\n'));
+        assert_eq!(input_char_for_key(&plain_space), Some(' '));
+        assert_eq!(input_char_for_key(&ctrl_j), None);
+        assert_eq!(input_char_for_key(&uppercase_a), Some('A'));
     }
 }

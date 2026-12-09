@@ -5,9 +5,18 @@
 //! the sole agent harness (owning tools, `codebox-guardrails`, `TurnPolicyBridge`,
 //! `TurnDiffTracker`, and `RunTraceWriter`) with zero API keys.
 //!
-//! Adding a new CLI provider requires implementing only `CliBackend` (~30 lines):
-//! - `build_invocation`: CLI binary, isolation flags, stripped API-key env vars, prompt delivery
-//! - `parse_output`: unwrap the CLI's envelope and hand text/JSON to `extract_structured_turn`
+//! Adding a new CLI provider requires implementing only `CliBackend`:
+//! - `continuity`: how the conversation reaches the model from one step to the next. There is no default,
+//!   so every backend states it, and the session shows the user which one each step used.
+//! - `build_invocation` and `build_invocation_with_resume`: CLI binary, isolation flags, stripped API-key
+//!   env vars, prompt delivery, and the CLI's own resume flag for a backend that resumes
+//! - `parse_output`: unwrap the CLI's envelope and hand text/JSON to `extract_structured_turn`; a backend
+//!   that resumes also returns its session ID from `parse_output_detailed`
+//!
+//! One contract for every backend (`AGENT_PROCEDURES.md`, *One contract for every model transport*): a
+//! backend whose continuity is `Resumes` is sent the whole conversation once, then only the messages added
+//! since; one whose continuity is `ResendsHistory` is sent the whole conversation at every step. Both are
+//! counted in `CliSessionState` (`resumed_steps`, `full_history_steps`) and shown in the status line.
 
 use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
 use crate::config::ModelProviderConfig;
@@ -49,6 +58,22 @@ pub struct CliSessionState {
     pub last_cache_creation_tokens: u64,
     pub total_cache_read_tokens: u64,
     pub repair_fallbacks_triggered: usize,
+    /// Model steps sent as only the messages added since the backend's saved session.
+    pub resumed_steps: u64,
+    /// Model steps sent as the whole conversation: the first step of a session, a step after the saved
+    /// session no longer matched (another system prompt, model or history), a failed resume, and every step
+    /// of a backend whose continuity is `ResendsHistory`.
+    pub full_history_steps: u64,
+}
+
+/// How a backend carries the conversation from one model step to the next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Continuity {
+    /// The CLI keeps the conversation under a session ID it returns: the driver sends the whole conversation
+    /// once, then only the messages added since, with that ID.
+    Resumes,
+    /// The CLI keeps nothing between calls: the driver sends the whole conversation at every step.
+    ResendsHistory,
 }
 
 impl CliSessionState {
@@ -104,10 +129,9 @@ pub trait CliBackend: Send + Sync {
         false
     }
 
-    /// Whether this CLI supports persistent `--resume <session_id>` with delta prompting.
-    fn supports_session_resume(&self) -> bool {
-        false
-    }
+    /// How this CLI carries the conversation between steps. Required: a backend states it, it is never
+    /// assumed.
+    fn continuity(&self) -> Continuity;
 
     fn build_invocation(
         &self,
@@ -117,16 +141,16 @@ pub trait CliBackend: Send + Sync {
         model: Option<&str>,
     ) -> Result<CliInvocation>;
 
+    /// The invocation for a step. `resume_session_id` is given only to a backend whose continuity is
+    /// `Resumes`, and that backend must pass it to its CLI.
     fn build_invocation_with_resume(
         &self,
         system_prompt: &str,
         rendered_prompt: &str,
         schema_json: Option<&str>,
         model: Option<&str>,
-        _resume_session_id: Option<&str>,
-    ) -> Result<CliInvocation> {
-        self.build_invocation(system_prompt, rendered_prompt, schema_json, model)
-    }
+        resume_session_id: Option<&str>,
+    ) -> Result<CliInvocation>;
 
     fn parse_output(
         &self,
@@ -404,7 +428,8 @@ impl ModelTurnDriver for SubprocessCliDriver {
         // Determine whether we can `--resume` an existing CLI session with only delta messages.
         // Requires exact system_prompt_hash, provider/model match, AND exact prefix hash over
         // `messages[..synced_input_len]` so compaction or rollbacks never send corrupt deltas.
-        let active_resume: Option<(String, usize)> = if self.backend.supports_session_resume() {
+        let resumes = self.backend.continuity() == Continuity::Resumes;
+        let active_resume: Option<(String, usize)> = if resumes {
             let guard = self.session_state.lock().ok();
             guard.and_then(|st| {
                 let sid = st.resume_session_id.as_ref()?;
@@ -449,9 +474,11 @@ impl ModelTurnDriver for SubprocessCliDriver {
             resume_id.as_deref(),
         )?;
 
+        let mut resumed_ok = resume_id.is_some();
         let mut parsed = match self.run_invocation(inv, expect_structured).await {
             Ok(p) => p,
             Err(_err) if resume_id.is_some() => {
+                resumed_ok = false;
                 // If `--resume` failed (e.g., expired session), transparently reset and retry
                 // once with the full conversation history.
                 if let Ok(mut st) = self.session_state.lock() {
@@ -525,8 +552,16 @@ impl ModelTurnDriver for SubprocessCliDriver {
             st.last_cache_read_tokens = parsed.cache_read_tokens;
             st.last_cache_creation_tokens = parsed.cache_creation_tokens;
             st.total_cache_read_tokens += parsed.cache_read_tokens;
-            if self.backend.supports_session_resume()
-                && let Some(sid) = parsed.session_id.or(resume_id)
+            // A step counts as resumed only when its resume call itself succeeded.
+            if resumed_ok {
+                st.resumed_steps += 1;
+            } else {
+                st.full_history_steps += 1;
+            }
+            // After a failed resume the old ID is dead: only the new call's own ID is kept.
+            let kept_id = if resumed_ok { resume_id } else { None };
+            if resumes
+                && let Some(sid) = parsed.session_id.or(kept_id)
             {
                 st.resume_session_id = Some(sid);
                 st.system_prompt_hash = sys_hash;
@@ -687,7 +722,10 @@ fn append_rendered_message(out: &mut String, idx: usize, msg: &Message, single_d
         }
         Message::User { content } => {
             if !single_delta {
-                out.push_str(&format!("\n### Turn {} [USER]\n", idx + 1));
+                // A message that carries tool results is the tools' output, not the user's words.
+                let answers_calls = content.iter().any(|item| matches!(item, UserContent::ToolResult(_)));
+                let who = if answers_calls { "TOOL_RESULTS" } else { "USER" };
+                out.push_str(&format!("\n### Turn {} [{who}]\n", idx + 1));
             }
             for item in content {
                 match item {
@@ -770,6 +808,19 @@ fn render_turn_prompt_with_system(
     out.push_str("## Conversation\n");
     for (idx, msg) in messages.iter().enumerate() {
         append_rendered_message(&mut out, idx, msg, false);
+    }
+    // The whole conversation reaches the CLI as one message, so the prompt says which turn is the one to
+    // answer. The rule for the user's latest message is the response check's (`kernel_response::is_request`).
+    if let Some(at) = messages.iter().rposition(crate::kernel_response::is_request) {
+        let request = crate::kernel_response::request_text(&messages[at]);
+        out.push_str(&format!(
+            "\n## The message to answer\nThe user's latest message is Turn {}:\n\n{}\n\nEvery turn before Turn {} has already been answered. Work on Turn {} and the turns after it, and answer Turn {}.\n",
+            at + 1,
+            request.trim(),
+            at + 1,
+            at + 1,
+            at + 1
+        ));
     }
     out.trim_end().to_string()
 }
@@ -1228,15 +1279,15 @@ impl CliBackend for ClaudeCliBackend {
         "claude_cli"
     }
 
+    fn continuity(&self) -> Continuity {
+        Continuity::Resumes
+    }
+
     fn supports_system_prompt_flag(&self) -> bool {
         true
     }
 
     fn supports_json_schema(&self) -> bool {
-        true
-    }
-
-    fn supports_session_resume(&self) -> bool {
         true
     }
 
@@ -1418,12 +1469,30 @@ impl CliBackend for AgyCliBackend {
         "agy_cli"
     }
 
+    /// `agy -p --output-format json` returns a `conversation_id`, and `--conversation <id>` continues that
+    /// conversation; an unknown ID fails with `conversation "<id>" not found` and the driver resends the whole
+    /// conversation (checked against agy 1.5.25 on 2026-12-08).
+    fn continuity(&self) -> Continuity {
+        Continuity::Resumes
+    }
+
     fn build_invocation(
+        &self,
+        system_prompt: &str,
+        rendered_prompt: &str,
+        schema_json: Option<&str>,
+        model: Option<&str>,
+    ) -> Result<CliInvocation> {
+        self.build_invocation_with_resume(system_prompt, rendered_prompt, schema_json, model, None)
+    }
+
+    fn build_invocation_with_resume(
         &self,
         _system_prompt: &str,
         rendered_prompt: &str,
         _schema_json: Option<&str>,
         model: Option<&str>,
+        resume_session_id: Option<&str>,
     ) -> Result<CliInvocation> {
         let mut args = Vec::new();
         if let Some(m) = model {
@@ -1437,6 +1506,12 @@ impl CliBackend for AgyCliBackend {
         args.push("--disable-slash-commands".to_string());
         args.push("--print-timeout".to_string());
         args.push("0".to_string());
+        args.push("--output-format".to_string());
+        args.push("json".to_string());
+        if let Some(id) = resume_session_id {
+            args.push("--conversation".to_string());
+            args.push(id.to_string());
+        }
         args.push("-p".to_string());
         args.push(rendered_prompt.to_string());
 
@@ -1459,31 +1534,89 @@ impl CliBackend for AgyCliBackend {
         &self,
         stdout: &str,
         stderr: &str,
-        _output_file_content: Option<&str>,
+        output_file_content: Option<&str>,
         expect_structured: bool,
     ) -> Result<ModelTurnResponse> {
-        let trimmed = stdout.trim();
-        if trimmed.is_empty() {
-            let detail = stderr.trim();
-            if detail.is_empty() {
-                return Err(anyhow!("agy CLI returned empty stdout"));
-            }
-            return Err(anyhow!("agy CLI returned empty stdout: {detail}"));
-        }
-        if let Some(line) = trimmed.lines().find(|l| {
-            AGY_ERROR_MARKERS.iter().any(|m| l.contains(m))
-        }) && extract_balanced_turn_payload(trimmed).is_none()
-        {
-            return Err(anyhow!("agy CLI error: {}", line.trim()));
-        }
-        Ok(extract_structured_turn(
-            "agy-cli",
-            stdout,
-            expect_structured,
-            0,
-            0,
-        ))
+        self.parse_output_detailed(stdout, stderr, output_file_content, expect_structured).map(|parsed| parsed.response)
     }
+
+    fn parse_output_detailed(
+        &self,
+        stdout: &str,
+        stderr: &str,
+        _output_file_content: Option<&str>,
+        expect_structured: bool,
+    ) -> Result<ParsedCliOutput> {
+        parse_agy_envelope(stdout, stderr, expect_structured)
+    }
+}
+
+/// The JSON `agy -p --output-format json` prints.
+#[derive(Debug, Deserialize)]
+struct AgyEnvelope {
+    #[serde(default)]
+    conversation_id: Option<String>,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    response: String,
+    #[serde(default)]
+    error: Option<String>,
+    #[serde(default)]
+    usage: AgyUsage,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct AgyUsage {
+    #[serde(default)]
+    input_tokens: u64,
+    #[serde(default)]
+    output_tokens: u64,
+    #[serde(default)]
+    thinking_tokens: u64,
+    #[serde(default)]
+    cache_read_tokens: u64,
+}
+
+/// Reads agy's JSON envelope: the reply, the conversation ID that resumes it, and the tokens the step used.
+fn parse_agy_envelope(stdout: &str, stderr: &str, expect_structured: bool) -> Result<ParsedCliOutput> {
+    let trimmed = stdout.trim();
+    if trimmed.is_empty() {
+        let detail = stderr.trim();
+        if detail.is_empty() {
+            return Err(anyhow!("agy CLI returned empty stdout"));
+        }
+        return Err(anyhow!("agy CLI returned empty stdout: {detail}"));
+    }
+    let envelope: AgyEnvelope = serde_json::from_str(trimmed).with_context(|| {
+        let preview: String = trimmed.chars().take(240).collect();
+        format!("agy CLI did not print the JSON `--output-format json` asks for: `{preview}`")
+    })?;
+    if envelope.status != "SUCCESS" {
+        let detail = envelope.error.filter(|e| !e.trim().is_empty()).unwrap_or_else(|| format!("status {}", envelope.status));
+        return Err(anyhow!("agy CLI error: {detail}"));
+    }
+    if let Some(line) = envelope.response.lines().find(|l| AGY_ERROR_MARKERS.iter().any(|m| l.contains(m)))
+        && extract_balanced_turn_payload(&envelope.response).is_none()
+    {
+        return Err(anyhow!("agy CLI error: {}", line.trim()));
+    }
+    let usage = envelope.usage;
+    let mut response = extract_structured_turn(
+        "agy-cli",
+        &envelope.response,
+        expect_structured,
+        usage.input_tokens,
+        usage.output_tokens + usage.thinking_tokens,
+    );
+    response.cache_read_tokens = usage.cache_read_tokens;
+    Ok(ParsedCliOutput {
+        response,
+        session_id: envelope.conversation_id.filter(|id| !id.trim().is_empty()),
+        cache_read_tokens: usage.cache_read_tokens,
+        cache_creation_tokens: 0,
+        parse_repair_needed: None,
+    })
 }
 
 // ============================================================================
@@ -1514,6 +1647,24 @@ struct GeminiCliEnvelope {
 impl CliBackend for GeminiCliBackend {
     fn name(&self) -> &'static str {
         "gemini_cli"
+    }
+
+    /// Not wired to the Gemini CLI's own session resume yet: every step resends the whole conversation, and the
+    /// status line counts it (`ongoing-issues/gemini-and-codex-cli-resend-whole-history.md`).
+    fn continuity(&self) -> Continuity {
+        Continuity::ResendsHistory
+    }
+
+    fn build_invocation_with_resume(
+        &self,
+        system_prompt: &str,
+        rendered_prompt: &str,
+        schema_json: Option<&str>,
+        model: Option<&str>,
+        _resume_session_id: Option<&str>,
+    ) -> Result<CliInvocation> {
+        // The driver gives a resume ID only to a backend that resumes, so there is none here.
+        self.build_invocation(system_prompt, rendered_prompt, schema_json, model)
     }
 
     fn build_invocation(
@@ -1605,6 +1756,24 @@ impl CodexCliBackend {
 impl CliBackend for CodexCliBackend {
     fn name(&self) -> &'static str {
         "codex_cli"
+    }
+
+    /// Not wired to the Codex CLI's own session resume yet: every step resends the whole conversation, and the
+    /// status line counts it (`ongoing-issues/gemini-and-codex-cli-resend-whole-history.md`).
+    fn continuity(&self) -> Continuity {
+        Continuity::ResendsHistory
+    }
+
+    fn build_invocation_with_resume(
+        &self,
+        system_prompt: &str,
+        rendered_prompt: &str,
+        schema_json: Option<&str>,
+        model: Option<&str>,
+        _resume_session_id: Option<&str>,
+    ) -> Result<CliInvocation> {
+        // The driver gives a resume ID only to a backend that resumes, so there is none here.
+        self.build_invocation(system_prompt, rendered_prompt, schema_json, model)
     }
 
     fn supports_json_schema(&self) -> bool {
@@ -1753,10 +1922,28 @@ mod tests {
             .windows(2)
             .any(|w| w == ["--model", "gemini-4-hydrogen-high"]));
 
+        assert!(inv_hydro.args.windows(2).any(|w| w == ["--output-format", "json"]));
+        assert!(!inv_hydro.args.iter().any(|a| a == "--conversation"));
+        let resumed = backend
+            .build_invocation_with_resume("sys", "next", None, None, Some("conv-1"))
+            .unwrap();
+        assert!(resumed.args.windows(2).any(|w| w == ["--conversation", "conv-1"]));
+
         let err = backend
-            .parse_output("Error: invalid model selection 'bad-model'", "", None, true)
+            .parse_output(r#"{"conversation_id":"c","status":"SUCCESS","response":"Error: invalid model selection 'bad-model'"}"#, "", None, true)
             .unwrap_err();
         assert!(err.to_string().contains("invalid model selection"));
+        let missing = backend
+            .parse_output(r#"{"conversation_id":"x","status":"ERROR","response":"","error":"conversation \"x\" not found"}"#, "", None, true)
+            .unwrap_err();
+        assert!(missing.to_string().contains("not found"));
+        let parsed = backend
+            .parse_output_detailed(r#"{"conversation_id":"conv-9","status":"SUCCESS","response":"alpha\n","usage":{"input_tokens":27680,"output_tokens":139,"thinking_tokens":135,"cache_read_tokens":23268}}"#, "", None, false)
+            .unwrap();
+        assert_eq!(parsed.session_id.as_deref(), Some("conv-9"));
+        assert_eq!(parsed.response.prompt_tokens, 27680);
+        assert_eq!(parsed.response.completion_tokens, 274);
+        assert_eq!(parsed.cache_read_tokens, 23268);
     }
 
     #[cfg(unix)]
@@ -1770,8 +1957,11 @@ mod tests {
         fs::create_dir_all(dir.join("Source")).unwrap();
         fs::write(dir.join("Source/Audio.cpp"), "void Audio::processBlock() {}\n").unwrap();
 
-        let state_file = dir.join("turn.txt");
-        let fake_agy = dir.join("fake-agy.sh");
+        // The fake's own files sit outside the project the model searches, so no result quotes them.
+        let logs = std::env::temp_dir().join(format!("codebox_agy_cli_{stamp}_logs"));
+        fs::create_dir_all(&logs).unwrap();
+        let state_file = logs.join("turn.txt");
+        let fake_agy = logs.join("fake-agy.sh");
         let script = format!(
             r#"#!/usr/bin/env bash
 set -euo pipefail
@@ -1783,14 +1973,15 @@ COUNT=0
 [ -f "{state}" ] && COUNT=$(cat "{state}")
 COUNT=$((COUNT + 1))
 echo "$COUNT" > "{state}"
+printf '%s\n' "$@" > "{logs}/args_$COUNT.log"
 if [ "$COUNT" -eq 1 ]; then
-  echo 'codebox-agy: ran on Gemini 4 Neon'
-  echo '{{"text":"Searching workspace.","tool_calls":[{{"name":"search","arguments":{{"pattern":"processBlock"}}}}]}}'
+  echo '{{"conversation_id":"conv-agy-1","status":"SUCCESS","response":"{{\"text\":\"Searching workspace.\",\"tool_calls\":[{{\"name\":\"search\",\"arguments\":{{\"pattern\":\"processBlock\"}}}}]}}","usage":{{"input_tokens":100,"output_tokens":10}}}}'
 else
-  echo '{{"text":"Found Audio::processBlock at Source/Audio.cpp:1.","tool_calls":[]}}'
+  echo '{{"conversation_id":"conv-agy-1","status":"SUCCESS","response":"Found Audio::processBlock at Source/Audio.cpp:1.","usage":{{"input_tokens":120,"output_tokens":12,"cache_read_tokens":90}}}}'
 fi
 "#,
-            state = state_file.display()
+            state = state_file.display(),
+            logs = logs.display()
         );
         fs::write(&fake_agy, script).unwrap();
         let mut perms = fs::metadata(&fake_agy).unwrap().permissions();
@@ -1816,7 +2007,52 @@ fi
         assert_eq!(res.turns_executed, 2);
         assert!(res.response.contains("Source/Audio.cpp:1"));
 
+        // The first step sends the whole conversation; the second resumes agy's conversation and sends only
+        // the tool's result.
+        let first = fs::read_to_string(logs.join("args_1.log")).unwrap();
+        let second = fs::read_to_string(logs.join("args_2.log")).unwrap();
+        assert!(!first.contains("--conversation"));
+        assert!(first.contains("find all callers of processBlock"));
+        assert!(second.contains("--conversation\nconv-agy-1"));
+        assert!(!second.contains("find all callers of processBlock"));
+        assert!(second.contains("[TOOL_RESULT"));
+        let state = driver.session_state();
+        assert_eq!((state.full_history_steps, state.resumed_steps), (1, 1));
+
         let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&logs);
+    }
+
+    /// The failure of 2026-12-07: after a long answered question, the newest message was one more `[USER]`
+    /// block at the end of the transcript and the model answered the old question again.
+    #[test]
+    fn full_history_prompt_names_the_latest_message_and_labels_tool_output() {
+        use rig_core::completion::message::{AssistantMessage, CallId, Text, ToolCall, ToolFunction, ToolName, ToolResult};
+        let call = ToolCall {
+            id: CallId::from_wire("c1"),
+            function: ToolFunction::new(ToolName::new("read").unwrap(), json!({"path": "a.rs"})),
+            native: None,
+        };
+        let result = UserContent::ToolResult(ToolResult {
+            call: CallId::from_wire("c1"),
+            name: ToolName::new("read").unwrap(),
+            content: vec![ToolResultContent::Text(Text::from("fn a() {}"))],
+            is_error: false,
+        });
+        let messages = vec![
+            Message::user("why did it take you so long to respond"),
+            Message::Assistant(AssistantMessage::new(vec![AssistantContent::ToolCall(call)])),
+            Message::User { content: vec![result] },
+            Message::assistant("Because every step starts a new process."),
+            Message::user("make the terminal text easier to read"),
+        ];
+        let prompt = render_turn_prompt(Some("sys"), &messages, &[]);
+        assert!(prompt.contains("### Turn 3 [TOOL_RESULTS]"));
+        assert!(!prompt.contains("### Turn 3 [USER]"));
+        let tail = prompt.split("## The message to answer").nth(1).expect("the prompt names the message to answer");
+        assert!(tail.contains("Turn 5"));
+        assert!(tail.contains("make the terminal text easier to read"));
+        assert!(!tail.contains("why did it take you so long"));
     }
 
     #[test]

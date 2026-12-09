@@ -97,11 +97,11 @@ COUNT=0
 [ -f "{state}" ] && COUNT=$(cat "{state}")
 COUNT=$((COUNT + 1))
 echo "$COUNT" > "{state}"
-echo 'codebox-agy: ran on Gemini 4 Neon'
+# The envelope `agy -p --output-format json` prints (agy 1.5.25).
 if [ "$COUNT" -eq 1 ]; then
-  echo '{{"text":"Reading.","tool_calls":[{{"name":"read","arguments":{{"path":"Source/Engine.cpp"}}}}]}}'
+  echo '{{"conversation_id":"conv-1","status":"SUCCESS","response":"{{\"text\":\"Reading.\",\"tool_calls\":[{{\"name\":\"read\",\"arguments\":{{\"path\":\"Source/Engine.cpp\"}}}}]}}"}}'
 else
-  echo '{{"text":"pick returns its argument","tool_calls":[]}}'
+  echo '{{"conversation_id":"conv-1","status":"SUCCESS","response":"{{\"text\":\"pick returns its argument\",\"tool_calls\":[]}}"}}'
 fi
 "#,
         state = state.display()

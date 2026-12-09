@@ -61,6 +61,8 @@ The second-reader tools the hand-written loop had (`consult_analyst`, `run_inqui
 | Direct APIs | `anthropic`, `gemini`, `openai` | Needs an API key; `openai` also works with any compatible server through `CODEBOX_BASE_URL`, such as a local `llama.cpp` |
 | Desktop bridge | `bridge` | Hands each turn to a desktop chat app through a local HTTP endpoint; `scripts/codebox-neon` sets this up for the Gemini app on macOS |
 
+How a subscription CLI gets the conversation is the same for every CLI that can resume a session. `claude-cli` and `agy-cli` are sent the whole conversation on the first model step, then only the messages added since, continuing the CLI's own saved session (`--resume` for Claude, `--conversation` for `agy`). The whole conversation is sent again when the system prompt, the model or the history changes, or when the saved session is gone. `gemini-cli` and `codex-cli` are not wired to their CLIs' resume yet and are sent the whole conversation at every step ([`ongoing-issues/gemini-and-codex-cli-resend-whole-history.md`](ongoing-issues/gemini-and-codex-cli-resend-whole-history.md)). Each reply's status line says which happened for that prompt (`sent=<n> full/<m> resumed`), and `/status` gives the session's totals. A whole-conversation prompt ends by naming the user's latest message, so the model answers that message and not an earlier one.
+
 ## Sessions and traces
 
 Interactive sessions are recorded as JSONL traces, with secrets scrubbed before anything reaches disk. The trace keeps the full output of each tool call even when the model was only shown a truncated version, so a session can be reviewed exactly as it happened.

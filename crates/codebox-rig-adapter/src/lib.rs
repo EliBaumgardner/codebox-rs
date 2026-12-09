@@ -510,6 +510,9 @@ pub struct InteractiveSession {
     pub tokens_estimated: bool,
     pub compaction_count: usize,
     cli_session_state: std::sync::Arc<std::sync::Mutex<CliSessionState>>,
+    /// The last prompt's model steps through a command-line backend: (sent as only the new messages of a
+    /// resumed session, sent as the whole conversation). Both zero for a backend that is not a command line.
+    pub last_turn_steps: (u64, u64),
 }
 
 impl InteractiveSession {
@@ -542,6 +545,7 @@ impl InteractiveSession {
             context_tokens: 0,
             tokens_estimated: false,
             compaction_count: 0,
+            last_turn_steps: (0, 0),
             cli_session_state: std::sync::Arc::new(std::sync::Mutex::new(
                 CliSessionState::default(),
             )),
@@ -577,6 +581,7 @@ impl InteractiveSession {
             context_tokens: snapshot.context_tokens,
             tokens_estimated: snapshot.tokens_estimated,
             compaction_count: snapshot.compaction_count,
+            last_turn_steps: (0, 0),
             cli_session_state: std::sync::Arc::new(std::sync::Mutex::new(
                 snapshot.cli_session_state,
             )),
@@ -741,6 +746,13 @@ impl InteractiveSession {
         }
     }
 
+    /// How the last prompt's conversation reached a command-line model, for the status line: `None` for a
+    /// backend that is not a command line.
+    pub fn last_turn_history_note(&self) -> Option<String> {
+        let (resumed, full) = self.last_turn_steps;
+        (resumed + full > 0).then(|| format!("sent={full} full/{resumed} resumed"))
+    }
+
     pub fn cli_session_state_snapshot(&self) -> CliSessionState {
         self.cli_session_state
             .lock()
@@ -819,12 +831,18 @@ impl InteractiveSession {
         let run = kernel_run::KernelRun::with_policy(self.config.clone(), &self.session_id, policy, links, tokio.clone()).await?;
         let stop = StopOnDrop(Arc::new(std::sync::atomic::AtomicBool::new(false)));
         let turn = kernel_run::SessionTurn { earlier: self.history.clone(), stop: stop.0.clone() };
+        let before = self.cli_session_state_snapshot();
         let (session_id, trace_out, asked) = (self.session_id.clone(), self.trace_out.clone(), prompt.to_string());
         let ended = tokio::task::spawn_blocking(move || kernel_run::run_session_turn(run, &session_id, &asked, trace_out, tokio, turn))
             .await
             .map_err(|failure| anyhow!("the turn's run ended without a result: {failure}"))??;
         self.history = ended.conversation;
         let run_res = ended.output;
+        let after = self.cli_session_state_snapshot();
+        self.last_turn_steps = (
+            after.resumed_steps.saturating_sub(before.resumed_steps),
+            after.full_history_steps.saturating_sub(before.full_history_steps),
+        );
 
         // Propagate any `change_directory` move back into the persistent session.
         self.config.project_dir = run_res.project_dir.clone();

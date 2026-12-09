@@ -184,7 +184,7 @@ fn keep_verdict(holds: Query<(&HoldOf, &Done<Result<Verdict, String>>), Without<
 }
 
 /// Whether the message is one the user wrote, not a tool's result or a plugin's message.
-fn is_request(message: &Message) -> bool {
+pub(crate) fn is_request(message: &Message) -> bool {
     let Message::User { content } = message else { return false };
     let answers_a_call = content.iter().any(|part| matches!(part, UserContent::ToolResult(_)));
     let written = content.iter().any(|part| matches!(part, UserContent::Text(text) if !text.text.starts_with(PLUGIN_MESSAGE)));
@@ -192,7 +192,7 @@ fn is_request(message: &Message) -> bool {
 }
 
 /// The user's words in a message: its first text that no plugin added.
-fn request_text(message: &Message) -> String {
+pub(crate) fn request_text(message: &Message) -> String {
     let Message::User { content } = message else { return String::new() };
     content
         .iter()
