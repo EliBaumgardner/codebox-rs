@@ -87,6 +87,40 @@ fn a_finding_on_a_changed_line_is_added_to_the_result_and_holds_the_turn_until_i
 }
 
 #[test]
+fn the_projects_full_gates_hold_a_turn_only_when_its_policy_names_them() {
+    let dir = cxx_project(ENGINE);
+    let codebox = dir.join("codebox");
+    fs::create_dir_all(codebox.join("bin")).unwrap();
+    fs::write(codebox.join("bin/design-rules.sh"), "echo 'bare number on a changed line:'\ncat \"$2\"\nexit 1\n").unwrap();
+    fs::write(codebox.join("bin/readability.sh"), "exit 0\n").unwrap();
+    let naming = |check: &str| {
+        let mut profile = TurnProfile::for_mode(PermissionMode::WorkspaceWrite, "cxx");
+        profile.active_guardrails = vec![check.to_string()];
+        TurnPolicyBridge::from_profile_for_project(profile, &dir)
+    };
+    let add_one = |check: &str| {
+        fs::write(dir.join("Source/Engine.cpp"), ENGINE).unwrap();
+        let mut config = HarnessConfig::for_project(&dir);
+        config.codebox_dir = codebox.clone();
+        let mut kernel = Kernel::configured(config, naming(check), vec![
+            call("r1", "read", json!({"path": "Source/Engine.cpp"})),
+            edit("e1", "Source/Engine.cpp", "    return a;", "    return a + 1;"),
+            say("Done."),
+            say("Left as it is."),
+            say("Still left."),
+        ]);
+        kernel.turn("add one");
+        kernel.said()
+    };
+
+    let quick = add_one("stop_gates");
+    assert!(!quick.contains("[STOP_GATE]"), "the harness's own scan has no rule the edit breaks: {quick}");
+    let full = add_one("full_gates");
+    assert!(full.contains("[STOP_GATE]") && full.contains("bare number on a changed line:"), "the project's own gate held the turn: {full}");
+    assert!(full.contains("Source/Engine.cpp:2"), "the gate was given the line the turn changed: {full}");
+}
+
+#[test]
 fn a_turn_that_may_not_write_has_its_writes_and_commands_refused() {
     let dir = cxx_project(ENGINE);
     let mut kernel = Kernel::new(&dir, read_policy(&dir), None, vec![

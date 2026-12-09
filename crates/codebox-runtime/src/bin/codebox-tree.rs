@@ -258,6 +258,7 @@ async fn turn_command(args: &Args) -> Result<ExitCode> {
         "liveModel": harness.is_live(),
         "action": start.action,
         "writes": start.writes,
+        "guardrails": start.guardrails,
         "values": start.values,
         "checksOwed": start.checks_owed,
         "treesDeferred": start.trees_deferred,

@@ -168,6 +168,55 @@ impl SubprocessCodeBoxBackend {
     }
 }
 
+impl SubprocessCodeBoxBackend {
+    /// Runs `measure`, a command that prints a JSON list of facts about source files, over the files in
+    /// `touched`, and returns the facts that stand on the lines `touched` names: what a turn's own changes
+    /// are measured by. The files are added to the command as its last arguments.
+    pub async fn unit_facts(&self, measure: &[String], touched: &TouchedLinesMap) -> Result<Vec<serde_json::Value>> {
+        let Some((program, arguments)) = measure.split_first() else {
+            return Err(BackendError::Parse("the unit check names no measuring command".into()));
+        };
+        if touched.is_empty() {
+            return Ok(Vec::new());
+        }
+        let out = Command::new(program)
+            .args(arguments)
+            .args(touched.keys())
+            .current_dir(&self.project_dir)
+            .env(CODEBOX_PROJECT_DIR_ENV, &self.project_dir)
+            .output()
+            .await?;
+        if !out.status.success() {
+            return Err(BackendError::CommandFailed {
+                command: measure.join(" "),
+                status: out.status.code(),
+                stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            });
+        }
+        let facts: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout)
+            .map_err(|error| BackendError::Parse(format!("`{}` did not print a JSON list of facts: {error}", measure.join(" "))))?;
+        Ok(facts.into_iter().filter(|fact| fact_on_lines(fact, touched)).collect())
+    }
+}
+
+/// Whether `fact` stands on a line `touched` names in the fact's `file`. A fact that numbers its statements
+/// (`statements`, one `<line>  <text>` row each) stands on every one of those lines; any other stands on its
+/// `line`.
+pub fn fact_on_lines(fact: &serde_json::Value, touched: &TouchedLinesMap) -> bool {
+    let Some(lines) = fact.get("file").and_then(serde_json::Value::as_str).and_then(|file| touched.get(Path::new(file))) else {
+        return false;
+    };
+    let numbered: Vec<usize> = fact
+        .get("statements")
+        .and_then(serde_json::Value::as_str)
+        .map(|rows| rows.lines().filter_map(|row| row.split("  ").next().and_then(|number| number.parse().ok())).collect())
+        .unwrap_or_default();
+    if numbered.is_empty() {
+        return fact.get("line").and_then(serde_json::Value::as_u64).is_some_and(|line| lines.contains(&(line as usize)));
+    }
+    numbered.iter().any(|number| lines.contains(number))
+}
+
 #[async_trait]
 impl LanguageBackend for SubprocessCodeBoxBackend {
     async fn enclosing_symbol(&self, file: &Path, line: usize) -> Result<Option<SymbolInfo>> {
@@ -382,6 +431,23 @@ mod tests {
         assert!(tools.iter().any(|t| t.cli_binary == "refactor.encap"));
         assert!(tools.iter().any(|t| t.cli_binary == "refactor.smell"));
         assert!(tools.iter().any(|t| t.cli_binary == "refactor.grouping"));
+    }
+
+    #[test]
+    fn a_fact_stands_on_the_lines_its_statements_number_and_otherwise_on_its_own_line() {
+        let touched: TouchedLinesMap = [(PathBuf::from("Source/A.cpp"), vec![7])].into_iter().collect();
+        let fact = |file: &str, line: usize, statements: Option<&str>| {
+            let mut fact = serde_json::json!({"file": file, "line": line});
+            if let Some(rows) = statements {
+                fact["statements"] = rows.into();
+            }
+            fact
+        };
+        assert!(fact_on_lines(&fact("Source/A.cpp", 5, Some("5  int a = 1;\n7  step();")), &touched), "reported on line 5, about line 7");
+        assert!(!fact_on_lines(&fact("Source/A.cpp", 7, Some("5  int a = 1;\n6  int b = 2;")), &touched), "its statements are lines 5 and 6");
+        assert!(fact_on_lines(&fact("Source/A.cpp", 7, None), &touched));
+        assert!(!fact_on_lines(&fact("Source/A.cpp", 8, None), &touched));
+        assert!(!fact_on_lines(&fact("Source/B.cpp", 7, None), &touched), "another file");
     }
 
     #[test]

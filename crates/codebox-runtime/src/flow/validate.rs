@@ -208,8 +208,12 @@ pub fn validate_flow(flow: &FlowDocument, lookup: &dyn FlowLookup) -> FlowValida
                 errors.push(format!("{where_} reads its input from a command but names none"));
             }
             for (action, names) in step.guardrails.iter().flatten() {
-                for name in names.iter().filter(|name| !GUARD_NAMES.contains(&name.as_str())) {
-                    errors.push(format!("{where_} gives action \"{action}\" the guardrail \"{name}\", which is not one of {}", GUARD_NAMES.join(", ")));
+                let declared = |name: &str| flow.unit_checks.as_ref().is_some_and(|checks| checks.contains_key(name));
+                for name in names.iter().filter(|name| !GUARD_NAMES.contains(&name.as_str()) && !declared(name)) {
+                    errors.push(format!(
+                        "{where_} gives action \"{action}\" the guardrail \"{name}\", which is not one of {} and not a unit check the flow declares",
+                        GUARD_NAMES.join(", ")
+                    ));
                 }
             }
             if step.guardrails.is_some() && step.writes.is_none() {
@@ -303,6 +307,22 @@ pub fn validate_flow(flow: &FlowDocument, lookup: &dyn FlowLookup) -> FlowValida
                     errors.push(format!("Check \"{check_name}\" runs on {}, but that lane has no owedChecks step", check.event));
                 }
             }
+        }
+    }
+
+    for (name, check) in flow.unit_checks.iter().flatten() {
+        if GUARD_NAMES.contains(&name.as_str()) {
+            errors.push(format!("Unit check \"{name}\" has the name of one of the harness's own checks"));
+        }
+        if check.measure.is_empty() {
+            errors.push(format!("Unit check \"{name}\" names no command that measures its facts"));
+        }
+        match lookup.load_tree(&check.tree) {
+            Err(error) => errors.push(format!("Unit check \"{name}\" is judged by tree \"{}\", which does not load: {error}", check.tree)),
+            Ok(graph) if graph.unit_spec.is_none() => {
+                errors.push(format!("Unit check \"{name}\" is judged by tree \"{}\", which declares no unit spec", check.tree));
+            }
+            Ok(_) => {}
         }
     }
 

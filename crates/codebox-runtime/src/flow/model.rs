@@ -124,6 +124,21 @@ pub struct FlowCheck {
     pub timeout_ms: Option<u64>,
 }
 
+/// A check the harness runs at a turn's end on the code the turn changed. `measure` is the command that prints
+/// one JSON fact per place the code may break a rule; the harness adds the files the turn changed to it and
+/// keeps the facts that stand on the turn's lines. `tree` is the project's tree that judges each fact. A turn
+/// runs the check when its guardrails name it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FlowUnitCheck {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub tree: String,
+    #[serde(default)]
+    pub measure: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct FlowLane {
     #[serde(default)]
@@ -151,6 +166,8 @@ pub struct FlowDocument {
     pub hook_descriptions: Option<IndexMap<String, String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deferred_trees: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit_checks: Option<IndexMap<String, FlowUnitCheck>>,
     #[serde(default)]
     pub lanes: IndexMap<String, FlowLane>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

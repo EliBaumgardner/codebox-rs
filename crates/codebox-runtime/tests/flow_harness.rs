@@ -238,3 +238,39 @@ async fn the_flow_chooses_the_guardrails_of_each_action_and_an_unknown_name_is_r
     let refused = harness(&dir, "misspelt").turn_start("fix the bug", None).await.unwrap_err();
     assert!(refused.reason.contains("the guardrail \"shel_writes\", which is not one of"), "{refused}");
 }
+
+fn unit_check_flow(judged_by: &str) -> Value {
+    let mut flow = guardrail_flow(json!(["grouping"]));
+    flow["unitChecks"] = json!({"grouping": {"tree": judged_by, "measure": ["measure-grouping", "--all"]}});
+    flow
+}
+
+#[tokio::test]
+async fn a_unit_check_the_flow_declares_is_a_guardrail_an_action_can_name_and_its_tree_judges_each_fact() {
+    let facts = {
+        let mut graph = tree("facts", matched("isCrowded", "check", "crowded", "separate", "leave"), vec![
+            action("separate", "isCrowded", json!({"outcome": "flag", "directive": "{{id}}: put a blank line between them."})),
+            action("leave", "isCrowded", json!({"outcome": "pass"})),
+        ]);
+        graph["unitSpec"] = json!({"kind": "grouping fact", "fields": [{"name": "check", "description": "the fact measured", "required": true}]});
+        graph
+    };
+    let dir = project(Some(unit_check_flow("facts")));
+    fs::write(dir.join("tooling/treejev/trees/facts.json"), facts.to_string()).unwrap();
+    let flow = harness(&dir, "unit-checks");
+
+    let fixing = flow.turn_start("fix the bug", None).await.unwrap();
+    assert_eq!(fixing.guardrails, Some(vec!["grouping".to_string()]), "the declared check is a name an action can switch on");
+    let declared = flow.unit_checks();
+    assert_eq!((declared["grouping"].tree.as_str(), declared["grouping"].measure.clone()), ("facts", vec!["measure-grouping".to_string(), "--all".to_string()]));
+
+    let units = [json!({"id": "A.cpp:3:crowded", "check": "crowded"}), json!({"id": "A.cpp:9:split", "check": "split"}), json!({"id": "A.cpp:12:none"})];
+    let report = flow.judge_units("facts", &units).await.unwrap();
+    let ids = |verdicts: &[codebox_runtime::trees::UnitVerdict]| verdicts.iter().map(|verdict| verdict.id.clone()).collect::<Vec<_>>();
+    assert_eq!((ids(&report.flagged), ids(&report.passed), report.rejected.len()), (vec!["A.cpp:3:crowded".to_string()], vec!["A.cpp:9:split".to_string()], 1));
+    assert_eq!(report.flagged[0].directive.as_deref(), Some("A.cpp:3:crowded: put a blank line between them."));
+
+    let dir = project(Some(unit_check_flow("helper")));
+    let refused = harness(&dir, "no-unit-spec").turn_start("fix the bug", None).await.unwrap_err();
+    assert!(refused.reason.contains("Unit check \"grouping\" is judged by tree \"helper\", which declares no unit spec"), "{refused}");
+}

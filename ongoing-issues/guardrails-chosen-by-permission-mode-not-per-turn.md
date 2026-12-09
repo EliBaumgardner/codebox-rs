@@ -30,7 +30,7 @@
 - Verified by a run, now on the kernel (the loop and `tests/flow_loop.rs` were deleted 2026-12-07): `crates/codebox-rig-adapter/tests/kernel_guardrails.rs`, `the_flow_chooses_the_checks_of_each_turn_by_the_action_of_its_turn_tree`. The same shell write into `Source/` is refused on a turn whose action lists `shell_writes` and goes through on a writing turn whose action lists no check.
 - `crates/codebox-runtime/tests/flow_harness.rs`, `the_flow_chooses_the_guardrails_of_each_action_and_an_unknown_name_is_refused`, covers the runtime side and the misspelt name.
 - On the kernel the same choice reaches the checks: the flow plugin puts the turn tree's decision on the agent, and the guardrails plugin turns it into the turn's policy with the function the loop uses (`decided_policy`, `crates/codebox-rig-adapter/src/flow_gate.rs`). Verified in `crates/codebox-rig-adapter/tests/kernel_guardrails.rs`.
-- No project's flow sets it yet. In SequenceTree's own flow the steps these seven checks correspond to carry no condition on the turn's mode, so no per-action difference was derived from it. Which checks an action switches on is a decision value: it is measured before it is set.
+- One project's flow sets it since 2026-12-08: SequenceTree's harness flow gives each of its five writing actions the write checks with `full_gates` in place of `stop_gates`, and its own unit check `statement_grouping` ([`project-style-checks-not-run-live.md`](project-style-checks-not-run-live.md)). The five lists are the same, because in SequenceTree's own flow the steps these checks correspond to carry no condition on the turn's mode. Which checks an action switches on is a decision value: a difference between actions is measured before it is set.
 
 ## What would settle it
 

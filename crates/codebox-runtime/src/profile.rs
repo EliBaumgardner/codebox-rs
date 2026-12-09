@@ -59,9 +59,13 @@ pub const GUARD_REPLY_PATHS: &str = "reply_paths";
 /// model is sure of, in the runs the turn wrote. No profile has it by default: a `--turn-profile`
 /// file or a project's flow switches it on.
 pub const GUARD_DECLARATION_GROUPS: &str = "declaration_groups";
+/// At a turn's end, runs the project's full design-rule and readability gates (CodeBox's scripts) on the
+/// lines the turn changed, where `stop_gates` runs the harness's own quick scan of five rules. No profile
+/// has it by default: a `--turn-profile` file or a project's flow switches it on.
+pub const GUARD_FULL_GATES: &str = "full_gates";
 
 /// Every check name a profile, a `--turn-profile` file or a project's flow may switch on.
-pub const GUARD_NAMES: [&str; 8] = [
+pub const GUARD_NAMES: [&str; 9] = [
     GUARD_MOVED_BLOCK,
     GUARD_ORPHANED_CALLER,
     GUARD_TESTS_DELEGATION,
@@ -70,6 +74,7 @@ pub const GUARD_NAMES: [&str; 8] = [
     GUARD_STOP_GATES,
     GUARD_REPLY_PATHS,
     GUARD_DECLARATION_GROUPS,
+    GUARD_FULL_GATES,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

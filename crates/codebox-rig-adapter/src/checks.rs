@@ -1,5 +1,6 @@
 //! The harness's own checks and tools, which the kernel's plugins call: what a reply that is about to end a turn
-//! is held for (failing gates on the lines the turn changed, citations of files that are not on disk), what an
+//! is held for (failing gates on the lines the turn changed, the facts the project's unit checks flag on them,
+//! citations of files that are not on disk), what an
 //! edit is refused or flagged for, and the results of the harness's three tools (`verify_claims`, `run_gates`,
 //! `refactor_tool`).
 
@@ -10,7 +11,8 @@ use codebox_cxx::{
     NativeCxxBackend, SubprocessCodeBoxBackend,
 };
 use codebox_guardrails::{GuardVerdict, OrphanedCallerCheck, RemovedDefinition, TouchedLinesMap};
-use codebox_runtime::{verify_claims_on_disk, ClaimRef, GUARD_REPLY_PATHS, GUARD_STOP_GATES};
+use codebox_runtime::flow::{FlowHarness, FlowUnitCheck};
+use codebox_runtime::{verify_claims_on_disk, ClaimRef, GUARD_FULL_GATES, GUARD_REPLY_PATHS, GUARD_STOP_GATES};
 use rig_core::completion::message::ToolName;
 use rig_core::completion::ToolDefinition;
 use serde::{Deserialize, Serialize};
@@ -18,7 +20,7 @@ use serde_json::json;
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use tokio::process::Command;
 
 /// Truncates `text` to at most `max_bytes` using a 40% head + 60% tail split so
@@ -239,43 +241,118 @@ pub fn reply_path_problems(project_dir: &Path, reply: &str) -> Vec<String> {
     problems
 }
 
+/// The unit checks a turn's policy switched on: the project's flow declares each (the command that measures
+/// its facts and the tree that judges them) and its trees do the judging.
+pub(crate) struct UnitChecks {
+    flow: Arc<FlowHarness>,
+    on: Vec<(String, FlowUnitCheck)>,
+}
+
+impl UnitChecks {
+    /// The checks of `flow` that `policy` names, or none when it names none or the turn has no C++ backend.
+    pub(crate) fn of(policy: &TurnPolicyBridge, flow: Option<&Arc<FlowHarness>>) -> Option<Self> {
+        if !policy.cxx_backend_enabled {
+            return None;
+        }
+        let flow = flow?;
+        let on: Vec<(String, FlowUnitCheck)> = flow.unit_checks().into_iter().filter(|(name, _)| policy.profile.guard_active(name)).collect();
+        (!on.is_empty()).then(|| Self { flow: flow.clone(), on })
+    }
+}
+
+/// What one unit check holds a turn's ending for: the facts its command measures on the lines the turn changed
+/// that the project's tree flags or is not sure of. A fact the turn was already told about is left out, so the
+/// agent may judge one and say so, and a check that cannot run is reported once.
+async fn unit_check_finding(
+    name: &str,
+    check: &FlowUnitCheck,
+    checks: &UnitChecks,
+    config: &HarnessConfig,
+    changed: &TouchedLinesMap,
+    reported: &mut HashSet<String>,
+) -> Option<String> {
+    let mut first_time = |what: &str| reported.insert(format!("{name}: {what}"));
+    let not_run = |why: String| format!("[UNIT_CHECK] {name} did not run on the lines this turn changed: {why}. This is not a fault in the code: say in your reply that the check did not run.");
+    let facts = match SubprocessCodeBoxBackend::new(&config.codebox_dir, &config.project_dir).unit_facts(&check.measure, changed).await {
+        Ok(facts) => facts,
+        Err(error) => return first_time("not measured").then(|| not_run(error.to_string())),
+    };
+    if facts.is_empty() {
+        return None;
+    }
+    let report = match checks.flow.judge_units(&check.tree, &facts).await {
+        Ok(report) => report,
+        Err(failure) => return first_time("not judged").then(|| not_run(failure.reason)),
+    };
+    let mut lines = Vec::new();
+    for verdict in &report.flagged {
+        if first_time(&verdict.id) {
+            lines.push(format!("- {}", verdict.directive.clone().unwrap_or_else(|| format!("{}: flagged ({})", verdict.id, verdict.action))));
+        }
+    }
+    for verdict in &report.uncertain {
+        if first_time(&verdict.id) {
+            lines.push(format!("- {}: the tree leaned to {} at confidence {:.2}; read the code and judge it yourself", verdict.id, verdict.action, verdict.confidence));
+        }
+    }
+    if lines.is_empty() {
+        return None;
+    }
+    let measured = report.flagged.len() + report.passed.len() + report.uncertain.len();
+    Some(format!(
+        "[UNIT_CHECK] {name}: of {measured} {} on lines this turn changed, the project's tree flags or is not sure of these:\n{}\nDo what each line asks, or say in one line where this turn already did it.",
+        report.unit_kind,
+        lines.join("\n")
+    ))
+}
+
+/// What a gate run on the lines a turn changed holds the turn's ending for.
+fn gate_finding(ran: codebox_cxx::Result<GateReport>) -> Option<String> {
+    match ran {
+        Ok(report) if !report.passed => {
+            Some(format!("[STOP_GATE] The C++ checks fail on lines this turn changed. Fix them before finishing:\n{}", failing_checks_text(&report)))
+        }
+        Ok(_) => None,
+        Err(e) => Some(format!("[STOP_GATE] The C++ checks could not run: {e}")),
+    }
+}
+
 /// What a reply that is about to end a turn under `policy` is held for: the C++ gates on the lines the turn
-/// changed, and the reply's `file:line` citations that are not on disk. A citation already reported in this
-/// run is not reported again, so one false report cannot hold twice.
+/// changed (the harness's own scan, or the project's full gates when the policy names them), the facts the
+/// project's unit checks measure on those lines, and the reply's `file:line` citations that are not on disk. What this run already reported (a citation, a fact, a check that did not run) is not
+/// reported again, so one report cannot hold twice.
 pub(crate) async fn stop_findings(
     policy: &TurnPolicyBridge,
-    project_dir: &Path,
+    config: &HarnessConfig,
     touched: TouchedLinesMap,
+    unit_checks: Option<&UnitChecks>,
     reply: &str,
-    reported_citations: &mut HashSet<String>,
+    reported: &mut HashSet<String>,
 ) -> Vec<String> {
     let mut findings = Vec::new();
     let profile = &policy.profile;
+    let project_dir = config.project_dir.as_path();
+    let changed: TouchedLinesMap = touched.into_iter().filter(|(path, _)| is_cxx_source_path(path)).collect();
 
-    if profile.guard_active(GUARD_STOP_GATES) && policy.cxx_backend_enabled {
-        let touched: TouchedLinesMap = touched
-            .into_iter()
-            .filter(|(path, _)| is_cxx_source_path(path))
-            .collect();
-        if !touched.is_empty() {
-            match NativeCxxBackend::new(project_dir)
-                .verify_build_and_gates(project_dir, &touched)
-                .await
-            {
-                Ok(report) if !report.passed => findings.push(format!(
-                    "[STOP_GATE] The C++ checks fail on lines this turn changed. Fix them before finishing:\n{}",
-                    failing_checks_text(&report)
-                )),
-                Ok(_) => {}
-                Err(e) => findings.push(format!("[STOP_GATE] The C++ checks could not run: {e}")),
-            }
+    if policy.cxx_backend_enabled && !changed.is_empty() {
+        if profile.guard_active(GUARD_STOP_GATES) {
+            findings.extend(gate_finding(NativeCxxBackend::new(project_dir).verify_build_and_gates(project_dir, &changed).await));
+        }
+        if profile.guard_active(GUARD_FULL_GATES) {
+            findings.extend(gate_finding(SubprocessCodeBoxBackend::new(&config.codebox_dir, project_dir).verify_build_and_gates(project_dir, &changed).await));
+        }
+    }
+
+    if let Some(checks) = unit_checks.filter(|_| !changed.is_empty()) {
+        for (name, check) in &checks.on {
+            findings.extend(unit_check_finding(name, check, checks, config, &changed, reported).await);
         }
     }
 
     if profile.guard_active(GUARD_REPLY_PATHS) {
         let fresh: Vec<String> = reply_path_problems(project_dir, reply)
             .into_iter()
-            .filter(|p| reported_citations.insert(p.clone()))
+            .filter(|p| reported.insert(p.clone()))
             .collect();
         if !fresh.is_empty() {
             findings.push(format!(
