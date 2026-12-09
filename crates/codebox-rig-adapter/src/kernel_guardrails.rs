@@ -26,7 +26,7 @@ use rig_harness::services::TokioRuntime;
 use serde_json::Value;
 
 use crate::checks::{
-    guardrail_rejection_text, mutating_refactor_tool, orphaned_caller_verdict, post_edit_findings, refactor_write_refusal, stop_findings, UnitChecks,
+    edit_unit_findings, guardrail_rejection_text, mutating_refactor_tool, orphaned_caller_verdict, post_edit_findings, refactor_write_refusal, stop_findings, UnitChecks,
 };
 use crate::config::HarnessConfig;
 use crate::flow_gate::decided_policy;
@@ -324,13 +324,15 @@ fn open_declaration_groups(tracker: &mut TurnDiffTracker, rel: &Path, path: &Pat
     (!notes.is_empty()).then(|| notes.join("\n\n"))
 }
 
-/// Review: the files a call changed are kept on its turn, and on a turn that checks edits the result waits
-/// while the C++ checks run on the lines the turn changed in them.
+/// Review: the files a call changed are kept on its turn, and the result waits while the checks the turn's
+/// policy names run: the C++ checks on the lines the turn changed in those files, and the project's unit checks
+/// on the lines this call wrote, so the agent hears of a fact in the result of the edit that wrote it.
 fn note_changes(
     mut calls: Query<(Entity, &Published, &mut Outcome, &ForAgent), (ReadyToSettle, ToolCalls, Without<Applied<Noted>>)>,
     agents: Query<(&TurnPolicy, &ActiveTurn)>,
     mut turns: Query<&mut TurnChanges>,
     harness: Res<Harness>,
+    flow: Option<Res<ProjectFlow>>,
     tokio: Res<TokioRuntime>,
     wake: Res<Wake>,
     mut commands: Commands,
@@ -343,28 +345,34 @@ fn note_changes(
         let project = harness.0.config.project_dir.clone();
         let failed = said(&outcome).1;
         let grouping = !failed && policy.profile.guard_active(GUARD_DECLARATION_GROUPS);
-        let (mut checked, mut grouped) = (Vec::new(), Vec::new());
+        let unit_checks = UnitChecks::of(policy, flow.as_deref().map(|flow| &flow.0)).filter(|_| !failed);
+        let (mut checked, mut grouped, mut this_call) = (Vec::new(), Vec::new(), TurnDiffTracker::new());
         for change in &changes {
             let rel = project_path(&project, &change.path);
             let Some(post) = change.after_text().or_else(|| std::fs::read_to_string(&change.path).ok()) else { continue };
-            turn.tracker.record_edit(&rel, change.before_text.as_deref().unwrap_or_default(), &post);
+            let before = change.before_text.as_deref().unwrap_or_default();
+            turn.tracker.record_edit(&rel, before, &post);
             if is_cxx_source_path(&rel) {
                 if grouping {
                     grouped.extend(open_declaration_groups(&mut turn.tracker, &rel, Path::new(&change.path), &post));
+                }
+                if unit_checks.is_some() {
+                    this_call.record_edit(&rel, before, &std::fs::read_to_string(&change.path).unwrap_or(post));
                 }
                 checked.push(rel);
             }
         }
         let grouped: Vec<&str> = grouped.iter().map(String::as_str).collect();
         add_to_result(&mut outcome, &grouped);
-        if failed || !policy.profile.guard_active(GUARD_POST_EDIT_CHECKS) || !policy.cxx_backend_enabled {
-            continue;
-        }
+        let gated = !failed && policy.profile.guard_active(GUARD_POST_EDIT_CHECKS) && policy.cxx_backend_enabled;
         let touched = turn.tracker.touched_lines();
-        let files: Vec<(PathBuf, Vec<usize>)> = checked.into_iter().filter_map(|rel| touched.get(&rel).cloned().map(|lines| (rel, lines))).collect();
-        if files.is_empty() {
+        let files: Vec<(PathBuf, Vec<usize>)> = checked.into_iter().filter(|_| gated).filter_map(|rel| touched.get(&rel).cloned().map(|lines| (rel, lines))).collect();
+        let written = this_call.touched_lines();
+        let unit_checks = unit_checks.filter(|_| !written.is_empty());
+        if files.is_empty() && unit_checks.is_none() {
             continue;
         }
+        let settings = harness.0.clone();
         ask::<PostEdit, _, _>(&mut commands, call, &tokio, &wake, HOLD_NAME, async move {
             let mut notes = Vec::new();
             for (rel, lines) in files {
@@ -372,6 +380,9 @@ fn note_changes(
                 if let Some(note) = post_edit_findings(&project, &rel, lines, &shown).await {
                     notes.push(note.trim_start().to_string());
                 }
+            }
+            if let Some(checks) = &unit_checks {
+                notes.extend(edit_unit_findings(checks, &settings.config, &written).await);
             }
             Ok::<_, String>(PostEdit(notes))
         });
