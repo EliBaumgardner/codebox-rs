@@ -17,4 +17,4 @@ pub mod validate;
 
 pub use harness::{FlowHarness, ToolEvent, ToolGate, ToolNote, TurnEnd, TurnStart};
 pub use lane::{AgentTreeRun, FlowFailure, LaneOptions, LaneResult, run_lane};
-pub use model::{FlowCheck, FlowCondition, FlowDocument, FlowLane, FlowStep, FlowWhen};
+pub use model::{FlowCheck, FlowCondition, FlowDocument, FlowLane, FlowStep, FlowUnitCheck, FlowWhen};

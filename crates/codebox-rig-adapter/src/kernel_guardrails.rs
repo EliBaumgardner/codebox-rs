@@ -4,7 +4,9 @@
 //! writes named files is previewed on an overlay of the workspace, and the checks read the files as the call
 //! would leave them before anything reaches the disk. A call that changed files has its changes kept on the
 //! turn, and the C++ checks on the changed lines are added to its result. A turn's proposed ending is held
-//! while the stop checks run on the lines the turn changed and on the paths its reply cites.
+//! while the stop checks run on the lines the turn changed and on the paths its reply cites: the C++ gates (the
+//! harness's own scan, or the project's full gates), and the unit checks the project's flow declares, each
+//! measured on those lines and judged by the project's tree.
 #![allow(clippy::type_complexity)]
 
 use std::collections::HashSet;
@@ -14,7 +16,7 @@ use std::sync::{Arc, LazyLock};
 use codebox_guardrails::{AgentRole, GuardVerdict, ShellWriteCheck, TestsDelegationGuard, TouchedLinesMap, TurnDiffTracker};
 use codebox_cxx::layout::{divide, GroupModel};
 use codebox_runtime::{
-    GUARD_DECLARATION_GROUPS, GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS, GUARD_REPLY_PATHS, GUARD_SHELL_WRITES, GUARD_STOP_GATES,
+    GUARD_DECLARATION_GROUPS, GUARD_FULL_GATES, GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS, GUARD_REPLY_PATHS, GUARD_SHELL_WRITES, GUARD_STOP_GATES,
     GUARD_TESTS_DELEGATION,
 };
 use rig_basics::preview::{Preview, PreviewPlugin, Previewed};
@@ -24,11 +26,11 @@ use rig_harness::services::TokioRuntime;
 use serde_json::Value;
 
 use crate::checks::{
-    guardrail_rejection_text, mutating_refactor_tool, orphaned_caller_verdict, post_edit_findings, refactor_write_refusal, stop_findings,
+    guardrail_rejection_text, mutating_refactor_tool, orphaned_caller_verdict, post_edit_findings, refactor_write_refusal, stop_findings, UnitChecks,
 };
 use crate::config::HarnessConfig;
 use crate::flow_gate::decided_policy;
-use crate::kernel_flow::{flow_event, TurnDecision};
+use crate::kernel_flow::{flow_event, ProjectFlow, TurnDecision};
 use crate::kernel_hold::{
     add_to_result, ask, ask_again, ask_ending, reply_text, said, take, take_ending, Answer, Applied, Asked, Ending, HoldPlugin, JudgesEnding,
     TakeEndings,
@@ -110,8 +112,8 @@ pub struct TurnPolicy(pub TurnPolicyBridge);
 #[derive(Component, Clone, Debug)]
 pub struct BasePolicy(pub TurnPolicyBridge);
 
-/// On a turn: the files it changed, as they were before it and as it left them, and the citations its
-/// replies were already told are not on disk.
+/// On a turn: the files it changed, as they were before it and as it left them, and what its replies were
+/// already told at an ending: the citations that are not on disk and the facts a unit check reported.
 #[derive(Component, Default)]
 pub(crate) struct TurnChanges {
     tracker: TurnDiffTracker,
@@ -139,7 +141,7 @@ struct PostEdit(Vec<String>);
 #[derive(Clone)]
 struct StopFindings {
     findings: Vec<String>,
-    cited: Vec<String>,
+    told: Vec<String>,
 }
 
 impl JudgesEnding for StopFindings {
@@ -395,6 +397,7 @@ fn ask_stop_findings(
     turns: Query<(Entity, &TurnOutcome, &TurnOf, &TurnChanges), (Without<Settled>, Without<Asked<StopFindings>>)>,
     policies: Query<&TurnPolicy>,
     harness: Res<Harness>,
+    flow: Option<Res<ProjectFlow>>,
     tokio: Res<TokioRuntime>,
     wake: Res<Wake>,
     mut commands: Commands,
@@ -402,26 +405,28 @@ fn ask_stop_findings(
     for (turn, outcome, &TurnOf(agent), changes) in &turns {
         let TurnOutcome::Answered(message) = outcome else { continue };
         let Ok(TurnPolicy(policy)) = policies.get(agent) else { continue };
-        if !policy.profile.guard_active(GUARD_STOP_GATES) && !policy.profile.guard_active(GUARD_REPLY_PATHS) {
+        let unit_checks = UnitChecks::of(policy, flow.as_deref().map(|flow| &flow.0));
+        let named = [GUARD_STOP_GATES, GUARD_FULL_GATES, GUARD_REPLY_PATHS].iter().any(|check| policy.profile.guard_active(check));
+        if !named && unit_checks.is_none() {
             commands.entity(turn).insert(Asked::<StopFindings>::new());
             continue;
         }
-        let (policy, project, reply) = (policy.clone(), harness.0.config.project_dir.clone(), reply_text(message));
+        let (policy, settings, reply) = (policy.clone(), harness.0.clone(), reply_text(message));
         let (touched, known) = (changes.tracker.touched_lines(), changes.reported.clone());
         ask_ending::<StopFindings, _, _>(&mut commands, turn, &tokio, &wake, HOLD_NAME, async move {
             let mut reported = known.clone();
-            let findings = stop_findings(&policy, &project, touched, &reply, &mut reported).await;
-            let cited = reported.difference(&known).cloned().collect();
-            Ok::<_, String>(StopFindings { findings, cited })
+            let findings = stop_findings(&policy, &settings.config, touched, unit_checks.as_ref(), &reply, &mut reported).await;
+            let told = reported.difference(&known).cloned().collect();
+            Ok::<_, String>(StopFindings { findings, told })
         });
     }
 }
 
-/// Before the loop: the citations a reply was told about are kept on its turn, so it is told once.
+/// Before the loop: what a reply was told about is kept on its turn, so it is told once.
 fn keep_cited(holds: Query<(&HoldOf, &Done<Result<StopFindings, String>>), Added<Done<Result<StopFindings, String>>>>, mut turns: Query<&mut TurnChanges>) {
     for (held, done) in &holds {
         if let (Ok(found), Ok(mut changes)) = (&done.0, turns.get_mut(held.0)) {
-            changes.reported.extend(found.cited.iter().cloned());
+            changes.reported.extend(found.told.iter().cloned());
         }
     }
 }

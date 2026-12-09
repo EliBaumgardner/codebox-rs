@@ -12,12 +12,14 @@ use std::path::{Path, PathBuf};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 
-use crate::trees::{Evaluator, LiveJev, State};
+use crate::trees::units::DEFAULT_UNIT_CONCURRENCY;
+use crate::trees::walk::DEFAULT_MAX_STEPS;
+use crate::trees::{Evaluator, LiveJev, State, UnitRunReport, load_tree, run_tree_over_units};
 
 use super::hook_output::LaneOutcome;
 use super::instructions::{AgentTreeMention, agent_trees_of};
 use super::lane::{AgentTreeRun, FlowFailure, LaneOptions, run_agent_tree, run_lane_in_process};
-use super::model::FlowDocument;
+use super::model::{FlowDocument, FlowUnitCheck};
 use super::plugins::installed_plugins_path;
 use super::project::{harness_flow_id, load_flow, project_paths, project_root_for};
 use super::turn_record::{TurnRecord, global_dir, read_turn};
@@ -180,6 +182,21 @@ impl FlowHarness {
         let Ok(flow) = load_flow(&paths, &self.flow_id) else { return Vec::new() };
         let loader = |tree_id: &str| crate::trees::load_tree(&paths.trees_dir, tree_id).ok();
         agent_trees_of(&flow, &loader)
+    }
+
+    /// The unit checks the project's flow declares, by the name a turn's guardrails switch each on with.
+    pub fn unit_checks(&self) -> IndexMap<String, FlowUnitCheck> {
+        load_flow(&project_paths(&self.project_dir), &self.flow_id).ok().and_then(|flow| flow.unit_checks).unwrap_or_default()
+    }
+
+    /// Judges `units` with the project's tree `tree_id`, one walk per unit, and says which the tree flags, which
+    /// it passes and which it is not sure of.
+    pub async fn judge_units(&self, tree_id: &str, units: &[Value]) -> Result<UnitRunReport, FlowFailure> {
+        let failed = |reason: String| FlowFailure { reason, event: "Stop".to_string(), step_id: None };
+        let graph = load_tree(&project_paths(&self.project_dir).trees_dir, tree_id).map_err(|error| failed(format!("tree \"{tree_id}\" does not load: {error}")))?;
+        run_tree_over_units(&graph, tree_id, units, &State::new(), &self.options.evaluator, DEFAULT_MAX_STEPS, DEFAULT_UNIT_CONCURRENCY)
+            .await
+            .map_err(|error| failed(error.to_string()))
     }
 
     /// The turn step's action, whether it may write, and the checks the flow chose for it, when it chose any.

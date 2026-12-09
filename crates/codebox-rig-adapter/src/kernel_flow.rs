@@ -81,8 +81,9 @@ impl Plugin for FlowPlugin {
     }
 }
 
+/// The project's flow, which the guardrails read the unit checks from.
 #[derive(Resource)]
-struct ProjectFlow(Arc<FlowHarness>);
+pub(crate) struct ProjectFlow(pub(crate) Arc<FlowHarness>);
 
 /// On an agent: what the flow's turn tree decided for the turn its last message started.
 #[derive(Component, Clone, Debug)]

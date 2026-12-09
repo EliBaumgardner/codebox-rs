@@ -197,22 +197,31 @@ impl Kernel {
     /// A kernel whose agent talks to a scripted model and whose replies `response` checks.
     pub fn answering(dir: &Path, policy: TurnPolicyBridge, response: ResponseCheck, turns: Vec<Vec<MockStreamEvent>>) -> Self {
         let (model, models) = scripted(turns);
-        let mut kernel = Self::built(dir, policy, None, Some(response), runtime(), models, SCRIPTED);
+        let mut kernel = Self::built(HarnessConfig::for_project(dir), policy, None, Some(response), runtime(), models, SCRIPTED);
         kernel.model = model;
         kernel
     }
 
     /// A kernel whose agent chooses `choice` among `models`. `runtime` is the one the models were built on.
     pub fn on(dir: &Path, policy: TurnPolicyBridge, flow: Option<FlowHarness>, runtime: tokio::runtime::Runtime, models: Models, choice: &str) -> Self {
-        Self::built(dir, policy, flow, None, runtime, models, choice)
+        Self::built(HarnessConfig::for_project(dir), policy, flow, None, runtime, models, choice)
     }
 
-    fn built(dir: &Path, policy: TurnPolicyBridge, flow: Option<FlowHarness>, response: Option<ResponseCheck>, runtime: tokio::runtime::Runtime, models: Models, choice: &str) -> Self {
+    /// A kernel on `config`, whose agent talks to a scripted model: for a test that says where the harness
+    /// finds what it runs.
+    pub fn configured(config: HarnessConfig, policy: TurnPolicyBridge, turns: Vec<Vec<MockStreamEvent>>) -> Self {
+        let (model, models) = scripted(turns);
+        let mut kernel = Self::built(config, policy, None, None, runtime(), models, SCRIPTED);
+        kernel.model = model;
+        kernel
+    }
+
+    fn built(config: HarnessConfig, policy: TurnPolicyBridge, flow: Option<FlowHarness>, response: Option<ResponseCheck>, runtime: tokio::runtime::Runtime, models: Models, choice: &str) -> Self {
         let model = MockCompletionModel::from_stream_turns(Vec::<Vec<MockStreamEvent>>::new());
 
         let mut app = App::new();
         app.add_plugins(TaskPoolPlugin::default()).init_resource::<Ended>();
-        let run = KernelRun { config: HarnessConfig::for_project(dir), policy, flow, response, models, choice: choice.to_string() };
+        let run = KernelRun { config, policy, flow, response, models, choice: choice.to_string() };
         add_harness(&mut app, run, runtime.handle().clone());
         app
             .add_observer(|settled: On<Add<Settled>>, turns: Query<&TurnOutcome>, mut ended: ResMut<Ended>| {
