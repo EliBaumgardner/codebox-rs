@@ -14,7 +14,7 @@ Problems found in the harness that are not fixed yet, one file per issue. How to
 | [Public items that nothing outside tests uses](public-items-used-only-in-tests.md) | P3 | Open, each item checked against the plan |
 | [CLI clippy warnings and formatting drift](build-hygiene-warnings-and-formatting.md) | P3 | Open, owner question |
 | [Two eval-train test modules fail to collect outside one setup](eval-train-tests-need-environment.md) | P3 | Open, owner question |
-| [The declaration-groups check has had no live run and no profile switches it on](declaration-groups-not-run-live.md) | P2 | Open, live run and two measurements owed |
+| [The declaration-groups check has not been seen opening a line in a live turn, and no profile switches it on](declaration-groups-not-run-live.md) | P2 | Open: two live turns on 2026-12-09 reached only its unsure note, which the agent acted on; a live turn where the harness opens a line and two measurements owed |
 | [The project's full gates have had no live run, and three unit checks are not declared](project-style-checks-not-run-live.md) | P2 | Open: the grouping unit check tells with the edit and holds at the end, run live on 2026-12-09 (code grouped in 6 of 6 turns); the full gates' live run and three more unit checks owed |
 
 Priorities: **P0** wrong output, crashes, unsafe writes; **P1** a mechanism that does not do its job; **P2** wrong or misleading behaviour with a workaround; **P3** polish and hygiene.
