@@ -437,6 +437,10 @@ fn tree_input(ctx: &LaneContext, step: &FlowStep) -> LaneStep<Option<State>> {
     let scope = scope_of(ctx);
     for (name, field) in step.input.iter().flat_map(|input| input.fields.iter().flatten()) {
         let found = read_path(&field.path, &scope).filter(|value| !value.is_null());
+        let found = match &field.equals {
+            Some(wanted) => found.map(|value| json!(if value == *wanted { "yes" } else { "no" })),
+            None => found,
+        };
         if let Some(value) = found.or_else(|| field.default.clone()) {
             input.insert(name.clone(), value);
         }

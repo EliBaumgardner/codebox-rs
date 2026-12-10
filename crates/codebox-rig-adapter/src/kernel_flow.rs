@@ -183,10 +183,13 @@ fn keep_ending_reports(
         tell(agent, reports, &mut notices);
         let Ok((mut kept, mut replies)) = agents.get_mut(agent) else { continue };
         kept.0.extend(reports.iter().cloned());
-        if let (TurnEnd::Retry { .. }, TurnOutcome::Answered(message)) = (end, outcome) {
+        if let (TurnEnd::Retry { feedback, .. }, TurnOutcome::Answered(message)) = (end, outcome) {
             let reply = reply_text(message);
             if !reply.trim().is_empty() {
                 replies.0.push(reply);
+                let line = feedback.lines().next().unwrap_or_default();
+                let reason = line.split_inclusive(". ").next().unwrap_or(line).trim_end();
+                kept.0.push(format!("The project's flow sent back a reply shown above, for this reason: {reason}"));
             }
         }
     }

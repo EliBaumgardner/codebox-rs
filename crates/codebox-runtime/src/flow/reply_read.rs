@@ -11,13 +11,18 @@
 //! because it knew which field was the draft file; here any field may be the draft, so the reply must also be in
 //! the text, which keeps a short field such as the request from vouching for a long reply. And the in-order count
 //! is the longest common subsequence of the words, where `reply-checked` summed `difflib`'s matching blocks.
+//!
+//! A check that read the reply has not passed it: its verdict is the action it reached, and a check that sent
+//! the draft back vouches for nothing. So each tree that read the reply maps to that action (`send`,
+//! `fixIdeaDone`, or `Not run: ...` when the run was refused), and the flow says which action passes a reply
+//! (a step field's `equals`), as the tree that owns the action is the project's.
 
 use indexmap::IndexMap;
 use serde_json::{Map, Value};
 
 const CONTAINED: f64 = 0.9;
 
-/// The trees whose latest run by the agent read the reply, each mapped to "yes".
+/// The trees whose latest run by the agent read the reply, each mapped to the action that run reached.
 pub fn trees_that_read(tree_runs: &[Value], reply: &str) -> Map<String, Value> {
     let mut latest: IndexMap<&str, &Value> = IndexMap::new();
     for run in tree_runs
@@ -37,8 +42,10 @@ pub fn trees_that_read(tree_runs: &[Value], reply: &str) -> Map<String, Value> {
             .into_iter()
             .flat_map(|state| state.values())
             .filter_map(Value::as_str);
+        let outcome = run.get("outcome").and_then(Value::as_str).unwrap_or_default();
+        let reached = outcome.strip_prefix("Final Action: ").unwrap_or(outcome);
         if texts.map(words).any(|text| share(&text, &said)) {
-            read.insert(tree_id.to_string(), Value::String("yes".to_string()));
+            read.insert(tree_id.to_string(), Value::String(reached.to_string()));
         }
     }
     read
@@ -81,7 +88,7 @@ mod tests {
         then the fallback at line 228 replaces the 0 with 63, and sendNoteOn sends it.";
 
     fn run(tree_id: &str, answer: &str) -> Value {
-        json!({"treeId": tree_id, "via": "tool", "state": {"answer": answer, "request": "is a velocity 0 note silent"}})
+        json!({"treeId": tree_id, "via": "tool", "outcome": "Final Action: send", "state": {"answer": answer, "request": "is a velocity 0 note silent"}})
     }
 
     #[test]
@@ -89,7 +96,7 @@ mod tests {
         let reply = format!("{DRAFT}\n\nDone.");
         assert_eq!(
             trees_that_read(&[run("answer_check", DRAFT)], &reply).get("answer_check"),
-            Some(&json!("yes"))
+            Some(&json!("send"))
         );
 
         let rewritten = "No, it is silent: the note never sounds because the scheduler drops it before sending.";
@@ -106,6 +113,17 @@ mod tests {
             trees_that_read(&[run("answer_check", DRAFT), earlier], DRAFT).is_empty(),
             "only the latest run counts"
         );
+    }
+
+    #[test]
+    fn a_check_that_read_the_reply_gives_the_action_it_reached() {
+        let mut sent_back = run("answer_check", DRAFT);
+        sent_back["outcome"] = json!("Final Action: fixIdeaDone");
+        assert_eq!(trees_that_read(&[sent_back], DRAFT).get("answer_check"), Some(&json!("fixIdeaDone")));
+
+        let mut refused = run("answer_check", DRAFT);
+        refused["outcome"] = json!("Not run: state incomplete");
+        assert_eq!(trees_that_read(&[refused], DRAFT).get("answer_check"), Some(&json!("Not run: state incomplete")));
     }
 
     #[test]

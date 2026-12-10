@@ -308,7 +308,7 @@ fn answer_flow(deferred_checks: Value) -> Value {
                 {"id": "turn", "label": "Turn", "kind": "tree", "treeId": "asked", "writes": []},
                 {"id": "owed", "label": "Owed checks", "kind": "owedChecks"}]},
             "Stop": {"steps": [{"id": "checked", "label": "Checked", "kind": "tree", "treeId": "checked", "owed": true,
-                "input": {"from": "payload", "fields": {"ran": {"path": "payload.reply_read_by.helper", "default": "no"}}},
+                "input": {"from": "payload", "fields": {"ran": {"path": "payload.reply_read_by.helper", "equals": "send", "default": "no"}}},
                 "when": {"all": [{"path": "payload.stop_hook_active", "equals": false}]}}]}}})
 }
 
@@ -320,6 +320,10 @@ fn answer_project(deferred_checks: Value) -> PathBuf {
         tree("checked", matched("ran", "ran", "yes", "free", "hold"), vec![
             action("free", "ran", json!({})),
             action("hold", "ran", json!({"effects": {"block": "Check the reply first."}})),
+        ]),
+        tree("helper", matched("good", "answer", "Yes", "send", "fixIt"), vec![
+            action("send", "good", json!({"directive": "Send it."})),
+            action("fixIt", "good", json!({"directive": "Do not send this draft."})),
         ]),
     ];
     for graph in trees {
@@ -366,4 +370,10 @@ async fn the_reply_is_held_until_a_tree_the_agent_ran_read_it() {
     assert_eq!(flow.turn_end(reply, false).await.unwrap(), TurnEnd::Release { reports: vec![] });
     let other = flow.turn_end("No, the note is dropped before it is sent, so nothing sounds at all.", false).await.unwrap();
     assert!(matches!(other, TurnEnd::Retry { .. }), "a reply the check did not read is held: {other:?}");
+
+    let sent_back = "No, the note is dropped before it is sent, so nothing sounds at all.";
+    fs::write(&draft, sent_back).unwrap();
+    flow.run_tree("helper", &state, None).await.unwrap();
+    let read_not_passed = flow.turn_end(sent_back, false).await.unwrap();
+    assert!(matches!(read_not_passed, TurnEnd::Retry { .. }), "a reply the check read and sent back is held: {read_not_passed:?}");
 }
