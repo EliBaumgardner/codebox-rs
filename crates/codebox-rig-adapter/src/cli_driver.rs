@@ -1058,6 +1058,13 @@ pub fn parse_optimistic_turn(
         return Err(err);
     }
 
+    // A model trained on another tool-call format can write its calls as `<invoke name=...>` markup, which
+    // carries no `<tool_calls>` block. Taken as text it would end the turn on a reply that is only calls, so it
+    // goes to the same repair as a malformed block.
+    if raw_text.contains("<invoke name=") && raw_text.contains("</invoke>") {
+        return Err("tool calls written as <invoke> markup instead of a <tool_calls> JSON block".to_string());
+    }
+
     // Clean plain-text response (zero JSON overhead)
     Ok(ModelTurnResponse {
         text: raw_text.trim().to_string(),
@@ -2089,6 +2096,12 @@ fi
         // 3. Malformed `<tool_calls>` returns Err to trigger on-demand `--json-schema` repair
         let broken = "<tool_calls>[{\"name\":\"edit_file\",\"arguments\":{\"old_text\":\"unescaped \"quote\"\"}}]</tool_calls>";
         assert!(parse_optimistic_turn("claude-cli", broken, true, 500, 30).is_err());
+
+        // 4. Calls written as `<invoke>` markup (seen live from claude-cli on 2026-12-10) go to the same repair
+        let invoked = "I'll read it.\n\n<invoke name=\"read\">\n<parameter name=\"path\">Source/Audio.cpp</parameter>\n</invoke>";
+        assert!(parse_optimistic_turn("claude-cli", invoked, true, 500, 30).is_err());
+        let mentioned = "The model wrote `<invoke name=\"read\">` markup instead of a call.";
+        assert!(parse_optimistic_turn("claude-cli", mentioned, true, 500, 30).is_ok(), "prose that names the markup is a reply");
     }
 
     #[cfg(unix)]

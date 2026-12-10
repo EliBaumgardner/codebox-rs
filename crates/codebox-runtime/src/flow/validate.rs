@@ -292,8 +292,18 @@ pub fn validate_flow(flow: &FlowDocument, lookup: &dyn FlowLookup) -> FlowValida
     }
 
     let registry_declared = !checks.is_empty();
+    let deferred_checks = flow.deferred_checks.clone().unwrap_or_default();
+    for check_name in &deferred_checks {
+        if checks.contains_key(check_name) {
+            errors.push(format!("Check \"{check_name}\" is listed as deferred, but the flow's checks declare it"));
+        }
+        if !owned_checks.iter().any(|(owed, _)| owed == check_name) {
+            errors.push(format!("Check \"{check_name}\" is listed as deferred, and no action in the flow owes it"));
+        }
+    }
     for (check_name, source) in &owned_checks {
         match checks.get(check_name) {
+            None if deferred_checks.contains(check_name) => {}
             None => {
                 let message = format!("Check \"{check_name}\" (from {source}) is not in the flow's checks");
                 if registry_declared {
@@ -307,6 +317,12 @@ pub fn validate_flow(flow: &FlowDocument, lookup: &dyn FlowLookup) -> FlowValida
                     errors.push(format!("Check \"{check_name}\" runs on {}, but that lane has no owedChecks step", check.event));
                 }
             }
+        }
+    }
+
+    for tree_id in flow.agent_trees.iter().flatten() {
+        if let Err(error) = lookup.load_tree(tree_id) {
+            errors.push(format!("The flow offers the agent tree \"{tree_id}\", which does not load: {error}"));
         }
     }
 

@@ -167,6 +167,10 @@ pub struct FlowDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deferred_trees: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deferred_checks: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_trees: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit_checks: Option<IndexMap<String, FlowUnitCheck>>,
     #[serde(default)]
     pub lanes: IndexMap<String, FlowLane>,

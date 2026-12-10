@@ -299,3 +299,71 @@ async fn settling_units_decides_what_a_measured_field_settles_and_leaves_the_res
     let judged = flow.judge_units("facts", &units).await.unwrap();
     assert_eq!(judged.flagged.len() + judged.passed.len() + judged.uncertain.len(), 2, "at the turn's end every fact is judged: {judged:?}");
 }
+
+fn answer_flow(deferred_checks: Value) -> Value {
+    json!({"id": "codebox_flow", "name": "Answers", "agentTrees": ["helper"], "deferredChecks": deferred_checks,
+        "checks": {"method": {"event": "UserPromptSubmit", "command": "printf '{\"context\":\"the method\"}'"}},
+        "lanes": {
+            "UserPromptSubmit": {"steps": [
+                {"id": "turn", "label": "Turn", "kind": "tree", "treeId": "asked", "writes": []},
+                {"id": "owed", "label": "Owed checks", "kind": "owedChecks"}]},
+            "Stop": {"steps": [{"id": "checked", "label": "Checked", "kind": "tree", "treeId": "checked", "owed": true,
+                "input": {"from": "payload", "fields": {"ran": {"path": "payload.reply_read_by.helper", "default": "no"}}},
+                "when": {"all": [{"path": "payload.stop_hook_active", "equals": false}]}}]}}})
+}
+
+fn answer_project(deferred_checks: Value) -> PathBuf {
+    let dir = project(Some(answer_flow(deferred_checks)));
+    let trees = [
+        tree("asked", json!({"id": "research", "label": "research", "position": {"x": 0, "y": 0}, "config": {
+            "kind": "action", "description": "research", "directive": "Answer it.", "checks": ["method", "later"], "effects": {"trees": ["checked"]}}}), vec![]),
+        tree("checked", matched("ran", "ran", "yes", "free", "hold"), vec![
+            action("free", "ran", json!({})),
+            action("hold", "ran", json!({"effects": {"block": "Check the reply first."}})),
+        ]),
+    ];
+    for graph in trees {
+        fs::write(dir.join(format!("tooling/treejev/trees/{}.json", graph["id"].as_str().unwrap())), graph.to_string()).unwrap();
+    }
+    dir
+}
+
+#[tokio::test]
+async fn a_check_the_harness_has_no_form_for_is_deferred_and_the_owed_ones_reach_the_agent() {
+    let dir = answer_project(json!(["later"]));
+    let flow = harness(&dir, "owed-checks");
+    let start = flow.turn_start("is it silent", None).await.unwrap();
+    let context = start.context.join("\n");
+    assert!(context.contains("Directive: Answer it.") && context.contains("the method"), "an owed check's text reaches the agent: {context}");
+    assert_eq!(start.checks_owed, vec!["method".to_string(), "later".to_string()]);
+
+    let dir = answer_project(json!([]));
+    let refused = harness(&dir, "undeclared").turn_start("is it silent", None).await.unwrap_err();
+    assert!(refused.reason.contains("Check \"later\" (from"), "a check neither declared nor deferred is refused: {refused}");
+
+    let dir = answer_project(json!(["later", "never"]));
+    let refused = harness(&dir, "unowed").turn_start("is it silent", None).await.unwrap_err();
+    assert!(refused.reason.contains("Check \"never\" is listed as deferred, and no action in the flow owes it"), "{refused}");
+}
+
+#[tokio::test]
+async fn the_reply_is_held_until_a_tree_the_agent_ran_read_it() {
+    let dir = answer_project(json!(["later"]));
+    let flow = harness(&dir, "reply-read");
+    assert!(flow.agent_trees().iter().any(|tree| tree.tree_id == "helper"), "the flow offers its agent trees");
+    flow.turn_start("is it silent", None).await.unwrap();
+    let reply = "Yes: a script note with velocity 0 plays at velocity 63, because the fallback replaces the override.";
+
+    let unchecked = flow.turn_end(reply, false).await.unwrap();
+    assert_eq!(unchecked, TurnEnd::Retry { feedback: "Check the reply first.".to_string(), reports: vec![] });
+
+    let draft = dir.join("draft.md");
+    fs::write(&draft, reply).unwrap();
+    let mut state = State::new();
+    state.insert("answer".to_string(), json!({"file": draft.to_string_lossy()}));
+    state.insert("request".to_string(), json!("is it silent"));
+    flow.run_tree("helper", &state, None).await.unwrap();
+    assert_eq!(flow.turn_end(reply, false).await.unwrap(), TurnEnd::Release { reports: vec![] });
+    let other = flow.turn_end("No, the note is dropped before it is sent, so nothing sounds at all.", false).await.unwrap();
+    assert!(matches!(other, TurnEnd::Retry { .. }), "a reply the check did not read is held: {other:?}");
+}

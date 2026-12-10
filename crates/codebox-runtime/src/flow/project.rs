@@ -199,6 +199,8 @@ pub fn default_flow_for(project_config: &Map<String, Value>, explicit_tree_id: O
         checks: None,
         hook_descriptions: None,
         deferred_trees: None,
+        deferred_checks: None,
+        agent_trees: None,
         unit_checks: None,
         lanes,
         updated_at: None,

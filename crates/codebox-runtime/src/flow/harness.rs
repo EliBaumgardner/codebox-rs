@@ -22,6 +22,7 @@ use super::lane::{AgentTreeRun, FlowFailure, LaneOptions, run_agent_tree, run_la
 use super::model::{FlowDocument, FlowUnitCheck};
 use super::plugins::installed_plugins_path;
 use super::project::{harness_flow_id, load_flow, project_paths, project_root_for};
+use super::reply_read::trees_that_read;
 use super::turn_record::{TurnRecord, global_dir, read_turn};
 
 pub const HARNESS: &str = "codebox";
@@ -285,7 +286,9 @@ impl FlowHarness {
         if !unrun.is_empty() && !already_held {
             return Ok(TurnEnd::Retry { feedback: unrun.join("\n\n"), reports: Vec::new() });
         }
-        let outcome = self.lane("Stop", json!({"stop_hook_active": already_held, "reply": reply})).await?;
+        let tree_runs = read_turn(&self.options.global_dir, &self.project_dir, &self.session_id).tree_runs;
+        let reply_read_by = trees_that_read(&tree_runs, reply);
+        let outcome = self.lane("Stop", json!({"stop_hook_active": already_held, "reply": reply, "reply_read_by": reply_read_by})).await?;
         let mut reports = kept(outcome.reports);
         if let Some(reason) = outcome.stop_reason.filter(|reason| !reason.is_empty()) {
             return Ok(TurnEnd::Stop { reason, reports });

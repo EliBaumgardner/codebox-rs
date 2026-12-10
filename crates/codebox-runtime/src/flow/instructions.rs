@@ -192,6 +192,13 @@ pub fn agent_trees_of(flow: &FlowDocument, load_graph: &dyn Fn(&str) -> Option<T
             }
         }
     }
+    for tree_id in flow.agent_trees.iter().flatten() {
+        mentions.push(AgentTreeMention {
+            tree_id: tree_id.clone(),
+            instruction: "when a directive tells you to run it".to_string(),
+            source: "the flow's agentTrees".to_string(),
+        });
+    }
     mentions
 }
 

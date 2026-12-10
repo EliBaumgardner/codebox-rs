@@ -54,10 +54,19 @@ impl Plugin for FlowPlugin {
         if !app.is_plugin_added::<HoldPlugin>() {
             app.add_plugins(HoldPlugin);
         }
-        let mut trees: Vec<String> = self.harness.agent_trees().into_iter().map(|tree| tree.tree_id).collect();
-        trees.dedup();
+        let mut trees: Vec<String> = Vec::new();
+        for tree in self.harness.agent_trees() {
+            if !trees.contains(&tree.tree_id) {
+                trees.push(tree.tree_id);
+            }
+        }
         if !trees.is_empty() {
-            let description = format!("Run one of the project's decision trees and follow the directive it returns. Run a tree when you are told to. Trees: {}.", trees.join(", "));
+            let description = format!(
+                "Run one of the project's decision trees, the tool the project's instructions call mcp__treejev__treejev_evaluate, \
+                 with the same tree_id, state and units, and follow the directive it returns; where they ask for a field's text as \
+                 {{\"file\": path}}, a turn that may not write files gives the text itself. Trees: {}.",
+                trees.join(", ")
+            );
             app.add_open_tool(TREE_TOOL, &description, ToolOptions::default(), on_run_tree);
             app.world_mut().get_resource_or_init::<AlwaysOffered>().0.push(TREE_TOOL);
         }
@@ -65,7 +74,7 @@ impl Plugin for FlowPlugin {
             .init_resource::<TreeReports>()
             .add_observer(ask_again::<TurnEnd>)
             .add_observer(|added: On<Add<Agent>>, mut commands: Commands| {
-                commands.entity(added.entity).try_insert(FlowReports::default());
+                commands.entity(added.entity).try_insert((FlowReports::default(), HeldReplies::default()));
             })
             .add_systems(
                 Update,
@@ -95,6 +104,12 @@ pub const REPORT_MARK: &str = "[codebox] ";
 /// On an agent: what the flow reported for the person running the turn, since the turn's start.
 #[derive(Component, Clone, Debug, Default)]
 pub struct FlowReports(pub Vec<String>);
+
+/// On an agent: the replies the flow held at a turn's end and sent back, since the turn's start. The flow's
+/// Stop directives are written for a reply the person has already read ("your reply above stays"), so a held
+/// reply is part of the answer and the reply after it adds to it.
+#[derive(Component, Clone, Debug, Default)]
+pub struct HeldReplies(pub Vec<String>);
 
 /// The reports of trees agents ran, each with its agent, until they are put on the agent.
 #[derive(Resource, Clone, Default)]
@@ -155,19 +170,24 @@ fn keep_tree_reports(pending: Res<TreeReports>, mut agents: Query<&mut FlowRepor
 }
 
 /// Before the endings are taken: what the flow reported with its judgement of an ending is told and put on the
-/// turn's agent.
+/// turn's agent, and a reply the flow sends back is kept on the agent as part of the answer.
 fn keep_ending_reports(
     holds: Query<(&HoldOf, &Done<Result<TurnEnd, String>>), Without<Judged>>,
-    turns: Query<&TurnOf>,
-    mut agents: Query<&mut FlowReports>,
+    turns: Query<(&TurnOf, &TurnOutcome)>,
+    mut agents: Query<(&mut FlowReports, &mut HeldReplies)>,
     mut notices: MessageWriter<Notice>,
 ) {
     for (held, done) in &holds {
-        let Ok(TurnEnd::Release { reports } | TurnEnd::Retry { reports, .. } | TurnEnd::Stop { reports, .. }) = &done.0 else { continue };
-        let Ok(&TurnOf(agent)) = turns.get(held.0) else { continue };
+        let Ok(end @ (TurnEnd::Release { reports } | TurnEnd::Retry { reports, .. } | TurnEnd::Stop { reports, .. })) = &done.0 else { continue };
+        let Ok((&TurnOf(agent), outcome)) = turns.get(held.0) else { continue };
         tell(agent, reports, &mut notices);
-        if let Ok(mut kept) = agents.get_mut(agent) {
-            kept.0.extend(reports.iter().cloned());
+        let Ok((mut kept, mut replies)) = agents.get_mut(agent) else { continue };
+        kept.0.extend(reports.iter().cloned());
+        if let (TurnEnd::Retry { .. }, TurnOutcome::Answered(message)) = (end, outcome) {
+            let reply = reply_text(message);
+            if !reply.trim().is_empty() {
+                replies.0.push(reply);
+            }
         }
     }
 }
@@ -237,7 +257,7 @@ fn apply_turn_start(
         }
         incoming.parts.extend(start.context.iter().cloned().map(MessagePart::Text));
         tell(agent, &start.reports, &mut notices);
-        commands.entity(agent).insert((TurnDecision(start.clone()), FlowReports(start.reports.clone())));
+        commands.entity(agent).insert((TurnDecision(start.clone()), FlowReports(start.reports.clone()), HeldReplies::default()));
     }
 }
 

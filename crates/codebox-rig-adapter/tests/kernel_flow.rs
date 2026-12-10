@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use bevy_app::TaskPoolPlugin;
-use codebox_rig_adapter::kernel_flow::{FlowPlugin, TurnDecision};
+use codebox_rig_adapter::kernel_flow::{FlowPlugin, HeldReplies, TurnDecision};
 use codebox_runtime::flow::FlowHarness;
 use rig_core::catalog::Catalog;
 use rig_core::operation::Completion;
@@ -217,6 +217,7 @@ fn a_turn_runs_under_the_flow_at_each_of_its_four_points() {
     assert_eq!(ended.len(), 1, "turn end: the turn was carried on, not ended and started again: {ended:?}");
     let Some(TurnOutcome::Answered(last)) = ended.first() else { panic!("the turn ended answered: {ended:?}") };
     assert!(serde_json::to_string(last).unwrap().contains("done"), "{last:?}");
+    assert_eq!(world.get::<HeldReplies>(kernel.agent).unwrap().0, vec!["all good".to_string()], "turn end: the reply the flow held stays part of the answer");
     assert_eq!(kernel.model.request_count(), 3);
 }
 

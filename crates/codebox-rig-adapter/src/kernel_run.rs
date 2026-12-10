@@ -36,7 +36,7 @@ use codebox_runtime::flow::FlowHarness;
 use crate::prompt::{build_system_prompt, WORKSPACE_PROMPT};
 use crate::config::HarnessConfig;
 use crate::kernel_directives::DirectivesPlugin;
-use crate::kernel_flow::{FlowPlugin, FlowReports, REPORT_MARK};
+use crate::kernel_flow::{FlowPlugin, FlowReports, HeldReplies, REPORT_MARK};
 use crate::kernel_guardrails::{GuardrailsPlugin, TurnChanges, TurnPolicy};
 use crate::kernel_hold::STOP_NOTE;
 use crate::kernel_models::{configured_models_for_session, ModelsPlugin, SessionLinks};
@@ -186,10 +186,16 @@ pub fn run_session_turn(run: KernelRun, session_id: &str, prompt: &str, trace_ou
     add_harness(&mut app, run, tokio);
     let ended = report.clone();
     let moved = report.clone();
+    let settled = report.clone();
     app.insert_resource(recorder)
         .add_observer(move |placed: On<Insert<WorkDir>>, dirs: Query<&WorkDir, With<Agent>>| {
             if let Ok(WorkDir(dir)) = dirs.get(placed.entity) {
                 moved.lock().expect("the run's report").work_dir = Some(dir.clone());
+            }
+        })
+        .add_observer(move |done: On<Add<Settled>>, turns: Query<&TurnOutcome>| {
+            if let Ok(outcome) = turns.get(done.entity) {
+                settled.lock().expect("the run's report").last_failed = matches!(outcome, TurnOutcome::Failed(_));
             }
         })
         .insert_resource(Earlier(Some(earlier.clone())))
@@ -209,13 +215,9 @@ pub fn run_session_turn(run: KernelRun, session_id: &str, prompt: &str, trace_ou
         return Err(anyhow!("the turn was stopped"));
     }
     let conversation = if report.conversation.is_empty() { earlier } else { report.conversation.iter().map(|message| message.as_ref().clone()).collect() };
-    let said = report.answer.as_deref().and_then(|answer| answer.split(STOP_NOTE).next()).map(str::trim).unwrap_or_default();
     // A turn whose stop checks still failed after its last hold has them added to its answer after the note.
     let stop_findings: Vec<String> = report.answer.as_deref().and_then(|answer| answer.split_once(STOP_NOTE)).map(|(_, findings)| findings.trim()).filter(|findings| !findings.is_empty()).map(|findings| vec![findings.to_string()]).unwrap_or_default();
-    let (mut response, response_outcome) = match &report.answer {
-        Some(answer) if !said.is_empty() => (answer.clone(), report.outcome.clone()),
-        _ => (unanswered_response(&report), Some(NEEDS_YOU.to_string())),
-    };
+    let (mut response, response_outcome) = answer_with_held(&report);
     // What the project's flow reported for the person running the turn follows the answer.
     if !report.flow_reports.is_empty() {
         response.push_str(&format!("\n\n{REPORT_MARK}{}", report.flow_reports.join("\n")));
@@ -315,6 +317,21 @@ fn stop_when_asked(stop: Res<Stop>, mut exit: MessageWriter<AppExit>) {
 /// The outcome of a run the model ended without answering.
 const NEEDS_YOU: &str = "needsYou";
 
+/// The run's answer and the outcome it states. A reply the project's flow held stays part of the answer, as the
+/// flow's directives assume, and what the model said after it follows. A last turn that failed after a hold has
+/// the rig's account of the failure added; with no reply at all, the rig writes the answer from what the run did.
+fn answer_with_held(report: &RunReport) -> (String, Option<String>) {
+    let said = report.answer.as_deref().and_then(|answer| answer.split(STOP_NOTE).next()).map(str::trim).unwrap_or_default();
+    let held = report.held_replies.join("\n\n");
+    match (&report.answer, held.is_empty()) {
+        (Some(answer), true) if !said.is_empty() => (answer.clone(), report.outcome.clone()),
+        (Some(answer), false) if !said.is_empty() => (format!("{held}\n\n{answer}"), report.outcome.clone()),
+        (_, false) if report.last_failed => (format!("{held}\n\n{}", unanswered_response(report)), Some(NEEDS_YOU.to_string())),
+        (_, false) => (held, report.outcome.clone()),
+        _ => (unanswered_response(report), Some(NEEDS_YOU.to_string())),
+    }
+}
+
 /// The response the rig writes when the model ended a run without one, from what the run did.
 fn unanswered_response(report: &RunReport) -> String {
     let why = report.why.clone().unwrap_or_else(|| "the model gave no text".to_string());
@@ -349,6 +366,10 @@ struct RunReport {
     work_dir: Option<PathBuf>,
     /// What the project's flow reported for the person running the turn.
     flow_reports: Vec<String>,
+    /// The replies the project's flow held and sent back, which stay part of the answer.
+    held_replies: Vec<String>,
+    /// Whether the run's last turn failed, such as a flow that stopped it, rather than ending in silence.
+    last_failed: bool,
     /// How many prompts the user sent.
     prompts: usize,
     /// The first of them.
@@ -506,7 +527,12 @@ fn is_result(message: &Message) -> bool {
 }
 
 /// What the recorder reads of the agent.
-type Recorded<'w, 's> = Query<'w, 's, (&'static Conversation, &'static TurnPolicy, Option<&'static ActiveTurn>, Option<&'static LastResponse>, Option<&'static FlowReports>), With<Agent>>;
+type Recorded<'w, 's> = Query<
+    'w,
+    's,
+    (&'static Conversation, &'static TurnPolicy, Option<&'static ActiveTurn>, Option<&'static LastResponse>, Option<&'static FlowReports>, Option<&'static HeldReplies>),
+    With<Agent>,
+>;
 
 /// The agents whose last reply's tokens changed.
 type Replied<'w, 's> = Query<'w, 's, (&'static Conversation, &'static LastUsage), (With<Agent>, Changed<LastUsage>)>;
@@ -528,7 +554,7 @@ fn note_usage(mut recorder: ResMut<Recorder>, agents: Replied) {
 /// After the agent loop: notes the tokens of each new reply, then writes every message and every model step
 /// that is whole. A step is whole once something follows its tool results or its turn has ended.
 fn record(mut recorder: ResMut<Recorder>, agents: Recorded, turns: Query<&TurnChanges>) {
-    let Some((conversation, TurnPolicy(policy), active, response, flow_reports)) = agents.iter().next() else { return };
+    let Some((conversation, TurnPolicy(policy), active, response, flow_reports, held)) = agents.iter().next() else { return };
     let messages = conversation.messages();
     {
         let mut report = recorder.report.lock().expect("the run's report");
@@ -536,6 +562,7 @@ fn record(mut recorder: ResMut<Recorder>, agents: Recorded, turns: Query<&TurnCh
         report.policy = Some(policy.clone());
         report.outcome = response.and_then(|response| response.outcome.clone());
         report.flow_reports = flow_reports.map(|reports| reports.0.clone()).unwrap_or_default();
+        report.held_replies = held.map(|held| held.0.clone()).unwrap_or_default();
         if let Some(changes) = active.and_then(|active| turns.get(active.turn()).ok()) {
             for (path, lines) in changes.touched_lines() {
                 report.touched.insert(path.display().to_string());
@@ -586,6 +613,23 @@ pub(crate) async fn run_with_driver(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reply_the_flow_held_stays_in_the_answer_and_what_followed_is_added() {
+        let held = vec!["Yes: a velocity 0 note plays at 63.".to_string()];
+        let mut report = RunReport { held_replies: held.clone(), why: Some("the model ended the turn without a message".to_string()), ..RunReport::default() };
+        assert_eq!(answer_with_held(&report).0, held[0], "the model may end with nothing after a hold that asks only for corrections");
+        report.answer = Some("Correction: the editor cannot set a velocity below 1.".to_string());
+        assert_eq!(answer_with_held(&report).0, format!("{}\n\nCorrection: the editor cannot set a velocity below 1.", held[0]));
+        report.answer = None;
+        report.last_failed = true;
+        let (stopped, outcome) = answer_with_held(&report);
+        assert!(stopped.starts_with(&held[0]) && stopped.contains("needs you"), "a failure after the hold is reported after the reply: {stopped}");
+        assert_eq!(outcome.as_deref(), Some(NEEDS_YOU));
+        report.held_replies.clear();
+        report.answer = Some("Correction: the editor cannot set a velocity below 1.".to_string());
+        assert_eq!(answer_with_held(&report).0, "Correction: the editor cannot set a velocity below 1.");
+    }
 
     #[test]
     fn a_run_without_an_answer_is_reported_from_what_it_did() {

@@ -110,4 +110,13 @@ fn a_tool_the_flow_registers_is_offered_whatever_the_turns_policy() {
     let tools = offered(&kernel, 0);
     assert!(tools.contains(&"run_tree".to_string()), "{tools:?}");
     assert!(!tools.contains(&"write".to_string()), "a turn that may not write is still not offered the write tools: {tools:?}");
+
+    let request = kernel.model.requests().into_iter().next().unwrap();
+    let tree_tool = request.tools.iter().find(|tool| tool.name.as_str() == "run_tree").unwrap();
+    let catalog = codebox_rig_adapter::cli_driver::render_compact_tool_catalog(std::slice::from_ref(tree_tool));
+    assert!(
+        catalog.contains("the tool the project's instructions call mcp__treejev__treejev_evaluate")
+            && catalog.contains("a turn that may not write files gives the text itself"),
+        "a command-line model, which sees only the description's first sentence, learns the name the project's instructions use: {catalog}"
+    );
 }
