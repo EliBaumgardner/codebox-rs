@@ -15,6 +15,14 @@ Six live headless turns of `codebox-rig` on the same question (2026-12-10, `clau
   - rewrote the gains as given in a narrower sense of the owner's words, which the check then passed;
   - ended its reply with the `run_tree` call written as `<tool_calls>[...]` text, which the driver's repair for `<invoke>` markup does not cover.
 
+Three more live turns the same day, after SequenceTree's `.claude/CLAUDE.md` stated what the owner means by a module (a separate system like `ArsNovaUI`, with its own repository and namespace, that other programs can use):
+
+- None of the three final answers claims the compiler is already a module in that sense.
+- One run reached `fixIdeaDone`, then named both senses (reuse inside the repository is given; a module other programs use is not) and passed.
+- One run still ended without a reply after its hold, with its held draft shown to the person.
+
+So the claim came from what the agent was told the term means, and the check catches it when the agent gets the term wrong.
+
 ## What was changed
 
 Each change names the principle it applies: an answer reaches the person only as passed, or marked as not passed.
