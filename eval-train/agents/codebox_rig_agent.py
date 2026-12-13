@@ -88,7 +88,9 @@ class CodeboxRigAgent(BaseInstalledAgent):
         return "0.1.0"
 
     async def install(self, environment: BaseEnvironment) -> None:
-        if self._binary_host_path and Path(self._binary_host_path).is_file():
+        if self._binary_host_path:
+            if not Path(self._binary_host_path).is_file():
+                raise FileNotFoundError(self._binary_host_path)
             await environment.upload_file(self._binary_host_path, CONTAINER_BIN_PATH)
             await self.exec_as_root(environment, command=f"chmod +x {CONTAINER_BIN_PATH}")
             return
@@ -108,7 +110,9 @@ class CodeboxRigAgent(BaseInstalledAgent):
             (self._inquiry_prompt_path, "inquiry_prompt.md"),
             (self._analyst_prompt_path, "analyst_prompt.md"),
         ):
-            if host_path and Path(host_path).is_file():
+            if host_path:
+                if not Path(host_path).is_file():
+                    raise FileNotFoundError(host_path)
                 await environment.upload_file(host_path, f"{CONTAINER_CONFIG_DIR}/{remote_name}")
 
     @with_prompt_template

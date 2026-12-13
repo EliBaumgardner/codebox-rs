@@ -9,8 +9,9 @@ use anyhow::{Context, Result};
 use codebox_cxx::{LanguageBackend, NativeCxxBackend};
 use codebox_guardrails::TouchedLinesMap;
 use codebox_rig_adapter::{
-    run_nudge_command, HeadlessRunOutput, InteractiveSession, SessionMetadata, SessionSnapshot,
-    SessionStore, DEFAULT_MACOS_NOTIFY_CMD,
+    compute_sync_provider_usage, fetch_provider_usage, run_nudge_command, HeadlessRunOutput,
+    InteractiveSession, ProviderUsageQuery, ProviderUsageSnapshot, SessionMetadata,
+    SessionSnapshot, SessionStore, DEFAULT_MACOS_NOTIFY_CMD,
 };
 use codebox_runtime::PermissionMode;
 use serde::{Deserialize, Serialize};
@@ -54,6 +55,8 @@ pub struct SessionStatusSnapshot {
     pub context_tokens: u64,
     pub context_window: u64,
     pub tokens_estimated: bool,
+    #[serde(default)]
+    pub provider_usage: Option<ProviderUsageSnapshot>,
     pub busy_label: Option<String>,
     pub busy_elapsed_ms: Option<u64>,
 }
@@ -121,6 +124,12 @@ pub struct UiDraftState {
     /// here, so an edit saved while that build ran still triggers a rebuild.
     #[serde(default)]
     pub built_from_source_time: Option<SystemTime>,
+    /// Active theme name, so a hot-swap keeps the look the user picked.
+    #[serde(default)]
+    pub theme: Option<String>,
+    /// Whether the big working-stage animation was on.
+    #[serde(default)]
+    pub stage_animation: bool,
 }
 
 impl UiDraftState {
@@ -264,6 +273,8 @@ struct DaemonSharedState {
     busy_since: Option<Instant>,
     shutting_down: bool,
     session_id: String,
+    has_custom_base_url: bool,
+    provider_usage: Option<ProviderUsageSnapshot>,
     session_status: SessionStatusSnapshot,
 }
 
@@ -274,7 +285,15 @@ impl DaemonSharedState {
         input_history: Vec<String>,
     ) -> Self {
         let last_mode = "ready".to_string();
-        let session_status = Self::read_session_status(session, &last_mode, None, None);
+        let has_custom_base_url = session.config().provider.base_url.is_some();
+        let provider_usage = compute_sync_provider_usage(&Self::usage_query_from_session(session));
+        let session_status = Self::read_session_status(
+            session,
+            &last_mode,
+            None,
+            None,
+            provider_usage.clone(),
+        );
         Self {
             entries,
             input_history,
@@ -283,16 +302,79 @@ impl DaemonSharedState {
             busy_since: None,
             shutting_down: false,
             session_id: session.session_id().to_string(),
+            has_custom_base_url,
+            provider_usage,
             session_status,
         }
     }
 
+    fn usage_query_from_session(session: &InteractiveSession) -> ProviderUsageQuery {
+        ProviderUsageQuery {
+            provider: session.config().provider.provider.clone(),
+            model: session.config().provider.model.clone(),
+            has_custom_base_url: session.config().provider.base_url.is_some(),
+            prompts_completed: session.prompts_completed,
+            session_prompt_tokens: session.total_prompt_tokens,
+            session_completion_tokens: session.total_completion_tokens,
+            session_cache_read_tokens: session.total_cache_read_tokens,
+        }
+    }
+
+    fn usage_query(&self) -> ProviderUsageQuery {
+        ProviderUsageQuery {
+            provider: self.session_status.provider.clone(),
+            model: self.session_status.model.clone(),
+            has_custom_base_url: self.has_custom_base_url,
+            prompts_completed: self.session_status.prompts_completed,
+            session_prompt_tokens: self.session_status.session_prompt_tokens,
+            session_completion_tokens: self.session_status.session_completion_tokens,
+            session_cache_read_tokens: self.session_status.session_cache_read_tokens,
+        }
+    }
+
+    fn set_provider_usage(
+        &mut self,
+        provider: &str,
+        usage: Option<ProviderUsageSnapshot>,
+    ) -> Option<SessionStatusSnapshot> {
+        if self.session_status.provider != provider {
+            return None;
+        }
+        let changed = match (&self.provider_usage, &usage) {
+            (Some(a), Some(b)) => {
+                a.label != b.label
+                    || a.summary != b.summary
+                    || a.used_pct != b.used_pct
+                    || a.source != b.source
+            }
+            (None, None) => false,
+            _ => true,
+        };
+        self.provider_usage = usage;
+        self.session_status.provider_usage = self.provider_usage.clone();
+        if changed {
+            Some(self.cached_status())
+        } else {
+            None
+        }
+    }
+
     fn status_from_session(&mut self, session: &InteractiveSession) -> SessionStatusSnapshot {
+        if session.config().provider.provider != self.session_status.provider {
+            self.provider_usage = None;
+        }
+        self.has_custom_base_url = session.config().provider.base_url.is_some();
+        if let Some(sync_usage) =
+            compute_sync_provider_usage(&Self::usage_query_from_session(session))
+        {
+            self.provider_usage = Some(sync_usage);
+        }
         self.session_status = Self::read_session_status(
             session,
             &self.last_mode,
             self.busy_label.clone(),
             self.busy_since,
+            self.provider_usage.clone(),
         );
         self.session_status.clone()
     }
@@ -300,6 +382,7 @@ impl DaemonSharedState {
     fn cached_status(&self) -> SessionStatusSnapshot {
         SessionStatusSnapshot {
             last_mode: self.last_mode.clone(),
+            provider_usage: self.provider_usage.clone(),
             busy_label: self.busy_label.clone(),
             busy_elapsed_ms: self.busy_since.map(|t| t.elapsed().as_millis() as u64),
             ..self.session_status.clone()
@@ -321,6 +404,7 @@ impl DaemonSharedState {
         last_mode: &str,
         busy_label: Option<String>,
         busy_since: Option<Instant>,
+        provider_usage: Option<ProviderUsageSnapshot>,
     ) -> SessionStatusSnapshot {
         SessionStatusSnapshot {
             project_dir: session.project_dir().to_path_buf(),
@@ -338,6 +422,7 @@ impl DaemonSharedState {
             context_tokens: session.context_tokens,
             context_window: session.context_window_tokens(),
             tokens_estimated: session.tokens_estimated,
+            provider_usage,
             busy_label,
             busy_elapsed_ms: busy_since.map(|t| t.elapsed().as_millis() as u64),
         }
@@ -433,6 +518,7 @@ pub async fn run_daemon(
     let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<ClientCommand>();
     let (worker_tx, mut worker_rx) = mpsc::unbounded_channel::<DaemonWorkerEvent>();
     let (shutdown_tx, mut shutdown_rx) = mpsc::unbounded_channel::<()>();
+    let (usage_refresh_tx, mut usage_refresh_rx) = mpsc::unbounded_channel::<()>();
 
     // Accept loop for TUI clients (supports multiple / sequential hot-reloads). It never takes the
     // session lock, so a client attaches at once even while a turn holds it. The snapshot and the
@@ -456,6 +542,44 @@ pub async fn run_daemon(
         }
     });
 
+    // Non-blocking background poller for dynamic provider usage/quota telemetry.
+    // Runs immediately on startup, on provider switches and turn completions, and every 60s.
+    const USAGE_POLL_INTERVAL: Duration = Duration::from_secs(60);
+    let usage_state = Arc::clone(&state);
+    let usage_events_tx = events_tx.clone();
+    let usage_handle = tokio::spawn(async move {
+        let mut ticker = tokio::time::interval_at(
+            tokio::time::Instant::now() + USAGE_POLL_INTERVAL,
+            USAGE_POLL_INTERVAL,
+        );
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            let query = {
+                let st = usage_state.lock().await;
+                st.usage_query()
+            };
+            let queried_provider = query.provider.clone();
+            let fetched = fetch_provider_usage(&query).await;
+            let updated_status = {
+                let mut st = usage_state.lock().await;
+                st.set_provider_usage(&queried_provider, fetched)
+            };
+            if let Some(status) = updated_status {
+                let _ = usage_events_tx.send(DaemonEvent::StatusUpdated(status));
+            }
+
+            tokio::select! {
+                _ = ticker.tick() => {}
+                msg = usage_refresh_rx.recv() => {
+                    if msg.is_none() {
+                        break;
+                    }
+                    while usage_refresh_rx.try_recv().is_ok() {}
+                }
+            }
+        }
+    });
+
     let mut active_task: Option<JoinHandle<()>> = None;
 
     loop {
@@ -467,12 +591,13 @@ pub async fn run_daemon(
                         if trimmed.is_empty() {
                             continue;
                         }
-                        {
+                        let prev_provider = {
                             let mut st = state.lock().await;
                             if st.input_history.last().map(String::as_str) != Some(trimmed.as_str()) {
                                 st.input_history.push(trimmed.clone());
                             }
-                        }
+                            st.session_status.provider.clone()
+                        };
                         handle_daemon_prompt(
                             trimmed,
                             &session,
@@ -481,6 +606,9 @@ pub async fn run_daemon(
                             &worker_tx,
                             &mut active_task,
                         ).await;
+                        if state.lock().await.session_status.provider != prev_provider {
+                            let _ = usage_refresh_tx.send(());
+                        }
                     }
                     ClientCommand::CancelTurn => {
                         if let Some(handle) = active_task.take() {
@@ -566,7 +694,9 @@ pub async fn run_daemon(
                 }
             }
             Some(ev) = worker_rx.recv() => {
-                active_task = None;
+                if active_task.take().is_none() {
+                    continue;
+                }
                 match ev {
                     DaemonWorkerEvent::TurnComplete(Ok(out)) => {
                         let status = {
@@ -603,14 +733,10 @@ pub async fn run_daemon(
                             // the new messages of a resumed session.
                             let history_note = s.last_turn_history_note().map(|note| format!(" {note}")).unwrap_or_default();
                             let meta = format!(
-                                "[perm={} turns={} tok={tok_prefix}{}{cache_note} ctx={ctx_prefix}{}/{} ({ctx_pct}%){history_note} guardrails={} touched={}]",
-                                out.policy.permission_mode.as_str(),
-                                out.turns_executed,
+                                "[tok={tok_prefix}{}{cache_note} ctx={ctx_prefix}{}/{} ({ctx_pct}%){history_note}]",
                                 format_compact_tokens(new_turn_tokens),
                                 format_compact_tokens(s.context_tokens),
                                 format_compact_tokens(ctx_window),
-                                out.guardrail_interventions,
-                                out.touched_files.len()
                             );
                             let entry = ChatEntry {
                                 kind: EntryKind::Assistant { meta },
@@ -621,6 +747,7 @@ pub async fn run_daemon(
                             st.status_from_session(&s)
                         };
                         let _ = events_tx.send(DaemonEvent::StatusUpdated(status));
+                        let _ = usage_refresh_tx.send(());
                     }
                     DaemonWorkerEvent::TurnComplete(Err(err)) => {
                         let entry = ChatEntry {
@@ -679,6 +806,7 @@ pub async fn run_daemon(
     }
 
     accept_handle.abort();
+    usage_handle.abort();
     let _ = fs::remove_file(&socket_path);
 
     let meta = session.lock().await.build_metadata();
@@ -1367,32 +1495,13 @@ async fn handle_daemon_prompt(
 
     push_daemon_entry(state, events_tx, EntryKind::User, &prompt).await;
 
-    let (provider, model, bridge_notice) = {
+    let (provider, model) = {
         let s = session.lock().await;
-        let prov = s.config().provider.provider.clone();
-        let model = s.config().provider.model.clone();
-        let bridge_notice =
-            if prov == "bridge" || prov == "desktop-bridge" || prov == "http-bridge" {
-                let bs = s.bridge_settings();
-                let dir = bs.resolve_bridge_dir(s.project_dir());
-                let nudge_desc = match bs.active_nudge_cmd() {
-                    Some(cmd) => format!("on ({cmd})"),
-                    None => "off (use /bridge nudge notify or /bridge nudge cmd)".to_string(),
-                };
-                Some(format!(
-                    "Bridge waiting (timeout {}s):\n  Port: {} (/turn/next)\n  File: {}\n  Nudge: {nudge_desc}",
-                    bs.timeout_secs,
-                    bs.port,
-                    dir.join("request.json").display()
-                ))
-            } else {
-                None
-            };
-        (prov, model, bridge_notice)
+        (
+            s.config().provider.provider.clone(),
+            s.config().provider.model.clone(),
+        )
     };
-    if let Some(msg) = bridge_notice {
-        push_daemon_entry(state, events_tx, EntryKind::System, msg).await;
-    }
 
     let model_label = if model.is_empty() {
         "default"

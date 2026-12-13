@@ -1,0 +1,8 @@
+{
+  "task_id": "cpp_ceiling",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Fix ceil_blocks in blocks.h. It must round up the number of blocks for any size_t byte count, including zero and the maximum value. The block size is always positive. Preserve its signature.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o ./check-campaign && ./check-campaign",
+  "permission_mode": "workspace_write"
+}

@@ -14,7 +14,7 @@ use codebox_rig_adapter::model_driver::{ModelTurnDriver, ModelTurnResponse};
 use codebox_rig_adapter::cli_driver::{AgyCliBackend, SubprocessCliDriver};
 use codebox_rig_adapter::config::ModelProviderConfig;
 use codebox_rig_adapter::kernel_models::{configured_models, provide_driver};
-use codebox_rig_adapter::kernel_run::KERNEL_WORKSPACE_PROMPT;
+use codebox_rig_adapter::kernel_run::{CRITERIA_PROCEDURE, KERNEL_WORKSPACE_PROMPT};
 use codebox_rig_adapter::TraceToolCall;
 use kernel_support::*;
 use rig_core::completion::message::Message;
@@ -64,6 +64,7 @@ fn a_turn_driver_serves_a_kernel_agent_and_is_given_the_system_prompt_the_conver
     let asked = driver.asked.lock().unwrap();
     assert_eq!(asked.len(), 2, "one request per step");
     assert!(asked[0].system.starts_with(KERNEL_WORKSPACE_PROMPT) && asked[0].system.contains("<session_state>"), "the harness's prompt names the kernel's tools and the session's state: {}", asked[0].system);
+    assert!(asked[0].system.contains(CRITERIA_PROCEDURE), "a model reached through a driver, as the bridge is, is told the criteria procedure: {}", asked[0].system);
     assert!(asked[0].messages.iter().all(|message| !matches!(message, Message::System { .. })), "the system prompt is not also a message");
     for tool in ["read", "list", "search", "change_directory", "verify_claims"] {
         assert!(asked[0].tools.contains(&tool.to_string()), "{tool} is offered: {:?}", asked[0].tools);

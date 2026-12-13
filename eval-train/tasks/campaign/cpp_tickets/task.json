@@ -1,0 +1,8 @@
+{
+  "task_id": "cpp_tickets",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Fix TicketOffice::issue in src/tickets.h to return unique consecutive tickets starting at zero to concurrent callers. Keep the API and use a single atomic increment.",
+  "test_command": "c++ -std=c++17 -pthread -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

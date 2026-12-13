@@ -17,6 +17,7 @@ pub mod kernel_directives;
 pub mod kernel_flow;
 pub mod kernel_guardrails;
 mod kernel_hold;
+mod kernel_navigation;
 pub mod kernel_models;
 pub mod kernel_policy;
 pub mod kernel_response;
@@ -27,6 +28,7 @@ pub mod kernel_view;
 pub mod ledger;
 pub mod model_driver;
 pub mod prompt;
+pub mod provider_usage;
 pub mod session_store;
 pub mod workflow_runner;
 
@@ -54,6 +56,10 @@ pub use flow_gate::flow_tool_event;
 pub use workflow_runner::ModelStageRunner;
 pub use ledger::{assign_split, FailureCapsule, FailureLedger};
 pub use model_driver::{ModelTurnDriver, ModelTurnResponse, ScriptedDriver};
+pub use provider_usage::{
+    compute_sync_provider_usage, estimate_cost_usd, fetch_provider_usage, provider_usage_label,
+    ProviderUsageQuery, ProviderUsageSnapshot,
+};
 pub use session_store::{
     detect_dropbox_root, read_trace_events_from_path, truncate_preview, FinalizeReport,
     SessionMetadata, SessionStore, SessionStoreConfig, SyncReport,

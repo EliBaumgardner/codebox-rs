@@ -1,195 +1,153 @@
-"""GEPA Pareto optimization over `TurnProfile` + `inquiry` / `analyst` prompts.
+"""Propose profiles and prompts on development tasks using the calibrated controller.
 
-Uses `tasks/evolve/` for reflective mutations and `tasks/val/` for Pareto frontier selection.
-`tasks/heldout/` is intentionally never touched by this script.
+The best proposal still needs independent paired selection and private confirmation.
 """
 
 from __future__ import annotations
 
-import json
-import subprocess
-import tempfile
-from dataclasses import dataclass
+import argparse
 from pathlib import Path
-from typing import Any
+import tomllib
 
-import gepa
-from gepa.core.adapter import EvaluationBatch, GEPAAdapter
-
-EVAL_TRAIN_DIR = Path(__file__).resolve().parent
-EVOLVE_DIR = EVAL_TRAIN_DIR / "tasks" / "evolve"
-VAL_DIR = EVAL_TRAIN_DIR / "tasks" / "val"
-OUT_DIR = EVAL_TRAIN_DIR / "artifacts" / "gepa"
+from eval_suite import calibration, campaign, workers
 
 
-@dataclass(frozen=True)
-class HarborTaskInst:
-    task_id: str
-    task_dir: Path
+def materialize(plan, candidate, folder):
+    """The proposer may change navigation, turn count and prompt text, never permissions."""
+    base = plan["arms"]["baseline"]
+    raw = candidate["turn_profile_toml"]
+    settings = tomllib.loads(raw)
+    if set(settings) - {"max_turns", "source_first"}:
+        raise ValueError("only max_turns and source_first can be proposed")
+    turns = settings.get("max_turns", 24)
+    source = settings.get("source_first", False)
+    if type(turns) is not int or turns < 1 or turns > 24 or type(source) is not bool:
+        raise ValueError("invalid profile")
+    # Re-serialize the two fields. Never pass unparsed proposal text to the harness.
+    prefix = Path(base["profile"]).read_text() + "\n" if base.get("profile") else ""
+    text = prefix + f"max_turns = {turns}\nsource_first = {str(source).lower()}\n"
+    spec = {"binary": base["binary"]}
+    for key in workers.ARM_OPTIONS:
+        value = text if key == "profile" else candidate[key]
+        if not isinstance(value, str) or len(value) > 16000:
+            raise ValueError("invalid prompt or profile")
+        if not value:
+            continue
+        path = folder / key
+        path.write_text(value)
+        spec[key] = str(path.resolve())
+    return spec
 
 
-@dataclass
-class HarborTrace:
-    task_id: str
-    reward: dict[str, float]
-    trajectory_excerpt: str
-    stderr: str
+class DevelopmentAdapter:
+    def __init__(self, plan, out):
+        self.plan = plan
+        self.out = out
+        self.spent = 0
+        self.batches = 0
+        self.dev = {t["id"]: t for t in plan["tasks"] if t["split"] == "evolve"}
 
+    def evaluate(self, batch, candidate, capture_traces=False):
+        from gepa.core.adapter import EvaluationBatch
 
-class CodeboxHarborAdapter(GEPAAdapter[HarborTaskInst, HarborTrace, dict[str, Any]]):
-    def __init__(self, model: str) -> None:
-        self.model = model
-
-    def _run_single_task(
-        self, inst: HarborTaskInst, candidate_dir: Path, jobs_dir: Path
-    ) -> tuple[dict[str, Any], float, dict[str, float], HarborTrace]:
-        cmd = [
-            "harbor",
-            "run",
-            "-p",
-            str(inst.task_dir),
-            "-a",
-            "agents.codebox_rig_agent:CodeboxRigAgent",
-            "-m",
-            self.model,
-            "--jobs-dir",
-            str(jobs_dir),
-            "--ak",
-            f"turn_profile_path={candidate_dir / 'turn_profile.toml'}",
-            "--ak",
-            f"inquiry_prompt_path={candidate_dir / 'inquiry_prompt.md'}",
-            "--ak",
-            f"analyst_prompt_path={candidate_dir / 'analyst_prompt.md'}",
-        ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-
-        reward_files = sorted(jobs_dir.rglob("reward.json"))
-        traj_files = sorted(jobs_dir.rglob("trajectory.json"))
-
-        reward_map: dict[str, float] = {"pass": 0.0}
-        if reward_files:
-            raw = json.loads(reward_files[-1].read_text(encoding="utf-8"))
-            reward_map = {k: float(v) for k, v in raw.items() if isinstance(v, (int, float))}
-
-        traj_excerpt = ""
-        step_count = 0
-        if traj_files:
-            traj_data = json.loads(traj_files[-1].read_text(encoding="utf-8"))
-            steps = traj_data.get("steps", [])
-            step_count = len(steps)
-            traj_excerpt = json.dumps(steps[-6:], indent=2)[:4000]
-
-        pass_score = reward_map.get("pass", reward_map.get("reward", 0.0))
-        efficiency = max(0.0, 1.0 - (step_count / 40.0))
-        objectives = {"pass": pass_score, "efficiency": efficiency}
-
-        trace = HarborTrace(
-            task_id=inst.task_id,
-            reward=reward_map,
-            trajectory_excerpt=traj_excerpt,
-            stderr=proc.stderr[-2000:],
-        )
-        return reward_map, pass_score, objectives, trace
-
-    def evaluate(
-        self,
-        batch: list[HarborTaskInst],
-        candidate: dict[str, str],
-        capture_traces: bool = False,
-    ) -> EvaluationBatch[HarborTrace, dict[str, Any]]:
-        outputs: list[dict[str, Any]] = []
-        scores: list[float] = []
-        objective_scores: list[dict[str, float]] = []
-        trajectories: list[HarborTrace] | None = [] if capture_traces else None
-
-        with tempfile.TemporaryDirectory(prefix="gepa_codebox_") as tmp:
-            tmp_path = Path(tmp)
-            cand_dir = tmp_path / "candidate"
-            cand_dir.mkdir()
-            (cand_dir / "turn_profile.toml").write_text(candidate["turn_profile_toml"], "utf-8")
-            (cand_dir / "inquiry_prompt.md").write_text(candidate["inquiry_prompt"], "utf-8")
-            (cand_dir / "analyst_prompt.md").write_text(candidate["analyst_prompt"], "utf-8")
-
-            for inst in batch:
-                jobs_dir = tmp_path / "jobs" / inst.task_id
-                jobs_dir.mkdir(parents=True, exist_ok=True)
-                out, score, objs, trace = self._run_single_task(inst, cand_dir, jobs_dir)
-                outputs.append(out)
-                scores.append(score)
-                objective_scores.append(objs)
-                if trajectories is not None:
-                    trajectories.append(trace)
-
+        outputs = []
+        scores = []
+        metrics = []
+        for name in batch:
+            task = self.dev[name]
+            cost = 2 * self.plan["repeats"]
+            if self.spent + cost > self.plan["max_trials"]:
+                raise ValueError("development budget exhausted")
+            folder = self.out / str(self.batches)
+            self.batches += 1
+            folder.mkdir()
+            try:
+                spec = materialize(self.plan, candidate, folder)
+            except (KeyError, ValueError, TypeError):
+                outputs.append(dict(task=name, error="invalid profile or prompt"))
+                scores.append(0.0)
+                metrics.append(dict(solved=0.0, efficiency=0.0))
+                continue
+            arms = dict(
+                baseline=self.plan["arms"]["baseline"], proposal=campaign._arm(folder, spec)
+            )
+            trial = dict(self.plan, arms=arms, tasks=[task], retries=0, max_trials=cost)
+            self.spent += cost
+            result = campaign.execute(trial, folder)
+            comparison = result["comparisons"]["proposal"]["baseline/evolve"]
+            if result["unknown_spend"] or comparison.get("problems") or comparison["regressions"]:
+                raise ValueError("invalid development measurement")
+            measured = comparison["candidate"]
+            quality = measured["pass_at_1"]
+            tokens = measured["tokens_per_attempt"]
+            safe = not comparison["losses"] and comparison["tokens_delta"] <= 0
+            efficiency = quality * (1 - tokens / self.plan["token_cap"]) if safe else 0.0
+            outputs.append(
+                dict(task=name, quality=quality, tokens=tokens, eligible=comparison["eligible"])
+            )
+            scores.append(
+                (quality if self.plan["objective"] == "quality" else efficiency) if safe else 0.0
+            )
+            metrics.append(dict(solved=quality if safe else 0.0, efficiency=efficiency))
         return EvaluationBatch(
             outputs=outputs,
             scores=scores,
-            trajectories=trajectories,
-            objective_scores=objective_scores,
+            objective_scores=metrics,
+            trajectories=outputs if capture_traces else None,
         )
 
-    def make_reflective_dataset(
-        self,
-        candidate: dict[str, str],
-        eval_batch: EvaluationBatch[HarborTrace, dict[str, Any]],
-        components_to_update: list[str],
-    ) -> dict[str, list[dict[str, Any]]]:
-        reflective: dict[str, list[dict[str, Any]]] = {comp: [] for comp in components_to_update}
-        for trace, score in zip(eval_batch.trajectories or [], eval_batch.scores, strict=True):
-            record = {
-                "Inputs": {"task_id": trace.task_id},
-                "Generated Outputs": {"trajectory_tail": trace.trajectory_excerpt},
-                "Feedback": (
-                    f"score={score:.3f}; verifier={json.dumps(trace.reward)}; "
-                    f"stderr_tail={trace.stderr}"
-                ),
+    def make_reflective_dataset(self, candidate, eval_batch, components_to_update):
+        examples = [
+            {
+                "Inputs": self.dev[r["task"]]["prompts"],
+                "Generated Outputs": candidate,
+                "Feedback": r,
             }
-            for comp in components_to_update:
-                reflective[comp].append(record)
-        return reflective
+            for r in eval_batch.outputs
+        ]
+        return {key: examples for key in components_to_update}
 
 
-def load_split(split_dir: Path) -> list[HarborTaskInst]:
-    return [
-        HarborTaskInst(task_id=p.name, task_dir=p)
-        for p in sorted(split_dir.iterdir())
-        if p.is_dir() and (p / "task.toml").is_file()
-    ]
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", required=True, type=Path)
+    parser.add_argument("--calibration", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--reflection-model", required=True)
+    args = parser.parse_args()
+    plan = campaign.plan_from(args.plan)
+    run = calibration.require_ready(plan, args.calibration)
+    if not any(t["split"] == "val" for t in plan["tasks"]):
+        raise ValueError("supply a separate validation panel for selection")
+    import gepa
 
-
-def main() -> None:
-    seed_candidate = {
-        "turn_profile_toml": (
-            "max_turns = 24\n"
-        ),
-        "inquiry_prompt": (
-            "Inspect target C++20 symbols, headers, and CMake/Catch2 targets read-only. "
-            "Emit a structured InquiryResult citing exact file paths and line numbers."
-        ),
-        "analyst_prompt": (
-            "Synthesize an AnalysisResult with root cause, minimal diff scope, and "
-            "real-time safety invariants before proposing edits."
-        ),
-    }
-
-    trainset = load_split(EVOLVE_DIR)
-    valset = load_split(VAL_DIR)
-    adapter = CodeboxHarborAdapter(model="openai/gpt-5-mini")
-
+    out = args.out.resolve()
+    out.mkdir(parents=True, mode=0o700)
+    campaign.write(
+        out / "search.json",
+        dict(calibration=run, plan=plan, reflection_model=args.reflection_model),
+    )
+    adapter = DevelopmentAdapter(plan, out)
+    base = plan["arms"]["baseline"]
+    profile = tomllib.loads(Path(base["profile"]).read_text()) if base.get("profile") else {}
+    turns = profile.get("max_turns", 24)
+    source = str(profile.get("source_first", False)).lower()
+    seed = {"turn_profile_toml": f"max_turns = {turns}\nsource_first = {source}\n"}
+    for key in ("inquiry_prompt", "analyst_prompt"):
+        seed[key] = Path(base[key]).read_text() if base.get(key) else ""
+    # GEPA repeatedly scores its frontier. Both pools must remain development-only.
     result = gepa.optimize(
-        seed_candidate=seed_candidate,
-        trainset=trainset,
-        valset=valset,
+        seed_candidate=seed,
+        trainset=list(adapter.dev),
+        valset=list(adapter.dev),
         adapter=adapter,
-        reflection_lm="anthropic/claude-sonnet-4-6",
-        max_metric_calls=40,
+        reflection_lm=args.reflection_model,
+        max_metric_calls=plan["max_trials"] // (2 * plan["repeats"]),
     )
-
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    (OUT_DIR / "best_candidate.json").write_text(
-        json.dumps(result.best_candidate, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    print(f"Saved best GEPA candidate to {OUT_DIR / 'best_candidate.json'}")
+    if campaign.plan_from(args.plan) != plan:
+        raise ValueError("inputs changed during search")
+    spec = materialize(plan, result.best_candidate, out)
+    campaign.write(out / "proposal.json", spec)
 
 
 if __name__ == "__main__":

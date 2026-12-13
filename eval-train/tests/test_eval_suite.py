@@ -46,7 +46,7 @@ from eval_suite import (
 )
 from host_arms import agent_start_error, collect_patch, task_start
 from rlvr_trainer import FrozenMilestoneRlvrConfig, RlvrRewardInput, compute_gated_rlvr_reward
-from rrsi_loop import GateResult, run_offline_realignment_cycle
+from rrsi_loop import development_groups, submission
 
 
 class TestEvalSuite(unittest.TestCase):
@@ -297,7 +297,7 @@ class TestEvalSuite(unittest.TestCase):
         with self.assertRaises(ValueError):
             FrozenMilestoneRlvrConfig("untagged-dev", "m", "bin", "evolve", "out").validate()
 
-        # End-to-end 4-step offline realignment cycle inside a temp git repo
+        # Proposal review never modifies the source checkout.
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
             subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
@@ -321,22 +321,20 @@ class TestEvalSuite(unittest.TestCase):
                 FailureCapsule("c1", 1, "SequenceTree", "d33bace", "p1", "code", "guardrails", "moved_block_fp", "evolve"),
                 FailureCapsule("c2", 2, "SequenceTree", "d33bace", "p2", "code", "guardrails", "heldout_secret", "heldout"),
             ]
-            outcomes = run_offline_realignment_cycle(
-                caps,
-                propose_patch_fn=lambda s, c, g: good_patch,
-                targeted_check_fn=lambda r, s, c: "MIN_LINES: usize = 6" in target.read_text(encoding="utf-8"),
-                val_gate_fn=lambda r: GateResult(True, True, 0.9, 0.9, False, []),
-                heldout_gate_fn=lambda r: True,
-                promote_fn=lambda r, b: True,
-                repo_root=repo,
-                baseline_val_reward=0.8,
-            )
-            # Only the non-heldout group is diagnosed; heldout capsule is never passed to proposer
-            self.assertEqual(len(outcomes), 1)
-            self.assertTrue(outcomes[0].step1_targeted_ok)
-            self.assertTrue(outcomes[0].step2_val_non_regression_ok)
-            self.assertTrue(outcomes[0].step3_heldout_ok)
-            self.assertTrue(outcomes[0].step4_promoted)
+            self.assertEqual(list(development_groups(caps)), [("guardrails", "moved_block_fp")])
+            with tempfile.TemporaryDirectory() as scratch:
+                import shutil
+                proposed = Path(scratch) / "work"
+                shutil.copytree(repo, proposed)
+                subprocess.run(["git", "apply", "-"], cwd=proposed, input=good_patch, text=True, check=True)
+                built = Path(scratch) / "build"
+                patch = submission(repo, proposed, built)
+                self.assertIn(b"MIN_LINES: usize = 6", patch)
+                self.assertIn("MIN_LINES: usize = 6", (built / target.relative_to(repo)).read_text())
+                self.assertIn("MIN_LINES: usize = 5", target.read_text())
+                (proposed / "untracked").touch()
+                with self.assertRaises(ValueError):
+                    submission(repo, proposed, Path(scratch) / "bad")
 
     def test_phase_d_trial_record_reads_task_id_and_agent_time_from_the_trial(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

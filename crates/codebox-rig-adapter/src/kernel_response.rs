@@ -40,6 +40,13 @@ const BUNDLED_TREE: &str = include_str!("../trees/response_check.json");
 /// How much of a tool's result the response tree reads.
 const RESULT_CHARS: usize = 300;
 
+/// How many of the user's messages before the latest one the response tree reads, so a criterion stated
+/// earlier still holds at "continue" or "try again".
+const EARLIER_REQUESTS: usize = 6;
+
+/// How much of each earlier message the response tree reads.
+const EARLIER_REQUEST_CHARS: usize = 800;
+
 /// The response tree and what judges its questions.
 #[derive(Clone)]
 pub struct ResponseCheck {
@@ -221,6 +228,7 @@ fn result_start(result: &ToolResult) -> String {
 fn response_state(messages: &[Arc<Message>], reply: &str, changes: Option<&TurnChanges>) -> State {
     let start = messages.iter().rposition(|message| is_request(message)).unwrap_or(0);
     let request = messages.get(start).map(|message| request_text(message)).unwrap_or_default();
+    let earlier = earlier_requests(&messages[..start.min(messages.len())]);
     let mut called: HashMap<String, String> = HashMap::new();
     let mut calls = Vec::new();
     let mut failed = Vec::new();
@@ -251,9 +259,48 @@ fn response_state(messages: &[Arc<Message>], reply: &str, changes: Option<&TurnC
     let changed: Vec<String> = changes.map(|changes| changes.touched_lines().keys().map(|path| path.display().to_string()).collect()).unwrap_or_default();
     State::from_iter([
         ("request".to_string(), Value::String(request)),
+        ("earlierRequests".to_string(), Value::String(earlier)),
         ("reply".to_string(), Value::String(reply.to_string())),
         ("toolCalls".to_string(), Value::String(calls.join("\n"))),
         ("failedCalls".to_string(), Value::String(failed.join("\n"))),
         ("changedFiles".to_string(), Value::String(changed.join("\n"))),
     ])
+}
+
+/// The user's last messages in `messages`, oldest first, each cut to its start and separated by `---`.
+fn earlier_requests(messages: &[Arc<Message>]) -> String {
+    let written: Vec<String> = messages
+        .iter()
+        .filter(|message| is_request(message))
+        .map(|message| request_text(message).chars().take(EARLIER_REQUEST_CHARS).collect())
+        .collect();
+    written[written.len().saturating_sub(EARLIER_REQUESTS)..].join("\n---\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plugin_note(text: &str) -> Arc<Message> {
+        Arc::new(Message::user(format!("{PLUGIN_MESSAGE}{text}")))
+    }
+
+    #[test]
+    fn the_tree_reads_the_criteria_stated_before_the_latest_message() {
+        let mut messages: Vec<Arc<Message>> = (1..=8).map(|n| Arc::new(Message::user(format!("request {n}")))).collect();
+        messages.insert(3, plugin_note("[RESPONSE] a check's feedback, not the user's words"));
+        messages.push(Arc::new(Message::assistant("working")));
+        messages.push(Arc::new(Message::user("continue")));
+        let state = response_state(&messages, "done", None);
+        assert_eq!(state.get("request").and_then(Value::as_str), Some("continue"));
+        let earlier = state.get("earlierRequests").and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(earlier, "request 3\n---\nrequest 4\n---\nrequest 5\n---\nrequest 6\n---\nrequest 7\n---\nrequest 8");
+        assert!(!earlier.contains("RESPONSE"), "a plugin's message is not one of the user's requests");
+    }
+
+    #[test]
+    fn a_first_message_has_no_earlier_requests() {
+        let state = response_state(&[Arc::new(Message::user("hello"))], "Hello!", None);
+        assert_eq!(state.get("earlierRequests").and_then(Value::as_str), Some(""));
+    }
 }

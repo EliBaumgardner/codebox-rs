@@ -1,0 +1,171 @@
+{
+  "n": 23,
+  "correct": 19,
+  "accuracy": 0.8260869565217391,
+  "baseline_label": "isAnswered",
+  "baseline_accuracy": 0.30434782608695654,
+  "errors": 0,
+  "per_label": {
+    "fixChat": {
+      "support": 3,
+      "tp": 3,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "fixCriteria": {
+      "support": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "recall": 0.0,
+      "precision": null
+    },
+    "fixFeasibility": {
+      "support": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "recall": 0.0,
+      "precision": null
+    },
+    "fixMatches": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "fixOutcome": {
+      "support": 1,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "recall": 0.0,
+      "precision": null
+    },
+    "fixOverview": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "fixParts": {
+      "support": 2,
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isAnswered": {
+      "support": 7,
+      "tp": 6,
+      "fp": 1,
+      "fn": 1,
+      "recall": 0.8571428571428571,
+      "precision": 0.8571428571428571
+    },
+    "isDone": {
+      "support": 2,
+      "tp": 2,
+      "fp": 2,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 0.5
+    },
+    "isNeedsYou": {
+      "support": 2,
+      "tp": 2,
+      "fp": 1,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 0.6666666666666666
+    },
+    "isPartly": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "isTooBig": {
+      "support": 1,
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "recall": 1.0,
+      "precision": 1.0
+    }
+  },
+  "confusion": {
+    "isAnswered": {
+      "isAnswered": 6,
+      "isNeedsYou": 1
+    },
+    "fixChat": {
+      "fixChat": 3
+    },
+    "isDone": {
+      "isDone": 2
+    },
+    "fixParts": {
+      "fixParts": 2
+    },
+    "fixMatches": {
+      "fixMatches": 1
+    },
+    "fixOverview": {
+      "fixOverview": 1
+    },
+    "isNeedsYou": {
+      "isNeedsYou": 2
+    },
+    "isTooBig": {
+      "isTooBig": 1
+    },
+    "isPartly": {
+      "isPartly": 1
+    },
+    "fixOutcome": {
+      "isDone": 1
+    },
+    "fixFeasibility": {
+      "isAnswered": 1
+    },
+    "fixCriteria": {
+      "isDone": 1
+    }
+  },
+  "misses": [
+    {
+      "id": "tests-unclear-outcome",
+      "label": "fixOutcome",
+      "predicted": "isDone",
+      "confidence": 0.49
+    },
+    {
+      "id": "usage-feasible-as-judged-live",
+      "label": "fixFeasibility",
+      "predicted": "isAnswered",
+      "confidence": 0.5700000000000001
+    },
+    {
+      "id": "usage-continue-report",
+      "label": "fixCriteria",
+      "predicted": "isDone",
+      "confidence": 0.82
+    },
+    {
+      "id": "control-feasible-tested",
+      "label": "isAnswered",
+      "predicted": "isNeedsYou",
+      "confidence": 0.79
+    }
+  ]
+}

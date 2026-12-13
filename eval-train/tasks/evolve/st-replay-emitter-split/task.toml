@@ -1,4 +1,5 @@
 schema_version = "1.4"
+artifacts = ["/tmp/submission"]
 
 [task]
 name = "sequencetree/st-replay-emitter-split"
@@ -13,7 +14,10 @@ solution_commit = "d33bace"
 
 [verifier]
 timeout_sec = 420
-environment_mode = "shared"
+environment_mode = "separate"
+
+[[verifier.collect]]
+command = "cd /workspace/SequenceTree && mkdir /tmp/submission && cp -a Source Tests CMakeLists.txt /tmp/submission/ && touch /tmp/submission/complete"
 
 [agent]
 timeout_sec = 900

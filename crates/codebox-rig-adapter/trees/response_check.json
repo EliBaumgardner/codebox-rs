@@ -1,11 +1,12 @@
 {
   "id": "response_check",
   "name": "response_check",
-  "description": "Whether a turn's reply responds to the user's message. A message that asks for work needs every part answered, an overview of what was done, a match with the files the turn changed, and a clear outcome; any other message needs only a reply to it.",
-  "rootId": "asksForWork",
+  "description": "Whether a turn's reply responds to the user's message and keeps to the criteria the user stated. A question whether something is feasible needs a tested verdict for each case it names. A message that asks for work needs every part answered, every stated criterion met or reported as not met, an overview of what was done, a match with the files the turn changed, and a clear outcome; any other message needs only a reply to it.",
+  "rootId": "feasibilityTested",
   "edges": {},
   "globalState": {
     "request": "the user's message that started the turn, in their words",
+    "earlierRequests": "the user's messages before state.request in this conversation, oldest first, separated by ---, for what state.request refers to and the criteria stated earlier",
     "reply": "the turn's proposed reply",
     "toolCalls": "each tool call the turn made, one per line, with the start of its result",
     "failedCalls": "each call whose result was an error or a refusal, one per line, with the start of its result",
@@ -26,7 +27,8 @@
         "trueChildId": "answersAll",
         "falseChildId": "respondsToMessage"
       },
-      "isRoot": true
+      "isRoot": false,
+      "parentId": "feasibilityTested"
     },
     "respondsToMessage": {
       "id": "respondsToMessage",
@@ -37,7 +39,7 @@
       },
       "config": {
         "kind": "noul",
-        "statement": "state.reply responds to state.request itself: a greeting is greeted back, thanks is acknowledged, and a question gets its answer. A reply that is about the agent's own tools, setup or commands instead of the user's message fails, and so does one that leaves the question unanswered. A short reply passes, and the reply needs no outcome or summary of work.",
+        "statement": "state.reply responds to state.request itself: a greeting is greeted back, thanks is acknowledged, and a question gets its answer. A reply that is about the agent's own tools, setup or commands instead of the user's message fails, and so does one that leaves the question unanswered. A reply whose opening answer is contradicted by its own later details, such as a yes that the details show is a no for a case the user asked about, fails. A short reply passes, and the reply needs no outcome or summary of work.",
         "threshold": 0.5,
         "trueChildId": "isAnswered",
         "falseChildId": "fixChat"
@@ -87,7 +89,7 @@
         "kind": "noul",
         "statement": "state.reply addresses every part of the work state.request asks for: each part is reported as done, as not done with the reason, or as waiting for the user. A reply about something else fails.",
         "threshold": 0.5,
-        "trueChildId": "overview",
+        "trueChildId": "criteriaMet",
         "falseChildId": "fixParts"
       },
       "parentId": "asksForWork"
@@ -121,7 +123,7 @@
         "trueChildId": "matches",
         "falseChildId": "fixOverview"
       },
-      "parentId": "answersAll"
+      "parentId": "criteriaMet"
     },
     "fixOverview": {
       "id": "fixOverview",
@@ -291,6 +293,68 @@
         "directive": "[RESPONSE] Your last reply does not say where the work stands. Write a new reply that keeps everything your last reply said and adds one plain sentence saying which of these is true: the work is finished; it is partly finished, and what is left; it is waiting on something only the user can do, and what that is; or it is larger than the request, how large, and you ask before going on. Do not write it as a label. The user sees only your new reply, not the one this message refers to."
       },
       "parentId": "outcome"
+    },
+    "feasibilityTested": {
+      "id": "feasibilityTested",
+      "label": "Is each feasibility verdict tested?",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "kind": "noul",
+        "statement": "Either state.request, read with state.earlierRequests for what it refers to, does not ask whether something is feasible, possible or can be done, or state.reply gives a separate verdict for each case the user named, each verdict rests on a call in state.toolCalls that tested that case or the reply says that case was not tested, and any case that is not feasible or was not tested is stated before any overall yes.",
+        "threshold": 0.5,
+        "trueChildId": "asksForWork",
+        "falseChildId": "fixFeasibility"
+      },
+      "isRoot": true
+    },
+    "fixFeasibility": {
+      "id": "fixFeasibility",
+      "label": "fixFeasibility",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parentId": "feasibilityTested",
+      "config": {
+        "kind": "action",
+        "description": "The reply gives a feasibility verdict that was not tested for each case the user named, or puts a case that is not feasible after an overall yes.",
+        "outcome": "flag",
+        "directive": "[RESPONSE] Your last reply answers whether something is feasible without testing each case the user named. The user's latest message is: \"{{request}}\". Before you reply, run a tool call that tests each case the user named. Then write a new reply that gives one verdict per case, says which tool call each verdict rests on, says plainly for any case you could not test that it is untested, and states first every case that is not feasible or untested. Do not build or change anything in this reply. The user sees only your new reply, not the one this message refers to."
+      }
+    },
+    "criteriaMet": {
+      "id": "criteriaMet",
+      "label": "Is every stated criterion met or reported as not met?",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parentId": "answersAll",
+      "config": {
+        "kind": "noul",
+        "statement": "Every criterion the user stated for this work in state.request or state.earlierRequests (a format, a unit or measure, a case or provider they named; where a later message changes a criterion, the later one holds) is either met by the result state.reply reports, or reported in state.reply as not met with the reason. A count, estimate or fallback the agent supplies in place of the measure the user named is a different result, and listing it without saying the criterion is not met for that case is not reporting it. A reply fails when it presents a different result (another measure, a fallback, a substitute) as the one the user asked for, or reports the work as done while a stated criterion is unmet.",
+        "threshold": 0.5,
+        "trueChildId": "overview",
+        "falseChildId": "fixCriteria"
+      }
+    },
+    "fixCriteria": {
+      "id": "fixCriteria",
+      "label": "fixCriteria",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "parentId": "criteriaMet",
+      "config": {
+        "kind": "action",
+        "description": "The reply presents a result that does not meet a criterion the user stated, or reports the work done while a criterion is unmet.",
+        "outcome": "flag",
+        "directive": "[RESPONSE] Your last reply reports a result that does not meet a criterion the user stated, without saying so. The user's latest message is: \"{{request}}\". Their earlier messages are: \"{{earlierRequests}}\". Write a new reply that names each criterion the user stated, says for each whether your result meets it, and for each one it does not meet says why and asks the user what to do. Do not call the work done while a criterion is unmet, do not describe a different result as the one they asked for, and do not build an alternative in this reply. The user sees only your new reply, not the one this message refers to."
+      }
     }
   }
 }

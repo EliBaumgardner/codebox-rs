@@ -572,7 +572,12 @@ impl SessionStore {
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| "workspace".to_string());
 
-        let commit = git_short_head(&project_dir).unwrap_or_else(|| "HEAD".to_string());
+        // The checkout may have moved since the session. Unpinned cases need curation.
+        let commit = selected.extra.as_ref()
+            .and_then(|extra| extra.get("start_commit"))
+            .and_then(|value| value.as_str())
+            .unwrap_or("unrecorded")
+            .to_owned();
         let ts = unix_now();
         let cap_id = format!("cap-{}-{ts}", Self::sanitize_id(&selected.session_id));
 
@@ -600,9 +605,17 @@ fn unix_now() -> u64 {
         .unwrap_or(0)
 }
 
-fn git_short_head(dir: &Path) -> Option<String> {
+pub(crate) fn clean_head(dir: &Path) -> Option<String> {
+    let status = Command::new("git")
+        .args(["--no-optional-locks", "status", "--porcelain", "--ignore-submodules=none"])
+        .current_dir(dir)
+        .output()
+        .ok()?;
+    if !status.status.success() || !status.stdout.is_empty() {
+        return None;
+    }
     let out = Command::new("git")
-        .args(["rev-parse", "--short", "HEAD"])
+        .args(["rev-parse", "--verify", "HEAD"])
         .current_dir(dir)
         .output()
         .ok()?;

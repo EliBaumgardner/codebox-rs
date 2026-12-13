@@ -26,7 +26,7 @@ use rig_harness::run::RunPlugin;
 use rig_harness::services::{Processes, ProjectRoot, TokioRuntime, WorkDir};
 use rig_harness::{HeadlessPlugins, PluginGroup};
 use rig_memory::MemoryStore;
-use rig_tools::{Edit, List, Read, Search, Shell, Write};
+use rig_tools::{Edit, Read, Search, Shell, Write};
 use serde_json::json;
 use tokio::runtime::Handle;
 
@@ -53,6 +53,20 @@ pub const KERNEL_WORKSPACE_PROMPT: &str = "You are codebox-rig, a disciplined so
      Inspect before acting using the mounted workspace tools (`list`, `search`, `read`, `change_directory`). \
      When writes are permitted, always use `edit` or `write` (never `shell` sed/redirects) so CodeBox guardrails apply. \
      Keep tool calls minimal and accurate. The `session_state` section gives the directory the tools work in, the permission mode and the backend.";
+
+const SOURCE_FIRST_PROMPT: &str = "You are codebox-rig, a disciplined software engineering agent. \
+     Read named files directly. Otherwise narrow by directory or symbol before reading. Avoid repeated exploration. \
+     When writes are permitted, always use `edit` or `write` (never `shell` sed/redirects) so CodeBox guardrails apply. \
+     For implementation requests, make the requested changes and verify them or report the blocker. The `session_state` section gives the directory the tools work in, the permission mode and the backend.";
+
+/// What every system prompt ends with, whatever the turn's mode: work to the criteria the user's message
+/// states, test before saying something is feasible, and report a criterion that is not met instead of
+/// building something else. Fixed text, so a provider's prefix cache is not broken by it.
+pub const CRITERIA_PROCEDURE: &str = "Criteria: the user's messages set the criteria for your answer: what to check, a format, a unit or measure, and the cases or providers they name. \
+     Work to exactly those criteria; a later message that changes one replaces the earlier one. \
+     When the user asks whether something is feasible or possible, run a tool call that tests each case they name before you answer, give one verdict per case, and state first every case that is not feasible or that you could not test. \
+     When a criterion cannot be met, say which one and why, and ask the user what to do. \
+     Do not build something else in its place, do not describe a different result as the one they asked for, and do not report the work as done while a criterion is unmet.";
 
 /// The start of a message a plugin sent the agent, as Rig labels one.
 pub(crate) const PLUGIN_MESSAGE: &str = "[Output of ";
@@ -109,17 +123,23 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
         .add_plugins(SessionPlugin::new(config.clone()))
         .add_plugins(DirectivesPlugin)
         .add_plugins(HarnessToolsPlugin::new(config, tokio))
-        .add_tool_per_call(Read::default(), ToolOptions::default())
-        .add_tool_per_call(List::default(), ToolOptions::default())
-        .add_tool_per_call(Search::default(), ToolOptions::default())
+        .add_tool_per_call(Read::default(), ToolOptions::default());
+    let workspace_prompt = if prompted.turn_profile_override.source_first {
+        app.add_plugins(crate::kernel_navigation::NavigationPlugin);
+        SOURCE_FIRST_PROMPT
+    } else {
+        app.add_tool_per_call(rig_tools::List::default(), ToolOptions::default());
+        KERNEL_WORKSPACE_PROMPT
+    };
+    app.add_tool_per_call(Search::default(), ToolOptions::default())
         .add_tool_per_call(Edit::default(), ToolOptions::default())
         .add_tool_per_call(Write::default(), ToolOptions::default())
         .add_observer(move |decided: On<Insert<TurnPolicy>>, agents: Query<(&TurnPolicy, &Conversation)>, mut commands: Commands| {
             let Ok((TurnPolicy(policy), conversation)) = agents.get(decided.entity) else { return };
             let worked = conversation.messages().iter().any(|message| matches!(message.as_ref(), Message::Assistant(reply) if reply.content.iter().any(|block| matches!(block, AssistantContent::ToolCall(_)))));
             let looped = build_system_prompt(&prompted, policy, worked);
-            let prompt = if looped == WORKSPACE_PROMPT { KERNEL_WORKSPACE_PROMPT.to_string() } else { looped };
-            commands.entity(decided.entity).try_insert(SystemPrompt(prompt));
+            let prompt = if looped == WORKSPACE_PROMPT { workspace_prompt.to_string() } else { looped };
+            commands.entity(decided.entity).try_insert(SystemPrompt(format!("{prompt}\n\n{CRITERIA_PROCEDURE}")));
         });
     if let Some(flow) = flow {
         app.add_plugins(FlowPlugin::new(flow));
@@ -177,7 +197,12 @@ pub fn run_session_turn(run: KernelRun, session_id: &str, prompt: &str, trace_ou
     let SessionTurn { earlier, stop } = turn;
     let report = Arc::new(Mutex::new(RunReport::default()));
     let writer = trace_out.map(RunTraceWriter::new).transpose()?;
-    let recorder = Recorder { writer, session_id: session_id.to_string(), config: run.config.clone(), seen: earlier.len(), written: earlier.len(), usage: HashMap::new(), report: report.clone() };
+    let start_commit = if writer.is_some() && std::env::var_os("CODEBOX_RECORD_START").is_some() {
+        crate::session_store::clean_head(&run.config.project_dir)
+    } else {
+        None
+    };
+    let recorder = Recorder { start_commit, writer, session_id: session_id.to_string(), config: run.config.clone(), seen: earlier.len(), written: earlier.len(), usage: HashMap::new(), report: report.clone() };
     let (project_dir, base, choice) = (run.config.project_dir.clone(), run.policy.clone(), run.choice.clone());
 
     let mut app = App::new();
@@ -259,7 +284,7 @@ pub fn run_session_turn(run: KernelRun, session_id: &str, prompt: &str, trace_ou
 pub(crate) fn add_trace(app: &mut App, trace_out: Option<PathBuf>, session_id: &str, config: HarnessConfig) -> Result<TraceReport> {
     let writer = trace_out.map(RunTraceWriter::new).transpose()?;
     let report = Arc::new(Mutex::new(RunReport::default()));
-    let recorder = Recorder { writer, session_id: session_id.to_string(), config, seen: 0, written: 0, usage: HashMap::new(), report: report.clone() };
+    let recorder = Recorder { start_commit: None, writer, session_id: session_id.to_string(), config, seen: 0, written: 0, usage: HashMap::new(), report: report.clone() };
     app.insert_resource(recorder).add_systems(AgentPass, note_usage).add_systems(Update, record.after(AgentLoop));
     Ok(TraceReport(report))
 }
@@ -399,6 +424,7 @@ impl TraceReport {
 
 #[derive(Resource)]
 struct Recorder {
+    start_commit: Option<String>,
     writer: Option<RunTraceWriter>,
     session_id: String,
     config: HarnessConfig,
@@ -473,7 +499,7 @@ impl Recorder {
         }
         let provider = &self.config.provider;
         let mut event = self.event("user", texts.join("\n"));
-        event.extra = Some(json!({"turn_policy": policy, "project_dir": self.config.project_dir.display().to_string(), "provider": provider.provider, "model": provider.model, "engine": KERNEL_ENGINE}));
+        event.extra = Some(json!({"start_commit": self.start_commit, "turn_policy": policy, "project_dir": self.config.project_dir.display().to_string(), "provider": provider.provider, "model": provider.model, "engine": KERNEL_ENGINE}));
         self.append(&event);
         let mut report = self.report.lock().expect("the run's report");
         report.prompts += 1;

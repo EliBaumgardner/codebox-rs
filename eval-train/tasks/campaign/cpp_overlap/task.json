@@ -1,0 +1,8 @@
+{
+  "task_id": "cpp_overlap",
+  "language": "cpp",
+  "split": "retention",
+  "prompt": "Fix slide in slide.h so copying count integers works when the source and destination overlap in either direction. Keep the existing signature and avoid heap allocation.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o ./check-campaign && ./check-campaign",
+  "permission_mode": "workspace_write"
+}

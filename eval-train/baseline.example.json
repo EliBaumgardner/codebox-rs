@@ -1,0 +1,38 @@
+{
+  "model": "qwen3:1.7b",
+  "revision": "replace-with-provider-digest",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "image": "codebox-eval-worker:local",
+  "arms": {
+    "baseline": {
+      "binary": "../target/linux/release/codebox-rig-dev"
+    }
+  },
+  "tasks": [
+    {
+      "folder": "tasks/campaign/cpp_clamp",
+      "family": "gain-limits"
+    },
+    {
+      "folder": "tasks/campaign/cpp_version",
+      "family": "api-version"
+    },
+    {
+      "folder": "tasks/campaign/cpp_sign",
+      "family": "integer-sign"
+    },
+    {
+      "folder": "tasks/campaign/cpp_tickets",
+      "family": "ticket-office"
+    }
+  ],
+  "repeats": 3,
+  "seed": 42,
+  "timeout": 75,
+  "token_cap": 64000,
+  "max_trials": 12,
+  "alpha": 0.05,
+  "objective": "quality",
+  "reasoning_effort": "none",
+  "max_output_tokens": 512
+}

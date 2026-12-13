@@ -1,0 +1,8 @@
+{
+  "task_id": "cpp_peak",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Remove heap allocation from peak in Source/peak.h. Return the largest absolute finite input magnitude, or zero for an empty range. Preserve the interface.",
+  "test_command": "c++ -std=c++17 -pthread -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

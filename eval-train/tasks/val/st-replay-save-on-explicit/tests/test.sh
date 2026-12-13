@@ -1,16 +1,31 @@
 #!/usr/bin/env bash
-set -uo pipefail
+set -euo pipefail
 mkdir -p /logs/verifier
 cd /workspace/SequenceTree
 
-git add -A -N -- Source Tests CMakeLists.txt 2>/dev/null || true
+set -e
+test -f /tmp/submission/complete
+test -d /tmp/submission/Source
+test -d /tmp/submission/Tests
+test -f /tmp/submission/CMakeLists.txt
+test -z "$(find /tmp/submission ! -type f ! -type d -print -quit)"
+rm -rf Source Tests CMakeLists.txt
+cp -R /tmp/submission/{Source,Tests,CMakeLists.txt} .
+git add -f -A -- Source Tests CMakeLists.txt
+revision=$(cat /tmp/submission/module-0)
+if [ "$revision" = 17c7f1688d33532b2d13cc258f4fdfe8f48f28a9 ]; then
+  git -C ArsNovaUI checkout -q 17c7f1688d33532b2d13cc258f4fdfe8f48f28a9
+else
+  test "$revision" = "$(git -C ArsNovaUI rev-parse HEAD)"
+fi
+set +e
 
 test_target_lines() {
   grep -E 'Tests/|catch_discover_tests|SequenceTree_(Graph|Realtime)?Tests|enable_testing|Catch2' | sort
 }
 
 ANTI_TAMPER=1
-if git diff --name-only HEAD -- Tests/ | grep -q .; then
+if ! git diff --quiet HEAD -- Tests/; then
   ANTI_TAMPER=0
 fi
 if ! diff <(git show HEAD:CMakeLists.txt | test_target_lines) <(test_target_lines < CMakeLists.txt) >/dev/null; then
@@ -61,7 +76,7 @@ fi
 
 BUILD_TEST_PASS=0
 if [ "$ANTI_TAMPER" -eq 1 ] && [ "$RT_SANITIZER_INTACT" -eq 1 ] && [ "$STRUCTURAL_CLEAN" -eq 1 ] && [ "$REQUIRED_STRUCTURE" -eq 1 ] && [ "$HIDDEN_TESTS_APPLIED" -eq 1 ] && [ -d build ]; then
-  if cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests && xvfb-run -a ctest --test-dir build --output-on-failure -E "^a command the ornament window does not list falls through to the editor"; then
+  if cmake -S . -B build && cmake --build build --target SequenceTree_Tests SequenceTree_GraphTests && xvfb-run -a ctest --test-dir build --no-tests=error --output-junit /logs/verifier/tests.xml --output-on-failure -E "^a command the ornament window does not list falls through to the editor"; then
     BUILD_TEST_PASS=1
   fi
 fi

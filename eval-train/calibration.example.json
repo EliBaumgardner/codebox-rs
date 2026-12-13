@@ -1,0 +1,67 @@
+{
+  "model": "qwen3:1.7b",
+  "revision": "local-development-control",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "image": "codebox-eval-worker:local",
+  "arms": {
+    "baseline": {
+      "binary": "../target/linux/release/codebox-rig-dev",
+      "profile": "turn_profiles/coding.toml"
+    },
+    "candidate": {
+      "binary": "../target/linux/release/codebox-rig-dev",
+      "profile": "turn_profiles/coding-source-first.toml"
+    }
+  },
+  "tasks": [
+    {
+      "folder": "tasks/campaign/cpp_clamp",
+      "family": "gain-limits"
+    },
+    {
+      "folder": "tasks/campaign/cpp_version",
+      "family": "api-version"
+    },
+    {
+      "folder": "tasks/campaign/cpp_sign",
+      "family": "integer-sign"
+    },
+    {
+      "folder": "tasks/campaign/cpp_ceiling",
+      "family": "block-count"
+    },
+    {
+      "folder": "tasks/campaign/cpp_linkage",
+      "family": "header-linkage"
+    },
+    {
+      "folder": "tasks/campaign/cpp_tickets",
+      "family": "ticket-office"
+    },
+    {
+      "folder": "tasks/campaign/cpp_layers",
+      "family": "clock-layers"
+    },
+    {
+      "folder": "tasks/campaign/cpp_peak",
+      "family": "peak-meter"
+    },
+    {
+      "folder": "tasks/campaign/cpp_overlap",
+      "family": "overlap"
+    },
+    {
+      "folder": "tasks/coding/cpp_header_mismatch",
+      "family": "ring-buffer"
+    }
+  ],
+  "repeats": 1,
+  "seed": 42,
+  "timeout": 180,
+  "token_cap": 64000,
+  "max_trials": 160,
+  "alpha": 0.05,
+  "objective": "quality",
+  "reasoning_effort": "none",
+  "max_output_tokens": 512
+}

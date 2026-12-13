@@ -8,8 +8,9 @@ use crate::daemon::{
     format_compact_tokens, source_fingerprint, ChatEntry, ClientCommand, DaemonClient, DaemonEvent,
     DaemonSnapshot, EntryKind, SessionStatusSnapshot, UiDraftState, DAEMON_FINGERPRINT,
 };
+use crate::markdown::{render_markdown, wrap_styled_lines, StyledLine};
 use anyhow::Result;
-use codebox_rig_adapter::{context_window_for_model, expand_user_path};
+use codebox_rig_adapter::{context_window_for_model, expand_user_path, ProviderUsageSnapshot};
 use crossterm::{
     event::{
         self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
@@ -41,7 +42,45 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 const SPINNER: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
-const SELECTION_STYLE: Style = Style::new().bg(Color::Blue).fg(Color::White);
+const BRIDGE_CONNECT_FRAMES: &[&str] = &[
+    "○ ┄     ○",
+    "○ ┄┄    ○",
+    "○ ┄┄┄   ○",
+    "○ ┄┄┄┄  ○",
+    "○ ┄┄┄┄┄ ○",
+    "● ━━━━━ ●",
+];
+
+fn is_bridge_provider(provider: &str) -> bool {
+    matches!(provider, "bridge" | "desktop-bridge" | "http-bridge")
+}
+
+fn render_bridge_connecting_line(spinner_idx: usize, elapsed_secs: f32) -> Line<'static> {
+    let frame = BRIDGE_CONNECT_FRAMES[(spinner_idx / 2) % BRIDGE_CONNECT_FRAMES.len()];
+    let theme = crate::theme::active();
+    let link_color = if frame.starts_with('●') {
+        theme.notice_ok
+    } else {
+        theme.border
+    };
+    Line::from(vec![
+        Span::styled(
+            "System ",
+            Style::default()
+                .fg(theme.tag_system)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(frame, Style::default().fg(link_color)),
+        Span::styled(
+            format!(" connecting to bridge ({elapsed_secs:.1}s)"),
+            Style::default().fg(crate::theme::active().text_muted),
+        ),
+    ])
+}
+fn selection_style() -> Style {
+    let theme = crate::theme::active();
+    Style::new().bg(theme.select_bg).fg(theme.select_fg)
+}
 /// How long `crates/codebox-cli` must go unchanged before the watcher starts a hot-reload build,
 /// so a multi-file save starts one build rather than one per file.
 const HOT_RELOAD_QUIET: Duration = Duration::from_millis(400);
@@ -176,6 +215,28 @@ fn parse_zoom_command(arg: &str) -> Result<Option<(TerminalZoom, u8)>, String> {
     Ok(Some((action, if action == TerminalZoom::Reset { 1 } else { steps })))
 }
 
+fn parse_startup_zoom(raw: &str) -> Option<(TerminalZoom, u8)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Ok(Some(parsed)) = parse_zoom_command(trimmed) {
+        return Some(parsed);
+    }
+    if let Some(rest) = trimmed.strip_prefix('+') {
+        if let Ok(n) = rest.trim().parse::<u8>() {
+            return (n > 0).then_some((TerminalZoom::In, n.clamp(1, 10)));
+        }
+    } else if let Some(rest) = trimmed.strip_prefix('-') {
+        if let Ok(n) = rest.trim().parse::<u8>() {
+            return (n > 0).then_some((TerminalZoom::Out, n.clamp(1, 10)));
+        }
+    } else if let Ok(n) = trimmed.parse::<u8>() {
+        return (n > 0).then_some((TerminalZoom::In, n.clamp(1, 10)));
+    }
+    None
+}
+
 fn apply_terminal_zoom(action: TerminalZoom, steps: u8) -> Result<&'static str, String> {
     let steps = steps.clamp(1, 10);
 
@@ -306,12 +367,13 @@ fn trigger_terminal_zoom(app: &mut AppState, action: TerminalZoom, steps: u8) {
 }
 
 fn context_usage_color(pct: u64) -> Color {
+    let theme = crate::theme::active();
     if pct >= 90 {
-        Color::LightRed
+        theme.ctx_hot
     } else if pct >= 70 {
-        Color::Yellow
+        theme.ctx_warn
     } else {
-        Color::LightCyan
+        theme.accent
     }
 }
 
@@ -322,6 +384,7 @@ fn build_token_context_header_line(
     context_tokens: u64,
     context_window: u64,
     estimated: bool,
+    provider_usage: Option<&ProviderUsageSnapshot>,
     inner_width: usize,
 ) -> Line<'static> {
     let new_prompt_tokens = prompt_tokens.saturating_sub(cache_read_tokens);
@@ -338,15 +401,15 @@ fn build_token_context_header_line(
     };
     let ctx_color = context_usage_color(pct);
     let label_style = Style::default()
-        .fg(Color::White)
+        .fg(crate::theme::active().text_strong)
         .add_modifier(Modifier::BOLD);
     let tok_val_style = Style::default()
-        .fg(Color::LightCyan)
+        .fg(crate::theme::active().accent)
         .add_modifier(Modifier::BOLD);
     let ctx_val_style = Style::default()
         .fg(ctx_color)
         .add_modifier(Modifier::BOLD);
-    let sep_style = Style::default().fg(Color::DarkGray);
+    let sep_style = Style::default().fg(crate::theme::active().divider);
 
     let mut spans = vec![
         Span::styled(" Tokens: ", label_style),
@@ -365,7 +428,7 @@ fn build_token_context_header_line(
                     format_compact_tokens(completion_tokens),
                     format_compact_tokens(cache_read_tokens),
                 ),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(crate::theme::active().text_muted),
             ));
         } else {
             spans.push(Span::styled(
@@ -374,13 +437,13 @@ fn build_token_context_header_line(
                     format_compact_tokens(new_prompt_tokens),
                     format_compact_tokens(completion_tokens),
                 ),
-                Style::default().fg(Color::Gray),
+                Style::default().fg(crate::theme::active().text_muted),
             ));
         }
     } else if cache_read_tokens > 0 {
         spans.push(Span::styled(
             format!(" (cache {})", format_compact_tokens(cache_read_tokens)),
-            Style::default().fg(Color::Gray),
+            Style::default().fg(crate::theme::active().text_muted),
         ));
     }
 
@@ -396,27 +459,35 @@ fn build_token_context_header_line(
         ctx_val_style,
     ));
 
-    if inner_width >= 60 {
-        let bar_width = 10usize;
-        let filled = ((pct.min(100) as usize * bar_width + 50) / 100).min(bar_width);
-        let empty = bar_width - filled;
-        spans.push(Span::styled("  [", sep_style));
-        if filled > 0 {
-            spans.push(Span::styled("█".repeat(filled), Style::default().fg(ctx_color)));
-        }
-        if empty > 0 {
-            spans.push(Span::styled("░".repeat(empty), sep_style));
-        }
-        spans.push(Span::styled("]", sep_style));
+    if let Some(usage) = provider_usage {
+        let usage_sep = if inner_width >= 76 { "  |  " } else { " | " };
+        let (usage_text, usage_val_style) = match usage.used_pct {
+            Some(used_pct) => (
+                format!("{used_pct}%"),
+                Style::default()
+                    .fg(context_usage_color(used_pct))
+                    .add_modifier(Modifier::BOLD),
+            ),
+            None => (
+                usage.summary.clone(),
+                Style::default()
+                    .fg(crate::theme::active().usage_value)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        };
+        spans.push(Span::styled(usage_sep, sep_style));
+        spans.push(Span::styled("Usage: ", label_style));
+        spans.push(Span::styled(usage_text, usage_val_style));
     }
 
+    spans.push(Span::raw(" "));
     Line::from(spans)
 }
 
 fn render_assistant_meta_spans(meta: &str) -> Vec<Span<'static>> {
-    let base_style = Style::default().fg(Color::Gray);
+    let base_style = Style::default().fg(crate::theme::active().text_muted);
     let tok_style = Style::default()
-        .fg(Color::LightCyan)
+        .fg(crate::theme::active().accent)
         .add_modifier(Modifier::BOLD);
 
     let trimmed = meta.trim();
@@ -429,7 +500,18 @@ fn render_assistant_meta_spans(meta: &str) -> Vec<Span<'static>> {
         None => (false, inner),
     };
 
-    let parts: Vec<&str> = inner.split_whitespace().collect();
+    let parts: Vec<&str> = inner
+        .split_whitespace()
+        .filter(|part| {
+            !part.starts_with("perm=")
+                && !part.starts_with("turns=")
+                && !part.starts_with("guardrails=")
+                && !part.starts_with("touched=")
+        })
+        .collect();
+    if parts.is_empty() {
+        return Vec::new();
+    }
     let mut spans = Vec::new();
     if has_open {
         spans.push(Span::styled("[", base_style));
@@ -590,6 +672,24 @@ const TOP_LEVEL_COMMANDS: &[TopCommandSpec] = &[
         display_label: "/restart",
         description: "Hot-swap TUI (or full rebuild if harness changed), keeping this conversation",
         runnable: true,
+    },
+    TopCommandSpec {
+        insert_text: "/bauhaus",
+        display_label: "/bauhaus [1-4|stage|off]",
+        description: "Launch full-glory interactive Bauhaus kinetic animation showcase",
+        runnable: true,
+    },
+    TopCommandSpec {
+        insert_text: "/animation ",
+        display_label: "/animation <on|off|status>",
+        description: "Toggle the big kinetic working stage (the ■▲● input badge stays)",
+        runnable: false,
+    },
+    TopCommandSpec {
+        insert_text: "/theme ",
+        display_label: "/theme <name|list>",
+        description: "Switch the TUI color theme (bauhaus, classic, ...)",
+        runnable: false,
     },
     TopCommandSpec {
         insert_text: "/zoom ",
@@ -1066,6 +1166,52 @@ fn complete_hotreload_command(rest: &str) -> CompletionMenu {
     }
 }
 
+fn complete_animation_command(rest: &str) -> CompletionMenu {
+    let q = rest.trim().to_lowercase();
+    let opts = [
+        ("/animation on", "on", "Show the big kinetic Bauhaus stage while working", true),
+        ("/animation off", "off", "Hide the big stage (the ■▲● input badge stays)", true),
+        ("/animation status", "status", "Show whether the big stage is on", true),
+    ];
+    let items = opts
+        .into_iter()
+        .filter(|(_, label, desc, _)| {
+            q.is_empty() || label.starts_with(&q) || desc.to_lowercase().contains(&q)
+        })
+        .map(|(insert, label, desc, runnable)| CompletionItem {
+            insert_text: insert.to_string(),
+            display_label: label.to_string(),
+            description: desc.to_string(),
+            runnable,
+        })
+        .collect();
+    CompletionMenu {
+        title: " Working Animation ".to_string(),
+        items,
+    }
+}
+
+/// Theme choices come straight from the registry, so a new theme file shows up here untouched.
+fn complete_theme_command(rest: &str) -> CompletionMenu {
+    let q = rest.trim().to_lowercase();
+    let items = crate::theme::all()
+        .iter()
+        .filter(|t| {
+            q.is_empty() || t.name.starts_with(&q) || t.description.to_lowercase().contains(&q)
+        })
+        .map(|t| CompletionItem {
+            insert_text: format!("/theme {}", t.name),
+            display_label: t.name.to_string(),
+            description: t.description.to_string(),
+            runnable: true,
+        })
+        .collect();
+    CompletionMenu {
+        title: " Theme ".to_string(),
+        items,
+    }
+}
+
 fn complete_zoom_command(rest: &str) -> CompletionMenu {
     let q = rest.trim().to_lowercase();
     let opts = [
@@ -1100,6 +1246,14 @@ fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
 
     if let Some(rest) = input.strip_prefix("/zoom ") {
         return complete_zoom_command(rest);
+    }
+
+    if let Some(rest) = input.strip_prefix("/animation ") {
+        return complete_animation_command(rest);
+    }
+
+    if let Some(rest) = input.strip_prefix("/theme ") {
+        return complete_theme_command(rest);
     }
 
     if let Some(rest) = input.strip_prefix("/hotreload ") {
@@ -1347,30 +1501,58 @@ impl RigBuild {
             .is_ok_and(|source| source_fingerprint(&source) != daemon_fingerprint)
     }
 
-    fn is_harness_stale(&self) -> bool {
-        let Some(built) = self.built_time() else {
-            return false;
-        };
-        let root_toml_newer = fs::metadata(self.workspace.join("Cargo.toml"))
+    fn harness_source_time(&self) -> Option<SystemTime> {
+        let root_toml = fs::metadata(self.workspace.join("Cargo.toml"))
             .and_then(|m| m.modified())
-            .ok()
-            .is_some_and(|t| t > built);
-        if root_toml_newer {
-            return true;
-        }
-        for crate_name in [
+            .ok();
+        let crate_newest = [
             "codebox-guardrails",
             "codebox-cxx",
             "codebox-runtime",
             "codebox-rig-adapter",
-        ] {
-            if newest_build_input_time(&self.workspace.join("crates").join(crate_name))
-                .is_some_and(|newest| newest > built)
-            {
-                return true;
-            }
-        }
-        false
+        ]
+        .into_iter()
+        .filter_map(|crate_name| {
+            newest_build_input_time(&self.workspace.join("crates").join(crate_name))
+        })
+        .max();
+        root_toml.max(crate_newest)
+    }
+
+    fn watch_source_time(&self) -> Option<SystemTime> {
+        self.tui_source_time().max(self.harness_source_time())
+    }
+
+    fn is_harness_stale(&self) -> bool {
+        let Some(built) = self.built_time() else {
+            return false;
+        };
+        self.harness_source_time()
+            .is_some_and(|newest| newest > built)
+    }
+
+    /// True when a harness source is newer than the binary this process started from.
+    fn harness_changed_since(&self, started_exe_time: Option<SystemTime>) -> bool {
+        self.harness_source_time()
+            .is_some_and(|newest| started_exe_time.is_some_and(|exe| newest > exe))
+    }
+
+    /// True after a build when the daemon must restart to run new code: `daemon.rs` differs from
+    /// the running daemon's, or a harness source changed and the build produced a binary newer
+    /// than the one running. A harness change that no build of the binary compiles (a new member
+    /// in the workspace Cargo.toml, for one) leaves cargo with nothing to do and the binary's time
+    /// where it was; restarting then would start the same binary, which would see the same newer
+    /// source, build nothing and restart again, without end.
+    fn needs_full_restart(
+        &self,
+        daemon_fingerprint: u64,
+        started_exe_time: Option<SystemTime>,
+    ) -> bool {
+        let rebuilt = self
+            .built_time()
+            .is_some_and(|built| started_exe_time.is_some_and(|exe| built > exe));
+        self.is_daemon_stale(daemon_fingerprint)
+            || (rebuilt && self.harness_changed_since(started_exe_time))
     }
 }
 
@@ -1454,6 +1636,18 @@ impl Drop for TerminalGuard {
     }
 }
 
+const ESC_CLEAR_WINDOW: Duration = Duration::from_millis(1500);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EscAction {
+    CancelTurn,
+    ClearedSelection,
+    DismissedPalette,
+    ArmedClearInput,
+    ClearedInput,
+    Noop,
+}
+
 struct AppState {
     session_id: String,
     project_name: String,
@@ -1472,6 +1666,7 @@ struct AppState {
     context_tokens: u64,
     context_window: u64,
     tokens_estimated: bool,
+    provider_usage: Option<ProviderUsageSnapshot>,
     entries: Vec<ChatEntry>,
     input: String,
     cursor_byte: usize,
@@ -1487,20 +1682,41 @@ struct AppState {
     scroll_offset: u16,
     auto_scroll: bool,
     last_transcript_inner: Rect,
+    entries_version: u64,
+    transcript_cache: Option<TranscriptRenderCache>,
     wrapped_transcript_plain: Vec<String>,
     transcript_selection: Option<((usize, usize), (usize, usize))>,
     transcript_mouse_dragging: bool,
     clipboard_notice: Option<(String, Instant)>,
+    esc_clear_armed_at: Option<Instant>,
     busy_label: Option<String>,
     busy_since: Option<Instant>,
     spinner_idx: usize,
+    bauhaus_showcase: Option<BauhausShowcaseState>,
+    /// Whether the big kinetic Bauhaus stage is drawn while busy. The small ■▲● input-title badge
+    /// is independent of this and always animates.
+    stage_animation: bool,
     hot_reload_enabled: bool,
     hot_reload_building: bool,
     pending_hot_reload: bool,
+    pending_full_restart: bool,
     hot_reload_notice: Option<(String, Instant)>,
     loop_state: LoopState,
     restart_state_path: Option<PathBuf>,
     daemon_fingerprint: u64,
+}
+
+struct BauhausShowcaseState {
+    started_at: Instant,
+    act_override: Option<usize>,
+    wipe_ticks_left: usize,
+    gallery_mode: bool,
+}
+
+struct TranscriptRenderCache {
+    entries_version: u64,
+    inner_width: usize,
+    wrapped_lines: Vec<Line<'static>>,
 }
 
 impl AppState {
@@ -1532,6 +1748,7 @@ impl AppState {
             context_tokens: 0,
             context_window,
             tokens_estimated: false,
+            provider_usage: None,
             entries: vec![ChatEntry {
                 kind: EntryKind::System,
                 text: welcome,
@@ -1550,16 +1767,22 @@ impl AppState {
             scroll_offset: 0,
             auto_scroll: true,
             last_transcript_inner: Rect::default(),
+            entries_version: 0,
+            transcript_cache: None,
             wrapped_transcript_plain: Vec::new(),
             transcript_selection: None,
             transcript_mouse_dragging: false,
             clipboard_notice: None,
+            esc_clear_armed_at: None,
             busy_label: None,
             busy_since: None,
             spinner_idx: 0,
+            bauhaus_showcase: None,
+            stage_animation: false,
             hot_reload_enabled: true,
             hot_reload_building: false,
             pending_hot_reload: false,
+            pending_full_restart: false,
             hot_reload_notice: None,
             loop_state: LoopState::Running,
             restart_state_path: None,
@@ -1576,6 +1799,7 @@ impl AppState {
         app.session_id = snap.session_id;
         app.daemon_fingerprint = snap.daemon_fingerprint;
         app.entries = snap.entries;
+        app.bump_entries_version();
         app.input_history = snap.input_history;
         app.apply_status(snap.status);
         app
@@ -1604,10 +1828,70 @@ impl AppState {
         self.context_tokens = st.context_tokens;
         self.context_window = st.context_window;
         self.tokens_estimated = st.tokens_estimated;
+        self.provider_usage = st.provider_usage;
         self.busy_label = st.busy_label;
+        if self.busy_label.is_some() {
+            self.esc_clear_armed_at = None;
+        }
         self.busy_since = st
             .busy_elapsed_ms
             .map(|ms| Instant::now() - Duration::from_millis(ms));
+    }
+
+    fn is_esc_clear_armed(&self) -> bool {
+        self.esc_clear_armed_at
+            .is_some_and(|at| at.elapsed() < ESC_CLEAR_WINDOW && !self.input.is_empty())
+    }
+
+    fn disarm_esc_clear(&mut self) {
+        self.esc_clear_armed_at = None;
+    }
+
+    fn clear_input(&mut self) {
+        self.input.clear();
+        self.cursor_byte = 0;
+        self.selection_anchor = None;
+        self.input_scroll = 0;
+        self.history_idx = None;
+        self.palette_idx = 0;
+        self.palette_dismissed = false;
+        self.esc_clear_armed_at = None;
+    }
+
+    fn handle_escape(&mut self) -> EscAction {
+        self.handle_escape_at(Instant::now())
+    }
+
+    fn handle_escape_at(&mut self, now: Instant) -> EscAction {
+        if self.busy_label.is_some() {
+            self.esc_clear_armed_at = None;
+            return EscAction::CancelTurn;
+        }
+        if self.has_selection() {
+            self.clear_selection();
+            self.esc_clear_armed_at = None;
+            return EscAction::ClearedSelection;
+        }
+        if !self.active_completions().items.is_empty() {
+            self.palette_dismissed = true;
+            self.esc_clear_armed_at = None;
+            return EscAction::DismissedPalette;
+        }
+        if self.input.is_empty() {
+            self.esc_clear_armed_at = None;
+            return EscAction::Noop;
+        }
+        if self
+            .esc_clear_armed_at
+            .is_some_and(|at| now.saturating_duration_since(at) < ESC_CLEAR_WINDOW)
+        {
+            self.clear_input();
+            self.set_clipboard_notice("Input cleared");
+            EscAction::ClearedInput
+        } else {
+            self.esc_clear_armed_at = Some(now);
+            EscAction::ArmedClearInput
+        }
     }
 
     fn set_clipboard_notice(&mut self, msg: impl Into<String>) {
@@ -1807,15 +2091,22 @@ impl AppState {
         true
     }
 
+    fn bump_entries_version(&mut self) {
+        self.entries_version = self.entries_version.wrapping_add(1);
+        self.transcript_cache = None;
+    }
+
     fn push_entry(&mut self, kind: EntryKind, text: impl Into<String>) {
         self.entries.push(ChatEntry {
             kind,
             text: text.into(),
         });
+        self.bump_entries_version();
         self.auto_scroll = true;
     }
 
     fn insert_char(&mut self, c: char) {
+        self.esc_clear_armed_at = None;
         self.clear_transcript_selection();
         if self.input_selection_range().is_some() {
             self.delete_input_selection();
@@ -1832,6 +2123,7 @@ impl AppState {
         if text.is_empty() {
             return;
         }
+        self.esc_clear_armed_at = None;
         self.clear_transcript_selection();
         if self.input_selection_range().is_some() {
             self.delete_input_selection();
@@ -2230,6 +2522,7 @@ impl AppState {
         self.history_idx = None;
         self.palette_idx = 0;
         self.palette_dismissed = false;
+        self.esc_clear_armed_at = None;
         let trimmed = text.trim().to_string();
         if !trimmed.is_empty()
             && self.input_history.last().map(String::as_str) != Some(trimmed.as_str())
@@ -2239,66 +2532,94 @@ impl AppState {
         trimmed
     }
 
-    fn render_lines(&self) -> Vec<Line<'static>> {
+    fn render_styled_lines(&self, inner_width: usize) -> Vec<StyledLine> {
         let mut lines = Vec::new();
-        for entry in &self.entries {
+        let divider_width = inner_width.saturating_sub(2).clamp(1, 72);
+        for (idx, entry) in self.entries.iter().enumerate() {
+            if idx > 0 {
+                lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
+                    "─".repeat(divider_width),
+                    Style::default().fg(crate::theme::active().divider),
+                ))));
+            }
             match &entry.kind {
                 EntryKind::User => {
-                    lines.push(Line::from(Span::styled(
-                        "You",
+                    lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
+                        "User",
                         Style::default()
-                            .fg(Color::Cyan)
+                            .fg(crate::theme::active().tag_user)
                             .add_modifier(Modifier::BOLD),
-                    )));
+                    ))));
                     for l in entry.text.lines() {
-                        lines.push(Line::from(format!("  {l}")));
+                        lines.push(StyledLine::plain(Line::from(format!("  {l}"))));
                     }
                 }
                 EntryKind::Assistant { meta } => {
+                    let meta_spans = render_assistant_meta_spans(meta);
                     let mut header_spans = vec![Span::styled(
-                        "codebox-rig ",
+                        if meta_spans.is_empty() {
+                            "Agent"
+                        } else {
+                            "Agent "
+                        },
                         Style::default()
-                            .fg(Color::Green)
+                            .fg(crate::theme::active().tag_agent)
                             .add_modifier(Modifier::BOLD),
                     )];
-                    header_spans.extend(render_assistant_meta_spans(meta));
-                    lines.push(Line::from(header_spans));
-                    for l in entry.text.lines() {
-                        lines.push(Line::from(format!("  {l}")));
-                    }
+                    header_spans.extend(meta_spans);
+                    lines.push(StyledLine::raw_full_width(Line::from(header_spans)));
+                    lines.extend(render_markdown(&entry.text));
                 }
                 EntryKind::System => {
-                    lines.push(Line::from(Span::styled(
+                    lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
                         "System",
                         Style::default()
-                            .fg(Color::Yellow)
+                            .fg(crate::theme::active().tag_system)
                             .add_modifier(Modifier::BOLD),
-                    )));
+                    ))));
                     for l in entry.text.lines() {
-                        lines.push(Line::from(Span::styled(
+                        lines.push(StyledLine::plain(Line::from(Span::styled(
                             format!("  {l}"),
-                            Style::default().fg(Color::Gray),
-                        )));
+                            Style::default().fg(crate::theme::active().text_muted),
+                        ))));
                     }
                 }
                 EntryKind::Error => {
-                    lines.push(Line::from(Span::styled(
+                    lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
                         "Error",
                         Style::default()
-                            .fg(Color::Red)
+                            .fg(crate::theme::active().tag_error)
                             .add_modifier(Modifier::BOLD),
-                    )));
+                    ))));
                     for l in entry.text.lines() {
-                        lines.push(Line::from(Span::styled(
+                        lines.push(StyledLine::plain(Line::from(Span::styled(
                             format!("  {l}"),
-                            Style::default().fg(Color::LightRed),
-                        )));
+                            Style::default().fg(crate::theme::active().text_error),
+                        ))));
                     }
                 }
             }
-            lines.push(Line::from(""));
         }
         lines
+    }
+
+    fn wrapped_transcript_lines(&mut self, inner_width: usize) -> Vec<Line<'static>> {
+        let width = inner_width.max(1);
+        if let Some(cache) = &self.transcript_cache
+            && cache.entries_version == self.entries_version
+            && cache.inner_width == width
+        {
+            return cache.wrapped_lines.clone();
+        }
+        let raw_lines = self.render_styled_lines(width);
+        let (wrapped_lines, wrapped_plain) = wrap_styled_lines(&raw_lines, width);
+        self.wrapped_transcript_plain = wrapped_plain;
+        self.transcript_cache = Some(TranscriptRenderCache {
+            entries_version: self.entries_version,
+            inner_width: width,
+            wrapped_lines: wrapped_lines.clone(),
+        });
+        wrapped_lines
     }
 }
 
@@ -2426,50 +2747,6 @@ fn layout_input(input: &str, cursor_byte: usize, inner_width: usize) -> InputLay
     }
 }
 
-fn wrap_styled_lines(lines: &[Line<'static>], width: usize) -> (Vec<Line<'static>>, Vec<String>) {
-    let w = width.max(1);
-    let mut wrapped_lines = Vec::new();
-    let mut plain_lines = Vec::new();
-
-    for line in lines {
-        let mut flat: Vec<(char, Style)> = Vec::new();
-        for span in &line.spans {
-            let style = span.style;
-            for ch in span.content.chars() {
-                flat.push((ch, style));
-            }
-        }
-        if flat.is_empty() {
-            wrapped_lines.push(Line::from(""));
-            plain_lines.push(String::new());
-            continue;
-        }
-        for chunk in flat.chunks(w) {
-            let mut spans: Vec<Span<'static>> = Vec::new();
-            let mut plain = String::with_capacity(chunk.len());
-            let mut cur_style = chunk[0].1;
-            let mut cur_text = String::new();
-            for &(ch, style) in chunk {
-                plain.push(ch);
-                if style == cur_style {
-                    cur_text.push(ch);
-                } else {
-                    spans.push(Span::styled(std::mem::take(&mut cur_text), cur_style));
-                    cur_style = style;
-                    cur_text.push(ch);
-                }
-            }
-            if !cur_text.is_empty() {
-                spans.push(Span::styled(cur_text, cur_style));
-            }
-            wrapped_lines.push(Line::from(spans));
-            plain_lines.push(plain);
-        }
-    }
-
-    (wrapped_lines, plain_lines)
-}
-
 fn highlight_styled_line(line: &Line<'static>, sel_start: usize, sel_end: usize) -> Line<'static> {
     if sel_start >= sel_end {
         return line.clone();
@@ -2488,7 +2765,7 @@ fn highlight_styled_line(line: &Line<'static>, sel_start: usize, sel_end: usize)
                 first = false;
             } else if is_sel != cur_selected {
                 let st = if cur_selected {
-                    SELECTION_STYLE
+                    selection_style()
                 } else {
                     orig_style
                 };
@@ -2500,7 +2777,7 @@ fn highlight_styled_line(line: &Line<'static>, sel_start: usize, sel_end: usize)
         }
         if !cur_buf.is_empty() {
             let st = if cur_selected {
-                SELECTION_STYLE
+                selection_style()
             } else {
                 orig_style
             };
@@ -2532,7 +2809,7 @@ fn highlight_input_line(
     }
     spans.push(Span::styled(
         slice[rel_start..rel_end].to_string(),
-        SELECTION_STYLE,
+        selection_style(),
     ));
     if rel_end < slice.len() {
         spans.push(Span::raw(slice[rel_end..].to_string()));
@@ -2548,97 +2825,55 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     let visible_input_lines = input_box_visible_lines(input_layout.lines.len(), area.height);
     let input_height = visible_input_lines + 2;
 
-    let has_footer_notice =
-        app.active_clipboard_notice().is_some() || app.active_hot_reload_notice().is_some();
+    let has_footer_notice = app.is_esc_clear_armed()
+        || app.active_clipboard_notice().is_some()
+        || app.active_hot_reload_notice().is_some();
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(4),
             Constraint::Min(5),
             Constraint::Length(input_height),
             Constraint::Length(if has_footer_notice { 1 } else { 0 }),
         ])
         .split(area);
 
-    app.last_transcript_inner = Rect::new(
+    // Bauhaus masthead: one row across the top, shape trio + label + rule.
+    let show_masthead = chunks[0].height > 3;
+    let masthead_rows: u16 = if show_masthead { 1 } else { 0 };
+    let transcript_area = Rect::new(
+        chunks[0].x,
+        chunks[0].y + masthead_rows,
+        chunks[0].width.saturating_sub(1),
+        chunks[0].height - masthead_rows,
+    );
+    app.last_transcript_inner = transcript_area;
+    if show_masthead {
+        let theme = crate::theme::active();
+        let rule_width = (chunks[0].width as usize).saturating_sub(22);
+        let masthead = Line::from(vec![
+            Span::styled("■ ", Style::default().fg(theme.tag_user)),
+            Span::styled("▲ ", Style::default().fg(theme.tag_system)),
+            Span::styled("● ", Style::default().fg(theme.accent)),
+            Span::styled("CODEBOX ", Style::default().fg(theme.text_strong)),
+            Span::styled("─".repeat(rule_width), Style::default().fg(theme.divider)),
+        ]);
+        frame.render_widget(
+            Paragraph::new(masthead),
+            Rect::new(chunks[0].x, chunks[0].y, chunks[0].width, 1),
+        );
+    }
+    app.last_input_inner = Rect::new(
         chunks[1].x + 1,
         chunks[1].y + 1,
-        chunks[1].width.saturating_sub(3),
+        chunks[1].width.saturating_sub(2),
         chunks[1].height.saturating_sub(2),
     );
-    app.last_input_inner = Rect::new(
-        chunks[2].x + 1,
-        chunks[2].y + 1,
-        chunks[2].width.saturating_sub(2),
-        chunks[2].height.saturating_sub(2),
-    );
 
-    // 1. Header / status bar
-    let model_display = if app.model.trim().is_empty() {
-        "default"
-    } else {
-        app.model.as_str()
-    };
-    let bridge_badge = if app.provider == "bridge"
-        || app.provider == "desktop-bridge"
-        || app.provider == "http-bridge"
-    {
-        format!(
-            " | nudge: {}",
-            if app.bridge_nudge_enabled { "on" } else { "off" }
-        )
-    } else {
-        String::new()
-    };
-    let header_info_line = Line::from(Span::styled(
-        format!(
-            " dir: {} | perm: {} | {} ({}){} | guard: {} | files: {}",
-            app.project_name,
-            app.permission_mode,
-            app.provider,
-            model_display,
-            bridge_badge,
-            app.guardrail_interventions,
-            app.touched_files,
-        ),
-        Style::default().fg(Color::White),
-    ));
-    let header_inner_width = chunks[0].width.saturating_sub(2) as usize;
-    let token_context_line = build_token_context_header_line(
-        app.session_prompt_tokens,
-        app.session_completion_tokens,
-        app.session_cache_read_tokens,
-        app.context_tokens,
-        app.context_window,
-        app.tokens_estimated,
-        header_inner_width,
-    );
-    let header_title = if app.hot_reload_building {
-        let spin = SPINNER[app.spinner_idx % SPINNER.len()];
-        format!(" codebox-rig  {spin} reloading ")
-    } else {
-        " codebox-rig ".to_string()
-    };
-    let header = Paragraph::new(vec![header_info_line, token_context_line]).block(
-        Block::default()
-            .borders(Borders::ALL)
-            .border_style(if app.hot_reload_building {
-                Style::default().fg(Color::Magenta)
-            } else {
-                Style::default().fg(Color::Blue)
-            })
-            .title(header_title),
-    );
-    frame.render_widget(header, chunks[0]);
+    // 1. Transcript pane (borderless)
+    let inner_width = transcript_area.width.max(1) as usize;
+    let inner_height = transcript_area.height as usize;
 
-    // 2. Transcript pane
-    let raw_transcript_lines = app.render_lines();
-    let inner_width = chunks[1].width.saturating_sub(3).max(1) as usize;
-    let inner_height = chunks[1].height.saturating_sub(2) as usize;
-
-    let (mut wrapped_lines, wrapped_plain) = wrap_styled_lines(&raw_transcript_lines, inner_width);
-    let wrapped_total = wrapped_lines.len();
-    app.wrapped_transcript_plain = wrapped_plain;
+    let mut wrapped_lines = app.wrapped_transcript_lines(inner_width);
 
     if let Some(((sr, sc), (er, ec))) = app.normalized_transcript_selection() {
         let max_row = wrapped_lines.len().saturating_sub(1);
@@ -2658,6 +2893,64 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         }
     }
 
+    if let Some(ref showcase) = app.bauhaus_showcase {
+        let elapsed = showcase.started_at.elapsed().as_secs_f32();
+        if showcase.gallery_mode {
+            wrapped_lines = crate::bauhaus::render_bauhaus_exhibition(
+                app.spinner_idx,
+                elapsed,
+                showcase.act_override,
+                showcase.wipe_ticks_left,
+                inner_width,
+                inner_height,
+                true,
+            );
+        } else {
+            if !wrapped_lines.is_empty() {
+                let divider_width = inner_width.saturating_sub(2).clamp(1, 72);
+                wrapped_lines.push(Line::from(Span::styled(
+                    "─".repeat(divider_width),
+                    Style::default().fg(crate::theme::active().divider),
+                )));
+            }
+            wrapped_lines.extend(crate::bauhaus::render_bauhaus_exhibition(
+                app.spinner_idx,
+                elapsed,
+                showcase.act_override,
+                showcase.wipe_ticks_left,
+                inner_width,
+                inner_height,
+                false,
+            ));
+        }
+    } else if let Some(busy_label) = app.busy_label.as_deref() {
+        let show_stage = app.stage_animation;
+        let show_bridge = is_bridge_provider(&app.provider);
+        if (show_stage || show_bridge) && !wrapped_lines.is_empty() {
+            let divider_width = inner_width.saturating_sub(2).clamp(1, 72);
+            wrapped_lines.push(Line::from(Span::styled(
+                "─".repeat(divider_width),
+                Style::default().fg(crate::theme::active().divider),
+            )));
+        }
+        let elapsed = app
+            .busy_since
+            .map(|t| t.elapsed().as_secs_f32())
+            .unwrap_or(0.0);
+        if show_stage {
+            wrapped_lines.extend(crate::bauhaus::render_bauhaus_stage(
+                app.spinner_idx,
+                elapsed,
+                busy_label,
+                inner_width,
+            ));
+        }
+        if show_bridge {
+            wrapped_lines.push(render_bridge_connecting_line(app.spinner_idx, elapsed));
+        }
+    }
+    let wrapped_total = wrapped_lines.len();
+
     let max_scroll = wrapped_total.saturating_sub(inner_height) as u16;
     if app.auto_scroll {
         app.scroll_offset = max_scroll;
@@ -2665,45 +2958,21 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         app.scroll_offset = max_scroll;
     }
 
-    let transcript_title = if let Some(label) = &app.busy_label {
-        let spin = SPINNER[app.spinner_idx % SPINNER.len()];
-        let secs = app
-            .busy_since
-            .map(|t| t.elapsed().as_secs_f32())
-            .unwrap_or(0.0);
-        format!(" Transcript  {spin} {label} ({secs:.1}s) ")
-    } else if app.normalized_transcript_selection().is_some() {
-        " Transcript (selection) ".to_string()
-    } else {
-        " Transcript ".to_string()
-    };
-
-    let transcript = Paragraph::new(wrapped_lines)
-        .scroll((app.scroll_offset, 0))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(if app.busy_label.is_some() {
-                    Style::default().fg(Color::Yellow)
-                } else {
-                    Style::default().fg(Color::DarkGray)
-                })
-                .title(transcript_title),
-        );
-    frame.render_widget(transcript, chunks[1]);
+    let transcript = Paragraph::new(wrapped_lines).scroll((app.scroll_offset, 0));
+    frame.render_widget(transcript, transcript_area);
 
     let mut sb_state = ScrollbarState::new(max_scroll as usize + 1)
         .position(app.scroll_offset as usize);
     let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight);
-    frame.render_stateful_widget(scrollbar, chunks[1], &mut sb_state);
+    frame.render_stateful_widget(scrollbar, chunks[0], &mut sb_state);
 
-    // 2b. Floating completion palette
+    // 1b. Floating completion palette
     let menu = app.active_completions();
-    if !menu.items.is_empty() && chunks[1].height >= 4 {
+    if !menu.items.is_empty() && chunks[0].height >= 4 {
         let visible_rows = menu.items.len().min(10);
-        let popup_height = (visible_rows as u16 + 2).min(chunks[1].height);
-        let popup_y = chunks[2].y.saturating_sub(popup_height);
-        let popup_rect = Rect::new(chunks[1].x, popup_y, chunks[1].width, popup_height);
+        let popup_height = (visible_rows as u16 + 2).min(chunks[0].height);
+        let popup_y = chunks[1].y.saturating_sub(popup_height);
+        let popup_rect = Rect::new(chunks[0].x, popup_y, chunks[0].width, popup_height);
 
         let selected = app.palette_idx.min(menu.items.len() - 1);
         let window_start = if selected >= visible_rows {
@@ -2730,17 +2999,18 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         {
             let is_sel = window_start + offset == selected;
             let marker = if is_sel { "▸ " } else { "  " };
+            let theme = crate::theme::active();
             let cmd_style = if is_sel {
                 Style::default()
-                    .fg(Color::Cyan)
+                    .fg(theme.popup_sel)
                     .add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::White)
+                Style::default().fg(theme.popup_cmd)
             };
             let desc_style = if is_sel {
-                Style::default().fg(Color::Gray)
+                Style::default().fg(theme.popup_desc_sel)
             } else {
-                Style::default().fg(Color::DarkGray)
+                Style::default().fg(theme.popup_desc)
             };
             popup_lines.push(Line::from(vec![
                 Span::styled(
@@ -2762,13 +3032,13 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         let popup = Paragraph::new(popup_lines).block(
             Block::default()
                 .borders(Borders::ALL)
-                .border_style(Style::default().fg(Color::Cyan))
+                .border_style(Style::default().fg(crate::theme::active().border))
                 .title(popup_title),
         );
         frame.render_widget(popup, popup_rect);
     }
 
-    // 3. Input box
+    // 2. Input box (carries model on top border and tokens/context/usage on bottom border)
     let total_input_lines = input_layout.lines.len();
     let visible_rows = visible_input_lines as usize;
     let max_input_scroll = total_input_lines.saturating_sub(visible_rows);
@@ -2780,19 +3050,50 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     }
     app.input_scroll = input_scroll as u16;
 
+    let model_display = if app.model.trim().is_empty() {
+        "default"
+    } else {
+        app.model.as_str()
+    };
+    let model_title = Line::from(Span::styled(
+        format!(" {model_display} "),
+        Style::default()
+            .fg(crate::theme::active().text_strong)
+            .add_modifier(Modifier::BOLD),
+    ))
+    .right_aligned();
+    let token_context_line = build_token_context_header_line(
+        app.session_prompt_tokens,
+        app.session_completion_tokens,
+        app.session_cache_read_tokens,
+        app.context_tokens,
+        app.context_window,
+        app.tokens_estimated,
+        app.provider_usage.as_ref(),
+        chunks[1].width.saturating_sub(2) as usize,
+    );
+
     let line_badge = if total_input_lines > visible_rows {
         format!(" [{}/{}]", input_layout.cursor_row + 1, total_input_lines)
     } else {
         String::new()
     };
     let input_sel = app.input_selection_range();
-    let input_title = if app.busy_label.is_some() {
-        format!(" Input{line_badge} (busy) ")
+    let input_title: Line<'static> = if app.hot_reload_building {
+        let spin = SPINNER[app.spinner_idx % SPINNER.len()];
+        Line::from(format!(" Input{line_badge} ({spin} reloading) "))
+    } else if let Some(ref showcase) = app.bauhaus_showcase {
+        let mode_label = if showcase.gallery_mode { "gallery" } else { "stage" };
+        crate::bauhaus::showcase_input_title(app.spinner_idx, &line_badge, mode_label)
+    } else if app.busy_label.is_some() {
+        crate::bauhaus::busy_input_title(app.spinner_idx, &line_badge)
+    } else if app.is_esc_clear_armed() {
+        Line::from(format!(" Input{line_badge} (Esc again to clear) "))
     } else if let Some((s, e)) = input_sel {
         let sel_chars = app.input[s..e].chars().count();
-        format!(" Input{line_badge} ({sel_chars} selected) ")
+        Line::from(format!(" Input{line_badge} ({sel_chars} selected) "))
     } else {
-        format!(" Input{line_badge} ")
+        Line::from(format!(" Input{line_badge} "))
     };
     let rendered_input_lines: Vec<Line<'static>> = input_layout
         .lines
@@ -2804,34 +3105,46 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         .block(
             Block::default()
                 .borders(Borders::ALL)
-                .border_style(Style::default().fg(Color::Cyan))
-                .title(input_title),
+                .border_style(if app.hot_reload_building {
+                    Style::default().fg(crate::theme::active().notice_reload)
+                } else if app.bauhaus_showcase.is_some() || app.busy_label.is_some() {
+                    crate::bauhaus::busy_border_style(app.spinner_idx)
+                } else {
+                    Style::default().fg(crate::theme::active().border)
+                })
+                .title_top(input_title)
+                .title_top(model_title)
+                .title_bottom(token_context_line),
         );
-    frame.render_widget(input_widget, chunks[2]);
+    frame.render_widget(input_widget, chunks[1]);
 
     if total_input_lines > visible_rows {
         let mut input_sb_state =
             ScrollbarState::new(max_input_scroll + 1).position(input_scroll);
         let input_sb = Scrollbar::new(ScrollbarOrientation::VerticalRight);
-        frame.render_stateful_widget(input_sb, chunks[2], &mut input_sb_state);
+        frame.render_stateful_widget(input_sb, chunks[1], &mut input_sb_state);
     }
 
-    let max_x = chunks[2].x + chunks[2].width.saturating_sub(2);
-    let max_y = chunks[2].y + chunks[2].height.saturating_sub(2);
-    let cursor_x = (chunks[2].x + 1 + input_layout.cursor_col as u16).min(max_x);
+    let max_x = chunks[1].x + chunks[1].width.saturating_sub(2);
+    let max_y = chunks[1].y + chunks[1].height.saturating_sub(2);
+    let cursor_x = (chunks[1].x + 1 + input_layout.cursor_col as u16).min(max_x);
     let cursor_y =
-        (chunks[2].y + 1 + input_layout.cursor_row.saturating_sub(input_scroll) as u16).min(max_y);
+        (chunks[1].y + 1 + input_layout.cursor_row.saturating_sub(input_scroll) as u16).min(max_y);
     frame.set_cursor_position(Position::new(cursor_x, cursor_y));
 
-    // 4. Transient notice bar (only shown when a notice is active)
-    if let Some(notice) = app.active_clipboard_notice() {
+    // 3. Transient notice bar (only shown when a notice is active)
+    if app.is_esc_clear_armed() {
+        let footer = Paragraph::new(" Press Esc again to clear input")
+            .style(Style::default().fg(crate::theme::active().notice_warn).add_modifier(Modifier::BOLD));
+        frame.render_widget(footer, chunks[2]);
+    } else if let Some(notice) = app.active_clipboard_notice() {
         let footer = Paragraph::new(format!(" {notice}"))
-            .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD));
-        frame.render_widget(footer, chunks[3]);
+            .style(Style::default().fg(crate::theme::active().notice_ok).add_modifier(Modifier::BOLD));
+        frame.render_widget(footer, chunks[2]);
     } else if let Some(notice) = app.active_hot_reload_notice() {
         let footer = Paragraph::new(format!(" {notice}"))
-            .style(Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD));
-        frame.render_widget(footer, chunks[3]);
+            .style(Style::default().fg(crate::theme::active().notice_reload).add_modifier(Modifier::BOLD));
+        frame.render_widget(footer, chunks[2]);
     }
 }
 
@@ -2863,6 +3176,7 @@ pub async fn run_tui_client(
     let mut app = AppState::from_snapshot(snapshot);
     app.hot_reload_enabled = hot_reload_opt_in && RigBuild::locate().is_some();
     let mut draft_source_time = None;
+    let is_hot_reload = ui_draft_path.is_some();
 
     if let Some(draft_path) = ui_draft_path
         && let Ok(draft) = UiDraftState::load_and_remove(&draft_path)
@@ -2873,16 +3187,26 @@ pub async fn run_tui_client(
         app.auto_scroll = draft.auto_scroll;
         app.hot_reload_enabled = draft.hot_reload_enabled && RigBuild::locate().is_some();
         draft_source_time = draft.built_from_source_time;
+        if let Some(name) = draft.theme.as_deref() {
+            // A theme removed between builds just falls back to the default.
+            let _ = crate::theme::set_active(name);
+        }
+        app.stage_animation = draft.stage_animation;
         if let Some(notice) = draft.reload_notice {
             app.set_hot_reload_notice(notice);
         }
     }
 
     if app.daemon_fingerprint != DAEMON_FINGERPRINT {
-        app.push_entry(
-            EntryKind::Error,
-            "The running daemon was built from different daemon code than this TUI. Type /restart to restart it on this build.",
-        );
+        if app.hot_reload_enabled {
+            app.pending_full_restart = true;
+            app.set_hot_reload_notice("Daemon build mismatch — restarting automatically...");
+        } else {
+            app.push_entry(
+                EntryKind::Error,
+                "The running daemon was built from different daemon code than this TUI. Type /restart to restart it on this build.",
+            );
+        }
     }
 
     // The watcher starts from the source this binary was built from, not from the source as it is
@@ -2892,8 +3216,10 @@ pub async fn run_tui_client(
     let mut last_seen_tui_src = draft_source_time.or(started_exe_time);
     let mut last_watch_poll = Instant::now();
 
-    if let Some(ref b) = build {
-        if b.is_tui_stale() && !app.hot_reload_enabled {
+    if let Some(ref b) = build
+        && !app.hot_reload_enabled
+    {
+        if b.is_tui_stale() {
             app.push_entry(
                 EntryKind::System,
                 "TUI source is newer than this binary. Type /reload to hot-swap the TUI.",
@@ -2909,6 +3235,13 @@ pub async fn run_tui_client(
 
     let _guard = TerminalGuard;
     let mut terminal = TerminalGuard::enter()?;
+
+    if !is_hot_reload
+        && let Ok(raw_zoom) = std::env::var("CODEBOX_TUI_ZOOM")
+        && let Some((action, steps)) = parse_startup_zoom(&raw_zoom)
+    {
+        trigger_terminal_zoom(&mut app, action, steps);
+    }
 
     let (local_tx, mut local_rx) = mpsc::unbounded_channel::<LocalWorkerEvent>();
     let mut build_task: Option<JoinHandle<()>> = None;
@@ -2940,9 +3273,20 @@ pub async fn run_tui_client(
             }
         }
 
-        // 2. Swap in a finished hot-reload build once no turn is running and no drag is under way:
+        // 2. Apply a finished rebuild once no turn is running and no drag is under way:
         //    an agent's edits are unfinished until its turn ends.
-        if app.pending_hot_reload
+        if app.pending_full_restart
+            && app.busy_label.is_none()
+            && app.input.is_empty()
+            && !app.input_mouse_dragging
+            && !app.transcript_mouse_dragging
+        {
+            app.pending_full_restart = false;
+            app.busy_label = Some("Restarting daemon with new build".to_string());
+            app.busy_since = Some(Instant::now());
+            app.set_hot_reload_notice("⚡ Restarting daemon + TUI with new build...");
+            let _ = client.send(&ClientCommand::PrepareFullRestart).await;
+        } else if app.pending_hot_reload
             && app.busy_label.is_none()
             && !app.input_mouse_dragging
             && !app.transcript_mouse_dragging
@@ -2952,21 +3296,30 @@ pub async fn run_tui_client(
             break;
         }
 
-        // 3. Poll `crates/codebox-cli` source mtime for automatic live TUI hot-reloading. A build
-        //    starts only between turns, once the sources have been quiet for HOT_RELOAD_QUIET.
+        // 3. Poll `crates/codebox-cli` and harness crate source mtimes for automatic live
+        //    hot-reloading / daemon auto-restart. A build starts only between turns, once the
+        //    sources have been quiet for HOT_RELOAD_QUIET.
         if app.hot_reload_enabled
             && app.busy_label.is_none()
+            && !app.pending_full_restart
             && build_task.is_none()
             && last_watch_poll.elapsed() >= Duration::from_millis(500)
         {
             last_watch_poll = Instant::now();
             if let Some(ref b) = build
-                && let Some(cur_mtime) = b.tui_source_time()
+                && let Some(cur_mtime) = b.watch_source_time()
                 && last_seen_tui_src.is_none_or(|prev| cur_mtime > prev)
                 && cur_mtime.elapsed().is_ok_and(|quiet| quiet >= HOT_RELOAD_QUIET)
             {
                 app.hot_reload_building = true;
-                app.set_hot_reload_notice("TUI source changed — building hot-reload...");
+                let notice = if b.is_daemon_stale(app.daemon_fingerprint)
+                    || b.harness_changed_since(started_exe_time)
+                {
+                    "Daemon/harness source changed — rebuilding for auto-restart..."
+                } else {
+                    "TUI source changed — building hot-reload..."
+                };
+                app.set_hot_reload_notice(notice);
                 let b_clone = b.clone();
                 let tx = local_tx.clone();
                 build_task = Some(tokio::spawn(async move {
@@ -2979,8 +3332,11 @@ pub async fn run_tui_client(
             }
         }
 
-        if app.busy_label.is_some() || app.hot_reload_building {
+        if app.busy_label.is_some() || app.hot_reload_building || app.bauhaus_showcase.is_some() {
             app.spinner_idx = app.spinner_idx.wrapping_add(1);
+            if let Some(ref mut showcase) = app.bauhaus_showcase {
+                showcase.wipe_ticks_left = showcase.wipe_ticks_left.saturating_sub(1);
+            }
         }
 
         terminal.draw(|f| draw_ui(f, &mut app))?;
@@ -2994,6 +3350,7 @@ pub async fn run_tui_client(
                 match ev_res {
                     Ok(Some(DaemonEvent::Snapshot(snap))) => {
                         app.entries = snap.entries;
+                        app.bump_entries_version();
                         app.input_history = snap.input_history;
                         app.apply_status(snap.status);
                     }
@@ -3002,6 +3359,7 @@ pub async fn run_tui_client(
                     }
                     Ok(Some(DaemonEvent::EntriesReplaced(entries))) => {
                         app.entries = entries;
+                        app.bump_entries_version();
                         app.clear_transcript_selection();
                         app.auto_scroll = true;
                     }
@@ -3061,6 +3419,8 @@ pub async fn run_tui_client(
                 hot_reload_enabled: app.hot_reload_enabled,
                 reload_notice: Some("⚡ Hot-reloaded TUI (daemon session preserved)".to_string()),
                 built_from_source_time: last_seen_tui_src,
+                theme: Some(crate::theme::active().name.to_string()),
+                stage_animation: app.stage_animation,
             };
             let sid = if app.session_id.is_empty() {
                 "live".to_string()
@@ -3139,10 +3499,68 @@ async fn handle_key(
     local_tx: &mpsc::UnboundedSender<LocalWorkerEvent>,
     build_task: &mut Option<JoinHandle<()>>,
 ) {
+    if key.code != KeyCode::Esc {
+        app.disarm_esc_clear();
+    }
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let super_mod = key.modifiers.contains(KeyModifiers::SUPER);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
     let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+
+    if app.bauhaus_showcase.is_some() && app.input.is_empty() && !ctrl && !alt && !super_mod {
+        match key.code {
+            KeyCode::Esc | KeyCode::Char('q' | 'Q') => {
+                app.bauhaus_showcase = None;
+                return;
+            }
+            KeyCode::Char(c @ '1'..='4') => {
+                if let Some(ref mut s) = app.bauhaus_showcase {
+                    s.act_override = Some((c as u8 - b'1') as usize);
+                    s.wipe_ticks_left = crate::bauhaus::BAUHAUS_WIPE_TICKS;
+                }
+                return;
+            }
+            KeyCode::Char(' ' | 'n' | 'N') | KeyCode::Right => {
+                if let Some(ref mut s) = app.bauhaus_showcase {
+                    let cur = s.act_override.unwrap_or_else(|| {
+                        (app.spinner_idx / crate::bauhaus::BAUHAUS_ACT_TICKS)
+                            % crate::bauhaus::BAUHAUS_ACT_COUNT
+                    });
+                    s.act_override = Some((cur + 1) % crate::bauhaus::BAUHAUS_ACT_COUNT);
+                    s.wipe_ticks_left = crate::bauhaus::BAUHAUS_WIPE_TICKS;
+                }
+                return;
+            }
+            KeyCode::Char('p' | 'P') | KeyCode::Left => {
+                if let Some(ref mut s) = app.bauhaus_showcase {
+                    let cur = s.act_override.unwrap_or_else(|| {
+                        (app.spinner_idx / crate::bauhaus::BAUHAUS_ACT_TICKS)
+                            % crate::bauhaus::BAUHAUS_ACT_COUNT
+                    });
+                    s.act_override = Some(
+                        (cur + crate::bauhaus::BAUHAUS_ACT_COUNT - 1)
+                            % crate::bauhaus::BAUHAUS_ACT_COUNT,
+                    );
+                    s.wipe_ticks_left = crate::bauhaus::BAUHAUS_WIPE_TICKS;
+                }
+                return;
+            }
+            KeyCode::Char('a' | 'A') => {
+                if let Some(ref mut s) = app.bauhaus_showcase {
+                    s.act_override = None;
+                    s.wipe_ticks_left = crate::bauhaus::BAUHAUS_WIPE_TICKS;
+                }
+                return;
+            }
+            KeyCode::Char('m' | 'M') => {
+                if let Some(ref mut s) = app.bauhaus_showcase {
+                    s.gallery_mode = !s.gallery_mode;
+                }
+                return;
+            }
+            _ => {}
+        }
+    }
 
     if super_mod {
         match key.code {
@@ -3267,12 +3685,9 @@ async fn handle_key(
 
     match key.code {
         KeyCode::Esc => {
-            if app.busy_label.is_some() {
+            if app.handle_escape() == EscAction::CancelTurn {
                 let _ = client.send(&ClientCommand::CancelTurn).await;
-            } else if app.has_selection() {
-                app.clear_selection();
-            } else if !app.active_completions().items.is_empty() {
-                app.palette_dismissed = true;
+                app.set_clipboard_notice("Stopping agent...");
             }
         }
         KeyCode::Tab => {
@@ -3370,9 +3785,10 @@ async fn handle_key(
     }
 }
 
-/// Decides what a successful hot-reload build leads to. A changed `daemon.rs` needs a full
-/// restart, since swapping only the TUI would leave the daemon on its old code. A build that did
-/// not relink the binary has nothing to swap in, and swapping it would only rebuild again.
+/// Decides what a successful hot-reload build leads to. A changed `daemon.rs` or harness crate
+/// needs a full restart (saving and resuming the daemon session), since swapping only the TUI
+/// would leave the daemon on its old code. A build that did not relink the binary has nothing to
+/// swap in, and swapping it would only rebuild again.
 fn settle_hot_reload_build(
     app: &mut AppState,
     build: &Option<RigBuild>,
@@ -3382,12 +3798,15 @@ fn settle_hot_reload_build(
         app.pending_hot_reload = true;
         return;
     };
-    if b.is_daemon_stale(app.daemon_fingerprint) {
-        app.set_hot_reload_notice("daemon.rs changed: type /restart to restart the daemon");
-        app.push_entry(
-            EntryKind::System,
-            "daemon.rs changed, so the daemon must restart to run it. Type /restart when ready (it ends a running turn); the TUI stays on this build until then.",
-        );
+    if b.needs_full_restart(app.daemon_fingerprint, started_exe_time) {
+        app.pending_full_restart = true;
+        if app.busy_label.is_some() {
+            app.set_hot_reload_notice("Daemon/harness rebuilt: restarting when the turn ends");
+        } else if !app.input.is_empty() {
+            app.set_hot_reload_notice("Daemon/harness rebuilt: will auto-restart once input is empty");
+        } else {
+            app.set_hot_reload_notice("Daemon/harness rebuilt — restarting automatically...");
+        }
         return;
     }
     if b.built_time().is_some_and(|built| Some(built) <= started_exe_time) {
@@ -3429,6 +3848,64 @@ fn trigger_tui_reload(
     }));
 }
 
+/// `/animation <on|off|status>`: toggles the big working stage. The small ■▲● input badge is
+/// independent of this setting.
+fn apply_animation_command(app: &mut AppState, arg: &str) {
+    match arg.trim().to_ascii_lowercase().as_str() {
+        "on" => {
+            app.stage_animation = true;
+            app.push_entry(EntryKind::System, "Working stage animation: on");
+        }
+        "off" => {
+            app.stage_animation = false;
+            app.push_entry(
+                EntryKind::System,
+                "Working stage animation: off (the ■▲● input badge still animates)",
+            );
+        }
+        "" | "status" => {
+            let state = if app.stage_animation { "on" } else { "off" };
+            app.push_entry(
+                EntryKind::System,
+                format!("Working stage animation: {state}. Use /animation <on|off>."),
+            );
+        }
+        other => app.push_entry(
+            EntryKind::Error,
+            format!("Unknown /animation option `{other}`. Use: on | off | status"),
+        ),
+    }
+}
+
+/// `/theme [list|<name>]`: lists the registered themes or switches the active one.
+fn apply_theme_command(app: &mut AppState, arg: &str) {
+    match arg.trim() {
+        "" | "list" | "status" => {
+            let active = crate::theme::active().name;
+            let listing = crate::theme::all()
+                .iter()
+                .map(|t| {
+                    let mark = if t.name == active { "●" } else { "○" };
+                    format!("{mark} {} — {}", t.name, t.description)
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            app.push_entry(
+                EntryKind::System,
+                format!("Themes (switch with /theme <name>):\n{listing}"),
+            );
+        }
+        name => match crate::theme::set_active(name) {
+            Ok(theme) => {
+                // Cached transcript lines carry the old colors.
+                app.bump_entries_version();
+                app.push_entry(EntryKind::System, format!("Theme: {}", theme.name));
+            }
+            Err(err) => app.push_entry(EntryKind::Error, err),
+        },
+    }
+}
+
 async fn submit_local_or_daemon(
     prompt: String,
     app: &mut AppState,
@@ -3437,6 +3914,57 @@ async fn submit_local_or_daemon(
     local_tx: &mpsc::UnboundedSender<LocalWorkerEvent>,
     build_task: &mut Option<JoinHandle<()>>,
 ) {
+    if prompt == "/bauhaus" || prompt.starts_with("/bauhaus ") {
+        let arg = prompt.strip_prefix("/bauhaus").unwrap_or("").trim().to_ascii_lowercase();
+        match arg.as_str() {
+            "" | "on" | "full" | "gallery" => {
+                app.bauhaus_showcase = Some(BauhausShowcaseState {
+                    started_at: Instant::now(),
+                    act_override: None,
+                    wipe_ticks_left: crate::bauhaus::BAUHAUS_WIPE_TICKS,
+                    gallery_mode: true,
+                });
+            }
+            "stage" | "compact" => {
+                app.bauhaus_showcase = Some(BauhausShowcaseState {
+                    started_at: Instant::now(),
+                    act_override: None,
+                    wipe_ticks_left: crate::bauhaus::BAUHAUS_WIPE_TICKS,
+                    gallery_mode: false,
+                });
+            }
+            "1" | "2" | "3" | "4" => {
+                let idx = (arg.as_bytes()[0] - b'1') as usize;
+                app.bauhaus_showcase = Some(BauhausShowcaseState {
+                    started_at: Instant::now(),
+                    act_override: Some(idx),
+                    wipe_ticks_left: crate::bauhaus::BAUHAUS_WIPE_TICKS,
+                    gallery_mode: true,
+                });
+            }
+            "off" | "stop" | "exit" => {
+                app.bauhaus_showcase = None;
+            }
+            other => {
+                app.push_entry(
+                    EntryKind::Error,
+                    format!("Unknown /bauhaus option `{other}`. Use: /bauhaus [1|2|3|4|stage|full|off]"),
+                );
+            }
+        }
+        return;
+    }
+
+    if prompt == "/animation" || prompt.starts_with("/animation ") {
+        apply_animation_command(app, prompt.strip_prefix("/animation").unwrap_or(""));
+        return;
+    }
+
+    if prompt == "/theme" || prompt.starts_with("/theme ") {
+        apply_theme_command(app, prompt.strip_prefix("/theme").unwrap_or(""));
+        return;
+    }
+
     if prompt == "/zoom" || prompt.starts_with("/zoom ") {
         let arg = prompt.strip_prefix("/zoom").unwrap_or("").trim();
         match parse_zoom_command(arg) {
@@ -3542,6 +4070,8 @@ async fn submit_local_or_daemon(
             help_lines.push_str("  Ctrl+X / Alt+X / Cmd+X          Cut selected input text\n");
             help_lines.push_str("  Ctrl+V / Alt+V / Cmd+V          Paste from clipboard (replaces selection)\n");
             help_lines.push_str("  Backspace / Delete              Delete selected input text (or single char)\n");
+            help_lines.push_str("  Esc (while busy)                Stop active agent turn\n");
+            help_lines.push_str("  Esc, Esc (while idle)           Clear entire input prompt\n");
             help_lines.push_str("  Alt/Ctrl/Cmd + = / - / 0        Zoom terminal text size in / out / reset (or Ctrl+Scroll)\n");
             help_lines.push_str("\nProviders & example models (type `/provider <name> ` to browse):\n");
             help_lines.push_str("  claude-cli   sonnet, opus, haiku\n");
@@ -3661,6 +4191,66 @@ mod tests {
         let ws = ScratchWorkspace::new("manifest");
         ws.write("crates/codebox-cli/Cargo.toml", ws.after_build());
         assert!(ws.build().is_tui_stale());
+    }
+
+    #[test]
+    fn daemon_or_harness_change_schedules_automatic_full_restart() {
+        let ws = ScratchWorkspace::new("auto-restart");
+        let started_exe_time = ws.build().built_time();
+        ws.write("crates/codebox-cli/src/daemon.rs", ws.after_build());
+        let build = Some(ws.build());
+
+        let mut app = AppState::new(
+            PathBuf::from("/Users/dev/codebox-rs"),
+            "claude-cli".into(),
+            "sonnet".into(),
+        );
+        app.daemon_fingerprint = 0;
+        settle_hot_reload_build(&mut app, &build, started_exe_time);
+        assert!(app.pending_full_restart);
+        assert!(!app.pending_hot_reload);
+
+        let ws2 = ScratchWorkspace::new("auto-restart-harness");
+        let started_exe_time2 = ws2.build().built_time();
+        ws2.write(
+            "crates/codebox-rig-adapter/src/provider_usage.rs",
+            ws2.after_build(),
+        );
+        // The build compiles the changed source, so cargo relinks the binary.
+        ws2.write("target/release/codebox-rig", ws2.after_build() + Duration::from_secs(10));
+        let build2 = ws2.build();
+        assert!(build2.watch_source_time().is_some());
+        assert!(build2.needs_full_restart(DAEMON_FINGERPRINT, started_exe_time2));
+        let mut app2 = AppState::new(
+            PathBuf::from("/Users/dev/codebox-rs"),
+            "claude-cli".into(),
+            "sonnet".into(),
+        );
+        settle_hot_reload_build(&mut app2, &Some(build2), started_exe_time2);
+        assert!(app2.pending_full_restart);
+        assert!(!app2.pending_hot_reload);
+    }
+
+    /// The live loop of 2026-12-12: a new member in the workspace Cargo.toml made the root manifest
+    /// newer than the binary, cargo found codebox-cli up to date, and every restarted process saw
+    /// the same newer manifest and restarted again, 32 times in 50 seconds.
+    #[test]
+    fn a_harness_change_the_build_leaves_untouched_does_not_restart() {
+        let ws = ScratchWorkspace::new("noop-build");
+        ws.write("Cargo.toml", ws.after_build());
+        let build = ws.build();
+        let started_exe_time = build.built_time();
+        assert!(build.harness_changed_since(started_exe_time));
+        assert!(!build.needs_full_restart(DAEMON_FINGERPRINT, started_exe_time));
+
+        let mut app = AppState::new(
+            PathBuf::from("/Users/dev/codebox-rs"),
+            "claude-cli".into(),
+            "sonnet".into(),
+        );
+        settle_hot_reload_build(&mut app, &Some(build), started_exe_time);
+        assert!(!app.pending_full_restart, "a no-op build restarting would start the same binary and loop");
+        assert!(!app.pending_hot_reload);
     }
 
     #[test]
@@ -3964,9 +4554,10 @@ mod tests {
         assert_eq!(format_compact_tokens(200_000), "200k");
         assert_eq!(format_compact_tokens(1_000_000), "1M");
 
-        assert_eq!(context_usage_color(20), Color::LightCyan);
-        assert_eq!(context_usage_color(75), Color::Yellow);
-        assert_eq!(context_usage_color(95), Color::LightRed);
+        let theme = crate::theme::active();
+        assert_eq!(context_usage_color(20), theme.accent);
+        assert_eq!(context_usage_color(75), theme.ctx_warn);
+        assert_eq!(context_usage_color(95), theme.ctx_hot);
 
         let mut app = AppState::new(
             PathBuf::from("/Users/dev/SequenceTree"),
@@ -3978,13 +4569,22 @@ mod tests {
         app.context_tokens = 4_200;
         app.context_window = 200_000;
         let narrow_rows = render_rows(&mut app, 80, 30);
-        assert!(narrow_rows[2].contains("Tokens: 12.4k"));
-        assert!(narrow_rows[2].contains("Context: 4.2k/200k (2%)"));
+        let narrow_input_top = narrow_rows.iter().find(|r| r.contains("Input")).unwrap();
+        let narrow_input_bottom = narrow_rows.last().unwrap();
+        assert!(narrow_input_top.contains("gemini-4-hydrogen-high"));
+        assert!(narrow_input_bottom.contains("Tokens: 12.4k"));
+        assert!(narrow_input_bottom.contains("Context: 4.2k/200k (2%)"));
+        assert!(narrow_rows.iter().all(|r| !r.contains("codebox-rig")));
+        assert!(narrow_rows.iter().all(|r| !r.contains("Transcript")));
+        assert!(narrow_rows.iter().all(|r| !r.contains("dir:") && !r.contains("perm:") && !r.contains("guard:")));
 
         let wide_rows = render_rows(&mut app, 130, 30);
-        assert!(wide_rows[2].contains("Tokens: 12.4k (in 10k / out 2.4k)"));
-        assert!(wide_rows[2].contains("Context: 4.2k/200k (2%)"));
-        assert!(wide_rows[2].contains("["));
+        let wide_input_bottom = wide_rows.last().unwrap();
+        assert!(wide_input_bottom.contains("Tokens: 12.4k (in 10k / out 2.4k)"));
+        assert!(wide_input_bottom.contains("Context: 4.2k/200k (2%)"));
+        assert!(!wide_input_bottom.contains('['));
+        assert!(!wide_input_bottom.contains('█'));
+        assert!(!wide_input_bottom.contains('░'));
 
         app.session_prompt_tokens = 394_000;
         app.session_completion_tokens = 6_000;
@@ -3992,26 +4592,192 @@ mod tests {
         app.context_tokens = 32_000;
         app.context_window = 1_000_000;
         let cached_wide = render_rows(&mut app, 140, 30);
+        let cached_bottom = cached_wide.last().unwrap();
         assert!(
-            cached_wide[2].contains("Tokens: 24k (in 18k / out 6k | cache 376k)"),
-            "unexpected header row: {}",
-            cached_wide[2]
+            cached_bottom.contains("Tokens: 24k (in 18k / out 6k | cache 376k)"),
+            "unexpected input bottom row: {}",
+            cached_bottom
         );
-        assert!(cached_wide[2].contains("Context: 32k/1M (3%)"));
+        assert!(cached_bottom.contains("Context: 32k/1M (3%)"));
 
         let meta_spans = render_assistant_meta_spans(
             "[perm=workspace_write turns=1 tok=1.2k ctx=150k/200k (75%) guardrails=0 touched=0]",
         );
         let tok_span = meta_spans.iter().find(|s| s.content == "tok=1.2k").unwrap();
-        assert_eq!(tok_span.style.fg, Some(Color::LightCyan));
+        assert_eq!(tok_span.style.fg, Some(crate::theme::active().accent));
         assert!(tok_span.style.add_modifier.contains(Modifier::BOLD));
         let ctx_span = meta_spans
             .iter()
             .find(|s| s.content == "ctx=150k/200k (75%)")
             .unwrap();
-        assert_eq!(ctx_span.style.fg, Some(Color::Yellow));
+        assert_eq!(ctx_span.style.fg, Some(crate::theme::active().ctx_warn));
         assert!(ctx_span.style.add_modifier.contains(Modifier::BOLD));
-        assert!(meta_spans.iter().all(|s| s.style.fg != Some(Color::DarkGray)));
+        assert!(meta_spans.iter().all(|s| s.style.fg != Some(crate::theme::active().divider)));
+        let meta_text: String = meta_spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(!meta_text.contains("perm="));
+        assert!(!meta_text.contains("turns="));
+        assert!(!meta_text.contains("guardrails="));
+        assert!(!meta_text.contains("touched="));
+        assert!(render_assistant_meta_spans("[perm=workspace_write turns=2 guardrails=0 touched=1]").is_empty());
+    }
+
+    #[test]
+    fn provider_usage_renders_dynamically_next_to_context_in_header() {
+        let mut app = AppState::new(
+            PathBuf::from("/Users/dev/codebox-rs"),
+            "claude-cli".into(),
+            "claude-sonnet-4-5".into(),
+        );
+        app.session_prompt_tokens = 10_000;
+        app.session_completion_tokens = 2_400;
+        app.context_tokens = 4_200;
+        app.context_window = 200_000;
+        app.provider_usage = Some(ProviderUsageSnapshot {
+            label: "Claude".into(),
+            summary: "5% 5h / 43% 7d".into(),
+            used_pct: Some(43),
+            source: "claude_oauth".into(),
+            updated_at_ms: 0,
+        });
+
+        let narrow = render_rows(&mut app, 80, 30);
+        let narrow_bottom = narrow.last().unwrap();
+        assert!(
+            narrow_bottom.contains("Context: 4.2k/200k (2%) | Usage: 43%")
+                || narrow_bottom.contains("Context: 4.2k/200k (2%)  |  Usage: 43%"),
+            "unexpected narrow input bottom: {}",
+            narrow_bottom
+        );
+
+        let wide = render_rows(&mut app, 130, 30);
+        let wide_bottom = wide.last().unwrap();
+        assert!(wide_bottom.contains("Context: 4.2k/200k (2%)"));
+        assert!(wide_bottom.contains("Usage: 43%"));
+
+        app.provider = "agy-cli".into();
+        app.provider_usage = Some(ProviderUsageSnapshot {
+            label: "Agy".into(),
+            summary: "100% wk".into(),
+            used_pct: Some(100),
+            source: "agy_cli".into(),
+            updated_at_ms: 0,
+        });
+        let agy_line = build_token_context_header_line(
+            10_000,
+            2_400,
+            0,
+            4_200,
+            200_000,
+            false,
+            app.provider_usage.as_ref(),
+            120,
+        );
+        let agy_val = agy_line
+            .spans
+            .iter()
+            .find(|s| s.content == "100%")
+            .expect("agy usage percent span");
+        assert_eq!(agy_val.style.fg, Some(crate::theme::active().ctx_hot));
+
+        app.provider = "anthropic".into();
+        app.provider_usage = Some(ProviderUsageSnapshot {
+            label: "Anthropic".into(),
+            summary: "$0.32".into(),
+            used_pct: None,
+            source: "api_cost".into(),
+            updated_at_ms: 0,
+        });
+        let api_line = build_token_context_header_line(
+            100_000,
+            10_000,
+            50_000,
+            32_000,
+            200_000,
+            false,
+            app.provider_usage.as_ref(),
+            120,
+        );
+        let api_val = api_line
+            .spans
+            .iter()
+            .find(|s| s.content == "$0.32")
+            .expect("api cost span");
+        assert_eq!(api_val.style.fg, Some(crate::theme::active().usage_value));
+    }
+
+    #[test]
+    fn big_stage_is_off_by_default_but_the_small_badge_stays() {
+        let mut app = AppState::new(PathBuf::from("/tmp"), "anthropic".into(), "sonnet".into());
+        app.entries.clear();
+        app.bump_entries_version();
+        app.busy_label = Some("anthropic (sonnet)".into());
+        app.spinner_idx = 0;
+
+        assert!(!app.stage_animation);
+        let off = render_rows(&mut app, 100, 30);
+        assert!(off.iter().all(|r| !r.contains("T H I N K I N G")), "stage drawn while off");
+        assert!(off.iter().any(|r| r.contains("■▲●")), "badge missing while off");
+
+        app.stage_animation = true;
+        let on = render_rows(&mut app, 100, 30);
+        assert!(on.iter().any(|r| r.contains("T H I N K I N G")), "stage missing while on");
+        assert!(on.iter().any(|r| r.contains("■▲●")));
+    }
+
+    #[test]
+    fn animation_command_toggles_reports_and_rejects_unknown() {
+        let mut app = AppState::new(PathBuf::from("/tmp"), "anthropic".into(), "sonnet".into());
+        apply_animation_command(&mut app, " on");
+        assert!(app.stage_animation);
+        apply_animation_command(&mut app, "OFF");
+        assert!(!app.stage_animation);
+
+        let before = app.entries.len();
+        apply_animation_command(&mut app, "status");
+        assert_eq!(app.entries.len(), before + 1);
+
+        apply_animation_command(&mut app, "sideways");
+        assert!(matches!(app.entries.last().unwrap().kind, EntryKind::Error));
+        assert!(!app.stage_animation);
+    }
+
+    #[test]
+    fn theme_command_lists_selects_and_rejects_unknown() {
+        let mut app = AppState::new(PathBuf::from("/tmp"), "anthropic".into(), "sonnet".into());
+        apply_theme_command(&mut app, "list");
+        let listing = app.entries.last().unwrap().text.clone();
+        assert!(listing.contains("bauhaus") && listing.contains("classic"), "{listing}");
+
+        // Re-selecting the active theme exercises the success path without mutating the
+        // process-wide theme that other tests read concurrently.
+        let active = crate::theme::active().name;
+        let version = app.entries_version;
+        apply_theme_command(&mut app, active);
+        assert_ne!(app.entries_version, version);
+        assert_eq!(crate::theme::active().name, active);
+
+        apply_theme_command(&mut app, "no-such-theme");
+        let last = app.entries.last().unwrap();
+        assert!(matches!(last.kind, EntryKind::Error));
+        assert!(last.text.contains("bauhaus"));
+    }
+
+    #[test]
+    fn theme_and_animation_completions_are_discoverable() {
+        let dir = PathBuf::from("/tmp");
+        let themes = compute_completions("/theme ", &dir);
+        let names: Vec<&str> = themes.items.iter().map(|i| i.display_label.as_str()).collect();
+        let registered: Vec<&str> = crate::theme::all().iter().map(|t| t.name).collect();
+        assert_eq!(names, registered);
+        assert!(themes.items.iter().all(|i| i.runnable));
+
+        assert_eq!(compute_completions("/animation ", &dir).items.len(), 3);
+        let off: Vec<String> = compute_completions("/animation of", &dir)
+            .items
+            .into_iter()
+            .map(|i| i.display_label)
+            .collect();
+        assert_eq!(off, ["off"]);
     }
 
     #[test]
@@ -4066,5 +4832,191 @@ mod tests {
         assert_eq!(input_char_for_key(&plain_space), Some(' '));
         assert_eq!(input_char_for_key(&ctrl_j), None);
         assert_eq!(input_char_for_key(&uppercase_a), Some('A'));
+    }
+
+    #[test]
+    fn parse_startup_zoom_handles_shorthand_and_commands() {
+        assert_eq!(parse_startup_zoom(""), None);
+        assert_eq!(parse_startup_zoom("  "), None);
+        assert_eq!(parse_startup_zoom("+2"), Some((TerminalZoom::In, 2)));
+        assert_eq!(parse_startup_zoom("3"), Some((TerminalZoom::In, 3)));
+        assert_eq!(parse_startup_zoom("-1"), Some((TerminalZoom::Out, 1)));
+        assert_eq!(parse_startup_zoom("in 4"), Some((TerminalZoom::In, 4)));
+        assert_eq!(parse_startup_zoom("out 2"), Some((TerminalZoom::Out, 2)));
+        assert_eq!(parse_startup_zoom("reset"), Some((TerminalZoom::Reset, 1)));
+        assert_eq!(parse_startup_zoom("0"), Some((TerminalZoom::Reset, 1)));
+        assert_eq!(parse_startup_zoom("+99"), Some((TerminalZoom::In, 10)));
+        assert_eq!(parse_startup_zoom("+0"), None);
+        assert_eq!(parse_startup_zoom("invalid"), None);
+    }
+
+    #[test]
+    fn assistant_entries_render_markdown_and_cache_wraps() {
+        let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
+        app.push_entry(
+            EntryKind::Assistant {
+                meta: "[10 tok]".to_string(),
+            },
+            "### Summary\n\nUse **bold** and `cargo test`.\n\n- First bullet\n- Second bullet",
+        );
+
+        let first = app.wrapped_transcript_lines(80);
+        assert!(app.transcript_cache.is_some());
+        assert_eq!(first.len(), app.wrapped_transcript_plain.len());
+        let joined = app.wrapped_transcript_plain.join("\n");
+        assert!(joined.contains("Summary"));
+        assert!(!joined.contains("### "));
+        assert!(joined.contains("Use bold and cargo test."));
+        assert!(joined.contains("• First bullet"));
+
+        // Cache hit on same version and width.
+        let second = app.wrapped_transcript_lines(80);
+        assert_eq!(first.len(), second.len());
+        assert_eq!(app.transcript_cache.as_ref().unwrap().inner_width, 80);
+
+        // Pushing a new entry invalidates the cache.
+        let v_before = app.entries_version;
+        app.push_entry(EntryKind::User, "follow up");
+        assert_ne!(app.entries_version, v_before);
+        assert!(app.transcript_cache.is_none());
+
+        let third = app.wrapped_transcript_lines(80);
+        assert!(third.len() > first.len());
+    }
+
+    #[test]
+    fn transcript_tags_dividers_and_bridge_animation_render_cleanly() {
+        let mut app = AppState::new(
+            PathBuf::from("/tmp"),
+            "bridge".into(),
+            "gemini-4-neon".into(),
+        );
+        app.entries.clear();
+        app.bump_entries_version();
+        app.push_entry(EntryKind::User, "hi agent");
+        app.push_entry(
+            EntryKind::Assistant {
+                meta: "[perm=workspace_write turns=3 tok=1.2k ctx=10k/200k (5%) guardrails=1 touched=2]".to_string(),
+            },
+            "hello user",
+        );
+        app.push_entry(EntryKind::System, "ready");
+
+        let lines = app.wrapped_transcript_lines(80);
+        let plain = &app.wrapped_transcript_plain;
+
+        // First entry has no leading divider; User tag is bold red.
+        assert_eq!(plain[0], "User");
+        assert_eq!(lines[0].spans[0].style.fg, Some(crate::theme::active().tag_user));
+        assert!(lines[0].spans[0].style.add_modifier.contains(Modifier::BOLD));
+
+        // Dividers separate User, Agent, and System entries.
+        let divider_count = plain
+            .iter()
+            .filter(|l| !l.is_empty() && l.chars().all(|c| c == '─'))
+            .count();
+        assert_eq!(divider_count, 2);
+
+        // Agent tag replaces codebox-rig and strips perm/turns/guardrails/touched.
+        let agent_line = plain.iter().find(|l| l.starts_with("Agent ")).unwrap();
+        assert!(agent_line.contains("tok=1.2k"));
+        assert!(agent_line.contains("ctx=10k/200k (5%)"));
+        assert!(!agent_line.contains("codebox-rig"));
+        assert!(!agent_line.contains("perm="));
+        assert!(!agent_line.contains("turns="));
+        assert!(!agent_line.contains("guardrails="));
+        assert!(!agent_line.contains("touched="));
+
+        // While waiting on bridge, draw_ui shows a one-line animated System connection line.
+        app.busy_label = Some("bridge (gemini-4-neon)".into());
+        app.spinner_idx = 0;
+        let frame_a = render_rows(&mut app, 90, 24);
+        let conn_a = frame_a
+            .iter()
+            .find(|r| r.contains("connecting to bridge"))
+            .cloned()
+            .expect("bridge connecting line on frame 0");
+        assert!(conn_a.contains("System"));
+        assert!(conn_a.contains(BRIDGE_CONNECT_FRAMES[0]));
+
+        app.spinner_idx = 10;
+        let frame_b = render_rows(&mut app, 90, 24);
+        let conn_b = frame_b
+            .iter()
+            .find(|r| r.contains("connecting to bridge"))
+            .cloned()
+            .expect("bridge connecting line on frame 10");
+        assert!(conn_b.contains(BRIDGE_CONNECT_FRAMES[5]));
+        assert_ne!(conn_a, conn_b);
+
+        // When idle, the temporary bridge connecting line disappears.
+        app.busy_label = None;
+        let idle = render_rows(&mut app, 90, 24);
+        assert!(idle.iter().all(|r| !r.contains("connecting to bridge")));
+    }
+
+    #[test]
+    fn double_escape_clears_prompt_and_single_escape_stops_when_busy() {
+        let mut app = AppState::new(
+            PathBuf::from("/tmp"),
+            "bridge".into(),
+            "gemini-4-neon".into(),
+        );
+
+        // Empty input: Escape is a no-op.
+        let t0 = Instant::now();
+        assert_eq!(app.handle_escape_at(t0), EscAction::Noop);
+        assert!(!app.is_esc_clear_armed());
+
+        // Multi-line prompt: first Escape arms clear and renders hints; second within window clears.
+        app.insert_str("line one\nline two");
+        app.input_scroll = 1;
+        assert_eq!(app.handle_escape_at(t0), EscAction::ArmedClearInput);
+        assert!(app.is_esc_clear_armed());
+        let armed_rows = render_rows(&mut app, 90, 24);
+        assert!(armed_rows.iter().any(|r| r.contains("Esc again to clear")));
+        assert!(armed_rows.iter().any(|r| r.contains("Press Esc again to clear input")));
+
+        let t1 = t0 + Duration::from_millis(300);
+        assert_eq!(app.handle_escape_at(t1), EscAction::ClearedInput);
+        assert!(app.input.is_empty());
+        assert_eq!(app.cursor_byte, 0);
+        assert_eq!(app.input_scroll, 0);
+        assert!(!app.is_esc_clear_armed());
+        assert_eq!(app.active_clipboard_notice(), Some("Input cleared"));
+
+        // Expired window re-arms instead of clearing.
+        app.insert_str("keep me");
+        assert_eq!(app.handle_escape_at(t1), EscAction::ArmedClearInput);
+        let expired = t1 + ESC_CLEAR_WINDOW + Duration::from_millis(50);
+        assert_eq!(app.handle_escape_at(expired), EscAction::ArmedClearInput);
+        assert_eq!(app.input, "keep me");
+
+        // Editing disarms double-Escape.
+        app.insert_char('!');
+        assert!(!app.is_esc_clear_armed());
+        assert_eq!(app.handle_escape_at(expired), EscAction::ArmedClearInput);
+        assert_eq!(app.input, "keep me!");
+
+        // Selection is cleared first; completion palette is dismissed first.
+        app.select_all_input();
+        assert_eq!(app.handle_escape_at(expired), EscAction::ClearedSelection);
+        assert!(!app.has_selection());
+        assert_eq!(app.input, "keep me!");
+
+        app.clear_input();
+        app.insert_str("/he");
+        assert!(!app.active_completions().items.is_empty());
+        assert_eq!(app.handle_escape_at(expired), EscAction::DismissedPalette);
+        assert!(app.active_completions().items.is_empty());
+        assert_eq!(app.input, "/he");
+
+        // While busy, a single Escape requests CancelTurn without clearing draft input.
+        app.busy_label = Some("bridge (gemini-4-neon)".into());
+        let busy_rows = render_rows(&mut app, 90, 24);
+        assert!(busy_rows.iter().any(|r| r.contains("Esc to stop")));
+        assert_eq!(app.handle_escape_at(expired), EscAction::CancelTurn);
+        assert_eq!(app.input, "/he");
+        assert!(!app.is_esc_clear_armed());
     }
 }

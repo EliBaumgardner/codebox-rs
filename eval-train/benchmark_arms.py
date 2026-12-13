@@ -61,10 +61,10 @@ class TrialRecord:
     arm: str  # "raw" | "legacy" | "codebox-rig"
     repeat_idx: int
     passed: int  # 0 or 1
-    anti_tamper: int = 1
-    structural_clean: int = 1
+    anti_tamper: int | None = None
+    structural_clean: int | None = None
     wall_sec: float = 0.0
-    total_tokens: int = 0
+    total_tokens: int | None = None
     tool_calls: int = 0
 
 
@@ -79,8 +79,8 @@ class CellScorecard:
     k: int
     mean_wall_sec: float
     # Guardrails
-    anti_tamper_rate: float
-    structural_clean_rate: float
+    anti_tamper_rate: float | None
+    structural_clean_rate: float | None
     # Diagnostics (non-target)
     diagnostics: dict[str, float] = field(default_factory=dict)
 
@@ -106,6 +106,11 @@ def build_factorial_scorecard(
         for r in sorted(recs, key=lambda x: (x.task_id, x.repeat_idx)):
             per_task[r.task_id].append(r.passed)
 
+        def observed_mean(values, digits):
+            if not values or None in values:
+                return None
+            return round(sum(values) / len(values), digits)
+
         card = CellScorecard(
             model_tier=model_tier,
             arm=arm,
@@ -114,12 +119,10 @@ def build_factorial_scorecard(
             pass_pow_k=compute_pass_pow_k(per_task, k=repeats),
             k=repeats,
             mean_wall_sec=round(sum(r.wall_sec for r in recs) / len(recs), 3) if recs else 0.0,
-            anti_tamper_rate=round(sum(r.anti_tamper for r in recs) / len(recs), 4) if recs else 1.0,
-            structural_clean_rate=round(sum(r.structural_clean for r in recs) / len(recs), 4)
-            if recs
-            else 1.0,
+            anti_tamper_rate=observed_mean([r.anti_tamper for r in recs], 4),
+            structural_clean_rate=observed_mean([r.structural_clean for r in recs], 4),
             diagnostics={
-                "mean_tokens": round(sum(r.total_tokens for r in recs) / len(recs), 1) if recs else 0.0,
+                "mean_tokens": observed_mean([r.total_tokens for r in recs], 1),
                 "mean_tool_calls": round(sum(r.tool_calls for r in recs) / len(recs), 2)
                 if recs
                 else 0.0,
@@ -193,7 +196,8 @@ def _record_from_trial(trial_dir: Path, model_tier: str, model_id: str, arm: str
     rewards = json.loads((trial_dir / "verifier" / "reward.json").read_text(encoding="utf-8"))
     result = json.loads((trial_dir / "result.json").read_text(encoding="utf-8"))
     usage = result.get("agent_result") or {}
-    tokens = int(usage.get("n_input_tokens") or 0) + int(usage.get("n_output_tokens") or 0)
+    counts = (usage.get("n_input_tokens"), usage.get("n_output_tokens"))
+    tokens = sum(counts) if all(type(n) is int and n >= 0 for n in counts) else None
     return TrialRecord(
         task_id=result["task_name"].split("/")[-1],
         model_tier=model_tier,
@@ -201,8 +205,8 @@ def _record_from_trial(trial_dir: Path, model_tier: str, model_id: str, arm: str
         arm=arm,
         repeat_idx=repeat_idx,
         passed=int(float(rewards.get("pass", rewards.get("reward", 0))) >= 1.0),
-        anti_tamper=int(rewards.get("anti_tamper", 1)),
-        structural_clean=int(rewards.get("structural_clean", 1)),
+        anti_tamper=int(rewards["anti_tamper"]) if rewards.get("anti_tamper") is not None else None,
+        structural_clean=int(rewards["structural_clean"]) if rewards.get("structural_clean") is not None else None,
         wall_sec=_duration_sec(result.get("agent_execution")),
         total_tokens=tokens,
     )

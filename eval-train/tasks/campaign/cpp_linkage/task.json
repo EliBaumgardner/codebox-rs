@@ -1,0 +1,8 @@
+{
+  "task_id": "cpp_linkage",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Fix the duplicate symbol when units.h is included by two translation units. Keep scale defined in the header with external linkage, the same address in both units, and unchanged behavior.",
+  "test_command": "c++ -std=c++17 one.cpp two.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

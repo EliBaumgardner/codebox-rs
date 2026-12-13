@@ -12,6 +12,9 @@ use std::path::{Path, PathBuf};
 pub struct TurnProfileOverride {
     #[serde(default = "default_max_turns")]
     pub max_turns: usize,
+    /// Experimental navigation and implementation prompt, opt in per run.
+    #[serde(default)]
+    pub source_first: bool,
     #[serde(default)]
     pub mode: Option<TurnMode>,
     #[serde(default)]
@@ -30,6 +33,7 @@ impl Default for TurnProfileOverride {
     fn default() -> Self {
         Self {
             max_turns: default_max_turns(),
+            source_first: false,
             mode: None,
             permission_mode: None,
             subagent_route: None,
@@ -54,6 +58,7 @@ impl TurnProfileOverride {
             let val = v.trim();
             let unquote = |s: &str| s.trim_matches('"').trim_matches('\'').to_string();
             match key {
+                "source_first" => cfg.source_first = val.parse().context("invalid source_first")?,
                 "max_turns" => {
                     cfg.max_turns = val
                         .parse()
@@ -92,7 +97,7 @@ impl TurnProfileOverride {
                 }
                 unknown => {
                     anyhow::bail!(
-                        "unknown turn-profile key `{unknown}` at line {}; known keys: max_turns, mode, permission_mode, subagent_route, active_guardrails",
+                        "unknown turn-profile key `{unknown}` at line {}; known keys: max_turns, source_first, mode, permission_mode, subagent_route, active_guardrails",
                         idx + 1
                     );
                 }

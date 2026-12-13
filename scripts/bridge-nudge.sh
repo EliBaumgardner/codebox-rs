@@ -6,7 +6,8 @@
 #   bridge-nudge.sh --dry-run  print the trigger prompt and exit
 #
 # BridgeDriver runs it with CODEBOX_BRIDGE_TURN_ID, CODEBOX_BRIDGE_CHAT_KEY,
-# CODEBOX_BRIDGE_REQUEST_FILE and CODEBOX_BRIDGE_RESPONSE_FILE set. Each chat key (one per
+# CODEBOX_BRIDGE_REQUEST_FILE and CODEBOX_BRIDGE_RESPONSE_FILE set, and CODEBOX_BRIDGE_RETRY_REASON
+# when it sends a turn again, which the trigger prompt passes on. Each chat key (one per
 # codebox-rig launch, and a new one after /clear) gets its own Gemini chat: the first turn sets
 # one up with the bootstrap prompt from docs/BRIDGE_NEON_PROMPT.md and records its title in
 # gemini-chat.json beside the request file; later turns go back to it. Gemini is launched if it
@@ -117,8 +118,20 @@ trigger_prompt() {
   local chat_key="${CODEBOX_BRIDGE_CHAT_KEY:-<chat_key>}"
   local request_file="${CODEBOX_BRIDGE_REQUEST_FILE:-<request_file>}"
   local response_file="${CODEBOX_BRIDGE_RESPONSE_FILE:-<response_file>}"
-  printf 'Process codebox-rig bridge turn %s for chat %s: read %s and write the JSON reply {"turn_id":"%s","text":"...","tool_calls":[...]} to %s.' \
-    "$turn_id" "$chat_key" "$request_file" "$turn_id" "$response_file"
+  local bridge="${CODEBOX_BRIDGE_URL#http://}"
+  if [ -n "$bridge" ]; then
+    # The reply goes through the codebox-bridge MCP tool (crates/codebox-bridge-mcp), which hands
+    # it over as structured arguments and reports the bridge's verdict; the file is the fallback.
+    printf 'Process codebox-rig bridge turn %s for chat %s: read %s, then hand over the reply by calling the codebox-bridge tool submit_reply with bridge "%s" and turn_id "%s". Only if that tool is not available, write the JSON reply {"turn_id":"%s","text":"...","tool_calls":[...]} to %s instead.' \
+      "$turn_id" "$chat_key" "$request_file" "$bridge" "$turn_id" "$turn_id" "$response_file"
+  else
+    printf 'Process codebox-rig bridge turn %s for chat %s: read %s and write the JSON reply {"turn_id":"%s","text":"...","tool_calls":[...]} to %s.' \
+      "$turn_id" "$chat_key" "$request_file" "$turn_id" "$response_file"
+  fi
+  # Set when BridgeDriver nudges a turn again because its reply was unusable or never arrived.
+  if [ -n "${CODEBOX_BRIDGE_RETRY_REASON:-}" ]; then
+    printf ' This turn was sent before and %s.' "$CODEBOX_BRIDGE_RETRY_REASON"
+  fi
 }
 
 bootstrap_prompt() {
@@ -156,10 +169,18 @@ case "${1:-}" in
     echo "window: $window_state"
     exit 0
     ;;
+  --usage)
+    if [ -z "$APP_PATH" ] || [ -z "$APP_ID" ] || ! app_running; then
+      fail "$EXIT_APP_MISSING" "the desktop app \"$APP\" is not running."
+    fi
+    require_helper
+    run_helper usage
+    exit 0
+    ;;
   "")
     ;;
   *)
-    fail 64 "unknown option '$1' (expected --check or --dry-run)"
+    fail 64 "unknown option '$1' (expected --check, --dry-run, or --usage)"
     ;;
 esac
 

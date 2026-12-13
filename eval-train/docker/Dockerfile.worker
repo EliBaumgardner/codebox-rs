@@ -1,0 +1,5 @@
+# Build from a local C++ toolchain image. The trial sees no project checkout from that image.
+FROM codebox-sequencetree-base:latest
+WORKDIR /work
+RUN rm -rf /workspace/SequenceTree && mkdir -p /worker
+ENV CXX=clang++ CC=clang

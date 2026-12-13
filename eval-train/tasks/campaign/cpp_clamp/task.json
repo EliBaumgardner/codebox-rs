@@ -1,0 +1,8 @@
+{
+  "task_id": "cpp_clamp",
+  "language": "cpp",
+  "split": "retention",
+  "prompt": "Fix the upper bound bug in limit.h. limit_gain must clamp every integer to the inclusive range 0 through 100. Keep its signature.",
+  "test_command": "c++ -std=c++17 -pthread -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

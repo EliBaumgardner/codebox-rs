@@ -8,7 +8,11 @@
 //! `POST /turn/<turn_id>/reply` or writing `<project_dir>/.codebox/bridge/response.json`).
 //!
 //! Optionally invokes `CODEBOX_BRIDGE_NUDGE_CMD` if a turn sits unclaimed past
-//! `CODEBOX_BRIDGE_NUDGE_DELAY_MS`.
+//! `CODEBOX_BRIDGE_NUDGE_DELAY_MS`. A turn whose reply cannot be used (`response.json` is not
+//! valid JSON, or carries another turn's id) or does not arrive within
+//! `CODEBOX_BRIDGE_STALL_SECS` is nudged again with the reason, up to `MAX_RENUDGES` times,
+//! instead of waiting out the whole timeout. Every turn's events go to `bridge.log` in the
+//! bridge directory, and a rejected reply is kept as `response.rejected.json`.
 
 use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
 use crate::cli_driver::{
@@ -35,6 +39,11 @@ use tokio::task::JoinHandle;
 const DEFAULT_BRIDGE_PORT: u16 = 7878;
 const DEFAULT_BRIDGE_TIMEOUT_SECS: u64 = 600;
 const DEFAULT_NUDGE_DELAY_MS: u64 = 1500;
+const DEFAULT_STALL_SECS: u64 = 240;
+/// How long an unusable `response.json` must stay unchanged before it counts as the agent's
+/// finished reply rather than a file still being written.
+const UNUSABLE_REPLY_SETTLE: Duration = Duration::from_secs(3);
+const MAX_RENUDGES: u32 = 2;
 const MAX_HTTP_BODY_BYTES: usize = 4 * 1024 * 1024;
 const NUDGE_SCRIPT_RELATIVE_PATH: &str = "scripts/bridge-nudge.sh";
 
@@ -52,6 +61,13 @@ pub struct BridgeSettings {
     pub nudge_enabled: bool,
     pub nudge_cmd: Option<String>,
     pub nudge_delay_ms: u64,
+    /// Seconds without any reply after which the turn is nudged again; 0 never nudges again.
+    #[serde(default = "default_stall_secs")]
+    pub stall_secs: u64,
+}
+
+fn default_stall_secs() -> u64 {
+    DEFAULT_STALL_SECS
 }
 
 impl BridgeSettings {
@@ -87,6 +103,10 @@ impl BridgeSettings {
             })
             .unwrap_or(false);
         let nudge_enabled = nudge_cmd.is_some() && !nudge_switched_off;
+        let stall_secs = std::env::var("CODEBOX_BRIDGE_STALL_SECS")
+            .ok()
+            .and_then(|s| s.trim().parse::<u64>().ok())
+            .unwrap_or(DEFAULT_STALL_SECS);
         Self {
             port,
             bridge_dir_override,
@@ -94,6 +114,7 @@ impl BridgeSettings {
             nudge_enabled,
             nudge_cmd,
             nudge_delay_ms,
+            stall_secs,
         }
     }
 
@@ -124,6 +145,7 @@ impl BridgeSettings {
             timeout_secs: self.timeout_secs,
             nudge_cmd: self.active_nudge_cmd(),
             nudge_delay_ms: self.nudge_delay_ms,
+            stall_secs: self.stall_secs,
         }
     }
 }
@@ -152,9 +174,46 @@ pub async fn run_nudge_command(
     response_file: &Path,
     model: &str,
 ) -> Result<String> {
+    let target = NudgeTarget {
+        cmd: cmd_str.to_string(),
+        turn_id: turn_id.to_string(),
+        chat_key: chat_key.to_string(),
+        base_url: base_url.to_string(),
+        request_file: request_file.to_path_buf(),
+        response_file: response_file.to_path_buf(),
+        model: model.to_string(),
+    };
+    run_nudge(&target, None).await
+}
+
+/// Everything a nudge command is told about the turn it nudges.
+#[derive(Clone)]
+struct NudgeTarget {
+    cmd: String,
+    turn_id: String,
+    chat_key: String,
+    base_url: String,
+    request_file: PathBuf,
+    response_file: PathBuf,
+    model: String,
+}
+
+/// Runs the nudge command; `retry_reason`, set when the turn is nudged again, reaches it as
+/// `CODEBOX_BRIDGE_RETRY_REASON` so the agent is told why its reply was not taken.
+async fn run_nudge(target: &NudgeTarget, retry_reason: Option<&str>) -> Result<String> {
+    let NudgeTarget {
+        cmd: cmd_str,
+        turn_id,
+        chat_key,
+        base_url,
+        request_file,
+        response_file,
+        model,
+    } = target;
     let output = Command::new("sh")
         .arg("-c")
         .arg(cmd_str)
+        .env("CODEBOX_BRIDGE_RETRY_REASON", retry_reason.unwrap_or(""))
         .env("CODEBOX_BRIDGE_TURN_ID", turn_id)
         .env("CODEBOX_BRIDGE_CHAT_KEY", chat_key)
         .env("CODEBOX_BRIDGE_URL", base_url)
@@ -187,6 +246,7 @@ pub struct BridgeConfig {
     pub timeout_secs: u64,
     pub nudge_cmd: Option<String>,
     pub nudge_delay_ms: u64,
+    pub stall_secs: u64,
 }
 
 impl BridgeConfig {
@@ -402,8 +462,8 @@ fn parse_bridge_reply(
 /// or reuse an earlier turn id, so only a complete JSON reply for this turn is consumed.
 enum ResponseFile {
     Missing,
-    Incomplete,
-    Stale(String),
+    /// Present but not a reply this turn can take: the file's content and why.
+    Unusable { content: String, reason: String },
     Ready(ModelTurnResponse),
 }
 
@@ -412,18 +472,78 @@ fn read_response_file(path: &Path, expected_turn_id: &str, expect_structured: bo
         return ResponseFile::Missing;
     };
     let unfenced = strip_markdown_json_fence(&content);
-    let Ok(envelope) = serde_json::from_str::<Value>(unfenced) else {
-        return ResponseFile::Incomplete;
+    let envelope = match serde_json::from_str::<Value>(unfenced) {
+        Ok(envelope) => envelope,
+        Err(err) => {
+            return ResponseFile::Unusable {
+                reason: format!("it is not one valid JSON object ({err})"),
+                content,
+            };
+        }
     };
     if let Some(reply_turn_id) = envelope.get("turn_id").and_then(Value::as_str)
         && !reply_turn_id.trim().is_empty()
         && reply_turn_id.trim() != expected_turn_id
     {
-        return ResponseFile::Stale(reply_turn_id.trim().to_string());
+        return ResponseFile::Unusable {
+            reason: format!(
+                "it carries turn_id `{}`, this turn is `{expected_turn_id}`",
+                reply_turn_id.trim()
+            ),
+            content,
+        };
     }
     match parse_bridge_reply(unfenced, expected_turn_id, expect_structured) {
         Some(parsed) => ResponseFile::Ready(parsed),
-        None => ResponseFile::Incomplete,
+        None => ResponseFile::Unusable {
+            reason: "it is empty".to_string(),
+            content,
+        },
+    }
+}
+
+const BRIDGE_LOG_FILE: &str = "bridge.log";
+const BRIDGE_LOG_MAX_BYTES: u64 = 1024 * 1024;
+const REJECTED_REPLY_FILE: &str = "response.rejected.json";
+
+/// Appends one line to `<bridge_dir>/bridge.log`: epoch milliseconds (the clock turn ids use),
+/// the turn id and the event. The previous log is kept as `bridge.log.old` once it passes 1 MiB.
+fn append_bridge_log(bridge_dir: &Path, turn_id: &str, event: &str) {
+    use std::io::Write;
+    let path = bridge_dir.join(BRIDGE_LOG_FILE);
+    if fs::metadata(&path).map(|m| m.len() > BRIDGE_LOG_MAX_BYTES).unwrap_or(false) {
+        let _ = fs::rename(&path, bridge_dir.join(format!("{BRIDGE_LOG_FILE}.old")));
+    }
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let event = event.replace('\n', " | ");
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = writeln!(file, "{ms} {turn_id} {event}");
+    }
+}
+
+/// Runs one nudge. A success is logged and stamps `sent_at`, from which the stall window is
+/// counted; a failure is logged and stored in `failure`.
+async fn nudge_once(
+    target: NudgeTarget,
+    retry_reason: Option<String>,
+    bridge_dir: PathBuf,
+    sent_at: Arc<Mutex<Option<tokio::time::Instant>>>,
+    failure: Arc<Mutex<Option<String>>>,
+) {
+    let label = if retry_reason.is_some() { "renudge" } else { "nudge" };
+    match run_nudge(&target, retry_reason.as_deref()).await {
+        Ok(out) => {
+            *sent_at.lock().await = Some(tokio::time::Instant::now());
+            append_bridge_log(&bridge_dir, &target.turn_id, &format!("{label} sent: {out}"));
+        }
+        Err(err) => {
+            let err = format!("{err:#}");
+            append_bridge_log(&bridge_dir, &target.turn_id, &format!("{label} failed: {err}"));
+            *failure.lock().await = Some(err);
+        }
     }
 }
 
@@ -445,6 +565,8 @@ impl ModelTurnDriver for BridgeDriver {
         let turn_id = next_turn_id();
         let req_path = self.request_file();
         let resp_path = self.response_file();
+        let bridge_dir = self.cfg.bridge_dir.clone();
+        let log = |event: &str| append_bridge_log(&bridge_dir, &turn_id, event);
 
         let _ = fs::remove_file(&resp_path);
 
@@ -467,6 +589,10 @@ impl ModelTurnDriver for BridgeDriver {
         };
 
         write_atomic(&req_path, &serde_json::to_string_pretty(&request)?)?;
+        log(&format!(
+            "start: prompt {} bytes, structured={expect_structured}",
+            request.prompt.len()
+        ));
 
         let (reply_tx, mut reply_rx) = oneshot::channel::<String>();
         {
@@ -478,49 +604,59 @@ impl ModelTurnDriver for BridgeDriver {
             });
         }
 
+        let nudge_target = self.cfg.nudge_cmd.clone().map(|cmd| NudgeTarget {
+            cmd,
+            turn_id: turn_id.clone(),
+            chat_key: self.cfg.chat_key.clone(),
+            base_url: self.base_url(),
+            request_file: req_path.clone(),
+            response_file: resp_path.clone(),
+            model: self.cfg.model.clone(),
+        });
+        let sent_at: Arc<Mutex<Option<tokio::time::Instant>>> = Arc::new(Mutex::new(None));
+
         // Optional desktop nudger fires if no HTTP poller claims the turn within `nudge_delay_ms`.
         let nudge_error: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-        let nudge_handle = self.cfg.nudge_cmd.clone().map(|cmd_str| {
+        let nudge_handle = nudge_target.clone().map(|target| {
             let state = Arc::clone(&self.state);
-            let nudge_err = Arc::clone(&nudge_error);
             let delay = Duration::from_millis(self.cfg.nudge_delay_ms);
-            let turn_id = turn_id.clone();
-            let base_url = self.base_url();
-            let req_p = req_path.clone();
-            let resp_p = resp_path.clone();
-            let model = self.cfg.model.clone();
-            let chat_key = self.cfg.chat_key.clone();
+            let bridge_dir = bridge_dir.clone();
+            let sent_at = Arc::clone(&sent_at);
+            let nudge_err = Arc::clone(&nudge_error);
             tokio::spawn(async move {
                 tokio::time::sleep(delay).await;
                 let should_nudge = {
                     let st = state.lock().await;
                     st.pending
                         .as_ref()
-                        .map(|p| p.request.turn_id == turn_id && !p.claimed)
+                        .map(|p| p.request.turn_id == target.turn_id && !p.claimed)
                         .unwrap_or(false)
                 };
-                if should_nudge
-                    && let Err(err) = run_nudge_command(
-                        &cmd_str,
-                        &turn_id,
-                        &chat_key,
-                        &base_url,
-                        &req_p,
-                        &resp_p,
-                        &model,
-                    )
-                    .await
-                {
-                    *nudge_err.lock().await = Some(format!("{err:#}"));
+                if should_nudge {
+                    nudge_once(target, None, bridge_dir, sent_at, nudge_err).await;
                 }
             })
         });
+
+        let stall = (self.cfg.stall_secs > 0).then(|| Duration::from_secs(self.cfg.stall_secs));
+        let renudge_error: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+        let mut renudge_handle: Option<JoinHandle<()>> = None;
+        let mut renudges = 0u32;
+        let mut renudge_failures: Vec<String> = Vec::new();
+        let mut unusable: Option<(String, tokio::time::Instant)> = None;
+        let mut kept_rejected = false;
 
         let deadline = tokio::time::Instant::now() + Duration::from_secs(self.cfg.timeout_secs);
         let mut poll = tokio::time::interval(Duration::from_millis(80));
         let mut raw_reply: Option<String> = None;
         let mut response_file_note = String::new();
         let mut nudge_failure: Option<String> = None;
+
+        let stop_nudges = |first: Option<JoinHandle<()>>, again: Option<JoinHandle<()>>| {
+            for h in [first, again].into_iter().flatten() {
+                h.abort();
+            }
+        };
 
         loop {
             tokio::select! {
@@ -531,41 +667,89 @@ impl ModelTurnDriver for BridgeDriver {
                     }
                 }
                 _ = poll.tick() => {
+                    let now = tokio::time::Instant::now();
+                    let mut retry_reason: Option<String> = None;
                     match read_response_file(&resp_path, &turn_id, expect_structured) {
                         ResponseFile::Ready(parsed) => {
                             let _ = fs::remove_file(&resp_path);
                             let _ = fs::remove_file(&req_path);
-                            if let Some(h) = nudge_handle {
-                                h.abort();
-                            }
+                            stop_nudges(nudge_handle, renudge_handle);
                             self.state.lock().await.pending = None;
+                            log(&format!("reply taken from response.json after {renudges} renudge(s)"));
                             return Ok(parsed);
                         }
-                        ResponseFile::Stale(reply_turn_id) => {
-                            response_file_note = format!(
-                                " | response.json was ignored: it carries turn_id `{reply_turn_id}`, this turn is `{turn_id}`"
-                            );
+                        ResponseFile::Unusable { content, reason } => {
+                            response_file_note = format!(" | response.json was not used: {reason}");
+                            match &unusable {
+                                Some((seen, since)) if *seen == content => {
+                                    if now.duration_since(*since) >= UNUSABLE_REPLY_SETTLE {
+                                        retry_reason = Some(format!(
+                                            "the reply in {} was not used: {reason}. Write the reply again as one valid JSON object",
+                                            resp_path.display()
+                                        ));
+                                    }
+                                }
+                                _ => unusable = Some((content, now)),
+                            }
                         }
-                        ResponseFile::Incomplete => {
-                            response_file_note =
-                                " | response.json exists but is not a complete JSON reply".to_string();
+                        ResponseFile::Missing => {
+                            unusable = None;
+                            let last_sent = *sent_at.lock().await;
+                            if let (Some(stall), Some(last_sent)) = (stall, last_sent)
+                                && now.duration_since(last_sent) >= stall
+                            {
+                                retry_reason = Some(format!(
+                                    "no reply has reached {} {}s after this turn was sent. Write the reply file now",
+                                    resp_path.display(),
+                                    stall.as_secs()
+                                ));
+                            }
                         }
-                        ResponseFile::Missing => {}
+                    }
+                    if let Some(err) = renudge_error.lock().await.take() {
+                        renudge_failures.push(err);
+                    }
+                    let renudge_running = renudge_handle.as_ref().is_some_and(|h| !h.is_finished());
+                    let claimed_over_http = self
+                        .state
+                        .lock()
+                        .await
+                        .pending
+                        .as_ref()
+                        .is_some_and(|p| p.claimed);
+                    if let (Some(reason), Some(target)) = (retry_reason, nudge_target.as_ref())
+                        && renudges < MAX_RENUDGES
+                        && !renudge_running
+                        && !claimed_over_http
+                    {
+                        if let Some((content, _)) = unusable.take() {
+                            let _ = fs::write(bridge_dir.join(REJECTED_REPLY_FILE), content);
+                            let _ = fs::remove_file(&resp_path);
+                            kept_rejected = true;
+                        }
+                        renudges += 1;
+                        *sent_at.lock().await = None;
+                        log(&format!("renudge {renudges}/{MAX_RENUDGES}: {reason}"));
+                        renudge_handle = Some(tokio::spawn(nudge_once(
+                            target.clone(),
+                            Some(reason),
+                            bridge_dir.clone(),
+                            Arc::clone(&sent_at),
+                            Arc::clone(&renudge_error),
+                        )));
                     }
                     if let Some(err) = nudge_error.lock().await.clone() {
                         nudge_failure = Some(err);
                         break;
                     }
-                    if tokio::time::Instant::now() >= deadline {
+                    if now >= deadline {
                         break;
                     }
                 }
             }
         }
 
-        if let Some(h) = nudge_handle {
-            h.abort();
-        }
+        stop_nudges(nudge_handle, renudge_handle);
         let _ = fs::remove_file(&req_path);
         self.state.lock().await.pending = None;
 
@@ -577,24 +761,96 @@ impl ModelTurnDriver for BridgeDriver {
 
         let Some(body) = raw_reply else {
             let nudge_note = if self.cfg.nudge_cmd.is_none() {
-                " | nudge is OFF (configure in TUI with `/bridge nudge notify` or `/bridge nudge cmd <script>`)"
+                " | nudge is OFF (configure in TUI with `/bridge nudge notify` or `/bridge nudge cmd <command>`)"
             } else {
                 ""
             };
-            return Err(anyhow!(
-                "desktop bridge timed out after {}s waiting for reply to `{}` (POST {} or write {}){}{}",
+            let renudge_note = if renudges == 0 {
+                String::new()
+            } else {
+                format!(" | nudged again {renudges} time(s)")
+            };
+            let failures_note: String = renudge_failures
+                .iter()
+                .map(|e| format!(" | a renudge failed: {e}"))
+                .collect();
+            let rejected_note = if kept_rejected {
+                format!(
+                    " | the rejected reply is kept in {}",
+                    bridge_dir.join(REJECTED_REPLY_FILE).display()
+                )
+            } else {
+                String::new()
+            };
+            let message = format!(
+                "desktop bridge timed out after {}s waiting for reply to `{}` (POST {} or write {}){}{}{}{}{} | log: {}",
                 self.cfg.timeout_secs,
                 turn_id,
                 request.reply_url,
                 request.reply_file,
                 response_file_note,
-                nudge_note
-            ));
+                renudge_note,
+                failures_note,
+                rejected_note,
+                nudge_note,
+                bridge_dir.join(BRIDGE_LOG_FILE).display()
+            );
+            log(&format!("timed out: {message}"));
+            return Err(anyhow!(message));
         };
 
+        log("reply taken from HTTP POST");
         parse_bridge_reply(&body, &turn_id, expect_structured)
             .ok_or_else(|| anyhow!("desktop bridge received empty or mismatched reply for `{turn_id}`"))
     }
+}
+
+/// Why a reply posted to the bridge cannot be taken, so the poster is told at once and the turn
+/// stays open for a corrected reply; `None` when it can be taken.
+fn reply_body_problem(body: &str, turn_id: &str, expect_structured: bool) -> Option<String> {
+    let reply = match serde_json::from_str::<Value>(strip_markdown_json_fence(body)) {
+        Ok(Value::Object(reply)) => reply,
+        Ok(_) => return Some("the reply is not a JSON object".to_string()),
+        Err(err) => return Some(format!("the reply is not valid JSON ({err})")),
+    };
+    if let Some(reply_turn_id) = reply.get("turn_id").and_then(Value::as_str)
+        && !reply_turn_id.trim().is_empty()
+        && reply_turn_id.trim() != turn_id
+    {
+        return Some(format!("the reply carries turn_id `{reply_turn_id}`, this turn is `{turn_id}`"));
+    }
+    if reply.get("text").is_some_and(|t| !t.is_string()) {
+        return Some("`text` must be a string".to_string());
+    }
+    let calls = match reply.get("tool_calls") {
+        None | Some(Value::Null) => &[][..],
+        Some(Value::Array(calls)) => calls.as_slice(),
+        Some(_) => return Some("`tool_calls` must be an array".to_string()),
+    };
+    if reply.get("text").is_none() && reply.get("tool_calls").is_none() {
+        return Some("the reply has neither `text` nor `tool_calls`".to_string());
+    }
+    if !expect_structured && !calls.is_empty() {
+        return Some("this turn offers no tools: put the answer in `text` and leave `tool_calls` empty".to_string());
+    }
+    for (index, call) in calls.iter().enumerate() {
+        let name_ok = call
+            .get("name")
+            .and_then(Value::as_str)
+            .is_some_and(|n| !n.trim().is_empty());
+        if !name_ok {
+            return Some(format!("tool_calls[{index}] has no `name`"));
+        }
+        let arguments_ok = match call.get("arguments") {
+            Some(Value::Object(_)) => true,
+            Some(Value::String(raw)) => matches!(serde_json::from_str::<Value>(raw), Ok(Value::Object(_))),
+            _ => false,
+        };
+        if !arguments_ok {
+            return Some(format!("tool_calls[{index}] (`{}`) needs `arguments` as a JSON object", call["name"].as_str().unwrap_or("")));
+        }
+    }
+    None
 }
 
 async fn dispatch_http_request(
@@ -637,6 +893,13 @@ async fn dispatch_http_request(
                 return Ok((409, err));
             }
             let accepted_id = pending.request.turn_id.clone();
+            if let Some(problem) =
+                reply_body_problem(&body, &accepted_id, pending.request.expect_structured)
+            {
+                let bridge_dir = st.bridge_dir.clone();
+                append_bridge_log(&bridge_dir, &accepted_id, &format!("POST reply refused: {problem}"));
+                return Ok((400, json!({"error": problem, "turn_id": accepted_id}).to_string()));
+            }
             if let Some(tx) = pending.reply_tx.take() {
                 let _ = tx.send(body);
             }
@@ -733,6 +996,7 @@ async fn write_http_response(
     let reason = match status {
         200 => "OK",
         204 => "No Content",
+        400 => "Bad Request",
         404 => "Not Found",
         409 => "Conflict",
         413 => "Payload Too Large",
@@ -774,6 +1038,7 @@ mod tests {
             timeout_secs: 15,
             nudge_cmd: None,
             nudge_delay_ms: 5000,
+            stall_secs: 0,
         })
         .await
         .unwrap();
@@ -883,6 +1148,7 @@ mod tests {
             timeout_secs: 15,
             nudge_cmd: Some(nudge_cmd),
             nudge_delay_ms: 80,
+            stall_secs: 0,
         })
         .await
         .unwrap();
@@ -907,6 +1173,15 @@ mod tests {
         nudge_cmd: &str,
         timeout_secs: u64,
     ) -> (PathBuf, BridgeDriver) {
+        start_file_drop_driver_with_stall(name, nudge_cmd, timeout_secs, 0).await
+    }
+
+    async fn start_file_drop_driver_with_stall(
+        name: &str,
+        nudge_cmd: &str,
+        timeout_secs: u64,
+        stall_secs: u64,
+    ) -> (PathBuf, BridgeDriver) {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
@@ -920,6 +1195,7 @@ mod tests {
             timeout_secs,
             nudge_cmd: Some(nudge_cmd.to_string()),
             nudge_delay_ms: 50,
+            stall_secs,
         })
         .await
         .unwrap();
@@ -979,6 +1255,169 @@ mod tests {
             .unwrap_err();
 
         assert!(format!("{err:#}").contains("turn-old-1"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A nudge command that answers like the desktop agent: its first reply is `first_reply`
+    /// (printf format, `%s` is the turn id); once nudged again it records the retry reason in
+    /// `reason.txt` beside the bridge directory and writes a valid reply.
+    fn nudge_answering_again(first_reply: &str) -> String {
+        format!(
+            r#"if [ -z "$CODEBOX_BRIDGE_RETRY_REASON" ]; then {first_reply}; else printf '%s' "$CODEBOX_BRIDGE_RETRY_REASON" > "$(dirname "$CODEBOX_BRIDGE_REQUEST_FILE")/../reason.txt"; printf '{{"turn_id":"%s","text":"fixed reply","tool_calls":[]}}' "$CODEBOX_BRIDGE_TURN_ID" > "$CODEBOX_BRIDGE_RESPONSE_FILE"; fi"#
+        )
+    }
+
+    #[tokio::test]
+    async fn invalid_reply_is_sent_back_with_the_reason_instead_of_waiting_for_the_timeout() {
+        let (dir, driver) = start_file_drop_driver(
+            "invalid_reply",
+            &nudge_answering_again(
+                r#"printf '{"turn_id":"%s","text":"path C:\q unescaped","tool_calls":[]}' "$CODEBOX_BRIDGE_TURN_ID" > "$CODEBOX_BRIDGE_RESPONSE_FILE""#,
+            ),
+            60,
+        )
+        .await;
+
+        let started = std::time::Instant::now();
+        let reply = driver
+            .next_turn("system", &[Message::user("hello")], &[])
+            .await
+            .unwrap();
+
+        assert_eq!(reply.text, "fixed reply");
+        assert!(started.elapsed() < Duration::from_secs(15));
+        let bridge_dir = dir.join(".codebox/bridge");
+        let reason = fs::read_to_string(dir.join(".codebox/reason.txt")).unwrap();
+        assert!(reason.contains("not one valid JSON object"), "{reason}");
+        let rejected = fs::read_to_string(bridge_dir.join(REJECTED_REPLY_FILE)).unwrap();
+        assert!(rejected.contains("unescaped"));
+        let log = fs::read_to_string(bridge_dir.join(BRIDGE_LOG_FILE)).unwrap();
+        assert!(log.contains("renudge 1/2"), "{log}");
+        assert!(log.contains("reply taken from response.json after 1 renudge(s)"), "{log}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn reply_for_another_turn_is_sent_back_with_both_turn_ids() {
+        let (dir, driver) = start_file_drop_driver(
+            "stale_renudge",
+            &nudge_answering_again(
+                r#"printf '{"turn_id":"turn-old-1","text":"old answer","tool_calls":[]}' > "$CODEBOX_BRIDGE_RESPONSE_FILE""#,
+            ),
+            60,
+        )
+        .await;
+
+        let reply = driver
+            .next_turn("system", &[Message::user("hello")], &[])
+            .await
+            .unwrap();
+
+        assert_eq!(reply.text, "fixed reply");
+        let reason = fs::read_to_string(dir.join(".codebox/reason.txt")).unwrap();
+        assert!(reason.contains("turn-old-1"), "{reason}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn missing_reply_is_nudged_again_after_the_stall_window() {
+        let (dir, driver) = start_file_drop_driver_with_stall(
+            "stalled_reply",
+            &nudge_answering_again("true"),
+            60,
+            1,
+        )
+        .await;
+
+        let started = std::time::Instant::now();
+        let reply = driver
+            .next_turn("system", &[Message::user("hello")], &[])
+            .await
+            .unwrap();
+
+        assert_eq!(reply.text, "fixed reply");
+        assert!(started.elapsed() < Duration::from_secs(10));
+        let reason = fs::read_to_string(dir.join(".codebox/reason.txt")).unwrap();
+        assert!(reason.contains("no reply has reached"), "{reason}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn failed_renudge_does_not_end_the_turn_and_is_named_in_the_timeout_error() {
+        let (dir, driver) = start_file_drop_driver(
+            "renudge_fail",
+            r#"if [ -n "$CODEBOX_BRIDGE_RETRY_REASON" ]; then echo 'chat input busy' >&2; exit 5; fi; printf 'not json' > "$CODEBOX_BRIDGE_RESPONSE_FILE""#,
+            6,
+        )
+        .await;
+
+        let started = std::time::Instant::now();
+        let err = driver
+            .next_turn("system", &[Message::user("hello")], &[])
+            .await
+            .unwrap_err();
+        let err = format!("{err:#}");
+
+        assert!(started.elapsed() >= Duration::from_secs(6), "{err}");
+        assert!(err.contains("timed out"), "{err}");
+        assert!(err.contains("a renudge failed"), "{err}");
+        assert!(err.contains("chat input busy"), "{err}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn posted_reply_problems_are_named_and_good_replies_pass() {
+        let ok = r#"{"turn_id":"turn-1-1","text":"x","tool_calls":[{"name":"search","arguments":{"pattern":"a"}}]}"#;
+        assert_eq!(reply_body_problem(ok, "turn-1-1", true), None);
+        assert_eq!(reply_body_problem(r#"{"text":"final"}"#, "turn-1-1", false), None);
+
+        let cases = [
+            (r#"{"text":"a\q"}"#, true, "not valid JSON"),
+            (r#"{"turn_id":"turn-0-0","text":"x"}"#, true, "turn-0-0"),
+            (r#"{"text":"x","tool_calls":{}}"#, true, "must be an array"),
+            (r#"{"text":"x","tool_calls":[{"arguments":{}}]}"#, true, "has no `name`"),
+            (r#"{"text":"x","tool_calls":[{"name":"search","arguments":"pattern"}]}"#, true, "JSON object"),
+            (r#"{"text":"x","tool_calls":[{"name":"search","arguments":{}}]}"#, false, "offers no tools"),
+            (r#"{}"#, true, "neither"),
+        ];
+        for (body, structured, expected) in cases {
+            let problem = reply_body_problem(body, "turn-1-1", structured).unwrap_or_default();
+            assert!(problem.contains(expected), "{body}: {problem}");
+        }
+    }
+
+    #[tokio::test]
+    async fn refused_post_keeps_the_turn_open_for_a_corrected_reply() {
+        let (dir, driver) = start_file_drop_driver("post_refused", "true", 20).await;
+        let state = Arc::clone(&driver.state);
+        let driver = Arc::new(driver);
+        let turn = {
+            let driver = Arc::clone(&driver);
+            tokio::spawn(async move {
+                driver.next_turn("system", &[Message::user("hello")], &[]).await
+            })
+        };
+        let turn_id = loop {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            if let Some(p) = state.lock().await.pending.as_ref() {
+                break p.request.turn_id.clone();
+            }
+        };
+        let path = format!("/turn/{turn_id}/reply");
+
+        let (bad_status, bad_body) =
+            dispatch_http_request("POST", &path, r#"{"text":"x","tool_calls":[{"name":"search","arguments":{}}]}"#.into(), &state)
+                .await
+                .unwrap();
+        assert_eq!(bad_status, 400);
+        assert!(bad_body.contains("offers no tools"), "{bad_body}");
+
+        let (good_status, _) =
+            dispatch_http_request("POST", &path, r#"{"text":"corrected"}"#.into(), &state).await.unwrap();
+        assert_eq!(good_status, 200);
+        assert_eq!(turn.await.unwrap().unwrap().text, "corrected");
+        let log = fs::read_to_string(dir.join(".codebox/bridge").join(BRIDGE_LOG_FILE)).unwrap();
+        assert!(log.contains("POST reply refused"), "{log}");
         let _ = fs::remove_dir_all(&dir);
     }
 

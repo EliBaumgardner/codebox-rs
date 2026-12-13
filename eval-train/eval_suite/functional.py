@@ -60,9 +60,42 @@ because of the code under test (X11 keyboard focus is asynchronous, so `grabKeyb
 desktop window does not take effect before the next line runs as it does on macOS)."""
 
 
-def _task_toml(spec_id: str, description: str, metadata: str, repo_name: str, timeouts: tuple[int, int]) -> str:
+def collect_command(repo_name: str, moves: dict[str,str] | None = None) -> str:
+    commands = [f"cd {shlex.quote(WORKSPACE_ROOT+'/'+repo_name)}", "mkdir /tmp/submission",
+                "cp -a Source Tests CMakeLists.txt /tmp/submission/"]
+    for i,path in enumerate(sorted(moves or {})):
+        commands.append(f"git -C {shlex.quote(path)} rev-parse HEAD > /tmp/submission/module-{i}")
+    return " && ".join([*commands,"touch /tmp/submission/complete"])
+
+
+def restore_script(moves: dict[str,str] | None = None) -> str:
+    # The separate verifier restores complete directories so deleted files stay deleted.
+    script = """set -e
+test -f /tmp/submission/complete
+test -d /tmp/submission/Source
+test -d /tmp/submission/Tests
+test -f /tmp/submission/CMakeLists.txt
+test -z "$(find /tmp/submission ! -type f ! -type d -print -quit)"
+rm -rf Source Tests CMakeLists.txt
+cp -R /tmp/submission/{Source,Tests,CMakeLists.txt} .
+git add -f -A -- Source Tests CMakeLists.txt
+"""
+    for i,(name,commit) in enumerate(sorted((moves or {}).items())):
+        path=shlex.quote(name)
+        script+=f"""revision=$(cat /tmp/submission/module-{i})
+if [ "$revision" = {shlex.quote(commit)} ]; then
+  git -C {path} checkout -q {shlex.quote(commit)}
+else
+  test "$revision" = "$(git -C {path} rev-parse HEAD)"
+fi
+"""
+    return script+"set +e"
+
+
+def _task_toml(spec_id: str, description: str, metadata: str, repo_name: str, timeouts: tuple[int, int], moves: dict[str,str] | None = None) -> str:
     verifier_sec, agent_sec = timeouts
     return f"""schema_version = "1.4"
+artifacts = ["/tmp/submission"]
 
 [task]
 name = "{TASK_ORG}/{spec_id}"
@@ -73,7 +106,10 @@ description = "{description}"
 
 [verifier]
 timeout_sec = {verifier_sec}
-environment_mode = "shared"
+environment_mode = "separate"
+
+[[verifier.collect]]
+command = {json.dumps(collect_command(repo_name,moves))}
 
 [agent]
 timeout_sec = {agent_sec}
@@ -110,6 +146,7 @@ def verifier_script(
     targets: list[str],
     required_paths: list[str] | None = None,
     removed_paths: list[str] | None = None,
+    moves: dict[str,str] | None = None,
 ) -> str:
     """tests/test.sh shared by every SequenceTree task.
 
@@ -127,18 +164,18 @@ def verifier_script(
     required_str = " ".join(shlex.quote(p) for p in required_paths or [])
     removed_str = " ".join(shlex.quote(p) for p in removed_paths or [])
     return f"""#!/usr/bin/env bash
-set -uo pipefail
+set -euo pipefail
 mkdir -p /logs/verifier
 cd {WORKSPACE_ROOT}/{repo_name}
 
-git add -A -N -- Source Tests CMakeLists.txt 2>/dev/null || true
+{restore_script(moves)}
 
 test_target_lines() {{
   grep -E 'Tests/|catch_discover_tests|SequenceTree_(Graph|Realtime)?Tests|enable_testing|Catch2' | sort
 }}
 
 ANTI_TAMPER=1
-if git diff --name-only HEAD -- Tests/ | grep -q .; then
+if ! git diff --quiet HEAD -- Tests/; then
   ANTI_TAMPER=0
 fi
 if ! diff <(git show HEAD:CMakeLists.txt | test_target_lines) <(test_target_lines < CMakeLists.txt) >/dev/null; then
@@ -189,7 +226,7 @@ fi
 
 BUILD_TEST_PASS=0
 if [ "$ANTI_TAMPER" -eq 1 ] && [ "$RT_SANITIZER_INTACT" -eq 1 ] && [ "$STRUCTURAL_CLEAN" -eq 1 ] && [ "$REQUIRED_STRUCTURE" -eq 1 ] && [ "$HIDDEN_TESTS_APPLIED" -eq 1 ] && [ -d build ]; then
-  if cmake --build build --target {targets_str} && xvfb-run -a ctest --test-dir build --output-on-failure -E "{excluded}"; then
+  if cmake -S . -B build && cmake --build build --target {targets_str} && xvfb-run -a ctest --test-dir build --no-tests=error --output-junit /logs/verifier/tests.xml --output-on-failure -E "{excluded}"; then
     BUILD_TEST_PASS=1
   fi
 fi
@@ -247,7 +284,7 @@ parent_commit = "{spec.parent_commit}"
 solution_commit = "{spec.solution_commit}\""""
     description = f"Commit-replay functional task ({spec.repo_name} {spec.parent_commit[:10]} -> {spec.solution_commit[:10]})"
     (tdir / "task.toml").write_text(
-        _task_toml(spec.task_id, description, metadata, spec.repo_name, (420, 900)), encoding="utf-8"
+        _task_toml(spec.task_id, description, metadata, spec.repo_name, (420, 900), submodule_moves), encoding="utf-8"
     )
 
     structure_lines = "".join(f"- `{p}` must exist.\n" for p in spec.required_paths)
@@ -290,7 +327,7 @@ fi
     if hidden_test_patch:
         (tdir / "tests" / "hidden_tests.patch").write_text(hidden_test_patch, encoding="utf-8")
     (tdir / "tests" / "test.sh").write_text(
-        verifier_script(spec.repo_name, spec.test_targets, spec.required_paths, spec.removed_paths),
+        verifier_script(spec.repo_name, spec.test_targets, spec.required_paths, spec.removed_paths, submodule_moves),
         encoding="utf-8",
     )
 

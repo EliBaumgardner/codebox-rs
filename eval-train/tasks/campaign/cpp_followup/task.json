@@ -1,0 +1,14 @@
+{
+  "task_id": "cpp_followup",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Fix add in counter.h so that it increases the current value by the given amount. Keep the public API.",
+  "test_command": "c++ -std=c++17 -pthread -I. check.cpp -o check && ./check",
+  "permission_mode": "workspace_write",
+  "followups": [
+    "Keep the addition fix and add a public void reset() method that sets the counter to zero."
+  ],
+  "checkpoints": [
+    "c++ -std=c++17 first.cpp -o first && ./first"
+  ]
+}

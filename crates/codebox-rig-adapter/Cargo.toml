@@ -36,4 +36,5 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+codebox-bridge-mcp = { path = "../codebox-bridge-mcp" }
 rig-core = { workspace = true, features = ["test-utils"] }

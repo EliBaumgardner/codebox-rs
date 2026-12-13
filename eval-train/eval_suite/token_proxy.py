@@ -70,6 +70,7 @@ class WireTokenAllocation:
     wrapper_overhead_est_tokens: int
     active_tool_count: int
     message_count: int
+    usage_observed: bool = False
 
 
 def decompose_openai_chat_request(
@@ -123,8 +124,12 @@ def decompose_openai_chat_request(
     user_tok = _est_tokens(user_prompt_chars)
 
     usage = (resp_body or {}).get("usage") or {}
-    provider_prompt = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
-    provider_completion = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
+    if not isinstance(usage, dict):
+        usage = {}
+    counts = (usage.get("prompt_tokens", usage.get("input_tokens")),
+              usage.get("completion_tokens", usage.get("output_tokens")))
+    observed = all(type(n) is int and n >= 0 for n in counts)
+    provider_prompt, provider_completion = counts if observed else (0, 0)
     est_sum = sys_tok + tool_tok + hist_tok + obs_tok + user_tok
     wrapper_overhead = (provider_prompt - est_sum) if provider_prompt > 0 else 0
 
@@ -144,6 +149,7 @@ def decompose_openai_chat_request(
         wrapper_overhead_est_tokens=wrapper_overhead,
         active_tool_count=len(tools),
         message_count=len(messages),
+        usage_observed=observed,
     )
 
 
@@ -190,13 +196,26 @@ class TokenAllocationProxy:
         host: str = "127.0.0.1",
         port: int = 0,
         timeout_secs: float = 180.0,
+        expected_model: str | None = None,
+        token_limit: int | None = None,
+        reasoning_effort: str | None = None,
+        max_output_tokens: int | None = None,
     ) -> None:
         self.upstream_base_url = upstream_base_url.rstrip("/")
         self.log_path = log_path
         self.timeout_secs = timeout_secs
+        self.expected_model = expected_model
+        self.token_limit = token_limit
+        self.reasoning_effort = reasoning_effort
+        self.max_output_tokens = max_output_tokens
+        self.blocked = None
+        self._requests = threading.Lock()
         self._lock = threading.Lock()
         self.records: list[WireTokenAllocation] = []
         self._server = ThreadingHTTPServer((host, port), self._make_handler())
+        if expected_model is not None:
+            # Drain the last upstream request before another arm gets the provider.
+            self._server.daemon_threads = False
         self._thread: threading.Thread | None = None
 
     @property
@@ -254,10 +273,42 @@ class TokenAllocationProxy:
                 return
 
             def _forward(self, method: str) -> None:
+                if proxy.expected_model is None:
+                    return self._relay(method)
+                # Serialize budget decisions, including concurrent calls from one trial.
+                with proxy._requests:
+                    return self._relay(method)
+
+            def _relay(self, method: str) -> None:
                 length = int(self.headers.get("Content-Length", "0") or "0")
                 raw_body = self.rfile.read(length) if length > 0 else b""
                 if method == "POST" and "chat/completions" in self.path:
                     raw_body = _ask_for_stream_usage(raw_body)
+                if proxy.expected_model is not None:
+                    try:
+                        body = json.loads(raw_body)
+                    except (ValueError, UnicodeError):
+                        body = None
+                    records = proxy.snapshot_records()
+                    spend = sum(r.provider_prompt_tokens + r.provider_completion_tokens for r in records)
+                    if (method != "POST" or self.path != "/v1/chat/completions"
+                            or not isinstance(body, dict) or body.get("model") != proxy.expected_model):
+                        proxy.blocked = "unexpected request"
+                    elif any(not r.usage_observed for r in records):
+                        proxy.blocked = "missing usage"
+                    elif proxy.token_limit is not None and spend >= proxy.token_limit:
+                        proxy.blocked = "limit"
+                    if proxy.blocked:
+                        self.send_error(403, proxy.blocked)
+                        return
+                    if proxy.reasoning_effort is not None:
+                        body.pop("reasoning", None)
+                        body["reasoning_effort"] = proxy.reasoning_effort
+                    if proxy.max_output_tokens is not None:
+                        body.pop("max_completion_tokens", None)
+                        body["max_tokens"] = proxy.max_output_tokens
+                    if proxy.max_output_tokens is not None or proxy.reasoning_effort is not None:
+                        raw_body = json.dumps(body).encode()
                 target = proxy._upstream_url(self.path)
                 fwd_headers = {
                     k: v
@@ -302,6 +353,10 @@ class TokenAllocationProxy:
                         resp_json = json.loads(resp_bytes.decode("utf-8"))
                     except Exception:  # noqa: BLE001
                         resp_json = _stream_usage(resp_bytes)
+                    if proxy.expected_model is not None and isinstance(req_json,dict) and req_json.get("stream"):
+                        mime=next((v for k,v in resp_headers.items() if k.lower()=="content-type"),"")
+                        if status==200 and not mime.lower().startswith("text/event-stream"):
+                            proxy.blocked="invalid stream"
                     if isinstance(req_json, dict):
                         alloc = decompose_openai_chat_request(
                             req_json,

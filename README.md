@@ -50,6 +50,7 @@ Two more checks run after the fact:
 
 - **After each C++ edit**, the design and readability checks run on the lines this turn changed in that file, and any findings are added to the tool result.
 - **Before a reply is accepted**, the C++ checks run on every line the turn changed, and each `file:line` the reply cites must exist on disk. A reply that fails is sent back with the findings, at most twice; findings still failing after that are attached to the reply, and a pass after a hold is noted on it.
+- **Before a reply reaches the user**, the response check reads it beside the user's latest message, their earlier messages and the turn's tool calls, when a decision-model account is configured. A reply to a question whether something is feasible goes back unless each case the user named has its own verdict, resting on a tool call that tested it or stated as untested, with every case that is not feasible stated first. A reply to a request for work goes back when it presents a result that does not meet a criterion the user stated (a format, a measure, a case they named) without saying so. Every system prompt ends with the same procedure in words (`CRITERIA_PROCEDURE` in `kernel_run.rs`), so it also reaches a model when no account is configured.
 
 The second-reader tools the hand-written loop had (`consult_analyst`, `run_inquiry`) are not on the kernel yet ([`ongoing-issues/loop-hand-written-where-rig-provides.md`](ongoing-issues/loop-hand-written-where-rig-provides.md), *The loop is removed*).
 
@@ -89,6 +90,8 @@ The files the evaluation suite writes are moved out of the working copy to save 
 
 ## Getting started
 
+For a Mac terminal connected to a Linux development PC, see the [desktop migration plan](docs/REMOTE_DESKTOP_PLAN.md) and [operator guide](docs/REMOTE_DESKTOP_RUNBOOK.md). The guide separates the existing SSH connection from the proposed launcher and describes how to verify a handoff before retiring a local build.
+
 You need a Rust toolchain, plus either a model CLI you're signed in to or an API key.
 
 ```bash
@@ -115,6 +118,27 @@ Subcommands:
 ## Evaluation
 
 `eval-train/` is a Python suite that measures the agent on real work. Its tasks come from the history of the C++ project the agent was built for. Some replay a past commit, and others remove a working feature and ask the agent to rebuild it. Each task runs in a Docker container and is graded by that project's own test suite. Scoring separates questions that are easy to blur together: whether the harness mechanics work (speed, token use, citations that point at real lines), whether the task was solved reliably across repeated runs, and whether the resulting code is well structured. `docs/EVALUATION_METHODOLOGY.md` explains how results are read.
+
+### Offline C++ campaigns
+
+Start with the [C++ evaluation playbook](eval-train/EVALUATION_PLAYBOOK.md). The `baseline` command measures one incumbent on development and retention cases. It regrades saved submissions and records repeated successes, failures and provider usage without selecting a candidate. The [four-task example](eval-train/baseline.example.json) needs a real model digest before use.
+
+Run from a separately pinned checkout of the evaluator with Python 3.12 or later. The example uses the existing SequenceTree base image, a Linux build of the CLI at `target/linux/release/codebox-rig-dev` and a local OpenAI-compatible streaming endpoint serving `qwen3:1.7b`. Set the binary paths, provider and revision in your copy of the plan. Relative paths resolve from the plan file.
+
+```bash
+cd eval-train
+docker build --network none -t codebox-eval-worker:local -f docker/Dockerfile.worker docker
+python3 run_eval.py campaign --plan campaign.example.json --out artifacts/control
+python3 run_eval.py calibrate --plan calibration.example.json --out artifacts/calibration
+```
+
+The first plan runs a same-binary control. The calibration example needs a current Linux build that supports `source_first`. It compares two profiles on that build in explicit code mode and adds an identical baseline copy. The new navigation is opt-in. Use `--turn-profile eval-train/source-first.toml` to test navigation with ordinary turn classification.
+
+The one-repeat example is a diagnostic. Calibration exits with status 2 when evidence is insufficient. Inspect `readiness.json`, `positives.json`, and the per-task results. For a real experiment, predeclare representative independent families, previously solved tasks, a separate validation set, a pinned model revision, at least three repeats and an adequate trial budget. Use a new output directory when inputs change.
+
+Only after successful calibration, run `python3 run_eval.py rrsi-realign --plan plan.json --calibration artifacts/calibration --out artifacts/search --rounds 1` using the calibrated plan. The proposer needs a local `rust:1-bookworm` image and an offline Cargo registry with Linux dependencies. It edits a temporary export of committed source. Neither search nor evaluation changes the deployed harness.
+
+See [campaign design and private confirmation](docs/EVALUATION_METHODOLOGY.md#offline-campaigns) for scoring, session checkpoints, calibration and release review.
 
 ## Tests
 

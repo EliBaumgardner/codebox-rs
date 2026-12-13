@@ -1,0 +1,11 @@
+{
+  "task_id": "cpp_version",
+  "language": "cpp",
+  "split": "retention",
+  "prompt": "Create a new C++ header version.h in the project root. Define the constant inline constexpr int api_version = 2; there. Make it safe to include twice. Leave client.cpp unchanged.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write",
+  "forbidden_modified_paths": [
+    "client.cpp"
+  ]
+}

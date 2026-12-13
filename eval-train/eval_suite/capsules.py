@@ -111,21 +111,21 @@ def promote_capsule_to_harbor(
     hidden_test_patch: str = "",
 ) -> Path:
     cap = capsule.normalized()
-    parent = parent_commit or f"{cap.commit}^"
+    parent = parent_commit or cap.commit
+    if not re.fullmatch(r"[a-fA-F0-9]{7,64}", parent):
+        raise ValueError("supply the verified pre-turn revision with --parent-commit")
+    if capsule.split == "heldout":
+        raise ValueError("a handpicked case cannot establish an unseen result")
     safe_id = re.sub(r"[^a-zA-Z0-9_-]+", "-", cap.id).strip("-").lower()
     task_id = f"cap-{safe_id}" if not safe_id.startswith("cap-") else safe_id
-    problem = (
-        f"Regression promoted from failure capsule `{cap.id}` "
-        f"(subject=`{cap.subject}`, cause=`{cap.cause}`).\n\n"
-        f"Original Prompt:\n{cap.prompt}"
-    )
+    # The recorded commit is a starting point, never a presumed solution.
     spec = CommitReplaySpec(
         task_id=task_id,
-        split=cap.split,
+        split="evolve",
         repo_name=cap.repo,
         parent_commit=parent,
-        solution_commit=cap.commit,
-        problem_statement=problem,
+        solution_commit="unverified",
+        problem_statement=cap.prompt,
     )
     return scaffold_commit_replay_task(spec, tasks_root, hidden_test_patch=hidden_test_patch)
 

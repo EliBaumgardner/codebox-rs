@@ -42,7 +42,7 @@ class PatchApplyAgent(BaseAgent):
         log = self.logs_dir / "patch-apply.txt"
         if self._patch_path is None or not self._patch_path.is_file() or self._patch_path.stat().st_size == 0:
             log.write_text("empty patch: nothing applied\n", encoding="utf-8")
-            return
+            raise ValueError("missing or empty submission")
         await environment.upload_file(self._patch_path, CONTAINER_PATCH_PATH)
         result = await environment.exec(
             f"git apply --whitespace=nowarn {CONTAINER_PATCH_PATH}",
@@ -52,3 +52,5 @@ class PatchApplyAgent(BaseAgent):
             f"git apply exit {result.return_code}\n{result.stdout or ''}{result.stderr or ''}",
             encoding="utf-8",
         )
+        if result.return_code != 0:
+            raise RuntimeError("submission did not apply")

@@ -1,4 +1,7 @@
+mod bauhaus;
 mod daemon;
+mod markdown;
+mod theme;
 mod tui;
 
 use anyhow::{Context, Result};
@@ -51,6 +54,10 @@ struct Cli {
     /// Headless single-prompt execution (used by Harbor, Inspect AI, GEPA, and TRL)
     #[arg(short = 'p', long = "prompt")]
     prompt: Option<String>,
+
+    /// Read one JSON string per line on stdin, emitting one result per turn in the same session.
+    #[arg(long, conflicts_with = "prompt")]
+    session_jsonl: bool,
 
     /// Emit structured JSON output on stdout
     #[arg(long)]
@@ -539,6 +546,18 @@ async fn main() -> Result<()> {
     }
 
     let config = build_harness_config(&cli, &project_dir)?;
+
+    if cli.session_jsonl {
+        let id = format!("session-{}", std::process::id());
+        let mut session = InteractiveSession::new(id, config, cli.trace_out);
+        for line in io::stdin().lock().lines() {
+            let prompt: String = serde_json::from_str(&line?)?;
+            let result = session.send(&prompt).await?;
+            println!("{}", serde_json::to_string(&result)?);
+            io::stdout().flush()?;
+        }
+        return Ok(());
+    }
 
     if let Some(prompt) = cli.prompt {
         if cli.kernel {

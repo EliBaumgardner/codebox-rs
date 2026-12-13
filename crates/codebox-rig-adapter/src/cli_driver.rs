@@ -1649,6 +1649,48 @@ struct GeminiCliEnvelope {
     response: Option<String>,
     #[serde(default)]
     error: Option<Value>,
+    #[serde(default)]
+    stats: Option<GeminiCliStats>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct GeminiCliStats {
+    #[serde(default)]
+    models: std::collections::HashMap<String, GeminiModelStats>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct GeminiModelStats {
+    #[serde(default)]
+    tokens: GeminiModelTokens,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct GeminiModelTokens {
+    #[serde(default, alias = "input")]
+    prompt: u64,
+    #[serde(default, alias = "output")]
+    candidates: u64,
+    #[serde(default)]
+    thoughts: u64,
+    #[serde(default)]
+    cached: u64,
+}
+
+impl GeminiCliStats {
+    fn totals(&self) -> (u64, u64, u64) {
+        let mut prompt = 0u64;
+        let mut completion = 0u64;
+        let mut cached = 0u64;
+        for m in self.models.values() {
+            prompt = prompt.saturating_add(m.tokens.prompt);
+            completion = completion
+                .saturating_add(m.tokens.candidates)
+                .saturating_add(m.tokens.thoughts);
+            cached = cached.saturating_add(m.tokens.cached);
+        }
+        (prompt, completion, cached)
+    }
 }
 
 impl CliBackend for GeminiCliBackend {
@@ -1724,13 +1766,17 @@ impl CliBackend for GeminiCliBackend {
                 return Err(anyhow!("gemini CLI turn failed: {err}"));
             }
             if let Some(resp_text) = env.response {
-                return Ok(extract_structured_turn(
+                let (prompt_tok, completion_tok, cached_tok) =
+                    env.stats.as_ref().map_or((0, 0, 0), GeminiCliStats::totals);
+                let mut turn = extract_structured_turn(
                     "gemini-cli",
                     &resp_text,
                     expect_structured,
-                    0,
-                    0,
-                ));
+                    prompt_tok,
+                    completion_tok,
+                );
+                turn.cache_read_tokens = cached_tok;
+                return Ok(turn);
             }
         }
         Ok(extract_structured_turn(
@@ -1898,6 +1944,34 @@ mod tests {
         assert_eq!(resp.tool_calls.len(), 1);
         assert_eq!(resp.tool_calls[0].id, "g1");
         assert_eq!(resp.tool_calls[0].name, "read_file");
+    }
+
+    #[test]
+    fn parses_gemini_cli_json_envelope_with_stats_tokens() {
+        let raw = json!({
+            "response": "{\"text\":\"Done\",\"tool_calls\":[]}",
+            "stats": {
+                "models": {
+                    "gemini-2.5-pro": {
+                        "tokens": {
+                            "prompt": 1200,
+                            "candidates": 300,
+                            "thoughts": 150,
+                            "cached": 400
+                        }
+                    }
+                }
+            }
+        })
+        .to_string();
+        let backend = GeminiCliBackend {
+            binary: "gemini".into(),
+        };
+        let resp = backend.parse_output(&raw, "", None, true).unwrap();
+        assert_eq!(resp.text, "Done");
+        assert_eq!(resp.prompt_tokens, 1200);
+        assert_eq!(resp.completion_tokens, 450);
+        assert_eq!(resp.cache_read_tokens, 400);
     }
 
     #[test]

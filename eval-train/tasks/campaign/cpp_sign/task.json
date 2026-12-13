@@ -1,0 +1,8 @@
+{
+  "task_id": "cpp_sign",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Create sign.h with an inline C++ function int signum(int x) that returns -1, 0, or 1 according to the sign of x. Support the full int range.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

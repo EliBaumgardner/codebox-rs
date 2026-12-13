@@ -1,0 +1,8 @@
+{
+  "task_id": "cpp_layers",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Decouple the core playback clock from the UI. Extract frames_per_second into a new core/rate.h used by both existing headers. Preserve both public functions and the frame rate. The core must build without the ui directory.",
+  "test_command": "for header in ui/panel.h core/clock.h; do c++ -std=c++17 -MM -x c++ \"$header\" | grep -q 'rate.h'; done; c++ -std=c++17 both.cpp -o both && ./both && mv ui outside && c++ -std=c++17 -pthread -I. check.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

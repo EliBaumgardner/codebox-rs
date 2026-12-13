@@ -12,7 +12,7 @@ Subcommands:
   - `structural`: Level 3 structural diff & cross-layer `#include` coupling analyzer.
   - `pairwise-elo`: Level 3 blind pairwise Elo computation over recorded matches.
   - `baseline-matrix`: Phase D 2x3 factorial matrix scorecard runner (`benchmark_arms.py`).
-  - `rrsi-realign`: Phase E offline realignment capsule triage & 4-step runner (`rrsi_loop.py`).
+  - `rrsi-realign`: Inspect development evidence or propose and evaluate bounded changes.
 """
 
 from __future__ import annotations
@@ -80,6 +80,19 @@ def main() -> None:
         description="Modular 3-Level / 5-Pillar Evaluation Suite for codebox-rs",
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_base = sub.add_parser("baseline", help="Measure a frozen incumbent on development and retention")
+    p_base.add_argument("--plan", type=Path, required=True)
+    p_base.add_argument("--out", type=Path, required=True)
+
+    p_cal = sub.add_parser("calibrate", help="Check evaluator discrimination before search")
+    p_cal.add_argument("--plan", type=Path, required=True)
+    p_cal.add_argument("--out", type=Path, required=True)
+
+    p_campaign = sub.add_parser("campaign", help="Run or resume paired C++ trials and select a candidate")
+    p_campaign.add_argument("--plan", type=Path, required=True)
+    p_campaign.add_argument("--out", type=Path, required=True)
+    p_campaign.add_argument("--confirm", type=Path, help="Private batch manifest for the locked winner only")
 
     p_mech = sub.add_parser("mechanics", help="Run Level 1 harness & grounding A/B benchmark")
     p_mech.add_argument("--runner", choices=["gemini", "agy"], default="agy")
@@ -155,6 +168,13 @@ def main() -> None:
         default=EVAL_TRAIN_DIR.parent / ".codebox" / "eval-ledger" / "capsules",
     )
 
+    p_rrsi.add_argument("--plan", type=Path, help="Run bounded search on a campaign plan")
+    p_rrsi.add_argument("--out", type=Path)
+    p_rrsi.add_argument("--calibration", type=Path)
+    p_rrsi.add_argument("--rounds", type=int, default=1)
+    p_rrsi.add_argument("--base", default="HEAD")
+    p_rrsi.add_argument("--proposer", type=Path)
+
     p_ts = sub.add_parser(
         "tool-surface",
         help="Run Level 1.5 tool-surface, behavioral-bias, and token-efficiency benchmark",
@@ -223,6 +243,27 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+
+    if args.cmd == "baseline":
+        from eval_suite.baseline import measure
+        result = measure(args.plan, args.out.resolve())
+        print(json.dumps(result, indent=2))
+        raise SystemExit(0 if result["complete"] else 2)
+
+    if args.cmd == "calibrate":
+        from eval_suite.calibration import calibrate
+        from eval_suite.campaign import plan_from
+        result = calibrate(plan_from(args.plan), args.out.resolve())
+        print(json.dumps(result, indent=2))
+        raise SystemExit(0 if result["ready"] else 2)
+
+    if args.cmd == "campaign":
+        from eval_suite.campaign import run_campaign
+        result = run_campaign(args.plan, args.out, args.confirm)
+        print(json.dumps({k:v for k,v in result.items() if k!="comparisons"}, indent=2))
+        if result.get("incomplete") or any(c.get("problems") for reports in result["comparisons"].values() for c in reports.values()):
+            raise SystemExit("Incomplete evidence. See report.json.")
+        return
 
     if args.cmd == "mechanics":
         cmd = [
@@ -363,8 +404,18 @@ def main() -> None:
             str(EVAL_TRAIN_DIR / "rrsi_loop.py"),
             "--capsules-dir",
             str(args.capsules_dir),
-            "--list-groups",
         ]
+        if args.plan:
+            if not args.out:
+                parser.error("search requires --out")
+            cmd.extend(["--plan",str(args.plan),"--out",str(args.out),"--rounds",str(args.rounds),"--base",args.base])
+            if not args.calibration:
+                parser.error("search requires --calibration")
+            cmd.extend(["--calibration", str(args.calibration)])
+            if args.proposer:
+                cmd.extend(["--proposer",str(args.proposer)])
+        else:
+            cmd.append("--list-groups")
         raise SystemExit(subprocess.run(cmd, check=False).returncode)
 
     if args.cmd == "tool-surface":

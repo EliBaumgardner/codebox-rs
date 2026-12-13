@@ -7,12 +7,18 @@
 //       the model and folder below, <bootstrap> sent first) and record it; then send <text>
 //   bridge-nudge-ax <bundle-id> check   find Gemini's window and chat input, change nothing
 //   bridge-nudge-ax <bundle-id> dump    list the inputs and buttons it can see
+//   bridge-nudge-ax <bundle-id> usage   read Current usage / Weekly limit % from Settings
 //
 // A chat is found again by its title in Gemini's Chats menu and confirmed by "chat <key>:",
 // which the bootstrap and every turn prompt carry. Windows on another desktop are invisible to
 // the public Accessibility API, so they are looked up through the private
 // _AXUIElementCreateWithRemoteToken. CODEBOX_BRIDGE_MODEL_LABEL (default Neon) and
 // CODEBOX_BRIDGE_FOLDER (default GitHub) choose the new chat's model and folder.
+//
+// Gemini hands a local MCP server's tools to the model only for a message that @-mentions the
+// server, so every message starts with an @-mention of the reply tool's server, picked from
+// Gemini's @ menu (CODEBOX_BRIDGE_TOOL_HANDLE, default codebox-bridge; empty turns it off). When the
+// menu has no such server the message goes without it, and Neon writes the reply file instead.
 import AppKit
 import ApplicationServices
 
@@ -27,6 +33,7 @@ let returnKeyCode: CGKeyCode = 36
 let pollSeconds = 0.1
 let sendSettleSeconds = 0.4
 let sendConfirmPolls = 20
+let menuReadyPolls = 100
 let windowOpenPolls = 80
 let fullScreenExitPolls = 40
 let chatLoadPolls = 60
@@ -38,6 +45,8 @@ let windowTitlePrefix = "Gemini — "
 let newChatTitle = "New chat"
 let modelLabel = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_MODEL_LABEL"] ?? "Neon"
 let folderLabel = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_FOLDER"] ?? "GitHub"
+let toolHandle = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_TOOL_HANDLE"] ?? "codebox-bridge"
+let mentionPolls = 20
 
 let exitAppMissing: Int32 = 3
 let exitNoWindow: Int32 = 4
@@ -197,7 +206,13 @@ func ensureWindow(app: NSRunningApplication, root: AXUIElement) -> AXUIElement {
         leaveFullScreen(window)
         return window
     }
-    guard let openApp = menuItem(of: root, in: "File", titled: "Open App") else {
+    // A Gemini that was just launched has no menu bar in the Accessibility tree for a moment.
+    var openAppItem: AXUIElement?
+    _ = poll(menuReadyPolls) {
+        openAppItem = menuItem(of: root, in: "File", titled: "Open App")
+        return openAppItem != nil
+    }
+    guard let openApp = openAppItem else {
         fail("\(app.localizedName ?? "the app") has no window and no File > Open App menu item", exitNoWindow)
     }
     let previous = NSWorkspace.shared.frontmostApplication
@@ -217,12 +232,46 @@ func ensureWindow(app: NSRunningApplication, root: AXUIElement) -> AXUIElement {
     return window
 }
 
-func send(_ message: String, in window: AXUIElement, app: NSRunningApplication) {
+/// Starts the input with an @-mention of the reply tool's server, picked from the @ menu that
+/// typing "@<handle>" opens, so Gemini offers the server's tools for this message. Returns false,
+/// with the input emptied, when the menu has no such server.
+func mentionTool(in input: AXUIElement, root: AXUIElement) -> Bool {
+    if toolHandle.isEmpty {
+        return false
+    }
+    let mention = "@" + toolHandle
+    AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, mention as CFString)
+    var item: AXUIElement?
+    _ = poll(mentionPolls) {
+        item = firstElement(from: [root]) { element in
+            text(element, kAXRoleAttribute) == "AXButton" && text(element, kAXDescriptionAttribute).hasPrefix(toolHandle + ",")
+        }
+        return item != nil
+    }
+    if let item {
+        press(item)
+        if poll(mentionPolls, until: { inputValue(input).hasPrefix(mention) }) {
+            return true
+        }
+    }
+    AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, "" as CFString)
+    return false
+}
+
+/// Sends `message`, headed by the reply tool's @-mention when Gemini has that server; returns
+/// whether the mention went with it.
+@discardableResult
+func send(_ message: String, in window: AXUIElement, app: NSRunningApplication, root: AXUIElement) -> Bool {
     guard let input = chatInput(in: window) else {
         fail("no chat input found in \(app.localizedName ?? "the app")'s window", exitNoWindow)
     }
     AXUIElementSetAttributeValue(input, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-    let setResult = AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, message as CFString)
+    let mentioned = mentionTool(in: input, root: root)
+    // After the mention, the text is inserted at the caret rather than replacing the input, so
+    // the picked server stays attached.
+    let setResult = mentioned
+        ? AXUIElementSetAttributeValue(input, kAXSelectedTextAttribute as CFString, message as CFString)
+        : AXUIElementSetAttributeValue(input, kAXValueAttribute as CFString, message as CFString)
     if setResult != .success {
         fail("could not set the chat input's text (AXError \(setResult.rawValue))", exitNoWindow)
     }
@@ -235,6 +284,7 @@ func send(_ message: String, in window: AXUIElement, app: NSRunningApplication) 
     if !poll(sendConfirmPolls, until: { inputValue(input).isEmpty }) {
         fail("the text is in \(app.localizedName ?? "the app")'s chat input but was not sent", exitNotSent)
     }
+    return mentioned
 }
 
 struct ChatRecord {
@@ -336,7 +386,7 @@ func startChat(_ key: String, bootstrap: String, window: AXUIElement, root: AXUI
     switchToTask(root: root)
     selectModel(window: window, root: root)
     selectFolder(window: window)
-    send("codebox-rig \(chatMarker(key))\n\n" + bootstrap, in: window, app: app)
+    send("codebox-rig \(chatMarker(key))\n\n" + bootstrap, in: window, app: app, root: root)
     let answered = poll(bootstrapReplyPolls) {
         firstElement(from: [window]) { text($0, "AXIdentifier") == "copy-button" } != nil
     }
@@ -360,13 +410,122 @@ func nudge(_ arguments: [String], app: NSRunningApplication, root: AXUIElement) 
         let record = startChat(key, bootstrap: arguments[5], window: window, root: root, app: app)
         writeChatRecord(record, to: stateFile)
     }
-    send(arguments[6], in: window, app: app)
-    print("sent to \(chatTitle(of: window))")
+    let mentioned = send(arguments[6], in: window, app: app, root: root)
+    print("sent to \(chatTitle(of: window))" + (mentioned ? " with @\(toolHandle)" : " without @\(toolHandle) (not in Gemini's @ menu)"))
+}
+
+func settingsWindow(of root: AXUIElement) -> AXUIElement? {
+    let wins = attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    return wins.first {
+        let title = text($0, kAXTitleAttribute)
+        return !title.hasPrefix(windowTitlePrefix) && title != newChatTitle
+    }
+}
+
+func parsePercentUsed(_ value: String) -> Int? {
+    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let pctIdx = trimmed.firstIndex(of: "%") else { return nil }
+    let numStr = trimmed[..<pctIdx].trimmingCharacters(in: .whitespaces)
+    guard !numStr.isEmpty, let n = Int(numStr), (0...100).contains(n) else { return nil }
+    let rest = trimmed[trimmed.index(after: pctIdx)...].lowercased()
+    return rest.contains("used") || rest.trimmingCharacters(in: .whitespaces).isEmpty ? n : nil
+}
+
+func collectUsagePercentages(in window: AXUIElement) -> (Int?, Int?) {
+    var queue = [window]
+    var index = 0
+    var section = ""
+    var currentPct: Int?
+    var weeklyPct: Int?
+    var ordered: [Int] = []
+
+    while index < queue.count && index < 6000 {
+        let element = queue[index]
+        index += 1
+        if text(element, kAXRoleAttribute) == "AXStaticText" {
+            let val = text(element, kAXValueAttribute).trimmingCharacters(in: .whitespacesAndNewlines)
+            let low = val.lowercased()
+            if low == "current usage" {
+                section = "current"
+            } else if low == "weekly limit" {
+                section = "weekly"
+            } else if let pct = parsePercentUsed(val) {
+                ordered.append(pct)
+                if section == "current" && currentPct == nil {
+                    currentPct = pct
+                } else if section == "weekly" && weeklyPct == nil {
+                    weeklyPct = pct
+                }
+            }
+        }
+        queue.append(contentsOf: children(element))
+    }
+    if currentPct == nil && !ordered.isEmpty {
+        currentPct = ordered[0]
+    }
+    if weeklyPct == nil && ordered.count >= 2 {
+        weeklyPct = ordered[1]
+    }
+    return (currentPct, weeklyPct)
+}
+
+func readUsage(root: AXUIElement) {
+    var openedByUs = false
+    if settingsWindow(of: root) == nil {
+        guard let menuBar = attribute(root, kAXMenuBarAttribute) else {
+            fail("Gemini has no menu bar", exitNoWindow)
+        }
+        guard let settingsItem = firstElement(from: [menuBar as! AXUIElement], where: {
+            text($0, kAXRoleAttribute) == "AXMenuItem" && text($0, kAXTitleAttribute) == "Settings…"
+        }) else {
+            fail("Gemini has no Settings… menu item", exitNoWindow)
+        }
+        press(settingsItem)
+        openedByUs = true
+        _ = poll(30) { settingsWindow(of: root) != nil }
+    }
+    guard let sw = settingsWindow(of: root) else {
+        fail("Gemini Settings window did not open", exitNoWindow)
+    }
+    defer {
+        if openedByUs, let closeBtn = attribute(sw, kAXCloseButtonAttribute) {
+            press(closeBtn as! AXUIElement)
+        }
+    }
+    if text(sw, kAXTitleAttribute) != "Usage limits" {
+        if let usageTab = firstElement(from: [sw], where: { text($0, kAXDescriptionAttribute) == "Usage limits" }) {
+            press(usageTab)
+            var parent = attribute(usageTab, kAXParentAttribute)
+            for _ in 0..<3 {
+                guard let pe = parent else { break }
+                let axParent = pe as! AXUIElement
+                press(axParent)
+                AXUIElementSetAttributeValue(axParent, kAXSelectedAttribute as CFString, kCFBooleanTrue)
+                parent = attribute(axParent, kAXParentAttribute)
+            }
+            _ = poll(30) { text(sw, kAXTitleAttribute) == "Usage limits" }
+        }
+    }
+    var currentPct: Int?
+    var weeklyPct: Int?
+    _ = poll(30) {
+        let (c, w) = collectUsagePercentages(in: sw)
+        currentPct = c
+        weeklyPct = w
+        return c != nil || w != nil
+    }
+    if currentPct == nil && weeklyPct == nil {
+        fail("could not read usage percentage from Gemini Settings", exitNoWindow)
+    }
+    var parts: [String] = []
+    if let c = currentPct { parts.append("\"current_pct\":\(c)") }
+    if let w = weeklyPct { parts.append("\"weekly_pct\":\(w)") }
+    print("{\(parts.joined(separator: ","))}")
 }
 
 let arguments = CommandLine.arguments
 if arguments.count < 3 {
-    fail("usage: bridge-nudge-ax <bundle-id> nudge <chat-key> <state-file> <bootstrap> <text> | check | dump", exitUsage)
+    fail("usage: bridge-nudge-ax <bundle-id> nudge <chat-key> <state-file> <bootstrap> <text> | check | dump | usage", exitUsage)
 }
 if !AXIsProcessTrusted() {
     fail("Accessibility permission is not granted to the app running this command", 2)
@@ -385,7 +544,13 @@ case "check":
         exit(0)
     }
     if chatInput(in: window) == nil {
-        fail("no chat input found in the window \"\(chatTitle(of: window))\"", exitNoWindow)
+        // A settings or library page has no chat input; a nudge opens the chat through the Chats
+        // or File menu first, so only a missing menu item means it could not.
+        if menuItem(of: root, in: "File", titled: "New Chat") == nil {
+            fail("no chat input in the window \"\(chatTitle(of: window))\" and no File > New Chat menu item", exitNoWindow)
+        }
+        print("no chat on screen (another page is open); the next nudge opens the chat")
+        exit(0)
     }
     print("chat input found in \"\(chatTitle(of: window))\"")
 case "dump":
@@ -400,6 +565,8 @@ case "dump":
         }
         return false
     }
+case "usage":
+    readUsage(root: root)
 default:
     fail("unknown command \(arguments[2])", exitUsage)
 }

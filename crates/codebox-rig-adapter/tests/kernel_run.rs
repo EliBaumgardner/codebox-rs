@@ -269,3 +269,36 @@ fn a_run_returns_the_directory_the_agent_moved_to_so_the_session_starts_its_next
 
     assert_eq!(fs::canonicalize(&output.project_dir).unwrap(), fs::canonicalize(dir.join("Source")).unwrap(), "{}", output.response);
 }
+
+#[test]
+fn workspace_list_is_bounded_refreshes_and_honours_explicit_queries() {
+    let dir = cxx_project(ENGINE);
+    fs::create_dir_all(dir.join("Dependencies/lib")).unwrap();
+    for index in 0..90 {
+        fs::write(dir.join(format!("asset-{index}.txt")), "").unwrap();
+        fs::write(dir.join(format!("Dependencies/lib/unit-{index}.cpp")), "").unwrap();
+    }
+    let runtime = runtime();
+    let out = dir.join("trace.jsonl");
+    let steps = vec![
+        step("", Some(("a", "list", json!({}))), (1, 1)),
+        step("", Some(("b", "list", json!({}))), (1, 1)),
+        step("", Some(("c", "write", json!({"path":"Added.h", "content":"#pragma once\n"}))), (1, 1)),
+        step("", Some(("d", "list", json!({}))), (1, 1)),
+        step("", Some(("e", "list", json!({"glob":"**/Engine.cpp"}))), (1, 1)),
+        step("", Some(("f", "list", json!({"depth":3}))), (1, 1)),
+        step("Done", None, (1, 1)),
+    ];
+    let mut run = kernel_run(&dir, &runtime, Arc::new(ScriptedDriver::new(steps)));
+    assert!(!run.config.turn_profile_override.source_first);
+    run.config.turn_profile_override = codebox_rig_adapter::TurnProfileOverride::from_toml_str("source_first = true").unwrap();
+    run_on_kernel(run, "listing", "add Added.h", Some(out.clone()), runtime.handle().clone()).unwrap();
+    let events = trace(&out);
+    let obs = |i: usize| events[i]["observations"][0]["content"].as_str().unwrap();
+    assert!(obs(1).starts_with("Source/\n"), "{}", obs(1));
+    assert!(obs(1).contains("omitted") && !obs(1).contains("unit-"));
+    assert!(obs(2).contains("Same listing"), "{}", obs(2));
+    assert!(obs(4).contains("Added.h"), "{} {}", obs(3), obs(4));
+    assert!(obs(5).contains("Source/Engine.cpp"));
+    assert!(obs(6).contains("Dependencies/lib/unit-89.cpp"));
+}

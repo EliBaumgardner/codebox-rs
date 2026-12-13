@@ -6,6 +6,7 @@ members = [
     "crates/codebox-runtime",
     "crates/codebox-rig-adapter",
     "crates/codebox-cli",
+    "crates/codebox-bridge-mcp",
     "xtask",
 ]
 

@@ -1,0 +1,35 @@
+{
+  "model": "qwen3:1.7b",
+  "revision": "local-development-control",
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "image": "codebox-eval-worker:local",
+  "arms": {
+    "baseline": {
+      "binary": "../target/linux/release/codebox-rig-dev"
+    },
+    "control": {
+      "binary": "../target/linux/release/codebox-rig-dev"
+    }
+  },
+  "tasks": [
+    {
+      "folder": "tasks/campaign/cpp_ceiling",
+      "family": "block-count"
+    },
+    {
+      "folder": "tasks/coding/cpp_header_mismatch",
+      "family": "ring-buffer"
+    },
+    {
+      "folder": "tasks/campaign/cpp_overlap",
+      "family": "overlap"
+    }
+  ],
+  "repeats": 1,
+  "seed": 42,
+  "timeout": 180,
+  "token_cap": 64000,
+  "max_trials": 16,
+  "alpha": 0.05,
+  "objective": "quality"
+}
