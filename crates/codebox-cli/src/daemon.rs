@@ -527,23 +527,28 @@ pub async fn run_daemon(
     let accept_state = Arc::clone(&state);
     let accept_events_tx = events_tx.clone();
     let accept_cmd_tx = cmd_tx.clone();
+    let accept_usage_refresh_tx = usage_refresh_tx.clone();
     let accept_handle = tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
             let conn_state = Arc::clone(&accept_state);
             let conn_events_tx = accept_events_tx.clone();
             let ctx = accept_cmd_tx.clone();
+            let conn_usage_refresh_tx = accept_usage_refresh_tx.clone();
             tokio::spawn(async move {
                 let (snap, rx) = {
                     let st = conn_state.lock().await;
                     (st.snapshot(), conn_events_tx.subscribe())
                 };
+                let _ = conn_usage_refresh_tx.send(());
                 let _ = handle_client_connection(stream, snap, rx, ctx).await;
             });
         }
     });
 
-    // Non-blocking background poller for dynamic provider usage/quota telemetry.
-    // Runs immediately on startup, on provider switches and turn completions, and every 60s.
+    // Non-blocking background poller for dynamic provider usage/quota telemetry. It reads only
+    // while a TUI is attached, since the figure is shown nowhere else and the bridge's read brings
+    // Gemini's Settings window to the front: when a TUI attaches, on provider switches and turn
+    // completions, and every 60s.
     const USAGE_POLL_INTERVAL: Duration = Duration::from_secs(60);
     let usage_state = Arc::clone(&state);
     let usage_events_tx = events_tx.clone();
@@ -554,18 +559,21 @@ pub async fn run_daemon(
         );
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            let query = {
-                let st = usage_state.lock().await;
-                st.usage_query()
-            };
-            let queried_provider = query.provider.clone();
-            let fetched = fetch_provider_usage(&query).await;
-            let updated_status = {
-                let mut st = usage_state.lock().await;
-                st.set_provider_usage(&queried_provider, fetched)
-            };
-            if let Some(status) = updated_status {
-                let _ = usage_events_tx.send(DaemonEvent::StatusUpdated(status));
+            let tui_attached = usage_events_tx.receiver_count() > 0;
+            if tui_attached {
+                let query = {
+                    let st = usage_state.lock().await;
+                    st.usage_query()
+                };
+                let queried_provider = query.provider.clone();
+                let fetched = fetch_provider_usage(&query).await;
+                let updated_status = {
+                    let mut st = usage_state.lock().await;
+                    st.set_provider_usage(&queried_provider, fetched)
+                };
+                if let Some(status) = updated_status {
+                    let _ = usage_events_tx.send(DaemonEvent::StatusUpdated(status));
+                }
             }
 
             tokio::select! {
@@ -1807,6 +1815,54 @@ mod tests {
         );
         let restored = RestartState::load(&state_path).unwrap();
         assert_eq!(restored.session.session_id, session_id);
+    }
+
+    #[tokio::test]
+    async fn bridge_usage_is_read_only_while_a_tui_is_attached() {
+        let stamp = test_stamp();
+        let scratch = std::env::temp_dir().join(format!("codebox-rig-test-usage-{stamp}"));
+        let sock_path = default_socket_path(&format!("u-{stamp}"));
+        if !unix_sockets_available(&sock_path) {
+            return;
+        }
+        fs::create_dir_all(&scratch).unwrap();
+        fs::write(scratch.join(".treejev.json"), r#"{"evaluationMode":"mock"}"#).unwrap();
+        let reads = scratch.join("usage-reads.log");
+        let nudger = scratch.join("bridge-nudge.sh");
+        let script = format!(
+            "echo read >> '{}'\necho '{{\"current_pct\":10,\"weekly_pct\":7}}'\n",
+            reads.display()
+        );
+        fs::write(&nudger, script).unwrap();
+        // SAFETY: no other test in this binary reads this variable.
+        unsafe { std::env::set_var("CODEBOX_BRIDGE_NUDGE_CMD", &nudger) };
+        let mut config = HarnessConfig::for_project(&scratch);
+        config.provider.provider = "bridge".to_string();
+        let session = InteractiveSession::new(format!("test-usage-{stamp}"), config, None);
+        let daemon_sock = sock_path.clone();
+        let daemon =
+            tokio::spawn(async move { run_daemon(session, None, false, daemon_sock).await });
+
+        for _ in 0..100 {
+            if sock_path.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert!(
+            !reads.exists(),
+            "with no TUI attached the daemon never opens Gemini's Settings to read usage"
+        );
+
+        let (mut client, _) = attach(&sock_path, &daemon).await;
+        let read = next_matching(&mut client, Duration::from_secs(10), |ev| {
+            matches!(ev, DaemonEvent::StatusUpdated(st)
+                if st.provider_usage.as_ref().and_then(|u| u.used_pct) == Some(10))
+        })
+        .await;
+        assert!(read.is_some(), "attaching a TUI reads the bridge usage at once");
+        daemon.abort();
     }
 
     fn test_stamp() -> u128 {
