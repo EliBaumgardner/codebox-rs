@@ -13,19 +13,19 @@
 //! - Local (`llamacpp` / custom `base_url`): reports `local`.
 //! - `bridge`: reads live `Current usage` / `Weekly limit` % from Gemini Desktop
 //!   Settings (`scripts/bridge-nudge.sh --usage`) via macOS Accessibility, falling
-//!   back to session turn count.
+//!   back to session turn count. The read brings Gemini's window to the front, so it
+//!   runs once per completed turn count, a failed read included, never on a timer.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 const SUBPROCESS_TIMEOUT: Duration = Duration::from_secs(6);
 const BRIDGE_USAGE_TIMEOUT: Duration = Duration::from_secs(10);
-const BRIDGE_IDLE_CACHE_TTL: Duration = Duration::from_secs(600);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProviderUsageSnapshot {
@@ -648,17 +648,32 @@ fn locate_bridge_nudge_script() -> Option<PathBuf> {
     manifest_candidate.filter(|p| p.is_file())
 }
 
+struct BridgeUsageRead {
+    prompts_completed: usize,
+    snapshot: Option<ProviderUsageSnapshot>,
+}
+
 async fn fetch_bridge_usage(prompts_completed: usize) -> Option<ProviderUsageSnapshot> {
-    static CACHE: OnceLock<Mutex<Option<(usize, Instant, ProviderUsageSnapshot)>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(None));
-    if let Ok(guard) = cache.lock()
-        && let Some((cached_prompts, cached_at, ref snap)) = *guard
-        && cached_prompts == prompts_completed
-        && cached_at.elapsed() < BRIDGE_IDLE_CACHE_TTL
+    static LAST_READ: OnceLock<Mutex<Option<BridgeUsageRead>>> = OnceLock::new();
+    let last_read = LAST_READ.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = last_read.lock()
+        && let Some(read) = guard.as_ref()
+        && read.prompts_completed == prompts_completed
     {
-        return Some(snap.clone());
+        return read.snapshot.clone();
     }
 
+    let snapshot = read_bridge_usage().await;
+    if let Ok(mut guard) = last_read.lock() {
+        *guard = Some(BridgeUsageRead {
+            prompts_completed,
+            snapshot: snapshot.clone(),
+        });
+    }
+    snapshot
+}
+
+async fn read_bridge_usage() -> Option<ProviderUsageSnapshot> {
     let script = locate_bridge_nudge_script()?;
     let fut = Command::new("bash")
         .arg(&script)
@@ -672,11 +687,7 @@ async fn fetch_bridge_usage(prompts_completed: usize) -> Option<ProviderUsageSna
         return None;
     }
     let stdout = String::from_utf8(output.stdout).ok()?;
-    let snap = parse_bridge_ax_usage_json(&stdout)?;
-    if let Ok(mut guard) = cache.lock() {
-        *guard = Some((prompts_completed, Instant::now(), snap.clone()));
-    }
-    Some(snap)
+    parse_bridge_ax_usage_json(&stdout)
 }
 
 // ============================================================================

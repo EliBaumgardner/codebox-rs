@@ -548,7 +548,7 @@ pub async fn run_daemon(
     // Non-blocking background poller for dynamic provider usage/quota telemetry. It reads only
     // while a TUI is attached, since the figure is shown nowhere else and the bridge's read brings
     // Gemini's Settings window to the front: when a TUI attaches, on provider switches and turn
-    // completions, and every 60s.
+    // completions, and every 60s. The bridge answers from its cache until another turn completes.
     const USAGE_POLL_INTERVAL: Duration = Duration::from_secs(60);
     let usage_state = Arc::clone(&state);
     let usage_events_tx = events_tx.clone();
