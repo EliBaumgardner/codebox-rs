@@ -5,6 +5,10 @@
 - **Confidence** Verified on public diagnostics. Performance on unseen work remains unknown.
 - **Found** 2026-12-12, working tree based on `968bb4a`. The compared binaries include the same uncommitted changes. The candidate enabled the navigation experiment directly. The final code makes that behavior opt-in.
 
+## December 13 PC calibration
+
+The [PC evaluation record](../eval-train/results/2026-12-13-panel01.md) covers the 99 attempts and the repository replays. The header diagnostic candidate passed 23/33 against 12/33 for the incumbent and 13/33 for its identical control. Three context overflows and four over-budget attempts left calibration incomplete. Keep search off.
+
 ## What happens
 
 The goal is higher functional C++ success without losing any existing task or increasing total tokens. A useful comparison needs correct edits, edge cases, real build and repository behavior, stable retained solutions, multi-turn checks, paired provider usage and an independent evaluator. A smaller tool response alone does not meet those requirements.
