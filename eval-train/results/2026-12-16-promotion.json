@@ -1,0 +1,65 @@
+{
+  "assessment": {
+    "canary": {
+      "all_rows": "6b6512bbc565291c929b4134990d9051667aad136714fc14711f5f8006e2efec",
+      "cases": 9,
+      "corrections": 2,
+      "details_sha256": "e9d491f8c40c814c649e60a3da35d00388f4d9975b37b079c0fe9d70cf4c92d7",
+      "exceptions": [
+        "luau",
+        "macro_only"
+      ],
+      "inputs": "6f93e1298f89026163a611f382b09da1a65bb64352ef08b9f6d3d286ed9958ee",
+      "rejected_invalid": 4,
+      "retained": 7,
+      "total_observed": 11
+    },
+    "confirmation": {
+      "cases": 12,
+      "corrections": 6,
+      "details_sha256": "36f0d2b5c7f31f646dd3158a93c4fe50088c667992da87b2d3f72eacc7d4ae14",
+      "inputs": "312e7735e4f634a56977b5fb3e32ba0609f6ef810a776a6480ff21c910f378cd",
+      "rejected_invalid": 5,
+      "retained": 6
+    },
+    "development": {
+      "cases": 5,
+      "corrections": 1,
+      "details_sha256": "0da6beb573091e6697c90ba219b66ba0ce9ca4d9e578b115cf4579a6ea30389d",
+      "inputs": "a81fc980a010fdefcbdb1f436948b4f786127fc4bed6d96c46d901aea840c0f7",
+      "rejected_invalid": 3,
+      "retained": 4
+    },
+    "validation": {
+      "cases": 9,
+      "corrections": 3,
+      "details_sha256": "069810089d41100dfb96774b9f53ab51d085c2ddd3feb526a7cfe11abe357b53",
+      "inputs": "9b96fa5542a7b8212d38ef85d7d1939a4364fdcb1c422933fb630c55f866c697",
+      "rejected_invalid": 5,
+      "retained": 6
+    }
+  },
+  "candidate": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+  "controller": "c60d6f1baddc902828cb119b055cbf685146f2be885bec66892ad74e465662cd",
+  "disposition": "review_required",
+  "evidence": "838bbd7b20c5bc0e626796019ca04c85d91e5ecd78efa17243b3cba3b5dabd85",
+  "patch": "c65376e51a1c3a2374efdd4c3c0445866d378ce57cfbb8814348c7648ad9710d",
+  "plan": "736c1c288652556c3120c5f8e508a85aeb7e2187c9a2282ca3ffcf855bbf7c15",
+  "policy": "native-empty-default-v1",
+  "production": "b1fb97435ed68af3c50606fa9bed5192799f37bbede2224410214379d8beddac",
+  "reference": "b1fb97435ed68af3c50606fa9bed5192799f37bbede2224410214379d8beddac",
+  "required": "approved-existing-macro",
+  "retention": {
+    "cases": 48,
+    "changes": []
+  },
+  "sequence": 0,
+  "source": "0656592d022ba867f24356791fd9041b24a6e4337662486ee2bb471c3b30315a",
+  "stages": [
+    "development",
+    "validation",
+    "qualification",
+    "canary"
+  ],
+  "tests": "1a839619ef06dc62f7a7c5705745b8353662f1de71457826724628f463f8461b"
+}

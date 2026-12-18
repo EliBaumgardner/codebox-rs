@@ -28,7 +28,7 @@ use codebox_runtime::PermissionMode;
 
 use crate::kernel_guardrails::TurnPolicy;
 use crate::kernel_policy::PolicyPlugin;
-use crate::kernel_run::{add_harness, add_trace, KernelRun, TraceReport};
+use crate::kernel_run::{KernelRun, TraceReport, add_harness, add_trace};
 
 /// The name of the status line item that says the turn's policy.
 pub const POLICY_ITEM: &str = "policy";
@@ -41,22 +41,40 @@ const POLICY_KEEP: u8 = 18;
 
 /// Adds the harness and Rig's terminal view to `app`. The trace of the session is appended to `trace_out`, and
 /// what it adds up is returned.
-pub fn add_terminal_view(app: &mut App, run: KernelRun, session_id: &str, trace_out: Option<PathBuf>, tokio: Handle) -> Result<TraceReport> {
+pub fn add_terminal_view(
+    app: &mut App,
+    run: KernelRun,
+    session_id: &str,
+    trace_out: Option<PathBuf>,
+    tokio: Handle,
+) -> Result<TraceReport> {
     let config = run.config.clone();
     app.add_plugins((CommandPlugin, AskPlugin, PickPlugin));
     add_harness(app, run, tokio);
+    if config.turn_profile_override.deduplicate_reads {
+        app.add_systems(PostUpdate, show_read_savings.in_set(StatusSystems::Show));
+    }
     let report = add_trace(app, trace_out, session_id, config.clone())?;
-    app.add_plugins((PolicyPlugin::new(config), TuiPlugins, BasicCommandsPlugin)).add_systems(PostUpdate, show_policy.in_set(StatusSystems::Show));
+    app.add_plugins((PolicyPlugin::new(config), TuiPlugins, BasicCommandsPlugin))
+        .add_systems(PostUpdate, show_policy.in_set(StatusSystems::Show));
     Ok(report)
 }
 
 /// Runs the session on the terminal until the person quits, and returns what its trace added up.
-pub fn run_view(run: KernelRun, session_id: &str, trace_out: Option<PathBuf>, tokio: Handle) -> Result<TraceReport> {
+pub fn run_view(
+    run: KernelRun,
+    session_id: &str,
+    trace_out: Option<PathBuf>,
+    tokio: Handle,
+) -> Result<TraceReport> {
     let mut app = App::new();
     // The binary sets up its own log before a run, so Bevy's is left out.
     app.add_plugins(HeadlessPlugins.build().disable::<bevy_log::LogPlugin>())
         .add_plugins((ExitPlugin, ClockPlugin, RunPlugin))
-        .insert_resource(Invoked { terminal: true, ..Invoked::default() });
+        .insert_resource(Invoked {
+            terminal: true,
+            ..Invoked::default()
+        });
     let report = add_terminal_view(&mut app, run, session_id, trace_out, tokio)?;
     app.run();
     Ok(report)
@@ -64,12 +82,27 @@ pub fn run_view(run: KernelRun, session_id: &str, trace_out: Option<PathBuf>, to
 
 /// What the status line says of a policy in a directory.
 pub fn policy_text(mode: PermissionMode, backend: &str, dir: &std::path::Path) -> String {
-    let place = dir.file_name().map_or_else(|| dir.display().to_string(), |name| name.to_string_lossy().into_owned());
+    let place = dir.file_name().map_or_else(
+        || dir.display().to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    );
     format!("{} · {backend} · {place}", mode.as_str())
 }
 
 /// The agents whose policy or directory changed.
-type Shown<'w, 's> = Query<'w, 's, (&'static TurnPolicy, Option<&'static WorkDir>, &'static mut StatusItems), (With<Agent>, Or<(Changed<TurnPolicy>, Changed<WorkDir>, Added<StatusItems>)>)>;
+type Shown<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static TurnPolicy,
+        Option<&'static WorkDir>,
+        &'static mut StatusItems,
+    ),
+    (
+        With<Agent>,
+        Or<(Changed<TurnPolicy>, Changed<WorkDir>, Added<StatusItems>)>,
+    ),
+>;
 
 /// Shows the mode, the backend and the directory of each agent's policy on its status line.
 fn show_policy(mut agents: Shown, root: Res<ProjectRoot>) {
@@ -80,6 +113,25 @@ fn show_policy(mut agents: Shown, root: Res<ProjectRoot>) {
             PermissionMode::ReadOnly => Tone::Dim,
             _ => Tone::Bold,
         };
-        items.show(StatusItem::new(POLICY_ITEM, Side::Left, POLICY_ORDER, POLICY_KEEP).says(text, tone));
+        items.show(
+            StatusItem::new(POLICY_ITEM, Side::Left, POLICY_ORDER, POLICY_KEEP).says(text, tone),
+        );
+    }
+}
+
+fn show_read_savings(
+    stats: Res<crate::read_references::ReadReferences>,
+    mut items: Query<&mut StatusItems, With<Agent>>,
+) {
+    let saved = stats.savings;
+    for mut item in &mut items {
+        let text = format!(
+            "read_refs={} bytes_removed={}",
+            saved.references, saved.bytes_removed
+        );
+        item.show(
+            StatusItem::new("read_refs", Side::Left, POLICY_ORDER + 1, POLICY_KEEP)
+                .says(text, Tone::Dim),
+        );
     }
 }

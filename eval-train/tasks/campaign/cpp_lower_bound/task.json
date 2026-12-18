@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_lower_bound",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "first_not_less in search.h returns the wrong index when the key is present in the array. It must return the index of the first element that is not less than key (the first of a run of equal elements), or count when every element is less. Fix it and keep its signature.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

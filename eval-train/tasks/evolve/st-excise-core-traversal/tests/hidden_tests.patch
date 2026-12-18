@@ -1,0 +1,11 @@
+--- a/Tests/Integration/GraphTests.cpp
++++ b/Tests/Integration/GraphTests.cpp
+@@ -1786,6 +1786,8 @@
+ 
+     addEveryPlaybackMechanic(processor);
+ 
++    processor.tempoParameter.store(1.0f);
++
+     processor.snapshots.publishScript(nullptr);
+ 
+     CHECK(playProcessor(processor) == playedBeforeTheSplit);

@@ -11,16 +11,21 @@ pub use codebox_rig_adapter::kernel_flow::FlowPlugin;
 pub use codebox_rig_adapter::kernel_guardrails::{GuardrailsPlugin, TurnPolicy};
 pub use codebox_rig_adapter::kernel_models::ModelsPlugin;
 pub use codebox_rig_adapter::kernel_response::ResponseCheck;
-pub use codebox_rig_adapter::kernel_run::{add_harness, KernelRun};
+pub use codebox_rig_adapter::kernel_run::{KernelRun, add_harness};
 pub use codebox_rig_adapter::kernel_tools::HarnessToolsPlugin;
 pub use codebox_rig_adapter::{HarnessConfig, TurnPolicyBridge};
 pub use codebox_runtime::flow::FlowHarness;
-pub use codebox_runtime::{PermissionMode, TurnProfile, GUARD_ORPHANED_CALLER};
+pub use codebox_runtime::{
+    GUARD_CUT_OFF_RECOVERY, GUARD_HEADER_LINK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS,
+    GUARD_STOP_GATES, PermissionMode, TurnProfile,
+};
 pub use rig_core::catalog::{Catalog, Connector, ModelSpec, Transport};
-pub use rig_core::providers::registry::{ConnectError, ProviderId};
+pub use rig_core::completion::{FinishReason, Reasoning, Usage};
 pub use rig_core::operation::Completion;
-pub use rig_core::serve::adapters::ModelAdapter;
+pub use rig_core::operation::Finish;
+pub use rig_core::providers::registry::{ConnectError, ProviderId};
 pub use rig_core::serve::ErasedHandler;
+pub use rig_core::serve::adapters::ModelAdapter;
 pub use rig_core::test_utils::{MockCompletionModel, MockStreamEvent};
 pub use rig_ecs::effects::Handler;
 pub use rig_ecs::prelude::*;
@@ -29,16 +34,24 @@ pub use rig_harness::per_call::{AppPerCallExt, PerCallShell};
 pub use rig_harness::services::{ProjectRoot, TokioRuntime};
 pub use rig_memory::MemoryStore;
 pub use rig_tools::{Edit, Read, Shell, Write};
-pub use serde_json::{json, Value};
+pub use serde_json::{Value, json};
 
 static PROJECTS: AtomicUsize = AtomicUsize::new(0);
 
 pub const ENGINE: &str = "int Engine::pick(int a) {\n    return a;\n}\n";
-pub const NODE: &str = "void Node::rebalance() {\n    step();\n}\n\nvoid Node::tick() {\n    rebalance();\n}\n";
+/// A header whose one function rounds a half up, where the tests' requests ask for it to round down.
+pub const HALF: &str = "#ifndef HALF_H\n#define HALF_H\n\ninline int half(int value) {\n    return (value + 1) / 2;\n}\n\n#endif\n";
+pub const HALF_PATH: &str = "Source/half.h";
+pub const HALF_BODY: &str = "    return (value + 1) / 2;";
+pub const NODE: &str =
+    "void Node::rebalance() {\n    step();\n}\n\nvoid Node::tick() {\n    rebalance();\n}\n";
 
 pub fn cxx_project(source: &str) -> PathBuf {
     let number = PROJECTS.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("codebox-kernel-guardrails-{}-{number}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "codebox-kernel-guardrails-{}-{number}",
+        std::process::id()
+    ));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join(".git")).unwrap();
     fs::create_dir_all(dir.join("Source")).unwrap();
@@ -49,7 +62,10 @@ pub fn cxx_project(source: &str) -> PathBuf {
 
 pub fn plain_project() -> PathBuf {
     let number = PROJECTS.fetch_add(1, Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("codebox-kernel-plain-{}-{number}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "codebox-kernel-plain-{}-{number}",
+        std::process::id()
+    ));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join(".git")).unwrap();
     fs::write(dir.join("notes.txt"), "one\n").unwrap();
@@ -57,34 +73,127 @@ pub fn plain_project() -> PathBuf {
 }
 
 pub fn write_policy(dir: &Path) -> TurnPolicyBridge {
-    TurnPolicyBridge::from_profile_for_project(TurnProfile::for_mode(PermissionMode::WorkspaceWrite, "cxx"), dir)
+    TurnPolicyBridge::from_profile_for_project(
+        TurnProfile::for_mode(PermissionMode::WorkspaceWrite, "cxx"),
+        dir,
+    )
 }
 
 pub fn read_policy(dir: &Path) -> TurnPolicyBridge {
-    TurnPolicyBridge::from_profile_for_project(TurnProfile::for_mode(PermissionMode::ReadOnly, "general"), dir)
+    TurnPolicyBridge::from_profile_for_project(
+        TurnProfile::for_mode(PermissionMode::ReadOnly, "general"),
+        dir,
+    )
 }
 
 pub fn without(dir: &Path, guards: &[&str]) -> TurnPolicyBridge {
     let mut profile = TurnProfile::for_mode(PermissionMode::WorkspaceWrite, "cxx");
-    profile.active_guardrails.retain(|guard| !guards.contains(&guard.as_str()));
+    profile
+        .active_guardrails
+        .retain(|guard| !guards.contains(&guard.as_str()));
     TurnPolicyBridge::from_profile_for_project(profile, dir)
 }
 
+/// The write policy with `guards` switched on besides its own.
+pub fn with(dir: &Path, guards: &[&str]) -> TurnPolicyBridge {
+    switched(dir, guards, &[])
+}
+
+/// The write policy with the checks of `on` switched on and those of `off` switched off.
+pub fn switched(dir: &Path, on: &[&str], off: &[&str]) -> TurnPolicyBridge {
+    let mut profile = TurnProfile::for_mode(PermissionMode::WorkspaceWrite, "cxx");
+    profile
+        .active_guardrails
+        .retain(|guard| !off.contains(&guard.as_str()));
+    profile
+        .active_guardrails
+        .extend(on.iter().map(|guard| guard.to_string()));
+    TurnPolicyBridge::from_profile_for_project(profile, dir)
+}
+
+/// The write policy with the cut-off recovery on and without the two checks that warn against `inline` in
+/// a header, so a script of the recovery alone ends where the recovery ends.
+pub fn recovering(dir: &Path) -> TurnPolicyBridge {
+    switched(
+        dir,
+        &[GUARD_CUT_OFF_RECOVERY],
+        &[GUARD_POST_EDIT_CHECKS, GUARD_STOP_GATES],
+    )
+}
+
+/// A scratch C++ project that also holds `HALF` at `HALF_PATH`.
+pub fn header_project() -> PathBuf {
+    let dir = cxx_project(ENGINE);
+    fs::write(dir.join(HALF_PATH), HALF).unwrap();
+    dir
+}
+
+/// The end of a reply that read and wrote `tokens` and stopped for `reason`.
+pub fn ended(reason: FinishReason, tokens: (u64, u64)) -> MockStreamEvent {
+    MockStreamEvent::FinalResponse(Finish {
+        usage: Usage::default()
+            .input_tokens(tokens.0)
+            .output_tokens(tokens.1),
+        reason: Some(reason),
+        ..Finish::default()
+    })
+}
+
+/// A reply the output limit cut off while the model was still reasoning: no text and no tool call.
+pub fn cut_off(tokens: (u64, u64)) -> Vec<MockStreamEvent> {
+    vec![
+        MockStreamEvent::reasoning("Rounding down means dropping the added one"),
+        ended(FinishReason::Length, tokens),
+    ]
+}
+
+/// A reply of `events` that read and wrote `tokens`.
+pub fn counted(mut events: Vec<MockStreamEvent>, tokens: (u64, u64)) -> Vec<MockStreamEvent> {
+    events.push(ended(FinishReason::Stop, tokens));
+    events
+}
+
+/// What the reply a recovery asks for holds, without its end: the boundary check's line and one `edit` of
+/// `HALF_PATH` from `old` to `new`.
+pub fn recovered(boundary: &str, old: &str, new: &str) -> Vec<MockStreamEvent> {
+    vec![
+        MockStreamEvent::text(format!("Boundary check: {boundary}")),
+        MockStreamEvent::tool_call(
+            "e1",
+            "edit",
+            json!({"path": HALF_PATH, "edits": [{"old_text": old, "new_text": new}]}),
+        ),
+    ]
+}
+
 pub fn call(id: &str, name: &str, arguments: Value) -> Vec<MockStreamEvent> {
-    vec![MockStreamEvent::tool_call(id, name, arguments), MockStreamEvent::final_response_with_default_usage()]
+    vec![
+        MockStreamEvent::tool_call(id, name, arguments),
+        MockStreamEvent::final_response_with_default_usage(),
+    ]
 }
 
 pub fn say(text: &str) -> Vec<MockStreamEvent> {
-    vec![MockStreamEvent::text(text), MockStreamEvent::final_response_with_default_usage()]
+    vec![
+        MockStreamEvent::text(text),
+        MockStreamEvent::final_response_with_default_usage(),
+    ]
 }
 
 pub fn edit(id: &str, path: &str, old: &str, new: &str) -> Vec<MockStreamEvent> {
-    call(id, "edit", json!({"path": path, "edits": [{"old_text": old, "new_text": new}]}))
+    call(
+        id,
+        "edit",
+        json!({"path": path, "edits": [{"old_text": old, "new_text": new}]}),
+    )
 }
 
 pub fn action(id: &str, parent: &str, extra: Value) -> Value {
     let mut config = json!({"kind": "action", "description": id});
-    config.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    config
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
     json!({"id": id, "label": id, "parentId": parent, "position": {"x": 0, "y": 0}, "config": config})
 }
 
@@ -122,7 +231,9 @@ fn flow_of(dir: &Path, chooses: bool, hands: bool) -> FlowHarness {
         "hold": action("hold", "isDone", json!({"effects": {"block": "Say done first."}})),
     }});
     let turn_step = match chooses {
-        true => json!({"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn", "writes": ["code", "light"], "guardrails": {"code": ["shell_writes"], "light": []}}),
+        true => {
+            json!({"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn", "writes": ["code", "light"], "guardrails": {"code": ["shell_writes"], "light": []}})
+        }
         false => json!({"id": "turn", "label": "Turn", "kind": "tree", "treeId": "turn"}),
     };
     // The flow gates its own tree tool shut: the flow is not asked about a tree it handed over itself.
@@ -140,17 +251,42 @@ fn flow_of(dir: &Path, chooses: bool, hands: bool) -> FlowHarness {
     fs::write(base.join("trees/turn.json"), tree.to_string()).unwrap();
     fs::write(base.join("trees/finish.json"), finish.to_string()).unwrap();
     fs::write(base.join("flows/codebox_flow.json"), flow.to_string()).unwrap();
-    fs::write(base.join("config.json"), json!({"harnessFlows": {"codebox": "codebox_flow"}}).to_string()).unwrap();
-    fs::write(dir.join(".treejev.json"), json!({"evaluationMode": "mock"}).to_string()).unwrap();
-    let state = std::env::temp_dir().join(format!("codebox-kernel-guardrails-state-{}", std::process::id()));
+    fs::write(
+        base.join("config.json"),
+        json!({"harnessFlows": {"codebox": "codebox_flow"}}).to_string(),
+    )
+    .unwrap();
+    fs::write(
+        dir.join(".treejev.json"),
+        json!({"evaluationMode": "mock"}).to_string(),
+    )
+    .unwrap();
+    let state = std::env::temp_dir().join(format!(
+        "codebox-kernel-guardrails-state-{}",
+        std::process::id()
+    ));
     unsafe { std::env::set_var("CODEBOX_FLOW_STATE_DIR", &state) };
-    FlowHarness::discover(dir, "chosen-checks").unwrap().expect("the project names a harness flow")
+    FlowHarness::discover(dir, "chosen-checks")
+        .unwrap()
+        .expect("the project names a harness flow")
 }
 
 /// The system prompt request `index` carried.
 pub fn system(kernel: &Kernel, index: usize) -> String {
-    let request = kernel.model.requests().into_iter().nth(index).unwrap_or_else(|| panic!("the model was asked {} times", index + 1));
-    let parts: Vec<String> = request.chat_history.iter().filter_map(|message| match message.as_ref() { rig_core::completion::Message::System { content } => Some(content.clone()), _ => None }).collect();
+    let request = kernel
+        .model
+        .requests()
+        .into_iter()
+        .nth(index)
+        .unwrap_or_else(|| panic!("the model was asked {} times", index + 1));
+    let parts: Vec<String> = request
+        .chat_history
+        .iter()
+        .filter_map(|message| match message.as_ref() {
+            rig_core::completion::Message::System { content } => Some(content.clone()),
+            _ => None,
+        })
+        .collect();
     parts.join("\n\n")
 }
 
@@ -159,7 +295,10 @@ pub fn system(kernel: &Kernel, index: usize) -> String {
 pub struct Ended(pub Vec<TurnOutcome>);
 
 pub fn runtime() -> tokio::runtime::Runtime {
-    tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap()
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap()
 }
 
 /// The choice of the model `scripted` serves.
@@ -171,10 +310,21 @@ pub fn scripted(turns: Vec<Vec<MockStreamEvent>>) -> (MockCompletionModel, Model
     let vendor = ProviderId::declare("scripted").unwrap();
     let served = model.clone();
     let mut connector = Connector::default();
-    connector.catalog_mut().insert(ModelSpec::new(vendor, "model").with_tools(true));
-    connector.provide(vendor, move |spec: &ModelSpec, _: &Catalog, _: &Transport| -> Result<ErasedHandler, ConnectError> {
-        Ok(ErasedHandler::new(ModelAdapter::<Completion>::new(spec.reference(), served.clone())))
-    });
+    connector
+        .catalog_mut()
+        .insert(ModelSpec::new(vendor, "model").with_tools(true));
+    connector.provide(
+        vendor,
+        move |spec: &ModelSpec,
+              _: &Catalog,
+              _: &Transport|
+              -> Result<ErasedHandler, ConnectError> {
+            Ok(ErasedHandler::new(ModelAdapter::<Completion>::new(
+                spec.reference(),
+                served.clone(),
+            )))
+        },
+    );
     (model, Models(connector))
 }
 
@@ -187,7 +337,12 @@ pub struct Kernel {
 
 impl Kernel {
     /// A kernel whose agent talks to a scripted model, reached through the connector as any model is.
-    pub fn new(dir: &Path, policy: TurnPolicyBridge, flow: Option<FlowHarness>, turns: Vec<Vec<MockStreamEvent>>) -> Self {
+    pub fn new(
+        dir: &Path,
+        policy: TurnPolicyBridge,
+        flow: Option<FlowHarness>,
+        turns: Vec<Vec<MockStreamEvent>>,
+    ) -> Self {
         let (model, models) = scripted(turns);
         let mut kernel = Self::on(dir, policy, flow, runtime(), models, SCRIPTED);
         kernel.model = model;
@@ -195,61 +350,156 @@ impl Kernel {
     }
 
     /// A kernel whose agent talks to a scripted model and whose replies `response` checks.
-    pub fn answering(dir: &Path, policy: TurnPolicyBridge, response: ResponseCheck, turns: Vec<Vec<MockStreamEvent>>) -> Self {
+    pub fn answering(
+        dir: &Path,
+        policy: TurnPolicyBridge,
+        response: ResponseCheck,
+        turns: Vec<Vec<MockStreamEvent>>,
+    ) -> Self {
         let (model, models) = scripted(turns);
-        let mut kernel = Self::built(HarnessConfig::for_project(dir), policy, None, Some(response), runtime(), models, SCRIPTED);
+        let mut kernel = Self::built(
+            HarnessConfig::for_project(dir),
+            policy,
+            None,
+            Some(response),
+            runtime(),
+            models,
+            SCRIPTED,
+        );
+        kernel.model = model;
+        kernel
+    }
+
+    /// A kernel whose agent talks to a scripted model, under the project's flow, with `response` checking its
+    /// replies.
+    pub fn flowing_and_answering(
+        dir: &Path,
+        policy: TurnPolicyBridge,
+        flow: FlowHarness,
+        response: ResponseCheck,
+        turns: Vec<Vec<MockStreamEvent>>,
+    ) -> Self {
+        let (model, models) = scripted(turns);
+        let mut kernel = Self::built(
+            HarnessConfig::for_project(dir),
+            policy,
+            Some(flow),
+            Some(response),
+            runtime(),
+            models,
+            SCRIPTED,
+        );
         kernel.model = model;
         kernel
     }
 
     /// A kernel whose agent chooses `choice` among `models`. `runtime` is the one the models were built on.
-    pub fn on(dir: &Path, policy: TurnPolicyBridge, flow: Option<FlowHarness>, runtime: tokio::runtime::Runtime, models: Models, choice: &str) -> Self {
-        Self::built(HarnessConfig::for_project(dir), policy, flow, None, runtime, models, choice)
+    pub fn on(
+        dir: &Path,
+        policy: TurnPolicyBridge,
+        flow: Option<FlowHarness>,
+        runtime: tokio::runtime::Runtime,
+        models: Models,
+        choice: &str,
+    ) -> Self {
+        Self::built(
+            HarnessConfig::for_project(dir),
+            policy,
+            flow,
+            None,
+            runtime,
+            models,
+            choice,
+        )
     }
 
     /// A kernel on `config`, whose agent talks to a scripted model: for a test that says where the harness
     /// finds what it runs.
-    pub fn configured(config: HarnessConfig, policy: TurnPolicyBridge, turns: Vec<Vec<MockStreamEvent>>) -> Self {
+    pub fn configured(
+        config: HarnessConfig,
+        policy: TurnPolicyBridge,
+        turns: Vec<Vec<MockStreamEvent>>,
+    ) -> Self {
         let (model, models) = scripted(turns);
         let mut kernel = Self::built(config, policy, None, None, runtime(), models, SCRIPTED);
         kernel.model = model;
         kernel
     }
 
-    fn built(config: HarnessConfig, policy: TurnPolicyBridge, flow: Option<FlowHarness>, response: Option<ResponseCheck>, runtime: tokio::runtime::Runtime, models: Models, choice: &str) -> Self {
+    fn built(
+        config: HarnessConfig,
+        policy: TurnPolicyBridge,
+        flow: Option<FlowHarness>,
+        response: Option<ResponseCheck>,
+        runtime: tokio::runtime::Runtime,
+        models: Models,
+        choice: &str,
+    ) -> Self {
         let model = MockCompletionModel::from_stream_turns(Vec::<Vec<MockStreamEvent>>::new());
 
         let mut app = App::new();
-        app.add_plugins(TaskPoolPlugin::default()).init_resource::<Ended>();
-        let run = KernelRun { config, policy, flow, response, models, choice: choice.to_string() };
+        app.add_plugins(TaskPoolPlugin::default())
+            .init_resource::<Ended>();
+        let run = KernelRun {
+            config,
+            policy,
+            flow,
+            response,
+            models,
+            choice: choice.to_string(),
+        };
         add_harness(&mut app, run, runtime.handle().clone());
-        app
-            .add_observer(|settled: On<Add<Settled>>, turns: Query<&TurnOutcome>, mut ended: ResMut<Ended>| {
+        app.add_observer(
+            |settled: On<Add<Settled>>, turns: Query<&TurnOutcome>, mut ended: ResMut<Ended>| {
                 ended.0.extend(turns.get(settled.entity).cloned());
-            });
+            },
+        );
         app.finish();
         app.update();
         let agent = {
             let mut agents = app.world_mut().query_filtered::<Entity, With<Agent>>();
-            agents.iter(app.world()).next().expect("the kernel made an agent")
+            agents
+                .iter(app.world())
+                .next()
+                .expect("the kernel made an agent")
         };
-        Kernel { app, agent, model, _runtime: runtime }
+        Kernel {
+            app,
+            agent,
+            model,
+            _runtime: runtime,
+        }
     }
 
     /// Sends the user's message and runs the kernel until one more turn has ended.
     pub fn turn(&mut self, prompt: &str) {
         let before = self.app.world().resource::<Ended>().0.len();
-        self.app.world_mut().trigger(Deliver::new(self.agent, prompt, DeliveryMode::Steer));
+        self.app
+            .world_mut()
+            .trigger(Deliver::new(self.agent, prompt, DeliveryMode::Steer));
         let started = std::time::Instant::now();
         while self.app.world().resource::<Ended>().0.len() == before {
-            assert!(started.elapsed() < std::time::Duration::from_secs(20), "the turn ended: {}", self.said());
+            assert!(
+                started.elapsed() < std::time::Duration::from_secs(20),
+                "the turn ended: {}",
+                self.said()
+            );
             self.app.update();
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
 
     pub fn said(&self) -> String {
-        serde_json::to_string(&self.app.world().get::<Conversation>(self.agent).unwrap().messages().to_vec()).unwrap()
+        serde_json::to_string(
+            &self
+                .app
+                .world()
+                .get::<Conversation>(self.agent)
+                .unwrap()
+                .messages()
+                .to_vec(),
+        )
+        .unwrap()
     }
 
     pub fn last_reply(&self) -> String {
@@ -260,6 +510,13 @@ impl Kernel {
     }
 
     pub fn guardrails(&self) -> Vec<String> {
-        self.app.world().get::<TurnPolicy>(self.agent).unwrap().0.profile.active_guardrails.clone()
+        self.app
+            .world()
+            .get::<TurnPolicy>(self.agent)
+            .unwrap()
+            .0
+            .profile
+            .active_guardrails
+            .clone()
     }
 }

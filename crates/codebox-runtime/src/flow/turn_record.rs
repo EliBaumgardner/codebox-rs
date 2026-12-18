@@ -118,7 +118,8 @@ pub(crate) fn resolve_path(path: &Path) -> PathBuf {
 pub(crate) fn replace_non_ident_utf16(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for unit in input.encode_utf16() {
-        if unit < 128 && matches!(unit as u8, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-') {
+        if unit < 128 && matches!(unit as u8, b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-')
+        {
             out.push(unit as u8 as char);
         } else {
             out.push('_');
@@ -234,7 +235,11 @@ fn with_session_lock<T>(dir: &Path, action: impl FnOnce() -> Result<T>) -> Resul
     let lock_path = dir.join(".lock");
     let deadline = Instant::now() + Duration::from_millis(LOCK_WAIT_MS);
     let guard = loop {
-        match OpenOptions::new().write(true).create_new(true).open(&lock_path) {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&lock_path)
+        {
             Ok(mut file) => {
                 let mut guard = LockGuard {
                     path: lock_path.clone(),
@@ -250,7 +255,10 @@ fn with_session_lock<T>(dir: &Path, action: impl FnOnce() -> Result<T>) -> Resul
                     continue;
                 }
                 if Instant::now() > deadline {
-                    bail!("Turn record for {} is locked by another hook", dir.display());
+                    bail!(
+                        "Turn record for {} is locked by another hook",
+                        dir.display()
+                    );
                 }
                 thread::sleep(Duration::from_millis(10));
             }
@@ -300,13 +308,20 @@ pub fn global_dir() -> PathBuf {
 pub fn project_key(project_dir: &Path) -> String {
     let absolute = resolve_path(project_dir);
     let digest = Sha1::digest(absolute.as_os_str().as_encoded_bytes());
-    let hash = format!("{:02x}{:02x}{:02x}{:02x}", digest[0], digest[1], digest[2], digest[3]);
+    let hash = format!(
+        "{:02x}{:02x}{:02x}{:02x}",
+        digest[0], digest[1], digest[2], digest[3]
+    );
     let base = absolute
         .file_name()
         .map(|name| name.to_string_lossy())
         .unwrap_or_default();
     let cleaned = replace_non_ident_utf16(&base);
-    let name = if cleaned.is_empty() { "root" } else { cleaned.as_str() };
+    let name = if cleaned.is_empty() {
+        "root"
+    } else {
+        cleaned.as_str()
+    };
     format!("{name}-{hash}")
 }
 
@@ -362,7 +377,12 @@ pub fn prune_old_sessions(global: &Path, now_ms: u64) {
     }
 }
 
-pub fn start_turn(global: &Path, project_dir: &Path, session_id: &str, prompt: &str) -> Result<TurnRecord> {
+pub fn start_turn(
+    global: &Path,
+    project_dir: &Path,
+    session_id: &str,
+    prompt: &str,
+) -> Result<TurnRecord> {
     let dir = session_dir(global, project_dir, session_id);
     let record_path = turn_record_path(global, project_dir, session_id);
     prune_old_sessions(global, current_time_ms());
@@ -378,7 +398,10 @@ pub fn start_turn(global: &Path, project_dir: &Path, session_id: &str, prompt: &
                 .unwrap_or(0);
             let history_dir = dir.join("history");
             fs::create_dir_all(&history_dir)?;
-            fs::rename(&record_path, history_dir.join(format!("{previous_turn:06}.json")))?;
+            fs::rename(
+                &record_path,
+                history_dir.join(format!("{previous_turn:06}.json")),
+            )?;
             let kept = sorted_json_files(&history_dir);
             let remove_count = kept.len().saturating_sub(KEPT_TURNS);
             for old in kept.into_iter().take(remove_count) {

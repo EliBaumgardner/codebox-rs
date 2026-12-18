@@ -8,6 +8,9 @@ Each document answers one question. Work starts from the plan, is checked agains
 
 | Document | Answers | Read it | Update it |
 |---|---|---|---|
+| [Project navigation](project/README.md) | Where the project is now, how it got there, what is planned, what the latest test data shows | Before any evaluation, RRSI or direction work | [`state.md`](project/state.md) after every decision; the rest as its own instructions say |
+| [Evaluation guide index](eval-train/guide/README.md) | Every study guide and operator procedure, by question | Before an evaluation study | When a guide document is added or retired |
+| [`docs/EVALUATION_METHODOLOGY.md`](docs/EVALUATION_METHODOLOGY.md), [`docs/EVALUATION_AND_TRAINING.md`](docs/EVALUATION_AND_TRAINING.md), [`docs/EVALUATION_IMPLEMENTATION_PLAN.md`](docs/EVALUATION_IMPLEMENTATION_PLAN.md), [`docs/TOKEN_EFFICIENCY_BENCHMARK_RUNBOOK.md`](docs/TOKEN_EFFICIENCY_BENCHMARK_RUNBOOK.md) | How a result is measured and read, what the evaluation suite holds, how a benchmark is run | Before any measurement (*Decision values are measured, not chosen*; *Framework first*, step 6) | When the suite or the protocol changes |
 | [`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md) (the plan) | What the harness is meant to be: the four layers, which layer decides and which enforces, what each mechanism replaces, the phases | Before designing, inventorying or judging any part: read what it says about that part | Only when the owner changes the design, with the date and the reason |
 | [`docs/INTEGRATION_AND_EVAL_ROADMAP.md`](docs/INTEGRATION_AND_EVAL_ROADMAP.md) | Which connections between the parts are missing, the open decisions, the next steps in order | Before integration work | When a connection is made or a decision settles |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | What is built today, layer by layer, and each layer's boundary rule | Before changing a crate | In the same change as the code |
@@ -16,9 +19,6 @@ Each document answers one question. Work starts from the plan, is checked agains
 | [Remote operator guide](docs/REMOTE_DESKTOP_RUNBOOK.md) | How to connect, work, recover sessions and run isolated evaluations | Before operating the desktop from a laptop | When commands, paths or recovery procedures change |
 | [`ongoing-issues/README.md`](ongoing-issues/README.md) and its files | Where the code falls short of the plan or of its own documents, one file per problem | Before starting | When a problem is found or fixed (*Logging an issue*) |
 | [`docs/FUTURE_AVENUES.md`](docs/FUTURE_AVENUES.md) | Ideas that are neither built nor planned | Before proposing a direction | When an idea is discussed, adopted or dropped |
-| [PC evaluation results](eval-train/results/2026-12-13-panel01.md) | December 13 baseline, calibration, repository checks and parser replay | Before repeating the PC experiment | Keep this run fixed |
-| [`eval-train/EVALUATION_PLAYBOOK.md`](eval-train/EVALUATION_PLAYBOOK.md) | How to research a change, gather a reproducible C++ baseline and interpret failures | Before designing or running a model experiment | When the baseline command, evidence format or research workflow changes |
-| [`docs/EVALUATION_METHODOLOGY.md`](docs/EVALUATION_METHODOLOGY.md), [`docs/EVALUATION_AND_TRAINING.md`](docs/EVALUATION_AND_TRAINING.md), [`docs/EVALUATION_IMPLEMENTATION_PLAN.md`](docs/EVALUATION_IMPLEMENTATION_PLAN.md), [`docs/TOKEN_EFFICIENCY_BENCHMARK_RUNBOOK.md`](docs/TOKEN_EFFICIENCY_BENCHMARK_RUNBOOK.md) | How a result is measured and read, what the evaluation suite holds, how a benchmark is run | Before any measurement (*Decision values are measured, not chosen*; *Framework first*, step 6) | When the suite or the protocol changes |
 | [`docs/BRIDGE_IMPLEMENTATION_BRIEF.md`](docs/BRIDGE_IMPLEMENTATION_BRIEF.md), [`docs/BRIDGE_NEON_PROMPT.md`](docs/BRIDGE_NEON_PROMPT.md) | The desktop-app bridge driver and the prompt that starts its chat | Before changing the bridge | With the bridge |
 | `docs/spikes/` | Small crates that prove one thing by a run | When an issue file cites one | When the thing it proves is built into the workspace: delete it |
 | `docs/visual-aids/` | The architecture as a PDF | When a picture helps | Rebuild with `build-pdf.sh` when the plan or the architecture changes |
@@ -28,7 +28,8 @@ How they connect:
 
 - **The plan says what is meant, the architecture says what is built, an issue is a difference between the two, and this file says how to work.** A difference between the plan and the code is never left silent. It is fixed, or logged in `ongoing-issues/` with the plan's line quoted, or, when the owner decided against the plan, written into the plan with the date.
 - **A claim about what the plan says cites it** (`docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md:<line>`), like any other claim (*Evidence before claims*). The plan was first written outside this repository; the copy in `docs/archive/` is the one to read and cite.
-- **Documents point at each other by relative link.** An issue file links the plan line and the architecture row it concerns. An architecture row with an open issue names the issue's file. A new document gets a row in the table above and a link from the document it belongs with.
+- **Documents point at each other by relative link.** An issue file links the plan line and the architecture row it concerns. An architecture row with an open issue names the issue's file. A new document gets a row in the table above, or a line in the [evaluation guide index](eval-train/guide/README.md) if it is an evaluation study, and a link from the document it belongs with.
+- `docs/evaluation` resolves to `eval-train/guide` and `docs/results` to `eval-train/results`. Edit each document at its source. Keep dated evidence separate from current operating instructions.
 - Git ignores most of `docs/`. The exceptions in [`.gitignore`](.gitignore) include the evaluation methodology, bridge prompt and both remote desktop documents. Check new links against the files available in a fresh checkout.
 
 ## Before starting
@@ -38,6 +39,12 @@ How they connect:
 - Run `git status`. Another agent may have uncommitted work here; do not change a public signature it depends on without checking first.
 - Evaluation output is not in the working copy. `eval-train/artifacts/` and `eval-train/trials/` are emptied into Dropbox by `scripts/sync-dropbox-storage.sh`, so an empty folder does not mean a result was never produced. Where the archives are and how to get one back is in `README.md`, *Evaluation output is kept in Dropbox, not in the repository*. Do not run a benchmark that reads an earlier result without restoring it first.
 - Read *Framework first* below, and Rig's plugin guide (`~/.cargo/registry/src/*/rig-harness-<version>/PLUGINS.md`), before designing anything that touches a turn, a tool, the prompt, a session or the terminal view.
+
+## Engineering judgment
+
+Work from the C++ problem the user needs solved. Inspect a representative request, the affected code and an attempt when available. Explain where the difficulty lies and what the harness can change. Choose evidence that could overturn that explanation. The measurement rules below govern claims about behavior. They leave the engineering judgment about which problem to solve to you.
+
+When the owner corrects an assumption, update the existing decision where the next session will encounter it. For evaluation work, read [the workload decisions](eval-train/guide/decisions.md) and the active PC's `eval-train/evaluation_decisions.json`. Keep the rationale with the decision and identify what would justify reopening it.
 
 ## Evidence before claims
 
@@ -72,6 +79,22 @@ A model transport (Rig's provider for an API, a command line, the bridge) is a m
 3. **A capability one backend has is checked for every backend.** When a backend gains session resume, real token counts or a structured envelope, check each other backend's CLI for the same thing in its documentation, changelog (`agy changelog`) or help, and confirm with one run. Then build it, or log the backend that lacks it in `ongoing-issues/` with what was checked.
 4. **The shared driver does the work; the backend supplies only the CLI's flags and envelope.** Resume, the fallback to a whole-conversation resend when a resume fails, the step counts and the prompt layout live in `SubprocessCliDriver` once, so every backend that declares `Resumes` behaves the same way.
 5. **A test covers the contract on each backend that declares `Resumes`:** the first step sends the whole conversation, the next sends only the new messages with the session ID, and the counts match (`agy_cli_backend_runs_multi_turn_loop_and_strips_gemini_api_key`, `claude_backend_uses_single_turn_without_json_schema_and_resumes_with_delta`).
+
+## Evaluation research and RRSI
+
+Start from [project/README.md](project/README.md). Run `python3 -B scripts/evaluation-context.py --check` without a decision ID. Compare the complete ledger, relevant sessions and latest results. Record the new decision with its topic updates and a [result record](eval-train/results/RECORD_SCHEMA.md), rewrite [project/state.md](project/state.md), then run both checks again. Verify installed releases separately.
+
+Before settling a hypothesis or running tests, investigate the actual failure and the strongest competing explanations. Read relevant original research, new work outside the existing bibliography, implementations and contrary results. Apply each method to the current evidence and say what would disprove it. Reusing prior decisions is necessary for continuity. It cannot substitute for this investigation or justify an assumption after scoring. See the [decision record](eval-train/results/2026-12-17-discovery.md) and [pre-hypothesis requirements](eval-train/EVALUATION_PLAYBOOK.md#before-forming-a-hypothesis).
+
+For a production change use the [five release decisions](eval-train/guide/promotion.md). Verify the actual installed executable and the review record. A development gain alone cannot authorize deployment.
+
+For the authorized Luna evaluation, carry the [five phases](eval-train/guide/luna-workflow.md) through without asking the owner to start each phase. Inspect failures, fix the cause and check the correction. Keep evidence from different protocols separate, track actual spend and do not substitute a timing rule for measured throughput. A scientific rejection is a decision to report. Do not weaken qualification, private confirmation or regression checks to trigger search.
+
+Read the [decision log](eval-train/evaluation_decisions.json) before proposing a run. Use the [offline study](eval-train/EVALUATION_PLAYBOOK.md#design-study) to check the sample and test rule against plausible gains and unchanged controls. Record the result and reopening conditions before leaving the experiment. Keep the two retired exercise sets for regression checks.
+
+Start with the [research and sampling procedure](eval-train/EVALUATION_PLAYBOOK.md#decide-whether-another-run-can-change-the-decision), the [December 15 evidence](eval-train/results/2026-12-15-calibration-review.md) and the [decision rules](docs/EVALUATION_METHODOLOGY.md#feasibility-before-inference). State which decision a new observation can change. Trace the primary paper to the cited method, check its assumptions against the current controller and replay existing evidence before specifying a run. Record what would change the recommendation.
+
+Distinguish grader qualification, repeatability of an unchanged build, sensitivity to a real intervention and generalization to unseen work. For recursive search apply [the current entry decision](eval-train/guide/rrsi-entry-plan.md). Reuse audited evaluator evidence within its scope and verify the current root separately. Version 2 requires replayed qualification and current root evidence. The [pilot design failed sensitivity](eval-train/results/2026-12-16-rrsi-v2.md). Preserve that hold. Preserve the old procedure for reproducing its studies. Two repeated tree probes below are a routing check. They do not size a model experiment.
 
 ## Decision values are measured, not chosen
 
@@ -183,7 +206,7 @@ Any problem found in passing that is not fixed in the same change goes into `ong
 
 Documentation is part of every change, not a later task.
 
-- **What is documentation here:** every document in the table under *Documents*, and the CLI `--help` text in `crates/codebox-cli/src/main.rs`.
+- **What is documentation here:** every document in the table under *Documents* and in the evaluation guide index, and the CLI `--help` text in `crates/codebox-cli/src/main.rs`.
 - **Keep the links whole.** A document that is added, renamed or removed is added to, renamed in or removed from that table and every document that links it, in the same change.
 - **When a change alters behaviour a document describes** (a check, a tool given to the model, a CLI flag or subcommand, an environment variable, a stage, a default, a test command), update every document that describes it in the same change.
 - **Check, don't assume.** After the update, check each statement you touched against the code or a run. Test counts and commands are measured by running them, not copied.
@@ -192,18 +215,19 @@ Documentation is part of every change, not a later task.
 
 ## Verifying a change
 
-Run all of these before reporting work done, and report their results exactly:
+Run all of these before reporting work done. Check free space before linking the Rust tests. On December 16 a default build exhausted 4.7 GiB of free PC storage. For a space-constrained build use a separate Cargo target directory on a volume with adequate space and set `CARGO_PROFILE_TEST_DEBUG=0`, `CARGO_PROFILE_DEV_DEBUG=0` and `CARGO_INCREMENTAL=0`. Scope those Cargo settings to the Rust commands. If the disposable target is outside the checkout, link the repository scripts into the new target with `ln -s "$PWD/scripts" "$CARGO_TARGET_DIR/scripts"` from the repository root. The bridge discovery test searches the executable’s ancestors for `scripts/bridge-nudge.sh`. Unset `CARGO_TARGET_DIR` before pytest so the imported Rust exercise builds the starter and solution in separate directories. On the development PC, load Cargo with `source "$HOME/.cargo/env"` in non-login shells before running the imported Rust exercise. Activate the evaluator test environment with `source "$HOME/.local/share/codebox-venv/bin/activate"` and set `export POLYGLOT_DIR="$HOME/.local/share/codebox-fixtures/polyglot-7e0611e"` before pytest. Follow the [operator guide](docs/REMOTE_DESKTOP_RUNBOOK.md#daily-use) for other hosts.
 
 ```bash
 cargo test --workspace
 cargo xtask check-boundaries
 cargo clippy -p codebox-guardrails -p codebox-runtime -p codebox-cxx -p codebox-rig-adapter --all-targets
 cargo clippy -p codebox-cli --all-targets
+cargo fmt --all --check
 cd eval-train && python3 -m pytest -q tests
 ```
 
 - Run clippy per package: on 2026-12-07 a single `cargo clippy --workspace` run left out 4 warnings in `codebox-rig-adapter` that the per-package run reported.
-- `cargo fmt --check` fails on most files at the time of writing (see `ongoing-issues/build-hygiene-warnings-and-formatting.md`); format the files you change, but do not reformat the rest unasked.
+- The workspace was formatted with default `rustfmt` and every crate was clippy-clean on 2026-12-18; keep both passing.
 - When the change affects what the agent does at run time (a check, a tool, the classifier, a driver), confirm it in a live run with a trace, and in a scratch project rather than in a real repository when the run writes files.
 - A change to a bundled tree is measured before it ships. Copy the tree into a scratch root as `treejev/trees/<id>.json`, run `codebox-tree eval run --dataset crates/codebox-rig-adapter/trees/probes/<id>.jsonl --tree <id> --root <scratch root> --split dev --out <dir>` twice to see the noise, tune on dev only, score the test split once with `--split test --final`, and add the rows and results to the record. Then confirm it in a live run of the harness on the prompt that showed the failure and on a control that should pass.
 

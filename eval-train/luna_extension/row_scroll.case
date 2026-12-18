@@ -1,0 +1,175 @@
+ui integration ArsNovaUI ae74b0c RowList.h, scroll virtualization and layout
+@prompt
+Restore the index backing a variable-height virtual list. reset replaces every height. set(i,x) assigns a new height to valid row i. top(i) sums heights strictly before i, including i=size for total height. pick(y) gives the zero-based row containing the pixel y, or -1 off the list. Visible intervals are half-open. Rows with height zero are collapsed. Nonnegative heights up to one billion, up to 200000 rows and updates. Support repeated reset including empty, O(n log n) setup or better, O(log n) worst-case per operation, O(n) space. Do not keep pointers to reset's argument.
+@review
+The caller's hit-test inverse must step past all zero-height entries, including ties after updates. Check two different prefix indexes against a sequential scan. Stress cumulative widths exceeding 32 bits.
+@common
+#pragma once
+#include <vector>
+#include <random>
+using Heights = std::vector<int>;
+using Pixel = long long;
+@start
+#pragma once
+#include "context.hpp"
+struct Rows {
+    void reset(const Heights &) {}
+    void set(int, int) {}
+    Pixel top(int) const { return 0; }
+    int pick(Pixel) const { return -1; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Rows {
+    std::vector<Pixel> sums;
+    void reset(const Heights &h) {
+        sums.assign(h.size() + 1, 0);
+        for (int i = 0; i < int(h.size()); ++i)
+            set(i, h[i]);
+    }
+    Pixel top(int i) const {
+        Pixel s = 0;
+        for (; i; i -= i & -i)
+            s += sums[i];
+        return s;
+    }
+    void set(int i, int n) {
+        auto d = Pixel(n) - top(i + 1) + top(i);
+        for (++i; i < int(sums.size()); i += i & -i)
+            sums[i] += d;
+    }
+    int pick(Pixel y) const {
+        if (y < 0)
+            return -1;
+        int i = 0, b = 1;
+        while (2 * b < int(sums.size()))
+            b *= 2;
+        for (; b; b /= 2) {
+            int j = i + b;
+            if (j < int(sums.size()) && sums[j] <= y) {
+                y -= sums[j];
+                i = j;
+            }
+        }
+        return i + 1 < int(sums.size()) ? i : -1;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Rows {
+    int len = 1;
+    std::vector<Pixel> tree;
+    void reset(const Heights &h) {
+        len = 1;
+        while (len < int(h.size()))
+            len *= 2;
+        tree.assign(2 * len, 0);
+        for (int i = 0; i < int(h.size()); i++)
+            tree[len + i] = h[i];
+        for (int i = len - 1; i; --i)
+            tree[i] = tree[i * 2] + tree[i * 2 + 1];
+    }
+    void set(int i, int n) {
+        int p = i + len;
+        tree[p] = n;
+        while ((p /= 2))
+            tree[p] = tree[2 * p] + tree[2 * p + 1];
+    }
+    Pixel top(int i) const {
+        Pixel s = 0;
+        int a = len, b = i + len;
+        while (a < b) {
+            if (a % 2)
+                s += tree[a++];
+            if (b % 2)
+                s += tree[--b];
+            a /= 2;
+            b /= 2;
+        }
+        return s;
+    }
+    int pick(Pixel y) const {
+        if (y < 0 || tree[1] <= y)
+            return -1;
+        int p = 1;
+        while (p < len) {
+            p *= 2;
+            if (tree[p] <= y)
+                y -= tree[p++];
+        }
+        return p - len;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Rows {
+    std::vector<Pixel> sums;
+    void reset(const Heights &h) {
+        sums.assign(h.size() + 1, 0);
+        for (int i = 0; i < int(h.size()); ++i)
+            set(i, h[i]);
+    }
+    Pixel top(int i) const {
+        Pixel s = 0;
+        for (; i; i -= i & -i)
+            s += sums[i];
+        return s;
+    }
+    void set(int i, int n) {
+        auto d = Pixel(n) - top(i + 1) + top(i);
+        for (++i; i < int(sums.size()); i += i & -i)
+            sums[i] += d;
+    }
+    int pick(Pixel y) const {
+        if (y < 0)
+            return -1;
+        int i = 0, b = 1;
+        while (2 * b < int(sums.size()))
+            b *= 2;
+        for (; b; b /= 2) {
+            int j = i + b;
+            if (j < int(sums.size()) && sums[j] < y) {
+                y -= sums[j];
+                i = j;
+            }
+        }
+        return i + 1 < int(sums.size()) ? i : -1;
+    }
+};
+@example
+    Rows a;
+    a.reset({3, 4});
+    CHECK(a.pick(1) == 0 && a.pick(4) == 1 && a.top(2) == 7);
+@check
+    Rows a;
+    a.reset({});
+    CHECK(a.top(0) == 0 && a.pick(0) == -1);
+    a.reset({0, 0, 3, 0, 1, 0});
+    CHECK(a.pick(0) == 2 && a.pick(3) == 4 && a.pick(4) == -1);
+    std::mt19937 g(353);
+    for (int n : {1, 7, 16, 31, 85}) {
+        Heights v(n);
+        a.reset(v);
+        for (int j = 0; j < 1200; ++j) {
+            int k = g() % n;
+            v[k] = g() % 4 == 1 ? 1000000000 : g() % 6;
+            a.set(k, v[k]);
+            Pixel s = 0;
+            for (int i = 0; i < n; ++i) {
+                CHECK(a.top(i) == s);
+                if (v[i])
+                    CHECK(a.pick(s) == i && a.pick(s + v[i] - 1) == i);
+                s += v[i];
+            }
+            CHECK(a.top(n) == s && a.pick(s) == -1 && a.pick(-1) == -1);
+        }
+    }
+    a.reset(Heights(200000, 1000000000));
+    for (int i = 0; i < 200000; ++i) {
+        CHECK(a.pick(0) == i);
+        a.set(i, 0);
+        CHECK(a.top(200000) == (199999LL - i) * 1000000000LL);
+    }

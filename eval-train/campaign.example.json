@@ -2,7 +2,7 @@
   "model": "qwen3:1.7b",
   "revision": "local-development-control",
   "endpoint": "http://127.0.0.1:11434/v1",
-  "image": "codebox-eval-worker:local",
+  "image": "codebox-eval-worker:continuation",
   "arms": {
     "baseline": {
       "binary": "../target/linux/release/codebox-rig-dev"

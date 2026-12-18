@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_midpoint",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Fix midpoint_floor in mid.h. It must return the mean of a and b rounded toward negative infinity for every pair of int values, with no signed overflow. Keep its signature.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

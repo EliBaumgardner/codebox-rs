@@ -1,0 +1,85 @@
+--- a/span_group.hpp
++++ b/span_group.hpp
+@@ -1,10 +1,78 @@
+ #pragma once
+ #include "context.hpp"
++
+ class Span {
+-    std::set<int> ids;
++    using Interval = std::pair<int, int>;
++    std::map<int, std::vector<Interval>> groups;
++    std::optional<std::pair<int, int>> pending;
++
++    bool contains(int tree, int index) const {
++        auto found = groups.find(tree);
++        if (found == groups.end()) {
++            return false;
++        }
++        for (const auto& interval : found->second) {
++            if (index >= interval.first && index <= interval.second) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    bool intersects(int tree, int first, int last) const {
++        auto found = groups.find(tree);
++        if (found == groups.end()) {
++            return false;
++        }
++        for (const auto& interval : found->second) {
++            if (first <= interval.second && interval.first <= last) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    void dissolve(int tree, int index) {
++        auto found = groups.find(tree);
++        if (found == groups.end()) {
++            return;
++        }
++        auto& intervals = found->second;
++        for (auto it = intervals.begin(); it != intervals.end(); ++it) {
++            if (index >= it->first && index <= it->second) {
++                intervals.erase(it);
++                if (intervals.empty()) {
++                    groups.erase(found);
++                }
++                return;
++            }
++        }
++    }
+ 
+   public:
+-    void click(int tree, int i) { ids.insert(i); }
+-    bool grouped(int tree, int i) const { return ids.contains(i); }
+-    void leave() {}
++    void click(int tree, int index) {
++        if (contains(tree, index)) {
++            dissolve(tree, index);
++            pending.reset();
++            return;
++        }
++        if (!pending.has_value() || pending->first != tree) {
++            pending = std::make_pair(tree, index);
++            return;
++        }
++        int first = std::min(pending->second, index);
++        int last = std::max(pending->second, index);
++        pending.reset();
++        if (!intersects(tree, first, last)) {
++            groups[tree].push_back(std::make_pair(first, last));
++        }
++    }
++
++    bool grouped(int tree, int index) const {
++        return contains(tree, index);
++    }
++
++    void leave() {
++        pending.reset();
++    }
+ };

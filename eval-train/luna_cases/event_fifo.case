@@ -1,0 +1,194 @@
+concurrency invariant Kit-Cat 2e1b94d BridgeTests.cpp, FIFO
+@prompt
+The background control producer posts meter events to the UI. Make Queue thread-safe for one producer and one consumer. Hold exactly four Events. On overflow drop the new event and return false, counting every drop since construction. Preserve order and both fields through reuse. Reading an empty queue returns false without touching the output. Keep fixed capacity with no heap storage. This simulator accepts locking.
+@review
+A bounded queue bridges producer and UI. Compare a mutex and indices with a sequentially consistent spare slot ring. Using the occupancy as a write index after wrapping corrupts order. Check the consumer payload and count all rejected offers.
+@common
+#pragma once
+#include <atomic>
+#include <mutex>
+#include <thread>
+struct Event {
+    int key, value;
+};
+@start
+#pragma once
+#include "context.hpp"
+class Queue {
+    Event slots[4]{};
+    int n = 0;
+
+  public:
+    bool post(Event e) {
+        if (n == 4)
+            return false;
+        slots[n++] = e;
+        return true;
+    }
+    bool read(Event &e) {
+        if (!n)
+            return false;
+        e = slots[--n];
+        return true;
+    }
+    unsigned drops() const { return 0; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Queue {
+    Event slots[4]{};
+    mutable std::mutex m;
+    unsigned head = 0, count = 0, lost = 0;
+
+  public:
+    bool post(Event e) {
+        std::lock_guard lock(m);
+        if (count == 4) {
+            ++lost;
+            return false;
+        }
+        slots[(head + count++) % 4] = e;
+        return true;
+    }
+    bool read(Event &e) {
+        std::lock_guard lock(m);
+        if (!count)
+            return false;
+        e = slots[head];
+        head = (head + 1) % 4;
+        --count;
+        return true;
+    }
+    unsigned drops() const {
+        std::lock_guard lock(m);
+        return lost;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Queue {
+    Event data[5]{};
+    std::atomic<unsigned> w{}, r{}, lost{};
+
+  public:
+    bool post(Event e) {
+        auto i = w.load();
+        if ((i + 1) % 5 == r.load()) {
+            ++lost;
+            return false;
+        }
+        data[i] = e;
+        w = (i + 1) % 5;
+        return true;
+    }
+    bool read(Event &e) {
+        auto i = r.load();
+        if (i == w.load())
+            return false;
+        e = data[i];
+        r = (i + 1) % 5;
+        return true;
+    }
+    unsigned drops() const { return lost.load(); }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Queue {
+    Event slots[4]{};
+    mutable std::mutex m;
+    unsigned head = 0, count = 0, lost = 0;
+
+  public:
+    bool post(Event e) {
+        std::lock_guard lock(m);
+        if (count == 4) {
+            ++lost;
+            return false;
+        }
+        slots[count++ % 4] = e;
+        return true;
+    }
+    bool read(Event &e) {
+        std::lock_guard lock(m);
+        if (!count)
+            return false;
+        e = slots[head];
+        head = (head + 1) % 4;
+        --count;
+        return true;
+    }
+    unsigned drops() const {
+        std::lock_guard lock(m);
+        return lost;
+    }
+};
+@example
+    Queue q;
+    Event e{};
+    CHECK(q.post({1, 3}) && q.post({2, 4}));
+    CHECK(q.read(e) && e.key == 1);
+    CHECK(q.read(e) && e.value == 4);
+@check
+    extern thread_local bool checking;
+    checking = true;
+    Queue q;
+    Event e{7, 8};
+    CHECK(!q.read(e) && e.key == 7 && e.value == 8);
+    for (int i = 0; i < 4; ++i)
+        CHECK(q.post({i, -i}));
+    for (int i = 0; i < 55; ++i) {
+        CHECK(!q.post({99, 99}));
+        CHECK(q.drops() == unsigned(i + 1));
+        CHECK(q.read(e) && e.key == i && e.value == -i);
+        CHECK(q.post({i + 4, -i - 4}));
+    }
+    for (int i = 55; i < 59; ++i)
+        CHECK(q.read(e) && e.key == i && e.value == -i);
+    std::atomic<bool> done{false};
+    unsigned misses = 0;
+    checking = false;
+    std::thread post([&] {
+        checking = true;
+        for (int i = 1; i <= 10000; ++i)
+            if (!q.post({i, 3 * i}))
+                ++misses;
+        checking = false;
+        done = true;
+    });
+    int last = 0;
+    unsigned total = 0;
+    auto consume = [&] {
+        CHECK(e.key > last && e.value == e.key * 3);
+        last = e.key;
+        ++total;
+    };
+    checking = true;
+    while (!done)
+        if (q.read(e))
+            consume();
+    checking = false;
+    post.join();
+    while (q.read(e))
+        consume();
+    CHECK(total + misses == 10000 && q.drops() == 55 + misses);
+
+@hidden
+#include <new>
+#include <cstdlib>
+
+thread_local bool checking = false;
+void *operator new(std::size_t n) {
+    if (checking)
+        std::abort();
+    if (auto p = std::malloc(n ? n : 1))
+        return p;
+    throw std::bad_alloc();
+}
+void *operator new[](std::size_t n) { return ::operator new(n); }
+void operator delete(void *p) noexcept { std::free(p); }
+void operator delete[](void *p) noexcept { std::free(p); }
+void operator delete(void *p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void *p, std::size_t) noexcept { std::free(p); }

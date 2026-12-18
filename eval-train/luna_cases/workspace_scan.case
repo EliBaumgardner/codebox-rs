@@ -1,0 +1,193 @@
+plugin design SequenceTree e637b7e ProjectWorkspaceSyncTests.cpp, workspace repair
+@prompt
+Reconcile a nonempty rule document with an optional disk listing. A missing folder must be rewritten from the document. An empty existing folder must recover just the lexicographically first previous rule, restoring its file. Otherwise import the exact listing. For blocked paths, ignore any disk observation and keep the prior document entry, if any. Never write to blocked paths. Apply empty-folder recovery after filtering. Count at most one revision per scan, only when document contents actually change. write exports unblocked rules to disk without removing extra files or counting a revision.
+@review
+The workspace scanner must separate missing data from deletion. Compare candidate construction with incremental reconciliation. Treating a missing directory as empty loses all but the first rule. Replay blocked writes and self-generated changes.
+@common
+#pragma once
+#include <optional>
+#include <map>
+#include <set>
+#include <string>
+using Rules = std::map<std::string, std::string>;
+struct Folder {
+    std::optional<Rules> files;
+    std::set<std::string> blocked;
+};
+@start
+@@ workspace.hpp
+#pragma once
+#include "context.hpp"
+struct Workspace {
+    Rules rules;
+    int revisions = 0;
+    void scan(Folder &);
+    void write(Folder &);
+};
+@@ sync.cpp
+#include "workspace.hpp"
+void Workspace::write(Folder &f) { f.files = rules; }
+void Workspace::scan(Folder &f) {
+    if (f.files) {
+        rules = *f.files;
+        ++revisions;
+    }
+}
+@fix
+@@ workspace.hpp
+#pragma once
+#include "context.hpp"
+struct Workspace {
+    Rules rules;
+    int revisions = 0;
+    void scan(Folder &);
+    void write(Folder &);
+
+  private:
+    void install(Rules next);
+};
+@@ sync.cpp
+#include "workspace.hpp"
+void Workspace::write(Folder &f) {
+    if (!f.files)
+        f.files.emplace();
+    for (auto &[k, v] : rules)
+        if (!f.blocked.contains(k))
+            (*f.files)[k] = v;
+}
+void Workspace::install(Rules next) {
+    if (next != rules) {
+        rules = next;
+        ++revisions;
+    }
+}
+void Workspace::scan(Folder &f) {
+    if (!f.files) {
+        write(f);
+        return;
+    }
+    auto next = *f.files;
+    for (auto &k : f.blocked)
+        if (rules.contains(k))
+            next[k] = rules.at(k);
+        else
+            next.erase(k);
+    if (next.empty()) {
+        next.insert(*rules.begin());
+        install(next);
+        write(f);
+    } else
+        install(next);
+}
+@alt
+@@ workspace.hpp
+#pragma once
+#include "context.hpp"
+struct Workspace {
+    Rules rules;
+    int revisions = 0;
+    void scan(Folder &);
+    void write(Folder &);
+
+  private:
+    bool allowed(const Folder &, std::string) const;
+};
+@@ sync.cpp
+#include "workspace.hpp"
+bool Workspace::allowed(const Folder &f, std::string k) const {
+    return !f.blocked.count(k);
+}
+void Workspace::write(Folder &f) {
+    if (!f.files)
+        f.files = Rules{};
+    for (auto kv : rules)
+        if (allowed(f, kv.first))
+            f.files->insert_or_assign(kv.first, kv.second);
+}
+void Workspace::scan(Folder &f) {
+    if (!f.files)
+        return write(f);
+    auto prior = rules;
+    std::erase_if(rules, [&](auto &kv) {
+        return allowed(f, kv.first) && !f.files->count(kv.first);
+    });
+    for (auto kv : *f.files)
+        if (allowed(f, kv.first))
+            rules[kv.first] = kv.second;
+    if (rules.empty()) {
+        rules.insert(*prior.begin());
+        write(f);
+    }
+    revisions += prior != rules;
+}
+@bad
+@@ workspace.hpp
+#pragma once
+#include "context.hpp"
+struct Workspace {
+    Rules rules;
+    int revisions = 0;
+    void scan(Folder &);
+    void write(Folder &);
+
+  private:
+    void install(Rules next);
+};
+@@ sync.cpp
+#include "workspace.hpp"
+void Workspace::write(Folder &f) {
+    if (!f.files)
+        f.files.emplace();
+    for (auto &[k, v] : rules)
+        if (!f.blocked.contains(k))
+            (*f.files)[k] = v;
+}
+void Workspace::install(Rules next) {
+    if (next != rules) {
+        rules = next;
+        ++revisions;
+    }
+}
+void Workspace::scan(Folder &f) {
+    if (!f.files)
+        f.files.emplace();
+    auto next = *f.files;
+    for (auto &k : f.blocked)
+        if (rules.contains(k))
+            next[k] = rules.at(k);
+        else
+            next.erase(k);
+    if (next.empty()) {
+        next.insert(*rules.begin());
+        install(next);
+        write(f);
+    } else
+        install(next);
+}
+@example
+    Workspace w{{{"a", "A"}}};
+    Folder f;
+    w.write(f);
+    w.scan(f);
+    CHECK(w.revisions == 0);
+@check
+    Workspace w{{{"a", "A"}, {"z", "Z"}}};
+    Folder f;
+    w.scan(f);
+    CHECK(f.files == Rules{{"a", "A"}, {"z", "Z"}} && w.revisions == 0);
+    f.blocked = {"a", "y"};
+    *f.files = {{"a", "bad"}, {"y", "bad"}, {"b", "B"}};
+    w.scan(f);
+    CHECK(w.rules == Rules{{"a", "A"}, {"b", "B"}} && w.revisions == 1);
+    w.write(f);
+    CHECK(f.files->at("a") == "bad");
+    w.scan(f);
+    CHECK(w.revisions == 1);
+    f.blocked.clear();
+    f.files->clear();
+    w.scan(f);
+    CHECK(w.rules == Rules{{"a", "A"}} && f.files == w.rules && w.revisions == 2);
+    w.scan(f);
+    CHECK(w.revisions == 2);
+@client
+#include "workspace.hpp"

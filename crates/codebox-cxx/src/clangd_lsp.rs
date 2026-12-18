@@ -2,7 +2,7 @@
 
 use crate::{BackendError, Result};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -26,7 +26,10 @@ pub struct ClangdClient {
 }
 
 impl ClangdClient {
-    pub async fn spawn(root_dir: impl Into<PathBuf>, compile_commands_dir: Option<&Path>) -> Result<Self> {
+    pub async fn spawn(
+        root_dir: impl Into<PathBuf>,
+        compile_commands_dir: Option<&Path>,
+    ) -> Result<Self> {
         let root_dir = root_dir.into();
         let mut cmd = Command::new("clangd");
         cmd.arg("--log=error")
@@ -70,7 +73,8 @@ impl ClangdClient {
     }
 
     async fn send_raw(&self, payload: &Value) -> Result<()> {
-        let body = serde_json::to_string(payload).map_err(|e| BackendError::Parse(e.to_string()))?;
+        let body =
+            serde_json::to_string(payload).map_err(|e| BackendError::Parse(e.to_string()))?;
         let header = format!("Content-Length: {}\r\n\r\n", body.len());
         let mut stdin = self.stdin.lock().await;
         stdin.write_all(header.as_bytes()).await?;
@@ -87,7 +91,9 @@ impl ClangdClient {
                 let mut line = String::new();
                 let n = stdout.read_line(&mut line).await?;
                 if n == 0 {
-                    return Err(BackendError::Parse("clangd closed stdout unexpectedly".into()));
+                    return Err(BackendError::Parse(
+                        "clangd closed stdout unexpectedly".into(),
+                    ));
                 }
                 let trimmed = line.trim();
                 if trimmed.is_empty() {
@@ -164,7 +170,12 @@ impl ClangdClient {
         .await
     }
 
-    pub async fn references(&self, file: &Path, line_1_based: usize, character: usize) -> Result<Vec<LspLocation>> {
+    pub async fn references(
+        &self,
+        file: &Path,
+        line_1_based: usize,
+        character: usize,
+    ) -> Result<Vec<LspLocation>> {
         self.open_document(file).await?;
         let res = self
             .request(
@@ -190,7 +201,8 @@ impl ClangdClient {
                     locs.push(LspLocation {
                         file: Self::uri_to_path(uri),
                         line: pos.get("line").and_then(Value::as_u64).unwrap_or(0) as usize + 1,
-                        character: pos.get("character").and_then(Value::as_u64).unwrap_or(0) as usize,
+                        character: pos.get("character").and_then(Value::as_u64).unwrap_or(0)
+                            as usize,
                     });
                 }
             }

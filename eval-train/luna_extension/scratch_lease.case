@@ -1,0 +1,384 @@
+concurrency invariant SequenceTree e637b7e TraversalPool.cpp and ProcessBlockRealtimeTests.cpp, bounded reusable storage
+@prompt
+Move the processor's scratch pages into a fixed pool shared by rendering threads. take(n) atomically claims the lowest contiguous run of n free ints from the pool's eight existing cells. Return an empty Lease for zero, more than eight, or no suitable run. data() must point into that exact array and size() reports the count. Never copy or clear cell contents. An empty lease is {nullptr,0}. Expose no additional storage to callers.
+Lease owns its run exclusively, is movable but not copyable, and releases on destruction. Move assignment releases its prior claim, empties the source, and preserves a self-move. split(k) leaves the first k cells with this lease and returns the suffix as another lease without releasing anything. k >= size is a no-op returning empty. A lease can cross threads but only one thread uses it at a time. Pool outlives all its leases. Concurrent take and release must synchronize cell access. No mutexes, blocking calls, per-thread caches or dynamic allocation. Use lock-free atomics. Limit pool size including cells to 96 bytes and Lease to 32 bytes.
+@review
+The lease is the sole owner of a contiguous extent. Compare atomic bit reservations and pointer-based length splitting with an inverted availability mask and begin/end pointers. A move assignment that overwrites the destination leaks a region. Reconcile every cell against a serial first-fit oracle after fragmentation and transfer ranges across consumer threads.
+@common
+#pragma once
+#include <array>
+#include <atomic>
+#include <utility>
+#include <thread>
+#include <type_traits>
+#include <climits>
+#include <algorithm>
+@start
+@@ pool.hpp
+#pragma once
+#include "context.hpp"
+class Pool;
+struct Lease {
+    int *p = nullptr;
+    unsigned n = 0;
+    int *data() const { return p; }
+    unsigned size() const { return n; }
+    Lease split(unsigned);
+};
+class Pool {
+  public:
+    std::array<int, 8> cells{};
+    Lease take(unsigned);
+};
+@@ lease.cpp
+#include "pool.hpp"
+Lease Pool::take(unsigned n) {
+    return n && n <= 8 ? Lease{cells.data(), n} : Lease{};
+}
+Lease Lease::split(unsigned) { return {}; }
+@fix
+@@ pool.hpp
+#pragma once
+#include "context.hpp"
+class Pool;
+class Lease {
+    friend class Pool;
+    std::atomic<unsigned> *held = nullptr;
+    int *ptr = nullptr;
+    unsigned begin = 0, count = 0;
+    Lease(std::atomic<unsigned> *m, int *p, unsigned offset, unsigned n)
+        : held(m), ptr(p), begin(offset), count(n) {}
+    void drop();
+
+  public:
+    Lease() = default;
+    Lease(Lease &&x) noexcept { *this = std::move(x); }
+    Lease &operator=(Lease &&) noexcept;
+    ~Lease() { drop(); }
+    int *data() const { return count ? ptr : nullptr; }
+    unsigned size() const { return count; }
+    Lease split(unsigned);
+};
+class Pool {
+    std::atomic<unsigned> held{};
+
+  public:
+    std::array<int, 8> cells{};
+    Lease take(unsigned);
+};
+@@ lease.cpp
+#include "pool.hpp"
+void Lease::drop() {
+    if (count)
+        held->fetch_and(~(((1u << count) - 1) << begin));
+    count = 0;
+}
+Lease &Lease::operator=(Lease &&other) noexcept {
+    if (this != &other) {
+        drop();
+        held = other.held;
+        ptr = other.ptr;
+        begin = other.begin;
+        count = std::exchange(other.count, 0u);
+    }
+    return *this;
+}
+Lease Lease::split(unsigned k) {
+    if (k >= count)
+        return {};
+    unsigned old = std::exchange(count, k);
+    return Lease(held, ptr + k, begin + k, old - k);
+}
+Lease Pool::take(unsigned n) {
+    if (n == 0 || n > 8)
+        return {};
+    unsigned bits = held.load();
+    for (;;) {
+        unsigned i = 0, mask = (1u << n) - 1;
+        while (i + n <= 8 && (bits & mask)) {
+            ++i;
+            mask <<= 1;
+        }
+        if (i + n > 8)
+            return {};
+        if (held.compare_exchange_weak(bits, bits | mask))
+            return Lease(&held, cells.data() + i, i, n);
+    }
+}
+@alt
+@@ pool.hpp
+#pragma once
+#include "context.hpp"
+class Pool;
+class Lease {
+    friend class Pool;
+    Pool *pool = nullptr;
+    int *p = nullptr, *end = nullptr;
+    Lease(Pool *owner, int *a, int *b) : pool(owner), p(a), end(b) {}
+
+  public:
+    Lease() = default;
+    Lease(Lease &&x) noexcept;
+    Lease &operator=(Lease &&) noexcept;
+    ~Lease();
+    int *data() const { return p == end ? nullptr : p; }
+    unsigned size() const { return p == end ? 0 : end - p; }
+    Lease split(unsigned);
+};
+class Pool {
+    friend class Lease;
+    std::atomic<unsigned> free{255};
+
+  public:
+    std::array<int, 8> cells{};
+    Lease take(unsigned);
+};
+@@ lease.cpp
+#include "pool.hpp"
+Lease::Lease(Lease &&x) noexcept : pool(x.pool), p(x.p), end(x.end) {
+    x.p = x.end = nullptr;
+}
+Lease &Lease::operator=(Lease &&x) noexcept {
+    if (&x != this) {
+        Lease old(std::move(*this));
+        pool = x.pool;
+        p = x.p;
+        end = x.end;
+        x.p = x.end = nullptr;
+    }
+    return *this;
+}
+Lease::~Lease() {
+    if (size())
+        pool->free.fetch_or(((1u << size()) - 1) << (p - pool->cells.data()));
+}
+Lease Lease::split(unsigned k) {
+    if (k >= size())
+        return {};
+    int *old = end;
+    end = p + k;
+    return Lease(pool, end, old);
+}
+Lease Pool::take(unsigned n) {
+    if (!n || n > 8)
+        return {};
+    unsigned available = free.load();
+    for (;;) {
+        unsigned run = 0;
+        for (unsigned j = 0; j < 8; ++j) {
+            run = available & (1u << j) ? run + 1 : 0;
+            if (run == n) {
+                unsigned start = j + 1 - n, mask = ((1u << n) - 1) << start;
+                if (free.compare_exchange_strong(available, available ^ mask)) {
+                    auto p = cells.data() + start;
+                    return Lease(this, p, p + n);
+                }
+                break;
+            }
+        }
+        if (run < n)
+            return {};
+    }
+}
+@bad
+@@ pool.hpp
+#pragma once
+#include "context.hpp"
+class Pool;
+class Lease {
+    friend class Pool;
+    std::atomic<unsigned> *held = nullptr;
+    int *ptr = nullptr;
+    unsigned begin = 0, count = 0;
+    Lease(std::atomic<unsigned> *m, int *p, unsigned offset, unsigned n)
+        : held(m), ptr(p), begin(offset), count(n) {}
+    void drop();
+
+  public:
+    Lease() = default;
+    Lease(Lease &&x) noexcept { *this = std::move(x); }
+    Lease &operator=(Lease &&) noexcept;
+    ~Lease() { drop(); }
+    int *data() const { return count ? ptr : nullptr; }
+    unsigned size() const { return count; }
+    Lease split(unsigned);
+};
+class Pool {
+    std::atomic<unsigned> held{};
+
+  public:
+    std::array<int, 8> cells{};
+    Lease take(unsigned);
+};
+@@ lease.cpp
+#include "pool.hpp"
+void Lease::drop() {
+    if (count)
+        held->fetch_and(~(((1u << count) - 1) << begin));
+    count = 0;
+}
+Lease &Lease::operator=(Lease &&other) noexcept {
+    if (this != &other) {
+        held = other.held;
+        ptr = other.ptr;
+        begin = other.begin;
+        count = std::exchange(other.count, 0u);
+    }
+    return *this;
+}
+Lease Lease::split(unsigned k) {
+    if (k >= count)
+        return {};
+    unsigned old = std::exchange(count, k);
+    return Lease(held, ptr + k, begin + k, old - k);
+}
+Lease Pool::take(unsigned n) {
+    if (n == 0 || n > 8)
+        return {};
+    unsigned bits = held.load();
+    for (;;) {
+        unsigned i = 0, mask = (1u << n) - 1;
+        while (i + n <= 8 && (bits & mask)) {
+            ++i;
+            mask <<= 1;
+        }
+        if (i + n > 8)
+            return {};
+        if (held.compare_exchange_weak(bits, bits | mask))
+            return Lease(&held, cells.data() + i, i, n);
+    }
+}
+@example
+    Pool p;
+    auto a = p.take(3);
+    auto b = p.take(5);
+    CHECK(a.data() == p.cells.data() && b.data() == a.data() + 3 &&
+          !p.take(1).size());
+    auto c = b.split(2);
+    CHECK(b.size() == 2 && c.size() == 3 && c.data() == p.cells.data() + 5);
+@check
+    extern thread_local bool checking;
+    checking = true;
+    CHECK(sizeof(Pool) <= 96 && sizeof(Lease) <= 32);
+    CHECK(!std::is_copy_constructible_v<Lease> &&
+          !std::is_copy_assignable_v<Lease>);
+    Pool p;
+    CHECK(!p.take(UINT_MAX).data() && !p.take(0).data());
+    {
+        auto a = p.take(4);
+        auto b = p.take(4);
+        a.data()[0] = 47;
+        a = std::move(b);
+        CHECK(!b.size() && !b.data());
+        auto c = p.take(4);
+        CHECK(c.data() == p.cells.data() && c.data()[0] == 47);
+        a = std::move(a);
+        CHECK(a.size() == 4);
+    }
+    unsigned rng = 88;
+    auto draw = [&] {
+        rng = rng * 1664525u + 1013904223u;
+        return rng >> 16;
+    };
+    {
+        std::array<Lease, 12> leases;
+        std::array<int, 12> start{}, len{};
+        for (int turn = 0; turn < 3000; ++turn) {
+            unsigned i = draw() % 12, j = (i + 1 + draw() % 11) % 12,
+                     k = draw() % 10;
+            switch (draw() % 4) {
+            case 0: {
+                bool used[8]{};
+                for (int a = 0; a < 12; ++a)
+                    for (int z = 0; z < len[a]; ++z)
+                        used[start[a] + z] = true;
+                int best = -1;
+                if (k)
+                    for (unsigned z = 0; z + k <= 8; z++)
+                        if (std::none_of(used + z, used + z + k,
+                                         [](bool v) { return v; })) {
+                            best = z;
+                            break;
+                        }
+                leases[i] = p.take(k);
+                start[i] = best;
+                len[i] = best >= 0 ? k : 0;
+                break;
+            }
+            case 1:
+                leases[i] = leases[j].split(k);
+                if (k < (unsigned)len[j]) {
+                    start[i] = start[j] + k;
+                    len[i] = len[j] - k;
+                    len[j] = k;
+                } else
+                    len[i] = 0;
+                break;
+            case 2:
+                leases[i] = std::move(leases[j]);
+                start[i] = start[j];
+                len[i] = std::exchange(len[j], 0);
+                break;
+            default:
+                leases[i] = Lease{};
+                len[i] = 0;
+            }
+            for (int a = 0; a < 12; ++a) {
+                CHECK(leases[a].size() == (unsigned)len[a]);
+                CHECK(leases[a].data() ==
+                      (len[a] ? p.cells.data() + start[a] : nullptr));
+            }
+        }
+    }
+    auto all = p.take(8);
+    CHECK(all.size() == 8);
+    auto right = all.split(4);
+    checking = false;
+    std::thread consumer([q = std::move(right)] {
+        CHECK(q.size() == 4);
+        q.data()[1] = 20;
+    });
+    consumer.join();
+    {
+        auto tail = p.take(4);
+        CHECK(tail.size() == 4 && tail.data()[1] == 20);
+    }
+    all = Lease{};
+    std::atomic<unsigned> busy = 0;
+    auto work = [&] {
+        for (int i = 0; i < 5000; ++i) {
+            unsigned n = 1 + i % 3;
+            auto l = p.take(n);
+            if (!l.size())
+                continue;
+            auto offset = l.data() - p.cells.data();
+            CHECK(offset >= 0 && offset + n <= 8);
+            unsigned mask = ((1u << n) - 1) << offset;
+            CHECK(!(busy.fetch_or(mask) & mask));
+            busy.fetch_and(~mask);
+        }
+    };
+    std::thread t(work), u(work);
+    work();
+    t.join();
+    u.join();
+    CHECK(p.take(8).size() == 8);
+@client
+#include "pool.hpp"
+@hidden
+#include <new>
+#include <cstdlib>
+
+thread_local bool checking = false;
+void *operator new(std::size_t n) {
+    if (checking)
+        std::abort();
+    if (auto p = std::malloc(n ? n : 1))
+        return p;
+    throw std::bad_alloc();
+}
+void *operator new[](std::size_t n) { return ::operator new(n); }
+void operator delete(void *p) noexcept { std::free(p); }
+void operator delete[](void *p) noexcept { std::free(p); }
+void operator delete(void *p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void *p, std::size_t) noexcept { std::free(p); }

@@ -918,6 +918,7 @@ name = "codebox-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
  "clap",
  "codebox-cxx",
  "codebox-guardrails",
@@ -961,6 +962,8 @@ dependencies = [
  "serde",
  "similar",
  "thiserror 2.0.21",
+ "tree-sitter",
+ "tree-sitter-cpp",
 ]
 
 [[package]]

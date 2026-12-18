@@ -1,0 +1,47 @@
+--- a/unit.hpp
++++ b/unit.hpp
+@@ -1,4 +1,43 @@
+ #pragma once
+ #include "api.hpp"
+ using State=std::map<std::string,int>;
+-inline bool migrate(int& version,State& values){ return false; }
++
++inline bool has_valid_range(const State& values,const std::string& key,int minimum,int maximum){
++    auto found=values.find(key);
++    if(found==values.end()) return false;
++    if(found->second<minimum) return false;
++    if(found->second>maximum) return false;
++    return true;
++}
++
++inline bool valid_v1(const State& values){
++    if(values.find("milli")!=values.end()) return false;
++    if(!has_valid_range(values,"raw",0,100)) return false;
++    if(!has_valid_range(values,"pan",-100,100)) return false;
++    return true;
++}
++
++inline bool valid_v2(const State& values){
++    if(values.find("raw")!=values.end()) return false;
++    if(!has_valid_range(values,"milli",0,1000)) return false;
++    if(!has_valid_range(values,"pan",-100,100)) return false;
++    return true;
++}
++
++inline bool migrate(int& version,State& values){
++    if(version==1){
++        if(!valid_v1(values)) return false;
++        State upgraded=values;
++        int raw=upgraded.at("raw");
++        upgraded.erase("raw");
++        upgraded["milli"]=raw*10;
++        values.swap(upgraded);
++        version=2;
++        return true;
++    }
++    if(version==2){
++        if(!valid_v2(values)) return false;
++        return true;
++    }
++    return false;
++}

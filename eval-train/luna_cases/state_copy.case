@@ -1,0 +1,126 @@
+concurrency invariant SequenceTree e637b7e SavedStateTests.cpp, state copied before a host save
+@prompt
+Implement host save across threads. Only the UI calls draft and publish. save must return a consistent copy of the last published document (initially zeroes) plus the latest independent host parameter, even while an unpublished edit exists. No UI callbacks from save. parameter and save can run on any thread. Use thread-safe value copies. Parameter changes are independent of the document version.
+@review
+Document edits must stay isolated until publication. Compare a mutex around the committed copy with a shared immutable document and atomic parameter. Saving the parameter at publication loses later host edits. Interleave a paired-field writer with a reader and inspect a pending draft.
+@common
+#pragma once
+#include <atomic>
+#include <thread>
+#include <memory>
+#include <mutex>
+struct Save {
+    int x, y, tempo;
+    bool operator==(const Save &) const = default;
+};
+@start
+#pragma once
+#include "context.hpp"
+class State {
+    Save data{};
+
+  public:
+    void draft(int x, int y) {
+        data.x = x;
+        data.y = y;
+    }
+    void publish() {}
+    void parameter(int v) { data.tempo = v; }
+    Save save() const { return data; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class State {
+    mutable std::mutex lock;
+    Save front{};
+    int a = 0, b = 0;
+
+  public:
+    void draft(int x, int y) {
+        a = x;
+        b = y;
+    }
+    void publish() {
+        std::lock_guard guard(lock);
+        front.x = a;
+        front.y = b;
+    }
+    void parameter(int v) {
+        std::lock_guard guard(lock);
+        front.tempo = v;
+    }
+    Save save() const {
+        std::lock_guard guard(lock);
+        return front;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class State {
+    std::atomic<std::shared_ptr<const Save>> snapshot{std::make_shared<Save>()};
+    Save edit{};
+    std::atomic<int> tempo{};
+
+  public:
+    void draft(int x, int y) { edit = {x, y, 0}; }
+    void publish() { snapshot.store(std::make_shared<Save>(edit)); }
+    void parameter(int v) { tempo = v; }
+    Save save() const {
+        auto s = *snapshot.load();
+        s.tempo = tempo.load();
+        return s;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class State {
+    mutable std::mutex lock;
+    Save front{}, edit{};
+
+  public:
+    void draft(int x, int y) {
+        edit.x = x;
+        edit.y = y;
+    }
+    void publish() {
+        std::lock_guard guard(lock);
+        front = edit;
+    }
+    void parameter(int v) {
+        std::lock_guard guard(lock);
+        edit.tempo = v;
+    }
+    Save save() const {
+        std::lock_guard guard(lock);
+        return front;
+    }
+};
+@example
+    State s;
+    s.draft(1, 2);
+    s.publish();
+    s.draft(4, 5);
+    CHECK(s.save() == Save{1, 2, 0});
+@check
+    State s;
+    s.parameter(112);
+    CHECK(s.save() == Save{0, 0, 112});
+    s.draft(4, -4);
+    s.publish();
+    s.parameter(99);
+    CHECK(s.save() == Save{4, -4, 99});
+    std::thread host([&] {
+        for (int i = 0; i < 10000; ++i) {
+            auto v = s.save();
+            CHECK(v.x == -v.y && v.tempo == 99);
+        }
+    });
+    for (int i = 0; i < 10000; ++i) {
+        s.draft(i, -i);
+        s.publish();
+    }
+    host.join();
+    CHECK(s.save() == Save{9999, -9999, 99});

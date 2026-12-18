@@ -29,12 +29,22 @@ impl Plugin for DirectivesPlugin {
 type Sections<'w, 's> = Query<'w, 's, (Entity, &'static mut PromptSection, &'static SectionOf)>;
 
 /// An agent as it is made is given the instructions of the project's directory.
-fn on_agent(made: On<Add<Agent>>, root: Res<ProjectRoot>, mut sections: Sections, mut commands: Commands) {
+fn on_agent(
+    made: On<Add<Agent>>,
+    root: Res<ProjectRoot>,
+    mut sections: Sections,
+    mut commands: Commands,
+) {
     write(made.entity, &root.0, &mut sections, &mut commands);
 }
 
 /// An agent that moved is given the instructions of the directory it moved to.
-fn on_moved(moved: On<Insert<WorkDir>>, dirs: Query<&WorkDir, With<Agent>>, mut sections: Sections, mut commands: Commands) {
+fn on_moved(
+    moved: On<Insert<WorkDir>>,
+    dirs: Query<&WorkDir, With<Agent>>,
+    mut sections: Sections,
+    mut commands: Commands,
+) {
     if let Ok(WorkDir(dir)) = dirs.get(moved.entity) {
         write(moved.entity, dir, &mut sections, &mut commands);
     }
@@ -43,7 +53,9 @@ fn on_moved(moved: On<Insert<WorkDir>>, dirs: Query<&WorkDir, With<Agent>>, mut 
 /// Makes `agent`'s section hold the instructions found from `dir`: written, rewritten or taken away.
 fn write(agent: Entity, dir: &Path, sections: &mut Sections, commands: &mut Commands) {
     let directives = ProjectDirectives::discover(dir);
-    let own = sections.iter_mut().find(|(_, section, of)| of.0 == agent && section.tag == PROJECT_DIRECTIVES);
+    let own = sections
+        .iter_mut()
+        .find(|(_, section, of)| of.0 == agent && section.tag == PROJECT_DIRECTIVES);
     match (own, directives.is_empty()) {
         (Some((section, _, _)), true) => commands.entity(section).despawn(),
         (Some((_, mut section, _)), false) => {
@@ -53,7 +65,14 @@ fn write(agent: Entity, dir: &Path, sections: &mut Sections, commands: &mut Comm
             }
         }
         (None, false) => {
-            commands.spawn((PromptSection::new(PromptSection::ORDER_PROJECT, PROJECT_DIRECTIVES, directives.section()), SectionOf(agent)));
+            commands.spawn((
+                PromptSection::new(
+                    PromptSection::ORDER_PROJECT,
+                    PROJECT_DIRECTIVES,
+                    directives.section(),
+                ),
+                SectionOf(agent),
+            ));
         }
         (None, true) => {}
     }

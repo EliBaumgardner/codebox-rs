@@ -16,12 +16,39 @@ pub const REPLAY_LEDGER_ENV: &str = "CODEBOX_REPLAY_LEDGER";
 
 pub type Row = serde_json::Map<String, Value>;
 
-pub const CAUSES: [&str; 8] = ["context", "misread", "coverage", "invented", "scope", "reasoning", "tooling", "noise"];
+pub const CAUSES: [&str; 8] = [
+    "context",
+    "misread",
+    "coverage",
+    "invented",
+    "scope",
+    "reasoning",
+    "tooling",
+    "noise",
+];
 pub const SEVERE: [&str; 2] = ["P0", "P1"];
-pub const REALIGNED_ROLES: [&str; 5] = ["analyst", "worker", "builder", "coordinator", "orchestrator"];
+pub const REALIGNED_ROLES: [&str; 5] = [
+    "analyst",
+    "worker",
+    "builder",
+    "coordinator",
+    "orchestrator",
+];
 pub const FAILURE_KINDS: [&str; 6] = ["claim", "miss", "step", "judge", "outcome", "turn"];
-pub const KINDS: [&str; 12] =
-    ["claim", "miss", "report", "step", "judge", "outcome", "turn", "replay", "decision", "alignment", "align-event", "conclusion"];
+pub const KINDS: [&str; 12] = [
+    "claim",
+    "miss",
+    "report",
+    "step",
+    "judge",
+    "outcome",
+    "turn",
+    "replay",
+    "decision",
+    "alignment",
+    "align-event",
+    "conclusion",
+];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LedgerSettings {
@@ -37,14 +64,38 @@ pub struct LedgerSettings {
 
 pub fn labels_of(kind: &str) -> &'static [(&'static str, Option<bool>)] {
     match kind {
-        "claim" => &[("confirmed", Some(true)), ("corrected", Some(true)), ("stale", Some(true)), ("refuted", Some(false)), ("unverified", None)],
+        "claim" => &[
+            ("confirmed", Some(true)),
+            ("corrected", Some(true)),
+            ("stale", Some(true)),
+            ("refuted", Some(false)),
+            ("unverified", None),
+        ],
         "miss" => &[("missed", Some(false))],
-        "report" => &[("accept", Some(true)), ("accept with corrections", Some(true)), ("major revision", Some(false)), ("reject", Some(false))],
-        "step" => &[("accepted", Some(true)), ("revised", Some(false)), ("rejected", Some(false))],
+        "report" => &[
+            ("accept", Some(true)),
+            ("accept with corrections", Some(true)),
+            ("major revision", Some(false)),
+            ("reject", Some(false)),
+        ],
+        "step" => &[
+            ("accepted", Some(true)),
+            ("revised", Some(false)),
+            ("rejected", Some(false)),
+        ],
         "judge" => &[("upheld", Some(true)), ("overturned", Some(false))],
-        "outcome" => &[("held", Some(true)), ("post-fixed", Some(false)), ("re-edited", None)],
+        "outcome" => &[
+            ("held", Some(true)),
+            ("post-fixed", Some(false)),
+            ("re-edited", None),
+        ],
         "turn" => &[("1", Some(true)), ("0", Some(false))],
-        "replay" => &[("fixed", Some(true)), ("held", Some(true)), ("repeated", Some(false)), ("broke", Some(false))],
+        "replay" => &[
+            ("fixed", Some(true)),
+            ("held", Some(true)),
+            ("repeated", Some(false)),
+            ("broke", Some(false)),
+        ],
         "alignment" => &[("open", None), ("waived", None)],
         "align-event" => &[("reverted", None)],
         "conclusion" => &[("kept", None), ("changed", None), ("overruled", None)],
@@ -75,7 +126,11 @@ pub fn rate_word(kind: &str) -> &'static str {
 
 fn analyst_dir(root: &Path) -> PathBuf {
     let tooling = root.join("tooling").join("analyst");
-    if tooling.exists() { tooling } else { root.join(".analyst") }
+    if tooling.exists() {
+        tooling
+    } else {
+        root.join(".analyst")
+    }
 }
 
 fn number_of(value: &toml::Value) -> Option<f64> {
@@ -87,7 +142,12 @@ fn number_of(value: &toml::Value) -> Option<f64> {
 }
 
 pub fn settings(root: &Path) -> LedgerSettings {
-    let default_ledger = analyst_dir(root).strip_prefix(root).map(Path::to_path_buf).unwrap_or_default().join("evals").join("ledger.jsonl");
+    let default_ledger = analyst_dir(root)
+        .strip_prefix(root)
+        .map(Path::to_path_buf)
+        .unwrap_or_default()
+        .join("evals")
+        .join("ledger.jsonl");
     let mut values = LedgerSettings {
         ledger: default_ledger,
         root: root.to_path_buf(),
@@ -100,19 +160,45 @@ pub fn settings(root: &Path) -> LedgerSettings {
     };
     for name in ["research.toml", "research.local.toml"] {
         let path = root.join(".claude").join(name);
-        let Ok(text) = fs::read_to_string(&path) else { continue };
-        let Ok(table) = text.parse::<toml::Table>() else { continue };
-        if let Some(ledger) = table.get("pipeline").and_then(|p| p.get("eval_ledger")).and_then(toml::Value::as_str).filter(|l| !l.is_empty()) {
+        let Ok(text) = fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(table) = text.parse::<toml::Table>() else {
+            continue;
+        };
+        if let Some(ledger) = table
+            .get("pipeline")
+            .and_then(|p| p.get("eval_ledger"))
+            .and_then(toml::Value::as_str)
+            .filter(|l| !l.is_empty())
+        {
             values.ledger = PathBuf::from(ledger);
         }
-        let Some(evals) = table.get("evals").and_then(toml::Value::as_table) else { continue };
+        let Some(evals) = table.get("evals").and_then(toml::Value::as_table) else {
+            continue;
+        };
         for (key, value) in evals {
             match key.as_str() {
-                "directive_precision" => values.directive_precision = number_of(value).unwrap_or(values.directive_precision),
-                "block_precision" => values.block_precision = number_of(value).unwrap_or(values.block_precision),
-                "min_n" => values.min_n = number_of(value).map(|n| n as usize).unwrap_or(values.min_n),
-                "postfix_days" => values.postfix_days = number_of(value).map(|n| n as i64).unwrap_or(values.postfix_days),
-                "judge_sample" => values.judge_sample = number_of(value).map(|n| n as usize).unwrap_or(values.judge_sample),
+                "directive_precision" => {
+                    values.directive_precision =
+                        number_of(value).unwrap_or(values.directive_precision)
+                }
+                "block_precision" => {
+                    values.block_precision = number_of(value).unwrap_or(values.block_precision)
+                }
+                "min_n" => {
+                    values.min_n = number_of(value).map(|n| n as usize).unwrap_or(values.min_n)
+                }
+                "postfix_days" => {
+                    values.postfix_days = number_of(value)
+                        .map(|n| n as i64)
+                        .unwrap_or(values.postfix_days)
+                }
+                "judge_sample" => {
+                    values.judge_sample = number_of(value)
+                        .map(|n| n as usize)
+                        .unwrap_or(values.judge_sample)
+                }
                 "realign" => values.realign = value.as_bool().unwrap_or(values.realign),
                 "ledger" => {
                     if let Some(ledger) = value.as_str() {
@@ -128,13 +214,18 @@ pub fn settings(root: &Path) -> LedgerSettings {
 }
 
 pub fn stamp() -> String {
-    chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.6f%:z").to_string()
+    chrono::Local::now()
+        .format("%Y-%m-%dT%H:%M:%S%.6f%:z")
+        .to_string()
 }
 
 pub fn when(row: &Row) -> chrono::DateTime<chrono::FixedOffset> {
     let text = row.get("date").and_then(Value::as_str).unwrap_or("");
-    chrono::DateTime::parse_from_rfc3339(text)
-        .unwrap_or_else(|_| chrono::DateTime::from_timestamp(0, 0).unwrap_or_default().fixed_offset())
+    chrono::DateTime::parse_from_rfc3339(text).unwrap_or_else(|_| {
+        chrono::DateTime::from_timestamp(0, 0)
+            .unwrap_or_default()
+            .fixed_offset()
+    })
 }
 
 pub fn current_session() -> String {
@@ -179,17 +270,36 @@ fn empty_field(value: &Value) -> bool {
     }
 }
 
-pub fn make_row(kind: &str, subject: &str, label: &str, session: Option<&str>, fields: Vec<(&str, Value)>) -> Result<Row, String> {
+pub fn make_row(
+    kind: &str,
+    subject: &str,
+    label: &str,
+    session: Option<&str>,
+    fields: Vec<(&str, Value)>,
+) -> Result<Row, String> {
     let label = label.trim().to_lowercase();
     if !KINDS.contains(&kind) {
-        return Err(format!("unknown kind {}; one of {}", py_repr(kind), KINDS.join(", ")));
+        return Err(format!(
+            "unknown kind {}; one of {}",
+            py_repr(kind),
+            KINDS.join(", ")
+        ));
     }
     let labels = labels_of(kind);
     if !labels.is_empty() && !labels.iter().any(|(name, _)| *name == label) {
         let names: Vec<&str> = labels.iter().map(|(name, _)| *name).collect();
-        return Err(format!("{kind} label {} is not one of {}", py_repr(&label), names.join(", ")));
+        return Err(format!(
+            "{kind} label {} is not one of {}",
+            py_repr(&label),
+            names.join(", ")
+        ));
     }
-    let field = |name: &str| fields.iter().find(|(key, _)| *key == name).map(|(_, value)| value);
+    let field = |name: &str| {
+        fields
+            .iter()
+            .find(|(key, _)| *key == name)
+            .map(|(_, value)| value)
+    };
     if kind == "decision" && field("predicted").is_none_or(|value| !py_truthy(value)) {
         return Err("a decision row needs --predicted, the action the tree reached".to_string());
     }
@@ -197,11 +307,24 @@ pub fn make_row(kind: &str, subject: &str, label: &str, session: Option<&str>, f
         && !cause.is_empty()
         && !CAUSES.contains(&cause.as_str())
     {
-        return Err(format!("cause {} is not one of {}", py_repr(cause), CAUSES.join(", ")));
+        return Err(format!(
+            "cause {} is not one of {}",
+            py_repr(cause),
+            CAUSES.join(", ")
+        ));
     }
-    let session = session.filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(current_session);
+    let session = session
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(current_session);
     let mut row = Row::new();
-    row.insert("id".to_string(), Value::String(format!("r{}", &uuid::Uuid::new_v4().simple().to_string()[..8])));
+    row.insert(
+        "id".to_string(),
+        Value::String(format!(
+            "r{}",
+            &uuid::Uuid::new_v4().simple().to_string()[..8]
+        )),
+    );
     row.insert("date".to_string(), Value::String(stamp()));
     row.insert("session".to_string(), Value::String(session));
     row.insert("kind".to_string(), Value::String(kind.to_string()));
@@ -284,12 +407,15 @@ pub fn row_json(row: &Row) -> String {
     py_dumps(&Value::Object(row.clone()), false)
 }
 
-
 pub fn load(path: &Path) -> Result<Vec<Row>, String> {
     let rows: Vec<Row> = match hub_of(path) {
         Some(hub) => read_rows(&hub)?,
         None => {
-            let text = if path.is_file() { fs::read_to_string(path).map_err(|error| error.to_string())? } else { String::new() };
+            let text = if path.is_file() {
+                fs::read_to_string(path).map_err(|error| error.to_string())?
+            } else {
+                String::new()
+            };
             let mut rows = Vec::new();
             for line in text.lines().filter(|line| !line.trim().is_empty()) {
                 match serde_json::from_str::<Value>(line) {
@@ -301,9 +427,20 @@ pub fn load(path: &Path) -> Result<Vec<Row>, String> {
             rows
         }
     };
-    let superseded: std::collections::HashSet<String> =
-        rows.iter().filter_map(|row| row.get("supersedes").and_then(Value::as_str)).filter(|id| !id.is_empty()).map(str::to_string).collect();
-    Ok(rows.into_iter().filter(|row| !row.get("id").and_then(Value::as_str).is_some_and(|id| superseded.contains(id))).collect())
+    let superseded: std::collections::HashSet<String> = rows
+        .iter()
+        .filter_map(|row| row.get("supersedes").and_then(Value::as_str))
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .collect();
+    Ok(rows
+        .into_iter()
+        .filter(|row| {
+            !row.get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| superseded.contains(id))
+        })
+        .collect())
 }
 
 pub fn append(path: &Path, rows: &[Row]) -> Result<(), String> {

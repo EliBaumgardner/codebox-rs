@@ -7,7 +7,7 @@ use std::path::Path;
 use codebox_runtime::flow::TurnStart;
 use codebox_runtime::{PermissionMode, TurnProfile};
 use rig_core::completion::message::{AssistantContent, Message};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::config::HarnessConfig;
 use crate::{TraceToolCall, TurnPolicyBridge};
@@ -28,16 +28,24 @@ pub fn flow_tool_event(call: &TraceToolCall, project_dir: &Path) -> (String, Val
         && let Some(path) = fields.get("path").and_then(Value::as_str)
     {
         let given = Path::new(path);
-        let absolute = if given.is_absolute() { given.to_path_buf() } else { project_dir.join(given) };
+        let absolute = if given.is_absolute() {
+            given.to_path_buf()
+        } else {
+            project_dir.join(given)
+        };
         fields.insert("file_path".to_string(), json!(absolute.to_string_lossy()));
     }
     (name.to_string(), input)
 }
 
 /// The agent's most recent reply in the session's history, which a turn tree may read.
-pub(crate) fn last_reply<'a>(history: impl DoubleEndedIterator<Item = &'a Message>) -> Option<String> {
+pub(crate) fn last_reply<'a>(
+    history: impl DoubleEndedIterator<Item = &'a Message>,
+) -> Option<String> {
     history.rev().find_map(|message| {
-        let Message::Assistant(assistant) = message else { return None };
+        let Message::Assistant(assistant) = message else {
+            return None;
+        };
         let parts: Vec<&str> = assistant
             .content
             .iter()
@@ -46,15 +54,29 @@ pub(crate) fn last_reply<'a>(history: impl DoubleEndedIterator<Item = &'a Messag
                 _ => None,
             })
             .collect();
-        if parts.is_empty() { None } else { Some(parts.join("\n")) }
+        if parts.is_empty() {
+            None
+        } else {
+            Some(parts.join("\n"))
+        }
     })
 }
 
 /// `policy` with the turn tree's decisions in `start`: whether the turn may write and, when the flow chooses
 /// them for the action, which guardrails run. An explicit profile override still applies last.
-pub(crate) fn decided_policy(start: &TurnStart, policy: TurnPolicyBridge, config: &HarnessConfig) -> TurnPolicyBridge {
-    let Some(writes) = start.writes else { return policy };
-    let mode = if writes { PermissionMode::WorkspaceWrite } else { PermissionMode::ReadOnly };
+pub(crate) fn decided_policy(
+    start: &TurnStart,
+    policy: TurnPolicyBridge,
+    config: &HarnessConfig,
+) -> TurnPolicyBridge {
+    let Some(writes) = start.writes else {
+        return policy;
+    };
+    let mode = if writes {
+        PermissionMode::WorkspaceWrite
+    } else {
+        PermissionMode::ReadOnly
+    };
     let mut chosen = TurnProfile::for_mode(mode, policy.profile.active_backend.clone());
     if let Some(guardrails) = &start.guardrails {
         chosen.active_guardrails = guardrails.clone();

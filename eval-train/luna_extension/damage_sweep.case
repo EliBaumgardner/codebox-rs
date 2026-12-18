@@ -1,0 +1,192 @@
+ui invariant ArsNovaUI 675de44 EditCanvas.h, frame damage accounting
+@prompt
+The renderer chooses a full versus a tiled refresh using the number of distinct dirty pixels. Restore coverage over the union of axis-aligned dirty boxes after clipping to viewport [0,w) by [0,h). Coordinates are integer pixel boundaries, lower inclusive and upper exclusive. Ignore empty or inverted boxes. Width and height range from 0 to 1000000000, coordinates are signed 32-bit. Handle up to 80000 boxes in O(n log n) time and O(n) space. Avoid coordinate overflow. Return exact signed 64-bit area.
+@review
+A clipped sweep must retain nested layers after removals, where bounding box and additive area both fail. Compare a segment coverage counter with minimum-depth interval aggregation and a pixel oracle on small cases. Large sparse coordinates rule out pixel rasterization.
+@common
+#pragma once
+#include <algorithm>
+#include <climits>
+#include <vector>
+#include <map>
+#include <tuple>
+#include <random>
+struct Box {
+    int l, t, r, b;
+};
+using Boxes = std::vector<Box>;
+using Area = long long;
+@start
+#pragma once
+#include "context.hpp"
+Area coverage(const Boxes &boxes, int w, int h) { return 0; }
+@fix
+#pragma once
+#include "context.hpp"
+Area coverage(const Boxes &boxes, int w, int h) {
+    std::vector<std::tuple<int, int, int, int>> changes;
+    std::vector<int> y{0, h};
+    for (auto z : boxes) {
+        int a = std::max(0, z.l), b = std::min(w, z.r), c = std::max(0, z.t),
+            d = std::min(h, z.b);
+        if (a >= b || c >= d)
+            continue;
+        y.push_back(c);
+        y.push_back(d);
+        changes.emplace_back(a, c, d, 1);
+        changes.emplace_back(b, c, d, -1);
+    }
+    std::sort(changes.begin(), changes.end());
+    std::sort(y.begin(), y.end());
+    y.erase(std::unique(y.begin(), y.end()), y.end());
+    std::vector<int> depth(4 * y.size()), covered(depth);
+    auto update = [&](auto &&recurse, int i, int l, int r, int lo, int hi,
+                      int v) -> void {
+        if (y[r] <= lo || y[l] >= hi)
+            return;
+        if (lo <= y[l] && y[r] <= hi)
+            depth[i] += v;
+        else {
+            int m = (l + r) / 2;
+            recurse(recurse, i * 2, l, m, lo, hi, v);
+            recurse(recurse, i * 2 + 1, m, r, lo, hi, v);
+        }
+        covered[i] = depth[i]     ? y[r] - y[l]
+                     : r == l + 1 ? 0
+                                  : covered[i * 2] + covered[i * 2 + 1];
+    };
+    int old = 0;
+    Area total = 0;
+    for (auto [x, l, h, d] : changes) {
+        total += Area(x - old) * covered[1];
+        old = x;
+        update(update, 1, 0, y.size() - 1, l, h, d);
+    }
+    return total;
+}
+@alt
+#pragma once
+#include "context.hpp"
+Area coverage(const Boxes &boxes, int w, int h) {
+    std::map<int, std::vector<std::tuple<int, int, int>>> events;
+    std::vector<int> x{0, w};
+    for (auto q : boxes) {
+        auto l = std::clamp(q.l, 0, w), r = std::clamp(q.r, 0, w);
+        auto t = std::clamp(q.t, 0, h), b = std::clamp(q.b, 0, h);
+        if (l >= r || t >= b)
+            continue;
+        x.insert(x.end(), {l, r});
+        events[t].emplace_back(l, r, 1);
+        events[b].emplace_back(l, r, -1);
+    }
+    if (events.empty())
+        return 0;
+    std::sort(x.begin(), x.end());
+    x.erase(std::unique(x.begin(), x.end()), x.end());
+    struct Cell {
+        int low = 0, add = 0, span = 0;
+    };
+    std::vector<Cell> tree(4 * x.size());
+    auto change = [&](auto &&apply, int i, int a, int b, int l, int r,
+                      int d) -> void {
+        auto &v = tree[i];
+        if (!v.span)
+            v.span = x[b] - x[a];
+        if (r <= x[a] || x[b] <= l)
+            return;
+        if (l <= x[a] && x[b] <= r) {
+            v.add += d;
+            v.low += d;
+            return;
+        }
+        int m = (a + b) / 2;
+        apply(apply, 2 * i, a, m, l, r, d);
+        apply(apply, 2 * i + 1, m, b, l, r, d);
+        auto &p = tree[i * 2], &q = tree[i * 2 + 1];
+        int low = std::min(p.low, q.low);
+        v.low = v.add + low;
+        v.span = (p.low == low ? p.span : 0) + (q.low == low ? q.span : 0);
+    };
+    Area sum = 0;
+    int last = 0;
+    tree[1].span = w;
+    for (auto &[y, group] : events) {
+        sum += Area(y - last) * (w - (tree[1].low ? 0 : tree[1].span));
+        last = y;
+        for (auto [l, r, d] : group)
+            change(change, 1, 0, x.size() - 1, l, r, d);
+    }
+    return sum;
+}
+@bad
+#pragma once
+#include "context.hpp"
+Area coverage(const Boxes &boxes, int w, int h) {
+    std::vector<std::tuple<int, int, int, int>> changes;
+    std::vector<int> y{0, h};
+    for (auto z : boxes) {
+        int a = std::max(0, z.l), b = std::min(w, z.r), c = std::max(0, z.t),
+            d = std::min(h, z.b);
+        if (a >= b || c >= d)
+            continue;
+        y.push_back(c);
+        y.push_back(d);
+        changes.emplace_back(a, c, d, 1);
+        changes.emplace_back(b, c, d, -1);
+    }
+    std::sort(changes.begin(), changes.end());
+    std::sort(y.begin(), y.end());
+    y.erase(std::unique(y.begin(), y.end()), y.end());
+    std::vector<int> depth(4 * y.size()), covered(depth);
+    auto update = [&](auto &&recurse, int i, int l, int r, int lo, int hi,
+                      int v) -> void {
+        if (y[r] <= lo || y[l] >= hi)
+            return;
+        if (lo <= y[l] && y[r] <= hi)
+            depth[i] = v > 0 ? 1 : 0;
+        else {
+            int m = (l + r) / 2;
+            recurse(recurse, i * 2, l, m, lo, hi, v);
+            recurse(recurse, i * 2 + 1, m, r, lo, hi, v);
+        }
+        covered[i] = depth[i]     ? y[r] - y[l]
+                     : r == l + 1 ? 0
+                                  : covered[i * 2] + covered[i * 2 + 1];
+    };
+    int old = 0;
+    Area total = 0;
+    for (auto [x, l, h, d] : changes) {
+        total += Area(x - old) * covered[1];
+        old = x;
+        update(update, 1, 0, y.size() - 1, l, h, d);
+    }
+    return total;
+}
+@example
+    CHECK(coverage({{0, 0, 2, 2}, {2, 1, 4, 2}}, 4, 4) == 6);
+@check
+    CHECK(coverage({{INT_MIN, INT_MIN, INT_MAX, INT_MAX}}, 1000000000,
+                   1000000000) == 1000000000000000000LL);
+    CHECK(coverage({{1, 1, 5, 6}, {3, 1, 7, 6}}, 10, 10) == 30);
+    std::mt19937 g(144);
+    for (int r = 0; r < 200; ++r) {
+        Boxes v;
+        bool seen[17][13]{};
+        for (int i = 0; i < 20; ++i) {
+            auto c = [&] { return int(g() % 28) - 6; };
+            Box b{c(), c(), c(), c()};
+            v.push_back(b);
+            for (int x = 0; x < 17; ++x)
+                for (int y = 0; y < 13; ++y)
+                    seen[x][y] |= b.l <= x && x < b.r && b.t <= y && y < b.b;
+        }
+        int n = 0;
+        for (auto &row : seen)
+            for (bool p : row)
+                n += p;
+        CHECK(coverage(v, 17, 13) == n);
+    }
+    Boxes large;
+    for (int i = 0; i < 80000; ++i)
+        large.push_back({i, i, 200000 - i, 200000 - i});
+    CHECK(coverage(large, 200000, 200000) == 40000000000LL);

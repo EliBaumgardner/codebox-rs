@@ -39,8 +39,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 EVAL_TRAIN_DIR = Path(__file__).resolve().parent
-SEQUENCETREE_REPO = Path("/Users/dev/Documents/GitHub/SequenceTree")
-AGY_RUN = Path("/Users/dev/Documents/GitHub/CodeBox/bin/agy-run")
+SEQUENCETREE_REPO = Path(os.environ.get("SEQUENCETREE_REPO", Path.home() / "Documents" / "GitHub" / "SequenceTree"))
+AGY_RUN = Path(os.environ.get("TREEJEV_PLUGIN_CODEBOX", Path.home() / "Documents" / "GitHub" / "CodeBox")) / "bin" / "agy-run"
 PATCH_AGENT = "agents.patch_apply_agent:PatchApplyAgent"
 GRADED_PATHS = ["Source", "Tests", "CMakeLists.txt"]
 LEGACY_SCAFFOLDING = [".claude", ".agents", ".gemini", ".mcp.json", "tooling", "CLAUDE.local.md"]

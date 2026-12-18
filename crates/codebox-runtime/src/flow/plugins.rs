@@ -112,7 +112,10 @@ mod tests {
     #[test]
     fn plugins_behavior() {
         assert_eq!(plugin_env_name("codebox"), "TREEJEV_PLUGIN_CODEBOX");
-        assert_eq!(plugin_env_name("research-suite"), "TREEJEV_PLUGIN_RESEARCH_SUITE");
+        assert_eq!(
+            plugin_env_name("research-suite"),
+            "TREEJEV_PLUGIN_RESEARCH_SUITE"
+        );
         assert_eq!(plugin_env_name("a.b@c"), "TREEJEV_PLUGIN_A_B_C");
         assert_eq!(plugin_env_name("Ünï"), "TREEJEV_PLUGIN__N_");
         assert_eq!(plugin_env_name("a😀b"), "TREEJEV_PLUGIN_A__B");
@@ -138,23 +141,45 @@ mod tests {
         });
         std::fs::write(&reg, content.to_string()).unwrap();
 
-        assert_eq!(resolve_plugin_path("codebox", &dir.join("proj"), &reg), Some(proj_dir.clone()));
-        assert_eq!(resolve_plugin_path("codebox", &dir.join("other"), &reg), Some(user_dir.clone()));
+        assert_eq!(
+            resolve_plugin_path("codebox", &dir.join("proj"), &reg),
+            Some(proj_dir.clone())
+        );
+        assert_eq!(
+            resolve_plugin_path("codebox", &dir.join("other"), &reg),
+            Some(user_dir.clone())
+        );
         assert_eq!(resolve_plugin_path("gone", &dir, &reg), None);
         assert_eq!(resolve_plugin_path("only", &dir, &reg), None);
         assert_eq!(resolve_plugin_path("none", &dir, &reg), None);
 
         let flat_reg = dir.join("flat_plugins.json");
-        std::fs::write(&flat_reg, json!({"codebox@x": [{"scope": "user", "installPath": user_dir}]}).to_string()).unwrap();
-        assert_eq!(resolve_plugin_path("codebox", &dir, &flat_reg), Some(user_dir.clone()));
+        std::fs::write(
+            &flat_reg,
+            json!({"codebox@x": [{"scope": "user", "installPath": user_dir}]}).to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            resolve_plugin_path("codebox", &dir, &flat_reg),
+            Some(user_dir.clone())
+        );
 
         let home = Path::new("/tmp/fake-home");
         unsafe { std::env::remove_var("TREEJEV_CLAUDE_PLUGINS_FILE") };
-        assert_eq!(installed_plugins_path(home), PathBuf::from("/tmp/fake-home/.claude/plugins/installed_plugins.json"));
+        assert_eq!(
+            installed_plugins_path(home),
+            PathBuf::from("/tmp/fake-home/.claude/plugins/installed_plugins.json")
+        );
         unsafe { std::env::set_var("TREEJEV_CLAUDE_PLUGINS_FILE", "/custom/plugins.json") };
-        assert_eq!(installed_plugins_path(home), PathBuf::from("/custom/plugins.json"));
+        assert_eq!(
+            installed_plugins_path(home),
+            PathBuf::from("/custom/plugins.json")
+        );
         unsafe { std::env::set_var("TREEJEV_CLAUDE_PLUGINS_FILE", "") };
-        assert_eq!(installed_plugins_path(home), PathBuf::from("/tmp/fake-home/.claude/plugins/installed_plugins.json"));
+        assert_eq!(
+            installed_plugins_path(home),
+            PathBuf::from("/tmp/fake-home/.claude/plugins/installed_plugins.json")
+        );
         unsafe { std::env::remove_var("TREEJEV_CLAUDE_PLUGINS_FILE") };
 
         let _ = std::fs::remove_dir_all(&dir);

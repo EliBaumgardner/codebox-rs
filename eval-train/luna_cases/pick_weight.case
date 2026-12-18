@@ -1,0 +1,96 @@
+api integration SequenceTree e637b7e ProbabilityTests.cpp, modulator parity
+@prompt
+Node and modulator traversal must select the same outgoing edge for the same unsigned draw. Clamp negative weights to zero before summing, reduce the draw modulo total weight, then choose in insertion order by half-open cumulative weight intervals. Return -1 for no positive weight. Handle totals exceeding 32 bits but fitting unsigned long long.
+@review
+The two traversal clients share weighted selection. Compare a running remainder with binary search over cumulative endpoints. A signed or narrow total misroutes large weights. Check both clients on empty and maximal inputs.
+@common
+#pragma once
+#include <vector>
+#include <algorithm>
+#include <climits>
+using Weights = std::vector<int>;
+using Draw = unsigned long long;
+@start
+#pragma once
+#include "context.hpp"
+struct Walk {
+    int node(Weights w, Draw d) { return w.empty() ? -1 : d % w.size(); }
+    int mod(Weights w, Draw d) { return node(w, d); }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Walk {
+    int node(Weights w, Draw d) {
+        Draw total = 0;
+        for (auto x : w)
+            if (x > 0)
+                total += x;
+        if (!total)
+            return -1;
+        d %= total;
+        int i = 0;
+        for (auto x : w) {
+            if (x > 0) {
+                if (d < (Draw)x)
+                    return i;
+                d -= x;
+            }
+            ++i;
+        }
+        return -1;
+    }
+    int mod(Weights w, Draw d) { return node(w, d); }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Walk {
+    int mod(Weights w, Draw d) {
+        std::vector<Draw> ends;
+        Draw sum = 0;
+        for (auto x : w)
+            ends.push_back(sum += std::max(x, 0));
+        if (!sum)
+            return -1;
+        return std::upper_bound(ends.begin(), ends.end(), d % sum) -
+               ends.begin();
+    }
+    int node(Weights w, Draw d) { return mod(w, d); }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Walk {
+    int node(Weights w, Draw d) {
+        unsigned total = 0;
+        for (auto x : w)
+            if (x > 0)
+                total += x;
+        if (!total)
+            return -1;
+        d %= total;
+        int i = 0;
+        for (auto x : w) {
+            if (x > 0) {
+                if (d < (Draw)x)
+                    return i;
+                d -= x;
+            }
+            ++i;
+        }
+        return -1;
+    }
+    int mod(Weights w, Draw d) { return node(w, d); }
+};
+@example
+    Walk w;
+    CHECK(w.node({-1, 3}, 0) == 1 && w.mod({-1, 3}, 0) == 1);
+@check
+    Walk w;
+    for (auto f : {&Walk::node, &Walk::mod}) {
+        CHECK((w.*f)({}, 0) == -1 && (w.*f)({0, -1}, 4) == -1);
+        CHECK((w.*f)({INT_MAX, INT_MAX, INT_MAX}, 4294967294ULL) == 2);
+        for (int i = 0; i < 30; ++i)
+            CHECK((w.*f)({0, 2, 0, -4, 3}, i) == (i % 5 < 2 ? 1 : 4));
+    }

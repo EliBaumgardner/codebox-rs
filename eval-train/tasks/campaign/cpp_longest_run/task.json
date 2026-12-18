@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_longest_run",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "longest_run in series/run.h misses a run that reaches the end of values, so it returns 0 for {4} and 2 for {1, 1, 2, 2, 2}. Fix it to count that run too and to return 0 only for empty values. Keep its signature.",
+  "test_command": "c++ -std=c++17 -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

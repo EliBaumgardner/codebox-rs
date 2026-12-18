@@ -11,11 +11,38 @@ def _bounds(delta, n, radius, alpha):
     return [max(-radius, delta - half), min(radius, delta + half)]
 
 
+def edit_status(row):
+    """Read legacy no-change records without rewriting frozen evidence."""
+    if row["status"] == "fail" and row.get("edits") == []:
+        return "missing_edit"
+    return row["status"]
+
+
+def edit_counts(rows, invalid=()):
+    """Conditional correctness excludes non-delivery. Keep all assignments visible."""
+    counts = dict(passed_edits=0, failed_edits=0, missing_edits=0, invalid_attempts=0)
+    keys = {"pass": "passed_edits", "fail": "failed_edits", "missing_edit": "missing_edits"}
+    for row in rows:
+        key = f"{row['task']}.{row['repeat']}.{row['arm']}"
+        status = "invalid" if key in invalid else edit_status(row)
+        counts[keys.get(status, "invalid_attempts")] += 1
+    submitted = counts["passed_edits"] + counts["failed_edits"]
+    total = sum(counts.values())
+    return dict(
+        **counts,
+        submitted_edits=submitted,
+        submitted_accuracy=counts["passed_edits"] / submitted if submitted else None,
+        submission_rate=submitted / total if total else None,
+        success_per_attempt=counts["passed_edits"] / total if total else None,
+    )
+
+
 def _metrics(rows):
     passed = sum(r["passed"] for r in rows)
     known = all(r["tokens"] is not None for r in rows)
     total = sum(r["tokens"] for r in rows) if known else None
     return {
+        **edit_counts(rows),
         "solved": passed,
         "attempts": len(rows),
         "pass_at_1": passed / len(rows),
@@ -28,9 +55,12 @@ def _metrics(rows):
 
 def compare(tasks, rows, *, baseline, candidate, repeats, token_cap, alpha, objective):
     """Score exactly one balanced panel, keeping correlated tasks together by family."""
-    if not tasks or repeats < 1 or baseline == candidate or not 0 < alpha < 1 or token_cap < 1:
+    local = objective == "local_accuracy"
+    if not tasks or repeats < 1 or baseline == candidate or not 0 < alpha < 1:
         raise ValueError("invalid comparison design")
-    if objective not in ("quality", "tokens"):
+    if not local and (type(token_cap) is not int or token_cap < 1):
+        raise ValueError("invalid comparison design")
+    if objective not in ("quality", "tokens", "local_accuracy"):
         raise ValueError("unknown objective")
     expected = {
         (a, t["id"], i) for a in (baseline, candidate) for t in tasks for i in range(repeats)
@@ -44,14 +74,16 @@ def compare(tasks, rows, *, baseline, candidate, repeats, token_cap, alpha, obje
         if key not in expected:
             raise ValueError(f"duplicate or unexpected trial {key}")
         expected.remove(key)
-        if row["status"] not in {"pass", "fail", "timeout", "limit", "violation"}:
+        if row["status"] not in {"pass", "fail", "missing_edit", "timeout", "limit", "violation"}:
             problems.append(f"{key} invalid trial")
             continue
         if type(row["passed"]) is not bool or row["passed"] != (row["status"] == "pass"):
             raise ValueError(f"inconsistent verdict {key}")
         if type(row["tokens"]) is not int or row["tokens"] <= 0:
             problems.append(f"{key} missing usage")
-        elif row["tokens"] > token_cap:
+        elif local and row["status"] not in {"pass", "fail", "missing_edit"}:
+            problems.append(f"{key} invalid local outcome")
+        elif not local and row["tokens"] > token_cap:
             problems.append(f"{key} exceeded token cap")
         groups[key[:2]].append(row)
     if expected:
@@ -95,6 +127,7 @@ def compare(tasks, rows, *, baseline, candidate, repeats, token_cap, alpha, obje
         quality = average("pass_at_1")
         cost = average("tokens") / repeats
         return {
+            **edit_counts([row for row in rows if row["arm"] == (baseline if arm == "baseline" else candidate)]),
             "pass_at_1": quality,
             "pass_pow_k": average("all_pass"),
             "tokens_per_attempt": cost,
@@ -106,22 +139,23 @@ def compare(tasks, rows, *, baseline, candidate, repeats, token_cap, alpha, obje
     gain = new["pass_at_1"] - old["pass_at_1"]
     cost = new["tokens_per_attempt"] - old["tokens_per_attempt"]
     q = _bounds(gain, len(by_family), 1, level)
-    c = _bounds(cost, len(by_family), token_cap, level)
+    c = None
+    if not local:
+        c = _bounds(cost, len(by_family), token_cap, level)
     raw_delta = new["total_tokens"] - old["total_tokens"]
     eligible = (
         not regressions
         and not losses
-        and raw_delta <= 0
-        and cost <= 0
+        and (local or (raw_delta <= 0 and cost <= 0))
         and gain >= 0
         and new["pass_at_1"] > 0
-        and (gain > 0 if objective == "quality" else cost < 0)
+        and ((objective != "tokens" and gain > 0) or (objective == "tokens" and cost < 0))
     )
     decision = "inconclusive"
-    if regressions or q[1] < 0 or c[0] > 0:
+    if regressions or q[1] < 0 or (c is not None and c[0] > 0):
         decision = "regressed"
-    elif eligible and not uncertain and q[0] >= 0 and c[1] <= 0:
-        if q[0] > 0 if objective == "quality" else c[1] < 0:
+    elif eligible and not uncertain and q[0] >= 0 and (c is None or c[1] <= 0):
+        if (objective != "tokens" and q[0] > 0) or (objective == "tokens" and c[1] < 0):
             decision = "improved"
     return {
         "decision": decision,

@@ -48,7 +48,9 @@ pub enum QuoteVerificationError {
         line: usize,
         total_lines: usize,
     },
-    #[error("claim[{index}] quote mismatch at `{file}:{line}`: expected substring `{expected}`, actual line `{actual}`")]
+    #[error(
+        "claim[{index}] quote mismatch at `{file}:{line}`: expected substring `{expected}`, actual line `{actual}`"
+    )]
     QuoteMismatch {
         index: usize,
         file: String,
@@ -181,7 +183,10 @@ mod tests {
         }];
         let errs = verify_claims_on_disk(&dir, &bad).unwrap_err();
         assert_eq!(errs.len(), 1);
-        assert!(matches!(errs[0], QuoteVerificationError::QuoteMismatch { .. }));
+        assert!(matches!(
+            errs[0],
+            QuoteVerificationError::QuoteMismatch { .. }
+        ));
 
         let mut ledger = BlindPositionLedger::new();
         ledger

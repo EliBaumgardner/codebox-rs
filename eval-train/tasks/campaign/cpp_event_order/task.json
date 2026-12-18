@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_event_order",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "EventQueue in events.h hands events out latest first. next must return the event with the earliest time, and events with the same time in the order they were added. Fix it and keep the public interface (add, empty, next).",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

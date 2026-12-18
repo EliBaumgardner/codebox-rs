@@ -1,0 +1,2151 @@
+[
+  {
+    "date": "2026-12-15",
+    "id": "exercise-ceiling",
+    "decision": "Retention and diagnostic replay only. Do not schedule these panels for gain calibration.",
+    "evidence": "results/2026-12-15-calibration-review.md",
+    "panels": [
+      [
+        "cpp_acronym",
+        "cpp_alphametics",
+        "cpp_atbash_cipher",
+        "cpp_connect",
+        "cpp_darts",
+        "cpp_difference_of_squares",
+        "cpp_flower_field",
+        "cpp_grains",
+        "cpp_high_scores",
+        "cpp_isbn_verifier",
+        "cpp_largest_series_product",
+        "cpp_matching_brackets",
+        "cpp_pascals_triangle",
+        "cpp_rna_transcription",
+        "cpp_robot_simulator",
+        "cpp_roman_numerals",
+        "cpp_secret_handshake",
+        "cpp_sieve",
+        "cpp_sum_of_multiples",
+        "cpp_triangle",
+        "cpp_two_bucket",
+        "cpp_word_count"
+      ],
+      [
+        "cpp_affine_cipher",
+        "cpp_anagram",
+        "cpp_beer_song",
+        "cpp_binary_search",
+        "cpp_bob",
+        "cpp_etl",
+        "cpp_list_ops",
+        "cpp_luhn",
+        "cpp_pig_latin",
+        "cpp_prime_factors",
+        "cpp_protein_translation",
+        "cpp_rail_fence_cipher",
+        "cpp_run_length_encoding",
+        "cpp_say"
+      ]
+    ],
+    "reopen": "An independently changed baseline or workload with fresh headroom and an informative prespecified sensitivity study. More repeats of these panels alone do not qualify."
+  },
+  {
+    "date": "2026-12-15",
+    "id": "sensitivity",
+    "decision": "Keep incumbent and production gate. Test alternative rules offline. No recursive search.",
+    "evidence": "EVALUATION_PLAYBOOK.md#design-study",
+    "reopen": "Validate grading, exposure and signal on independent development families, measure null behavior and retention risk, then confirm on fresh work."
+  },
+  {
+    "date": "2026-12-15",
+    "id": "repair-pilot",
+    "decision": "Use four pinned repairs for grader and mechanism diagnostics only. Keep single-turn and session campaigns separate. No live calibration on this sample.",
+    "evidence": "results/2026-12-15-design-study.md",
+    "reopen": "Obtain disjoint families, isolated grades, trigger and variability evidence, and an informative simulated design under the intended rule."
+  },
+  {
+    "date": "2026-12-15",
+    "id": "workload-relevance",
+    "decision": "Explain which part of a real C++ task the proposed change could affect before choosing a measurement. Keep the retired exercises for regression checks. Algorithm repair difficulty alone tells us little about repository navigation.",
+    "reason": "The navigation sample accepted the first 14 exercises with working graders. We repeated the sampling mistake despite saturation warnings. A harder task can still give away the file and all necessary context.",
+    "evidence": "guide/decisions.md",
+    "reopen": "Reconsider a sample when a representative request, source and attempt show the relevant difficulty and a credible opportunity for the harness to help. Existing retirement rules still apply."
+  },
+  {
+    "date": "2026-12-15",
+    "id": "lc72-local-baseline",
+    "decision": "Measure unchanged local CodeBox against itself before judging interventions. Use the development split only. The exercise panels stay retired for gains.",
+    "reason": "The owner asked for a usable baseline first. Prior sessions substituted calibration, simulator results and arbitrary task counts. A reversed affine composition affected two separately named Luna repairs. Group by the work required.",
+    "evidence": "guide/transfer.md",
+    "directory": "~/.local/share/codebox-studies/lc72.637wN8",
+    "verified": "Native PC worker checks only. All 72 starters failed, references passed all 743 cases, 21 custom judges kept. The direction mutant passed the example and failed the hidden branch. Alternative passed. Two lists load with 21 and 20 disjoint family labels. No local model run.",
+    "screen_sha256": "63b735415186d055b8240cb851b72a5141c2540531b2e7dd6dab20b2b3b0d2d5",
+    "replicate_sha256": "b720a38615944888332ef4098b5f2951925d39754cf8f1deb49cddb3f1ba9c50",
+    "reopen": "Check isolated delivery and grading before inference. Revise difficulty if success is trivial or failures are inaccessible. Separate runner faults and delivery from code errors. Preserve this split and all results. Require fresh paired evidence of stable strengths and recurring repairable errors before testing sensitivity."
+  },
+  {
+    "date": "2026-12-15",
+    "id": "fresh-repairs-xhigh",
+    "supersedes": "lc72-local-baseline",
+    "decision": "Withdraw both staged lists. Use fresh repository work and identical unchanged builds at xhigh. Preserve the earlier archive for analysis.",
+    "reason": "The owner asked why the experiment worked. Reusing the sample sidestepped that question. Varying effort measures different configurations. Medium was an earlier pilot choice.",
+    "evidence": "guide/transfer.md",
+    "model": "PC /props b12556-50518b64c lists xhigh (default), medium and low. Evaluator previously rejected xhigh.",
+    "reopen": "Recheck the highest supported setting if the model or template changes. Reconsider task demands if correct and incomplete repairs cannot be separated or unchanged trials show a ceiling or floor. Keep the withdrawn sample out of new measurements."
+  },
+  {
+    "date": "2026-12-15",
+    "id": "component-difficulty-v1",
+    "decision": "Research what made errors discoverable before selecting examples. Measure three fresh source components for difficulty only. Preserve a fixed sample for comparisons and separate targeted diagnostics.",
+    "evidence": "guide/fresh-repairs.md",
+    "reason": "The owner asked for a research-backed working test. Of 116 public passes in the prior comparison, 29 failed stronger checks. In 39 commonly compiled tasks mixed outcomes declined from 14 to 12. Grader strength alone cannot establish discrimination.",
+    "run": "fresh-cpp.HLY6PPXE/paired",
+    "checks": "Three starters failed, all references and alternatives passed. All three incomplete edits passed the public example and failed private checks in isolated workers.",
+    "reopen": "Inspect repeated outcomes and trace evidence. Replace trivial or inaccessible work with fresh families under a separate plan. Do not change reasoning settings to manufacture headroom. Require fresh replication before a general claim."
+  },
+  {
+    "date": "2026-12-16",
+    "id": "first-component-results",
+    "decision": "Retain the first block as a delivery and stop-gate diagnostic. Reject it for comparing submitted code quality. Measure fresh historical playback repairs separately.",
+    "reason": "Three of nine passes on each copy. All six row repairs passed. All twelve other attempts stopped at Length without an edit. Three correct files led to stop holds about scratch tests. One ended needsYou.",
+    "evidence": "guide/component-results.md",
+    "run": "fresh-cpp.HLY6PPXE/paired",
+    "reopen": "Reassess after delivery and verification are tested on fresh cases. Look for actual edited failures alongside reliable passes. Preserve first results and unchanged reasoning."
+  },
+  {
+    "date": "2026-12-16",
+    "id": "separate-delivery-and-grade",
+    "decision": "Classify missing_edit, pass and fail separately. Report invalid evidence separately and preserve all-attempt costs and outcome. Fix blocked delivery before adding tasks.",
+    "reason": "The owner asked for the separate category. Six of six submitted repairs passed in the first study. All twelve remaining assignments had no edit. An aggregate score obscured this.",
+    "evidence": "guide/component-results.md",
+    "reopen": "Reassess difficulty only once harness defects are addressed and submitted edits reach independent checks. Missing changes never establish wrong logic."
+  },
+  {
+    "date": "2026-12-16",
+    "id": "limit-preliminary-runtime",
+    "decision": "Stop the preliminary playback block. Use one selected unanswered task to check the fixes. No new tasks or automatic batch of repeats. First pass on the fixed build is separate.",
+    "reason": "The owner objected to spending this long on preliminary work. Of 27 completed attempts 18 delivered no change. The old block spent 4,655 attempt seconds and the playback block another 2,766 before interruption. The prior rule to isolate delivery should have stopped expansion.",
+    "evidence": "guide/component-results.md",
+    "run": "playback.iWpwU95k, continue.mFxFDyqq",
+    "reopen": "Expand only after the local harness can continue and submit work, and after estimating time. Preserve every failure, missing edit and interruption. Use repeats to diagnose variation separately."
+  },
+  {
+    "date": "2026-12-16",
+    "id": "luna-low-baseline-plan",
+    "supersedes": "limit-preliminary-runtime",
+    "decision": "Pause the local investigation. Plan direct Luna Low and two unchanged CodeBox copies on fresh, matched C++ work. Measure repeatability and headroom before testing a change. Preserve the runtime stop and separate edit outcomes. No run authorized by this record.",
+    "reason": "A five-task inventory cannot estimate variation or supply five favorable independent families plus a stable development success. The owner stopped the local investigation after 18 missing edits in 27 completed attempts. The archived comparison had one draw per setup and a CLI control. Plain CLI solved 8/10 integration, 10/24 invariant and 11/38 synthesis tasks. CodeBox delivered 56/72, with 22 passes. These are clues for constructing new tasks, not an estimate of Luna variation.",
+    "evidence": [
+      "guide/luna-baseline.md",
+      "guide/transfer.md",
+      "guide/component-results.md",
+      "results/2026-12-15-design-study.md",
+      "EVALUATION_PLAYBOOK.md#luna-low-study"
+    ],
+    "reopen": "Require verified direct and tool-using routes at Low, independent graders, fresh families and a feasible budget. Preserve stopped evidence. Redesign on new families if there are no reliable successes or recurring incorrect edits. Diagnose delivery separately. If sensitivity fails, identify the binding rule or sampling limit before committing to further runs."
+  },
+  {
+    "date": "2026-12-16",
+    "id": "luna-low-research-review",
+    "refines": "luna-low-baseline-plan",
+    "decision": "Keep direct Luna Low and repeated identical CodeBox as a fixed-panel development measurement. Treat 432 as proposed, not a powered candidate comparison. Report same-repeat reliability and separate workflow value, repeat noise and transfer. Hold production rules and leave search off.",
+    "reason": "RRSI measures a search tolerance from its own unchanged evaluations and checks transfer. The PC 48-family, three-repeat simulation detected a ten-point gain in 923/2000 paired comparisons and accepted 0/2000 under the full gate. At 50% versus 60%, independent three-draw counts give a 25.4% chance of an observed loss per task. More families can make a no-loss veto harder to clear. The archived simulation used a candidate and retention case. The proposed baseline has neither.",
+    "evidence": [
+      "guide/luna-variation.md",
+      "guide/luna-work.md",
+      "results/2026-12-15-design-study.md",
+      "eval_suite/comparison.py:104-105,146-149",
+      "eval_suite/calibration.py:112-167",
+      "https://arxiv.org/html/2609.24972v3",
+      "https://arxiv.org/html/2411.00640v1#S5"
+    ],
+    "reopen": "Use observed repeat discordance and cost, then assess the full rule and alternatives offline for false signals, sensitivity, retention and proposal selection. Require independent calibration on a real intervention and fresh confirmation before adoption. No Luna trials or production-rule changes in this review."
+  },
+  {
+    "id": "luna-low-implementation",
+    "date": "2026-12-16",
+    "refines": "luna-low-research-review",
+    "decision": "Freeze 48 reconstructed development families in six areas. Isolated control qualification passed. Require actual Luna Low delivery on both routes before starting the scored schedule. Leave production rules unchanged.",
+    "reason": "48 starters and 48 incomplete repairs rejected as intended. Both valid implementations passed all 48. Scripted delivery through the real binary and direct writer passed. The evaluator environment lacked an API key. The balanced sample overrepresents SequenceTree, shares projects, and cannot yet establish sensitivity.",
+    "evidence": [
+      "guide/luna-implementation.md",
+      "guide/luna-panel.md",
+      "guide/luna-execution.md"
+    ],
+    "run": "luna-low.nI6srCye/run02",
+    "panel_sha256": "d4a72be71caee4dd2f8e624a048a35b170db1c6d400c34203dd2474b16025dbd",
+    "reopen": "Verify live provider effort, metering and both delivery paths. Review complete repeatability results, graded mistakes, protected behavior and full-rule sensitivity before proposing a change. Preserve interrupted and missing evidence."
+  },
+  {
+    "date": "2026-12-16",
+    "id": "luna-cli-control-study",
+    "supersedes": "luna-low-implementation",
+    "decision": "Use plain Codex CLI as requested. Stop this CLI study and keep it separate from raw API inference. Do not expand the sample while delivery and repeated actions dominate.",
+    "reason": "34 assignments started before timeout stopped dispatch. Plain CLI 11 passes. CodeBox 15 passes, 6 missing, 2 timed out. No wrong graded edits. Ten matched pairs disagreed six times on delivery. Replayed intermediate edits on both timeouts passed twice. CLI totals available after calls only. The 200k reference was exceeded three times.",
+    "evidence": [
+      "guide/luna-cli-results.md",
+      "guide/luna-execution.md"
+    ],
+    "run": "luna-cli.IfvOKg2X/study",
+    "plan": "0a62272a2fa04c8f3d3e22c44677f860f1b0c5d0a50b2d90caaaad6d2adf41d6",
+    "reopen": "Check worker tool visibility, completion after successful edits and the header parse finding on the same requests. Preserve timeouts. Require independent incorrect submissions on fresh tasks before sensitivity work. No search authorization."
+  },
+  {
+    "id": "luna-cli-recovery",
+    "supersedes": "luna-cli-control-study",
+    "decision": "Progress automatically through all supported phases. Preserve stopped studies. Use explicit edit requests, typed worker actions and current contents. Correct the false empty-default syntax warning. Replace twelve exposed cases, each within the original area and demand quota.",
+    "reason": "The owner requested continuity. Prior edits were lost in worker discovery or repeated after success. The corrected parser matched GCC on nine probes. In repair2 all three requests delivered. Two passed and duration_track failed an independent release-order check.",
+    "evidence": [
+      "guide/luna-workflow.md",
+      "guide/luna-cli-results.md"
+    ],
+    "run": "luna-recovery.E4wP8Qof/repair2",
+    "reopen": "Review remaining delivery losses and actual code errors on the fresh panel. Keep release thresholds intact.",
+    "date": "2026-12-16"
+  },
+  {
+    "id": "luna-cli2-timing",
+    "decision": "Keep the timing stop at every stage and calculate projected elapsed work per concurrent worker plus a tail for each remaining block. Preserve the initial 36 valid slots in a separately identified extension. Keep the total scored runtime budget at 2700 seconds.",
+    "reason": "The initial 12 triples used 1473.997 summed seconds and 279.784 elapsed seconds. The first estimator copied the slowest triple into every wave, projecting 3357 seconds. A list scheduling estimate based on mean work plus a maximum tail per remaining block projected 2400 seconds.",
+    "run": "luna-cli2.9feElPeC/extension",
+    "evidence": [
+      "continue_luna.py",
+      "guide/luna-workflow.md"
+    ],
+    "reopen": "Report actual elapsed time and the protocol amendment. Invalidate any duplicate, changed recipe or missing evidence. Do not reuse the timing estimate across different workloads.",
+    "date": "2026-12-16"
+  },
+  {
+    "id": "luna-cli2-torn-save",
+    "decision": "Retain the original invalid record, and record an adjudicated failure only in the development extension after independent reproduction. No new model call on that slot.",
+    "reason": "The plain state_copy.0.B writer omitted synchronization while save locked only the reader. Independent grades disagreed. A named invariant failed 20 of 80 executions. Both controls passed 80/80. A valid counterexample falsifies the concurrency requirement.",
+    "run": "luna-cli2.9feElPeC/measured",
+    "evidence": [
+      "finish_luna.py",
+      "guide/luna-workflow.md"
+    ],
+    "reopen": "If the invariant is underspecified, either control fails or the code cannot be linked to the counterexample, withhold that comparison. Review sensitivity without this family.",
+    "date": "2026-12-16"
+  },
+  {
+    "date": "2026-12-16",
+    "id": "luna-cli2-development-inventory",
+    "decision": "Keep the incumbent. All 432 slots ran without retesting an assigned session. Separate deadline success across 48 problems from repeatability and sensitivity on 45 complete families. No search or adoption under a failed gate.",
+    "reason": "CodeBox 206/288, plain CLI 118/144. Original 123 records included a reproducible torn save. An adjudicated failure, solver timeout and two hung checks affect three families. All-slot disagreement 50/144. On 45 complete families the two copies differ on 45/135 pairs, central conditional range plus or minus 9.6 points. Nine families have recurrent submitted failures. Even a perfect candidate has best sign tail 0.412 on this subset. The paired diagnostic detected a modeled 12.7-point gain in 1721 and 1717 of 2000 scenarios, full screen only 1 and 0.",
+    "run": "luna-cli2.9feElPeC/inventory",
+    "plan": "5963cd63242044eeaa5284a31e1e3a814cf0a80fb18ee26446989b9fdb96b351",
+    "evidence": [
+      "guide/luna-cli2.md",
+      "guide/luna-workflow.md",
+      "luna_inventory.py",
+      "luna_decision.py"
+    ],
+    "reopen": "Preserve all exclusions and unknown cost. Require an improved full rule with acceptable null behavior, protection against losses and measured sensitivity, independently calibrated on fresh work before spending on search."
+  },
+  {
+    "id": "cli-review-instruction-rejected",
+    "date": "2026-12-16",
+    "decision": "Retain the incumbent and leave automatic search disabled. Complete subsequent eligible phases automatically, including negative decisions.",
+    "reason": "Candidate solved four of twelve development tasks against eight on both controls. It used 960959 tokens against 842966 and 823692. A 202112-token candidate assignment made the comparison ineligible. Record 41 original and one supplementary control separately. A single matched pass and two retention cases do not establish generalization.",
+    "run": "luna-cli2.9feElPeC/change and diagnostic",
+    "evidence": [
+      "guide/luna-cli2.md",
+      "results/luna-review.patch",
+      "luna_decision.py"
+    ],
+    "reopen": "Only after sensitivity and cost feasibility, a valid multi-repeat manual calibration, independent validation and protected performance evidence. Do not promote this instruction."
+  },
+  {
+    "date": "2026-12-16",
+    "id": "luna-unchanged-disagreement",
+    "decision": "Diagnose delivery first and evaluate paired aggregate uncertainty offline. Keep production and the review-instruction rejection unchanged.",
+    "reason": "Among 135 complete matched A/A2 slots, 25 differences paired a pass with a missing edit and 20 paired a pass with wrong code. Across 45 tasks, A2 fell below identical A on 14 three-draw totals. An equal 3/3 candidate on console_calls incurs a negative margin of two.",
+    "evidence": [
+      "guide/luna-cli2.md#which-variation-to-address-first",
+      "luna-cli2.9feElPeC/inventory-analysis/inventory.json"
+    ],
+    "reopen": "Measure whether a delivery change yields verified passes. Require independently tested detection, false alarm and retention behavior of the whole decision procedure before adoption."
+  },
+  {
+    "id": "paired-development-rule",
+    "date": "2026-12-16",
+    "decision": "Use a matched family-level sign randomization test with prescheduled error spending in development. Retain individual decline reports, cost and safety holds and separate production calibration.",
+    "reason": "The saved 45-family results blocked a perfect repair under per-task absolute noise deductions. Replaying both label directions with the new rule gave no false gain. Two independent simulation seeds supported standard looks at 3 and 6 for a modeled 9.17-point gain. The first precision schedule failed to reach 80% at five points. Looks at 6, 12 and 30 reached 87.0% and 87.2% on fresh seeds. Two points remain unresolved.",
+    "evidence": [
+      "guide/paired-screen.md",
+      "paired/validate.py",
+      "paired_preflight.py"
+    ],
+    "reopen": "Recheck on independent workloads and real intervention costs. Recalibrate after changing the scheduling unit, null assumptions, model, budget or number of proposed comparisons."
+  },
+  {
+    "id": "paired-state-aware-delivery",
+    "date": "2026-12-16",
+    "decision": "Keep the state-aware adapter as a measured development option. The quality signal passed. Cost holds prevent nomination. Leave production unchanged and RRSI off.",
+    "reason": "Revised 118 passes, 26 wrong and no missing against 99, 28 and 17 in matched 144-trial arms. Gain tail 9312/4194304 at the planned first look. Observed disagreement fell from 25.0% to 20.8%, with insufficient evidence for a reliable decrease. Total reported tokens rose 45.2%, mainly cached input. Each arm exceeded the reference three times.",
+    "evidence": [
+      "guide/paired-result.md",
+      "guide/paired-screen.md",
+      "paired/delivery.py",
+      "paired/run.py"
+    ],
+    "run": "luna-paired.bNyMYdB6/study",
+    "plan": "06be5f9d0dd9cdb66ce1e106abd506d43824c3e9113f7d6c1d79c611561d935c",
+    "reopen": "Require independent confirmation, verification of protected declines and a cost-controlled candidate before adoption. Preserve the original observations and predeclare future comparisons."
+  },
+  {
+    "id": "pc-release-native-empty-default",
+    "date": "2026-12-16",
+    "decision": "Hold at final review for the two unchanged Luau macro rejections. Allow only this reviewed syntax change if the owner explicitly accepts that limitation. Preserve the incumbent and the separate model cost hold.",
+    "reason": "Installed release reproduced exactly. Of 37 paired C++ inputs, 12 valid false rejections corrected, six other valid preserved, all 17 malformed rejected and two existing false rejections reproduced. 48 saved repairs retained. Both release and fault recovery passed in isolation. The first raw canary failed. Explicit defaults still fail with raw attribute macros. With preprocessor-expanded attributes the candidate passes. A preliminary replay stopped on case order. Canonical case order restored exact replay without altering labels.",
+    "evidence": [
+      "guide/promotion.md",
+      "results/empty-default.patch",
+      "results/2026-12-16-promotion.md",
+      "results/2026-12-16-promotion.json",
+      "results/README.md",
+      "promotion/authorize.py",
+      "tests/test_promotion.py"
+    ],
+    "run": "promotions/runs/empty-default.agDY4IK9",
+    "plan": "7aed503634f7ee3f73b85a30c05f3026bbfc6ac4afdd66d77f3871a2990c1d66",
+    "candidate": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+    "incumbent": "b1fb97435ed68af3c50606fa9bed5192799f37bbede2224410214379d8beddac",
+    "reopen": "An owner decision on the isolated macro limitation may release this exact packet. Changed executable, compiler oracle, reviewer scope or evidence requires review again. Separate compiled campaigns require fresh, cost-controlled confirmation. Keep RRSI disabled."
+  },
+  {
+    "id": "pc-release-native-empty-default-installed",
+    "date": "2026-12-16",
+    "decision": "Owner approved the existing macro limitation. Promoted the reviewed native parser executable to production on the PC at 15:49:30 Eastern. Retain the prior build for rollback. The model adapter cost hold and search restrictions remain.",
+    "reason": "Verified the signature and identical installer and evaluator release records. Both the PC launcher and live executable accepted empty and explicit defaults and rejected an adjacent syntax error. The retained build reproduced the original rejection. No recovery pending.",
+    "evidence": [
+      "results/2026-12-16-promotion.md",
+      "results/2026-12-16-promotion.json",
+      "guide/promotion.md",
+      "results/empty-default.patch"
+    ],
+    "run": "promotions/runs/empty-default.agDY4IK9",
+    "plan": "7aed503634f7ee3f73b85a30c05f3026bbfc6ac4afdd66d77f3871a2990c1d66",
+    "release": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+    "production": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+    "previous": "b1fb97435ed68af3c50606fa9bed5192799f37bbede2224410214379d8beddac",
+    "sequence": 1,
+    "event": "1797454170804000621-promoted.json",
+    "reopen": "Check live status and subsequent events before changing production. A reproduced regression warrants rollback review. Require separate positive and negative controls for a macro fix. A new compiled harness candidate needs its own evidence."
+  },
+  {
+    "id": "token-efficiency-two-tracks-plan",
+    "date": "2026-12-16",
+    "decision": "Plan separate Luna Low and local coder xhigh studies. Keep production, search restrictions and existing cost gates unchanged. Do not resume the interrupted local study.",
+    "reason": "On the archived 288 assignments, 98.1% of the extra reported tokens were cached input. Published Standard rates estimate 9.24356 vs 10.12697 credits overall and 0.09337 vs 0.08582 per pass. The included quota debit is unknown. The local panel lost 12 of 18 edits before submission, so diagnose delivery separately.",
+    "evidence": [
+      "guide/token-optimization.md",
+      "guide/paired-result.md",
+      "guide/component-results.md",
+      "guide/paired-screen.md"
+    ],
+    "run": "runs/luna-paired.bNyMYdB6",
+    "reopen": "Revisit after fresh disjoint comparisons retaining protected behaviors, adequate precision, lower cost, no unresolved reference holds and separate measurement of local delivery. Recompute estimates if rates, speed or metering change."
+  },
+  {
+    "id": "token-pilot-luna-low-20261216",
+    "date": "2026-12-16",
+    "run": "runs/token-pilot.Iqophf3z/run/luna",
+    "manifest": "02c3dde79e7ae1aabf41fb985d7b7da1ce537155774173cd08feee59e5808e5c",
+    "decision": "Keep the state-aware control for study and the production workflow unchanged. Retain read references as an efficiency hypothesis. Do not advance the combined work-order change.",
+    "reason": "One draw per six families gave 5 control, 6 shared and 6 order passes. Estimated Standard credits per pass were 0.09131, 0.06062 and 0.08643. Total estimated cost rose 13.6% for order. All shared first prompts matched control. The only correctness difference was already present in the first repair. Shared changed six later requests and raised maximum time from 46.97 to 51.30 seconds. No missing edits or holds.",
+    "evidence": [
+      "guide/token-optimization.md",
+      "efficiency_report.py",
+      "efficiency_precision.py",
+      "efficiency/audit.py",
+      "tests/test_efficiency.py"
+    ],
+    "reopen": "Use disjoint families, separate cache effects, isolate the same follow-up inputs, retain guardrails, and demonstrate preservation of accuracy, answered delivery and latency within a powered fixed budget. No release or further spend on this result."
+  },
+  {
+    "id": "token-pilot-local-20261216",
+    "date": "2026-12-16",
+    "run": "runs/token-pilot.Iqophf3z/run/local",
+    "manifest": "458a6ac78f9aee4a20b5cb5ef34fcf07f35b48ed7833a8ae8725f8876d5017f1",
+    "decision": "Keep the current local workflow. No treatment effect was measured.",
+    "reason": "All 12 scored assignments finished. No read was replaced on any of 53 local shared calls. Control passed 6/6 and shared passed 5/6. The shared archive_order run ended at the output limit without an edit.",
+    "evidence": [
+      "guide/token-optimization.md",
+      "efficiency/context.py",
+      "efficiency_report.py"
+    ],
+    "reopen": "First show repeated eligible reads in real local contexts offline. Verify prompt changes, delivery and accuracy independently before any claim of savings."
+  },
+  {
+    "id": "native-duplicate-reads-and-matched-local-panel",
+    "date": "2026-12-16",
+    "decision": "Make exact whole-read references an opt-in in the Rust development harness. Keep release sequence 1 and older study snapshots unchanged. Run one separate matched local pass on all 48 C++ families.",
+    "reason": "The Luna test could refer to a current file map. Normal CodeBox requests lack that map. A scripted CLI with the native worker retained both full trace reads and reduced the final serialized prompt from 8284 to 5642 bytes. The local pilot never produced an eligible request. No runtime model improvement is established. A live response hold on the generic scripted reply changed the call count. A final isolated repeat with an explicit outcome and stable settings confirmed 2642 fewer bytes, 7431 to 4789, and retained both trace results.",
+    "run": "runs/local-panel.wstSbzaH/baseline",
+    "manifest": "7aaee9375046005ae6bc2cb40e2b7fcb3c0ea581e0a1b73a73a4eccfd983a934",
+    "evidence": [
+      "guide/token-optimization.md",
+      "guide/paired-result.md",
+      "compare_local_panel.py",
+      "tests/test_compare_local_panel.py",
+      "../crates/codebox-rig-adapter/src/read_references.rs",
+      "../crates/codebox-rig-adapter/tests/duplicate_reads.rs"
+    ],
+    "reopen": "Review the complete ledger and verifier records before comparing workflows. Treat missing edits, invalid observations and handoffs separately. A default change requires real eligible requests and independent retention, cost and timing evidence."
+  },
+  {
+    "id": "local-240-restart-diagnosis-first-ten",
+    "date": "2026-12-16",
+    "run": "runs/local-panel.wstSbzaH/baseline",
+    "decision": "Retain the frozen baseline. Prioritize a time-aware edit and focused recovery diagnostic over increasing the window.",
+    "reason": "The first ten scored trials included four missing edits. All four exhausted generation at 8084 to 8435 combined tokens, restarted at least once and reread the same five files. No first cutoff exhausted 16384 tokens.",
+    "evidence": [
+      "guide/token-optimization.md",
+      "guide/component-results.md",
+      "eval_suite/workers.py",
+      "../crates/codebox-rig-adapter/src/kernel_recovery.rs",
+      "../crates/codebox-rig-adapter/src/kernel_run.rs"
+    ],
+    "reopen": "Require matched tests of delivery, edit correctness, answered handoffs, latency and retained successes on new families before any default change."
+  },
+  {
+    "id": "local-edit-reserve-development",
+    "date": "2026-12-16",
+    "run": "~/scratch/edit-reserve.iQgpGYlI/wire4",
+    "decision": "Test an opt-in first-edit reasoning ceiling on the development PC. Keep the original comparison, its timer, production and recovery unchanged.",
+    "reason": "Four first cutoffs had ample context but reached the generation limit. Twelve rendered edit examples used 205 to 804 tokens. With an 804-token reserve a scripted five-file read led to a 4096 reasoning budget within 4900, a guarded options.cpp change and passing checks in build_slice. Both arms received a supplied solution. Direct coder effort was previously dropped by the Rig catalog. The evaluator already supplied missing effort.",
+    "evidence": [
+      "guide/token-optimization.md#local-first-edit",
+      "turn_profiles/edit-reserve.toml",
+      "../crates/codebox-rig-adapter/tests/edit_reserve.rs",
+      "tests/test_desktop_model.py"
+    ],
+    "reopen": "Check actual sampler enforcement with exclusive access, then compare missing, wrong, passed and answered edits with identical controls. Require fresh confirmation and unchanged guardrails, timing and cost holds before any default change."
+  },
+  {
+    "id": "rrsi-native-controller-20261216",
+    "date": "2026-12-16",
+    "decision": "Retain sequence 1. Recursive and fixed-base software verified with scripted inputs only. Keep live search gated.",
+    "reason": "The frozen native read-reference release build reproduced exactly. One repeated read removed 2642 bytes with full trace retention. The archived 45-family optimistic tail was 0.4119. A perfect protected tie remains unresolved. The paired study had five declines and a raw token hold. No new live candidate evidence.",
+    "run": "runs/rrsi-check.EjnHoUnk",
+    "builder": "~/scratch/rrsi.2fYrb0i1/latest",
+    "baseline": "c94a6c84af76f4090ee9883f08fcb93cf2bfdf55da96c697b1c6714a3e2d302b",
+    "diagnostics": "b0b23bb483e5896bbdf5abf0bea9cd76b1000f169b6edbbaa31b173bac6f4b67",
+    "evidence": [
+      "guide/rrsi.md",
+      "results/2026-12-16-rrsi.md",
+      "results/rrsi-state-cue.patch",
+      "tests/test_rrsi.py"
+    ],
+    "reopen": "Require a feasible prospectively reviewed sensitivity and retention design, fresh independent families, full cost limits and a verified calibration on the matching controller and native binaries. Require separate signed review for any deployment."
+  },
+  {
+    "id": "rrsi-search-entry-v2-20261216",
+    "date": "2026-12-16",
+    "scope": "Recursive development search entry only",
+    "status": "Design selected. Runtime migration pending. Live search gated.",
+    "supersedes": [
+      "rrsi-native-controller-20261216"
+    ],
+    "supersession_scope": "Only the recurring manual-improvement prerequisite. Keep all historical evidence and the production hold.",
+    "decision": "Reuse compatible evaluator evidence. Validate the full repeated-search procedure and independently check the exact starting root. Do not require a newly discovered manual win per root. Keep parent acceptance, transfer and deployment separate.",
+    "reason": "The 45-family historical rule returned 0.4119 even for perfect outcomes. The paired rule recognized the positive control and the measured adapter improvement from 99 to 118 of 144 with p=0.00222. A 45.2% token increase and reference holds prevented nomination. The existing native controller still depends on the old manual probe and release feasibility before search.",
+    "evidence": [
+      "guide/rrsi-entry-plan.md",
+      "guide/paired-screen.md",
+      "guide/paired-result.md",
+      "results/2026-12-16-rrsi.md",
+      "rrsi/controller.py",
+      "rrsi/snapshot.py",
+      "rrsi/__main__.py"
+    ],
+    "reopen": "Allow bounded search only after implementation and independent verification of repeated-search sensitivity, false advance risk, compatible root evidence, protection checks, fresh development families and budget. Reassess only affected evidence on material changes. Production requires independent confirmation and signed review."
+  },
+  {
+    "id": "rrsi-selector-study-20261216",
+    "date": "2026-12-16",
+    "extends": "rrsi-search-entry-v2-20261216",
+    "scope": "Design for offline selector qualification and a conditional bounded development study",
+    "status": "Proposed. No selector adopted, live search gated.",
+    "decision": "Retain paired permutation as the control. Compare five policies offline using complete search trajectories under equivalent risk and budget constraints. Test at most one qualified challenger with recursive and fixed-base counterparts. Verify the actual native root and reuse compatible evidence. Preserve separate production authority.",
+    "reason": "The adapter result detected a gain but increased tokens. The six-comparison allowance diagnostic detected a requested ten-point gain in 560 and 559 of 2000 individual comparisons. It did not test full adaptive searches. The current PC source and transport identities changed after the frozen study. No measured head-to-head advantage exists.",
+    "evidence": [
+      "guide/rrsi-run-plan.md",
+      "guide/rrsi-entry-plan.md",
+      "guide/paired-screen.md",
+      "guide/paired-result.md",
+      "results/2026-12-16-rrsi.md",
+      "rrsi/planning.py",
+      "rrsi/controller.py",
+      "rrsi/selection.py"
+    ],
+    "reopen": "Change the default only after locked out-of-sample comparisons establish replicated quality superiority or prespecified noninferiority with cost savings while meeting risk, retention and budget constraints. Neither simulated selection nor a successful development pilot can authorize deployment."
+  },
+  {
+    "id": "local-conditional-correction-20261216",
+    "date": "2026-12-16",
+    "run": "runs/edit-delivery.kGOGr7LB",
+    "decision": "Keep the reserve and conditional correction opt-in. The owner stopped the follow-up. Preserve its incomplete reservation and never resume it.",
+    "reason": "804 delivered all twelve edits but five were wrong. Two failed to build, one crashed and two missed behavior the public example did not cover. One balanced follow-up block completed. One slot was interrupted and 17 never began. A separate live smoke corrected one injected error, rechecked and answered.",
+    "evidence": [
+      "results/2026-12-16-local-delivery.md",
+      "results/2026-12-16-local-delivery.json",
+      "guide/token-optimization.md#conditional-check-and-correction",
+      "runs/correction-smoke.4RT6L05b/smoke"
+    ],
+    "reopen": "Require new matched independent correct repairs versus both 804 controls, with retention, error, timing, cost and safety holds intact. Exclude the scripted setup from scoring."
+  },
+  {
+    "id": "rrsi-v2-pilot-hold-20261216",
+    "date": "2026-12-16",
+    "extends": [
+      "rrsi-selector-study-20261216",
+      "rrsi-search-entry-v2-20261216"
+    ],
+    "scope": "Version 2 recursive development admission and offline selector comparison",
+    "status": "Implementation tested. Underpowered pilot. Live search held.",
+    "decision": "Keep paired permutation as the comparator. No policy qualified. Reuse compatible evidence and audit unchanged native H0 separately. No new manual win required. Retain sequence 1.",
+    "reason": "In 10000 three-round simulated searches, 6401 first five-point gains survived common checks. The paired rule accepted 22. The alternative generator gave 34. Every policy missed the proposed 80% lower bound. Larger planning samples are expensive. The original adapter gain retained its token hold.",
+    "run": "runs/rrsi-v2.fMCeX36H/pilot",
+    "builder": "~/scratch/rrsi-v2.IZs1VFg4/current",
+    "source": "743956807a3a3b17fc53aff25cdd8bfb487338ec8b7559514a2d7ab8f3f72170",
+    "binary": "28e46594856b46ea5716a9fbf1417c71547b02d571b337773c241932a0a55c9d",
+    "installed": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+    "selector_report": "aeee2183e24e388757d232f60ac8cd57baf80b6a23a6f19cbb802982d9b3ec2c",
+    "evidence": [
+      "results/2026-12-16-rrsi-v2.md",
+      "results/2026-12-16-rrsi-v2.json",
+      "guide/rrsi.md",
+      "rrsi/study.schema.json",
+      "rrsi/qualification.py",
+      "rrsi/readiness.py",
+      "rrsi/simulation.py",
+      "tests/test_rrsi_readiness.py"
+    ],
+    "reopen": "Require a newly priced locked design that clears full-search risk and sensitivity across generators, independently qualified families, exact native metering and tolerance, resources and approved spend. Preserve independent replication and signed production review."
+  },
+  {
+    "id": "rrsi-v2-research-clarification-20261216",
+    "date": "2026-12-16",
+    "extends": "rrsi-v2-pilot-hold-20261216",
+    "scope": "Research interpretation of stored development evidence only",
+    "decision": "Retain paired control and the existing live hold. No gate or authority changes.",
+    "reason": "Of 10,000 matched simulated first five-point opportunities, 6,401 passed common checks, 30 passed the fresh paired test in isolation and 22 passed both. Dropping only the common checks recovers eight on these draws. At 0.05/12 the paired comparison needs at least eight net extra passes out of 36, versus 1.8 expected. Common survival depends on the generator and equal realized costs. Separately, with 12 families the best paired tail 1/4096 exceeds the four-lane 100-round limit 1/8000. That stress horizon currently gates qualification despite the 50-round live cap. The illustrative tolerance 0.096 cannot equal an integer divided by 33 at this root-panel size. These are prospective constraints, separate from the three-round result.",
+    "evidence": [
+      "results/2026-12-16-rrsi-v2.json",
+      "rrsi/simulation.py",
+      "paired/rule.py",
+      "rrsi/qualification.py",
+      "rrsi/selection.py",
+      "rrsi/study.py",
+      "rrsi/controller.py"
+    ],
+    "reopen": "Before reconsideration, lock feasible horizons, attainable root tolerances and claims under a new study ID. Evaluate the complete search through validation and independent finalist scoring with representative noise and costs, fresh families, explicit risk, sensitivity and protection limits, approved spend and audited native receipts. A provisional branch comparison remains a research proposal only."
+  },
+  {
+    "id": "first-edit-cutoff-20261216",
+    "date": "2026-12-16",
+    "run": "runs/local-check.UmpPGgk8/run",
+    "decision": "Measure changed source bytes first. Keep the 804-token reserve and the focused retry opt-in. No extra panel launched.",
+    "reason": "The 36 scored assignments had 34 delivered edits. The earlier correction worker wrote 11/12 versus 12/12 and 11/12. No failed public check was rescued in four opportunities. The focused replay converted a text-only cutoff into two changed files and a failed build. In a direct CLI smoke an edit from the local model compiled and passed both examples.",
+    "evidence": [
+      "results/2026-12-16-first-edit.md",
+      "results/2026-12-16-first-edit.json",
+      "guide/token-optimization.md#focused-first-edit",
+      "runs/focus.vUyqUdvB/replay"
+    ],
+    "reopen": "Require fewer missing writes without losing independent passes, cost, latency, guardrails or successful handoffs. Do not infer a benefit from selected replays alone."
+  },
+  {
+    "id": "luna-branches-hold-20261217",
+    "date": "2026-12-17",
+    "extends": "rrsi-v2-research-clarification-20261216",
+    "run": "runs/luna-branches.b8kk4xPS",
+    "builder": "~/scratch/luna-branches.7Triiw6c/current",
+    "scope": "Offline Luna Low development tournament plus separate unchanged transport diagnostic",
+    "decision": "Retain sequence 1. No live evolutionary proposals, promotion, telemetry or new parent. Preserve the version 2 hold.",
+    "reason": "Variable-spend simulations nominated 114 and 24 of 10000 five-point opportunities. Of 3603 and 3442 validation searches with an aggregate gain at acceptable spend, only 226 and 52 passed the no-loss screen. Four identical FrameClock runs yielded two passing edits and two missing edits. Seven calls, 121113 tokens. All 135 archived matched costs differed.",
+    "diagnostic": "frame_clock",
+    "protocol": "ead4227629ab047df999bb62beb39c79488fb9ee64ffb394166c1d0483a62cc8",
+    "binary": "85154597bdf85be5cfae2071fb51370f8fa9c8ce737f06923937cd76b7852547",
+    "evidence": [
+      "guide/luna-branches.md",
+      "results/2026-12-17-luna-branches.md",
+      "results/2026-12-17-luna-branches.json",
+      "rrsi/branches.py",
+      "rrsi/luna_branches.py",
+      "luna_unchanged_block.py",
+      "tests/test_luna_branches.py"
+    ],
+    "reopen": "Require predeclared comparisons of ordinary validation noise and localized harm with all protected vetoes, calibrated relative cost uncertainty, replicated sensitivity and false-nomination bounds, matched native evidence, genuinely new families and approved spending. Never execute action lists from prose."
+  },
+  {
+    "id": "local-delivery-accuracy-20261217",
+    "date": "2026-12-17",
+    "decision": "Assess delivery and correctness together. Keep the focused retry opt-in. Do not credit a failed build as a successful recovery.",
+    "reason": "The owner clarified that accuracy must be preserved while maintaining edits. The analysis_handoff retry reached disk but failed its check and independent grade. The earlier 36 assignments cannot establish the performance of the revised retry.",
+    "evidence": [
+      "results/2026-12-16-first-edit.md",
+      "results/2026-12-16-first-edit.json",
+      "guide/decisions.md",
+      "local_delivery_report.py"
+    ],
+    "reopen": "Compare against the same 804-token controls on matched work. Show changes per attempt, verified passes per attempt and per submission, wrong edits and lost passing cases. Keep the existing safety, cost, timing and release criteria."
+  },
+  {
+    "id": "required-source-delivery-20261217",
+    "date": "2026-12-17",
+    "run": "runs/required-edit.PqzyTYtQ",
+    "decision": "Require an actual source change to complete an authorized repair, then maximize independently verified accuracy. Retain the 804-token reserve. A missing write is unfinished. Keep previous controls and the installed release unchanged.",
+    "reason": "The initial required-tool build made 23 ineffective calls on one task. Restricting the path schema and supplying the public dependencies recovered delivery. The final worker changed authorized source on three live tasks. One failed sample checks and another failed a separate cancellation lifetime check despite two passing independent grades. A direct CLI repair passed five examples.",
+    "evidence": [
+      "results/2026-12-17-required-edit.md",
+      "results/2026-12-17-required-edit.json",
+      "turn_profiles/required-edit.toml",
+      "../crates/codebox-rig-adapter/src/kernel_required.rs"
+    ],
+    "reopen": "Require delivery on every eligible matched attempt and independent evidence of retained or better accuracy and safety. Requalify the loader lifetime check and preserve existing holds before considering a release."
+  },
+  {
+    "id": "rrsi-validation-review-20261217",
+    "date": "2026-12-17",
+    "extends": "luna-branches-hold-20261217",
+    "scope": "Review of exposed development receipts and existing simulation summaries only",
+    "decision": "Keep live search held and H0 unchanged. Compare ordinary validation, localized harm and cost jointly offline. Preserve every protected veto, hard limit and separate production decision.",
+    "reason": "With earlier choices and token rules fixed, even dropping the ordinary validation veto leaves at most 3603 or 3442 of 10000 searches eligible for confirmation. Of seven paired incumbent passes lost to wrong edits, five reduced family totals and two were hidden by ties. Three of the five declines repeated assertions in unchanged copies. Only six of thirteen earlier six-pass families passed all three later incumbent attempts under a different protocol. Realized token totals are distinct from expected cost.",
+    "evidence": [
+      "results/2026-12-17-rrsi-validation.md",
+      "results/2026-12-17-luna-branches.json",
+      "guide/paired-result.md",
+      "guide/luna-cli2.md",
+      "results/2026-12-17-required-edit.md",
+      "rrsi/branches.py",
+      "rrsi/luna_branches.py",
+      "eval_suite/comparison.py",
+      "eval_suite/campaign.py"
+    ],
+    "reopen": "Lock a new full-search study. Compare fresh-family validation with complete matched repeat blocks and strict controls at equal ceilings. Require replicated sensitivity, null and localized-harm bounds, a feasible authorized cost policy, qualified graders, disjoint work, current native unchanged receipts and approved spend. No manual winner per root."
+  },
+  {
+    "id": "luna-validation-hold-20261217",
+    "date": "2026-12-17",
+    "extends": "rrsi-validation-review-20261217",
+    "scope": "Offline Luna Low full-search selection study and disjoint seed replication. No change to the live gate.",
+    "run": "runs/luna-validation.vYkQoul2",
+    "manifest": "8e433fb5fde123d63e37458631bc581adb3f300bb815bd353f3f6786550ad2b4",
+    "comparison": "2d4964e2e9b36bd5aacfa09fdd673502680af99bb3f567137c06bff5410050f1",
+    "replication": "4802311a636e510eae3b2fb15d0d872bebf6f101726fb1b5722cdd0a4b4ec57a",
+    "decision": "Keep H0, the existing paired control and live hold. Do not deploy repeat-late or change relative cost policy. No live search, private work or new parent.",
+    "reason": "The selected whole-block repeat with deferred relative cost nominated 3697 and 2934 of 10000 simulated gains on new seeds against 137 and 30 for strict. Worst sensitivity lower bound 27.33%, maximum primary risk upper bound 4.45%. Under intermittent protected harm and accumulating losses respectively, any-lane unsafe nominations reached 624/1000 and 582/1000. Identical ceilings allowed substantially different realized spending. All 34 archived CodeBox missing edits ended on a single call with no top-level operation. Preserve the typed operation boundary.",
+    "evidence": [
+      "results/2026-12-17-luna-validation.md",
+      "results/2026-12-17-luna-validation.json",
+      "guide/rrsi-validation.md",
+      "rrsi/validation_receipts.py",
+      "rrsi/validation_policy.py",
+      "rrsi/validation_study.py",
+      "rrsi/branches.py",
+      "tests/test_rrsi_validation_study.py"
+    ],
+    "reopen": "Require an independently replicated design meeting sensitivity and risk limits including rare protected failures and cumulative subgroup harm, credible cost and delivery assumptions, qualified graders, current native controls, disjoint real families and authorized spend. Do not assume a missing submission is a cheap success."
+  },
+  {
+    "id": "luna-production-adapter-20261217",
+    "date": "2026-12-17",
+    "extends": "luna-validation-hold-20261217",
+    "scope": "User-directed test default for Luna CLI C++ repairs. No model switch, executable swap, recursive search or production promotion.",
+    "decision": "Use the installed production harness with the state-aware adapter for Luna repair tests. Keep explicit paired old and plain CLI controls. Continue to hold live search and retain sequence 1.",
+    "reason": "The owner selected the installed binary plus the Luna adapter. The prior paired implementation had no missing submissions in 144 attempts but 26 wrong edits and higher spend. The signed production object passed one exposed FrameClock repair in two calls and 34629 tokens. Scripted empty-action recovery passed and the double-empty control remained missing. The wider plan was frozen without dispatch.",
+    "run": "runs/luna-delivery.7SsXIyp4",
+    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+    "plan": "54df30b60c7d813004c019e8688d375a737922d4a819cc3e5d96cd27a1482a3e",
+    "evidence": [
+      "guide/luna-production.md",
+      "results/2026-12-17-luna-production.md",
+      "results/2026-12-17-luna-production.json",
+      "drive_luna_production.py",
+      "luna/production.py",
+      "luna/cli_study.py",
+      "paired/delivery.py",
+      "tests/test_luna_production.py"
+    ],
+    "reopen": "Refresh affected checks on release, prompt, client, task or controller drift. Preserve grade, delivery, token, time, permission and private confirmation requirements. A passing integration check is not a new quality estimate."
+  },
+  {
+    "id": "rrsi-discovery-review-20261217",
+    "date": "2026-12-17",
+    "extends": "luna-validation-hold-20261217",
+    "scope": "Exploratory discovery simulations followed by a separate research and historical receipt analysis. Preserve luna-production-adapter-20261217.",
+    "decision": "Keep live search held and do not adopt the all-area sign gate. Use the descriptive opportunity audit before proposing a change. Research the problem and competing approaches before forming a hypothesis or testing. Include pertinent old and new evidence. Retrospective justification cannot establish a prospective design.",
+    "reason": "The full simulation nominated 2237 and 2139 of 5000 broad gains at equal expected tokens and 4523 and 4285 with assumed 10% savings. It needed over four times the solver tokens of the repeat lane. Ranking of a lone useful candidate did not improve conclusively. Five noisy unchanged areas with independent signs and negligible ties clear the new area rule only about 1/32 of the time. In the archived revised arm eight of nine clarified attempts already passed and 22 of 26 wrong submissions passed their example. Of 17 later incumbent misses, 13 occurred outside families with earlier missing edits. The simulations were conducted before the broader research and are exploratory only.",
+    "run": "runs/luna-discovery.u7d3sYR0",
+    "manifest": "678c2114bf6d8f00774bb949b0376eb473978e9d03d6d4323269e1619dd9d305",
+    "comparison": "b1c461798ac6ea8745ec512c583848f77405a2c430206e0336a58dd2c575f37e",
+    "replication": "f5ce0f909edf6eb096f4675f413a47179ba790511aa4ac0a3e89a1ab5c9d7683",
+    "evidence": [
+      "results/2026-12-17-discovery.md",
+      "results/2026-12-17-discovery.json",
+      "guide/rrsi-discovery.md",
+      "paired_opportunities.py",
+      "rrsi/discovery.py",
+      "rrsi/discovery_study.py",
+      "tests/test_rrsi_discovery.py",
+      "EVALUATION_PLAYBOOK.md"
+    ],
+    "reopen": "Require a research-derived predeclared comparison on eligible changes, scarce and localized gains, mechanism-matched counterexamples, current production adapter data, matched total spend, protected retention, replicated risk and sensitivity, disjoint qualified families and authorized resources. Preserve independent release authority."
+  },
+  {
+    "id": "rig-token-exposure-20261217",
+    "date": "2026-12-17",
+    "scope": "Descriptive research on token use in Rig. Historical paired results and separate pilot only. No new dispatch or change to the repair defaults, holds or release.",
+    "decision": "Prioritize checking whether the local required-edit worker can perform its already mandatory inspections before the first model decision. For Luna audit per-invocation work and exact duplicate payloads separately. Preserve verification, authorized edits and answered delivery.",
+    "reason": "Across 51 historical pairs that passed and answered in two calls each, the state-aware adapter used 489785 more raw tokens. The progress-message contrast reversed across pilot examples. Zero of 53 local requests changed in the read-reference pilot. Missing edits reached output limits in the 48-family local baseline. No causal saving or accuracy equivalence is established.",
+    "evidence": [
+      "guide/token-optimization.md",
+      "guide/paired-result.md",
+      "results/2026-12-17-discovery.json",
+      "results/2026-12-16-local-delivery.md",
+      "results/2026-12-17-required-edit.md"
+    ],
+    "ledger_sha256": "49dc57a4d7cf99d2a163d1a51b02d42de70c78c72a4e858f4162baf0da8bcf04",
+    "reopen": "Require evidence of a removable step or exact duplicate in the current path, a predeclared independent comparison across unseen repository families, fewer total and per-pass tokens with accuracy and delivery preserved, latency and protection checks, resolved cost holds and authorized spend."
+  },
+  {
+    "id": "rrsi-slate-screen-20261217",
+    "date": "2026-12-17",
+    "extends": "rrsi-discovery-review-20261217",
+    "scope": "Offline screening of eight frozen proposals before independent confirmation. Test default and release authority unchanged.",
+    "run": "runs/luna-slate.K73G2HU6",
+    "decision": "Use progressive shared-panel screening as a research reference, retaining leaders and wide for comparison. Do not adopt an area-targeted or price-first default. Keep live search held. Preserve the production harness with the state-aware Luna adapter.",
+    "reason": "Under the same cap, progressive recovered 2839 and 2274 of 6000 simulated five-point candidates against 1746 and 1354 for the former cohort leaders. A separate follow-up attributed 47.9% and 50.7% of that follow-up advantage to differential budget exhaustion. Reserving room raised recovery but also wrong referrals. In the uncensored revised-adapter follow-up 519 of 1000 slates stopped in unchanged checks and progressive selected the target twice. A repeat-panel alias stopped the first attempt before the first result. Corrected block IDs, a separate design and new seeds were frozen before scoring.",
+    "evidence": [
+      "guide/slate.md",
+      "guide/slate-budget.md",
+      "results/2026-12-17-slate.md",
+      "results/2026-12-17-slate.json",
+      "slate.py",
+      "slate_study.py",
+      "slate_budget.py",
+      "tests/test_slate.py"
+    ],
+    "reopen": "Require a demonstrably enforceable per-invocation spending envelope or complete verified handoff, operational evidence on the current signed route, funded matched validation including referral costs, scarce and localized gains, protected retention and replicated whole-search risk and sensitivity. Never pool selected development evidence with fresh confirmation.",
+    "slate_design": "0a0da6a5d1e1141bce550e902a4205052d5ee1479a1cee806d22f00d762790d0",
+    "slate_replication": "363d4a04e1ec255534106add3b76d436bf94b475470c28358c8078f8f22288c9",
+    "budget_design": "8845bc1f82be3ab4dc1ebb9c88ea5ceea0e23fbed0be32ce2b6460d53e228f08",
+    "budget_replication": "04c8d8144ece1966a6fd9fe57c252058d16af9943987d86b809760121bf51d38"
+  },
+  {
+    "id": "luna-clean-review-20261217",
+    "date": "2026-12-17",
+    "scope": "Opt-in Luna Low C++ repair adapter development. No change to the default worker, signed binary, local coder, search hold or release authority.",
+    "decision": "Use normal drafting and repair. Offer a compact review only for the first complete exchange with saved authorized edits, no findings and a successful public check. Keep this experimental. Reject applying the compact profile throughout. Preserve the stopped broader follow-up.",
+    "reason": "The first paired study saved 34.9% but swapped two wins for two losses. The unrestricted follow-up exhausted six calls on response_args. The clean version used 390141 versus 458446 tokens across 12 different development families. Ten opportunities saved 68305 tokens. All 12 submission hashes and grades matched, with nine passes, two wrong and one missing. Public success still masked two faults. The schema_upgrade answer overstated correctness. The turn-number hardening reproduced all 58 recorded routing decisions including the probe.",
+    "run": "/home/evaluator/runs/luna-prefix.7fViG7W2",
+    "full": [
+      "mapping_history",
+      "tilt_curve",
+      "call_redirect",
+      "live_rule",
+      "state_depth",
+      "box_drag",
+      "critical_routes",
+      "script_meter",
+      "process_registry",
+      "graph_delta",
+      "workspace_scan",
+      "canvas_move"
+    ],
+    "followup": [
+      "figure_chain",
+      "harmonic_probe",
+      "host_abi",
+      "scratch_lease",
+      "bank_scan",
+      "row_scroll",
+      "paste_links",
+      "orphan_voice",
+      "response_args",
+      "host_status",
+      "chunk_codec",
+      "damage_sweep"
+    ],
+    "unstarted": [
+      "chunk_codec",
+      "damage_sweep"
+    ],
+    "clean": [
+      "voice_match",
+      "preview_pause",
+      "layer_edges",
+      "state_copy",
+      "dirty_host",
+      "arrow_fade",
+      "arrow_defaults",
+      "rate_bridge",
+      "target_config",
+      "console_calls",
+      "schema_upgrade",
+      "span_group"
+    ],
+    "probes": [
+      "frame_clock",
+      "tilt_curve",
+      "host_abi"
+    ],
+    "evidence": [
+      "results/2026-12-17-luna-prefix.md",
+      "results/2026-12-17-luna-prefix.json",
+      "guide/token-optimization.md",
+      "guide/luna-production.md",
+      "luna/cli_host.py",
+      "luna/production.py",
+      "tests/test_luna_prefix.py"
+    ],
+    "receipt_sha256": "714eac8f54a5e84880a7f71a3bd320a60008d251af7e49a3aacc6c69cfcf90da",
+    "reopen": "Require a frozen exact-host replication on independent repositories with realistic exposure and repeated controls. Audit answer fidelity separately. Preserve authorized delivery, independent correctness, latency, guardrails, spending limits and private confirmation. Recheck on prompt, check protocol, host, model or binary drift."
+  },
+  {
+    "id": "rrsi-checkpoint-notice-20261217",
+    "date": "2026-12-17",
+    "extends": "rrsi-slate-screen-20261217",
+    "scope": "Signed fixed-action checkpoint replay, matched progressive screening simulations and six exposed Luna Low pairs with two separate delivery probes.",
+    "decision": "Reject early stops. Retain the initial notice for research only. Keep the signed state-aware test route, private confirmation, release and search holds unchanged.",
+    "reason": "All 19 full scripts reproduced file contents and grades. Both reserves avoided the three historical overruns while losing 8 or 10 answered passes. Replicated answer-required recovery was 539 or 524 of 1000, with 587 or 591 wrong referrals under no gain. The live notice reduced first-edit findings from 3 to 1 and usage from 422885 to 282934 across six pairs. Both passed the same four, neither overran and the notice produced a new unsupported completion claim on ChunkCodec. A separate five-byte witness reproduced the tie error.",
+    "run": "runs/luna-checkpoint.6GskjDtC",
+    "design": "aa0acbb0798aff92b4b300ce0a07d374c5dac3222cf8ddd003ad2f27cccd1bc7",
+    "replay": "c8ff9ecca7f79a9e36fa046be4ec95eb56b958755711002ec2059bec3a01bd91",
+    "comparison": "c8011cac02b63f7bf06a78acc125443da7927e67908daa3aea77db5dc9c4fd9a",
+    "pilot": "c08c7a748ff07f567fc6a534d90ca7e586c440a3702e6a6a89059082538595a3",
+    "evidence": [
+      "guide/checkpoint.md",
+      "guide/gate-notice.md",
+      "results/2026-12-17-checkpoint.md",
+      "results/2026-12-17-checkpoint.json",
+      "results/2026-12-17-gate-notice.md",
+      "results/2026-12-17-gate-notice.json",
+      "checkpoint.py",
+      "checkpoint_screen.py",
+      "luna/cli_study.py",
+      "gate_notice.py",
+      "drive_gate_notice.py",
+      "gate_notice_report.py",
+      "tests/test_checkpoint.py",
+      "tests/fixtures/gate_notice/literal_tie.cpp"
+    ],
+    "reopen": "Require accurate answer claims, an enforceable invocation bound or complete verified handoff, retained passes and safety on disjoint repeated controls, independent latency and spending evidence including confirmation, and replicated whole-search detection and risk before live search."
+  },
+  {
+    "id": "luna-lean-review-20261217",
+    "date": "2026-12-17",
+    "extends": "luna-clean-review-20261217",
+    "scope": "Fixed matched Luna Low development diagnostic. No change to default, release, search, local coder or spending gates.",
+    "decision": "Keep the lean implementation for research reproduction only. Retain the control and prior review options. The median time condition failed.",
+    "reason": "459417 versus 444387 tokens over twelve pairs. Eight of twelve switched and all eight saved tokens. Every grade and submission hash matched with eight passes, four wrong edits and zero missing. Median time rose from 27.218 to 27.367 seconds. Ten historical reviews saved 19.65 percent in a separate review-only comparison. A public example still missed a defect in recent_files.",
+    "run": "/home/evaluator/runs/luna-review-v2.BUXzW4Mr",
+    "tasks": [
+      "pick_weight",
+      "onset_delay",
+      "build_slice",
+      "graph_delta",
+      "recent_files",
+      "menu_anchor",
+      "trial_walk",
+      "flag_queue",
+      "archive_order",
+      "puck_mailbox",
+      "reopen_graph",
+      "frame_clock"
+    ],
+    "probe": "host_abi",
+    "replay": [
+      "arrow_defaults",
+      "arrow_fade",
+      "console_calls",
+      "dirty_host",
+      "layer_edges",
+      "preview_pause",
+      "schema_upgrade",
+      "span_group",
+      "state_copy",
+      "target_config"
+    ],
+    "evidence": [
+      "results/2026-12-17-lean-review.md",
+      "results/2026-12-17-lean-review.json",
+      "guide/luna-production.md",
+      "guide/token-optimization.md",
+      "paired/delivery.py",
+      "luna/cli_host.py",
+      "luna/production.py",
+      "tests/test_luna_prefix.py"
+    ],
+    "digest": "5cb6aeeacfcc16927f2353d8eefda257ad33385adf03b5c3b7f6ba0e83abcfca",
+    "reopen": "Require independently sampled repository work, realistic exposure, no protected losses, accurate handoffs, lower raw usage per attempt and verified pass, and a passed prospective latency rule. Preserve release authority."
+  },
+  {
+    "date": "2026-12-17",
+    "id": "local-night-required-20261217",
+    "run": "runs/local-night.ZAcrfaTc",
+    "decision": "Collect a fixed development diagnostic on the local coder only. Two 804-token controls and the required-edit worker each get two attempts per task. Keep the release, search hold and stopped studies unchanged.",
+    "reason": "Replaying local-check.UmpPGgk8 confirmed 12 and 11 edits with 7 and 6 passes on the controls. A passing example missed skipped adjacent removals. The newer required worker changed a loader but failed a separate cancellation check. Measure delivery, wrong edits, repeat disagreement and lost passes separately.",
+    "groups": {
+      "replay": [
+        "build_slice",
+        "console_calls",
+        "analysis_handoff",
+        "rate_bridge",
+        "host_status",
+        "orphan_voice"
+      ],
+      "two_files": [
+        "archive_order",
+        "canvas_move",
+        "graph_delta",
+        "mapping_history",
+        "paste_links",
+        "scratch_lease",
+        "workspace_scan"
+      ],
+      "one_file": [
+        "critical_routes",
+        "pick_weight",
+        "preview_pause",
+        "flag_queue",
+        "layer_edges",
+        "target_config",
+        "live_rule",
+        "puck_mailbox",
+        "schema_upgrade",
+        "bank_scan",
+        "arrow_fade",
+        "menu_anchor"
+      ]
+    },
+    "evidence": [
+      "runs/local-night.ZAcrfaTc/PLAN.md",
+      "runs/local-night.ZAcrfaTc/manifest.json",
+      "runs/local-night.ZAcrfaTc/summary.txt",
+      "runs/local-night.ZAcrfaTc/receipts/status.json"
+    ],
+    "manifest": "44beeb10e227b03a4a9a0adb89beb6c40fbedffc6ae395a629d88431ee800c39",
+    "status": "Launched 03:45 EST. Both unscored probes passed. In receipts/1.console_calls.checked/trace.jsonl the guard twice rejected changing the inline begin definition to a declaration. Only transport.cpp changed. Both grades failed on redefinition and missing members. Check the full ledger before inferring frequency.",
+    "reopen": "Any missed required write, extra wrong edit, lost pass or cancellation counterexample warrants diagnosis. Require verified complete delivery, retained accuracy and safety, qualified lifetime checks, bounded cost and latency and independent new work before adoption."
+  },
+  {
+    "id": "luna-completion-audit-20261217",
+    "date": "2026-12-17",
+    "extends": "rrsi-checkpoint-notice-20261217",
+    "related": [
+      "luna-lean-review-20261217",
+      "luna-clean-review-20261217",
+      "local-night-required-20261217"
+    ],
+    "scope": "New signed Luna development delivery checks. Archived tests and in-flight campaigns retain the original evidence.",
+    "decision": "Use verified delivery alongside the original functional grade. Review all answered non-passes. Require the supplementary mixed failure and lifetime checks on accepted loader work. Preserve ordinary drafting, opt-in compact review, lean timing hold, notice research status and live search hold.",
+    "reason": "Three audited token studies retained all 42 answered passes across 60 scored arm records. Thirteen answered non-passes include six shared pairs and five additional records were incomplete. All ten loader controls passed the original tests twice. The revised checks accepted five valid cases and held five faults, including saved local cancellation and Luna mixed failure defects. Signed scripted integration reproduced both faults and the valid submission without inference.",
+    "run": "runs/luna-completion.uL2w25Fc",
+    "digest": "131f649c834dc9602598ef733e1d187158d63aaba5b69f11a333173d7197c56a",
+    "evidence": [
+      "guide/completion.md",
+      "guide/luna-production.md",
+      "results/2026-12-17-completion.md",
+      "results/2026-12-17-completion.json",
+      "luna/completion.py",
+      "luna/lifetime.py",
+      "luna/production.py",
+      "drive_luna_production.py",
+      "audit_luna_completions.py",
+      "verify_loader.py",
+      "check_completion_route.py",
+      "tests/test_luna_completion.py"
+    ],
+    "reopen": "Reassess on unsupported valid code, unseen retention representations, false claims or evidence drift. Broader adoption requires independent families with retained correctness, calibrated answers, safety, funding and timing including the extra checks. Do not pool differently exposed studies or infer search qualification."
+  },
+  {
+    "id": "local-night-audit-20261217",
+    "date": "2026-12-17",
+    "extends": "local-night-required-20261217",
+    "run": "runs/local-night.ZAcrfaTc",
+    "decision": "Keep the original study held. Preserve grades and the separate loader finding. No change to defaults or search.",
+    "reason": "140 valid outcomes, one invalid and nine unstarted. The bank reader loop did not advance on the partial example and the grader timed out. On 43 matched task repeats, required edit used 43.7% fewer tokens than the control mean but failed to deliver once and had no clear accuracy gain. The two controls disagreed on 13 pass outcomes. One required loader pass retained canceled data.",
+    "valid_counts_in_order": [
+      "pass",
+      "wrong",
+      "missing"
+    ],
+    "valid": {
+      "control": [
+        29,
+        15,
+        2
+      ],
+      "copy": [
+        29,
+        18,
+        1
+      ],
+      "checked": [
+        27,
+        17,
+        2
+      ]
+    },
+    "matched_passes": {
+      "control": 27,
+      "copy": 26,
+      "checked": 26
+    },
+    "observed_tokens_excluding_probes": 5804617,
+    "invalid": "2.bank_scan.control",
+    "additional_finding": "1.analysis_handoff.checked",
+    "evidence": [
+      "runs/local-night.ZAcrfaTc/night.log",
+      "runs/local-night.ZAcrfaTc/receipts/status.json",
+      "runs/local-night.ZAcrfaTc/review-held/partial.json",
+      "runs/local-night.ZAcrfaTc/review-held/analysis.log",
+      "runs/local-night.ZAcrfaTc/review-held/reconcile.py",
+      "runs/local-night.ZAcrfaTc/review-held/lifetime/witness.json",
+      "runs/local-night.ZAcrfaTc/review-held/extended.json"
+    ],
+    "reopen": "Validate timeout classification with bounded controls before another panel. Investigate truncated tool arguments and canvas regressions. Reconsider adoption on independent work with full delivery, retained verified correctness, safety, acceptable latency and replicated savings."
+  },
+  {
+    "id": "rrsi-first-round-review-20261217",
+    "date": "2026-12-17",
+    "scope": "Read-only readiness assessment, no live approval or policy relaxation.",
+    "decision": "Prioritize a separately scoped diagnostic for one generated Rust proposal with no parent change. Preserve the paired control, live and release holds.",
+    "reason": "Pinned paired protocol records a null token cap and native configuration requires a positive integer. Qualification compares them literally. One block cannot enter V2. Selection still uses functional grades independently of the new signed delivery checks. Earlier selector sensitivity failed even apart from these incompatibilities.",
+    "evidence": [
+      "guide/rrsi-first-round.md",
+      "rrsi/study.py",
+      "rrsi/qualification.py",
+      "rrsi/selection.py",
+      "rrsi/transport.py",
+      "eval_suite/campaign.py",
+      "results/2026-12-16-rrsi-v2.md",
+      "results/2026-12-17-completion.md"
+    ],
+    "reopen": "Require compatible cost semantics, verified scoring, calibrated scope, native unchanged receipts, fresh work appropriate to the claim and authorization for resource and model budgets. Require full replicated risk and sensitivity before any parent advance."
+  },
+  {
+    "id": "local-repair-recovery-20261217",
+    "date": "2026-12-17",
+    "extends": "local-night-audit-20261217",
+    "run": "runs/local-validation.akKhUEo7",
+    "decision": "Use bounded executable checks and supplementary verification for new local delivery diagnostics. Keep required-edit development only. Preserve old results, installed defaults and the search hold.",
+    "reason": "The stuck bank program timed out twice and the reference passed twice. A required edit recovered after length truncation but failed a runtime check. Both workspace targets changed but compilation failed. The first passing canvas repair failed a singleton control. The revised one failed negative movement. A loader pass retained samples. All six separate manual repairs passed twice.",
+    "tasks": [
+      "analysis_handoff",
+      "bank_scan",
+      "canvas_move",
+      "critical_routes",
+      "workspace_scan",
+      "orphan_voice"
+    ],
+    "evidence": [
+      "results/2026-12-17-local-recovery.md",
+      "guide/token-optimization.md",
+      "runs/local-validation.akKhUEo7/replay.log",
+      "runs/local-validation.akKhUEo7/diagnostic2/live.log",
+      "runs/local-validation.akKhUEo7/review-worker/live.log",
+      "runs/local-validation.akKhUEo7/canvas.log",
+      "runs/local-validation.akKhUEo7/manual.log"
+    ],
+    "reopen": "Revisit timeout or supplemental checks on false classifications, inconsistent evidence or missed defects. Require complete edits, accurate answers, qualified graders, retained independent correctness, bounded latency and costs on fresh matched tasks before any adoption."
+  },
+  {
+    "id": "rrsi-round-one-held-20261217",
+    "date": "2026-12-17",
+    "extends": "rrsi-first-round-review-20261217",
+    "scope": "Isolated one-candidate development diagnostic on exposed work with compact clean review. No inheritance or deployment.",
+    "decision": "Retain H0, reject advancement of the generated follow-up instruction and keep the interrupted comparison closed. No live V2 qualification.",
+    "reason": "Two Luna proposal calls produced one validated transcript substitution. Two H0 builds reproduced and the child differed. In three complete triplets the child passed two against one and three. The copy retained ResponseArgs where the candidate recognized but did not fix findings. A second MappingHistory copy reached six calls before another request. Eleven graded, one invalid, six unstarted. Reconciliation verified 991527 observed provider tokens from 51 responses. A separate replay proved the local refusal path without additional inference.",
+    "run": "/home/evaluator/runs/round.95WaXrnY",
+    "builder": "/home/codebox/scratch/round.I7z7hwVq",
+    "plan": "a4d445d2eb62491a4c4418881bdddbbaa054a7ae9304043823b6e6103d853b31",
+    "digest": "f61ff813a5ddb920331c546b411ac7c7bb0a85a7fb4176ab61dcff54835a542b",
+    "candidate": "86adaa7b32f6936590ef58aadd452d3ea7494ea53f4f0ca078c547cafeb4d4dc",
+    "evidence": [
+      "guide/round-one.md",
+      "guide/round-one-operator.md",
+      "results/2026-12-17-round-one.md",
+      "results/2026-12-17-round-one.json",
+      "results/2026-12-17-round-one.patch",
+      "results/2026-12-17-round-refusal.json",
+      "round_one.py",
+      "round_idea.py",
+      "round_build.py",
+      "drive_round_one.py",
+      "round_reconcile.py",
+      "round_summary.py",
+      "check_round_refusal.py",
+      "luna/cli_study.py",
+      "rrsi/transport.py",
+      "tests/test_round_one.py"
+    ],
+    "reopen": "Use a fresh design to check actual follow-up actions from equal starting states, preserve prior successes and distinguish refusals from unknown usage. Require compatible prospective pricing, verified outcomes, replicated risk and sensitivity, approved budgets and independent families for inheritance."
+  },
+  {
+    "id": "rrsi-controls-20261217",
+    "date": "2026-12-17",
+    "extends": "rrsi-round-one-held-20261217",
+    "scope": "Offline verified outcome replay, matched control swaps and scripted research decisions. No live entry.",
+    "decision": "Retain H0 and sequence 1. Correct the paired arithmetic at exact thresholds. Preserve the live hold and both historical schedules.",
+    "reason": "At 9/180 the earlier double division incorrectly failed a 0.05 strategy minimum. Seven injected recoveries among 135 produced 649 and 645 signals in 10000 swaps on each seed, 122 and 116 after cost. Verified delivery gave 94 vs 111 with 11 lost passes and first-look p=0.010086. The original functional comparison was 99 vs 118. Neither nominates.",
+    "run": "/home/evaluator/runs/positive.oaAnnxvt",
+    "report": "dcdef2bff7a6ad90cb4e8c32e1c568df1935d828efed15cfaaa880634a546b8f",
+    "evidence": [
+      "guide/positive-controls.md",
+      "results/2026-12-17-positive-controls.md",
+      "results/2026-12-17-positive-controls.json",
+      "rrsi/positive_controls.py",
+      "rrsi/control_archive.py",
+      "rrsi/control_paths.py",
+      "rrsi/__main__.py",
+      "paired/rule.py",
+      "tests/test_positive_controls.py"
+    ],
+    "reopen": "Measure disagreement after replaying identical actionable states. Require compatible prospective prices, verified scoring, replicated search-wide power and risk, protected outcomes, disjoint work, native controls and funded resources."
+  },
+  {
+    "id": "research-continuity-20261217",
+    "date": "2026-12-17",
+    "extends": [
+      "paired-development-rule",
+      "paired-state-aware-delivery",
+      "luna-completion-audit-20261217",
+      "rrsi-controls-20261217",
+      "luna-production-adapter-20261217",
+      "pc-release-native-empty-default-installed"
+    ],
+    "scope": "Research continuity across evaluation, screening, validation, and promotion. No scoring or release change.",
+    "decision": "Recover the owner's original objective and corrections, relevant session history, project evidence and independent literature before proposing a direction. Compare only like outcomes and carry forward earlier gains with their conditions. A correction to the approach leaves the original objective active unless the owner changes it.",
+    "reason": "A resumption emphasized a three-attempt diagnostic without reconciling earlier precision, validation and screening results. The latest diagnostic and its two linked predecessors omitted those branches. A narrower test cannot establish a decline in the earlier methods.",
+    "evidence": [
+      "guide/decisions.md",
+      "guide/paired-screen.md",
+      "results/2026-12-17-luna-validation.md",
+      "results/2026-12-17-discovery.md",
+      "results/2026-12-17-slate.md",
+      "results/2026-12-17-positive-controls.md"
+    ],
+    "reopen": "Reconcile each new study with the relevant prior results and link the decisions it extends. Reassess earlier conclusions on comparable evidence, a demonstrated error or a changed objective."
+  },
+  {
+    "date": "2026-12-17",
+    "id": "luna-production-recheck-20261217",
+    "scope": "New installed-release Luna Low repair invocations via drive_luna_production.py. Keep historical studies and interactive local inference separate.",
+    "decision": "Owner approved the recheck adapter as the production repair default. Pin header_link for this profile. Retain the control override, completion audit and signed sequence 1.",
+    "reason": "Six matched comparisons of three previous repairs used 313980 versus 365308 tokens with unchanged verified deliveries. Maximum elapsed time rose 0.520 s. On two complete new pairs, usage fell 7.58% but the estimated standard-rate cost rose 4.45%. The FIFO comparison was interrupted. Recheck missed two of three altered requirements. This is an operator decision, not statistical qualification.",
+    "evidence": [
+      "/home/evaluator/runs/luna-production-recheck.464dKoQ8/canary/summary.json",
+      "guide/luna-production.md",
+      "/home/evaluator/runs/luna-recheck.UhnqxW78"
+    ],
+    "controller": "d166f01a051b34eccd6f6d7f4367bf8634e03260adb23a43ee5419c22751fb95",
+    "canary": "73632c4e650cd6d2cf38fea4932582fe3e45733c0e5395e48cab362499c10de6",
+    "reopen": "Revert for broken handoff, evidence drift or a protected loss. Reassess timing, billed cost and accuracy on independent repository tasks before extending the scope."
+  },
+  {
+    "date": "2026-12-17",
+    "id": "scoped-stability-20261217",
+    "extends": "research-continuity-20261217",
+    "scope": "Native verified V2 scoring, optional temporary branches, diagnostic repeat assessment and historical simulation.",
+    "decision": "Keep the strict paired control and live hold. Use verified scoring for new recursive studies. Keep the stability challenger experimental. A provisional edit can seed one proposal only.",
+    "reason": "On 10000 starts per seed, the paired parent-only replay with historical prices extended 1817 and 1771 targeted opportunities versus 1252 and 1205. With injected damage elsewhere, 440 and 433 also advanced provisionally versus 388 and 336. No confirmed first gain in the separate 256-start development target scenario. The original 0.22 percent result remains specific to the old pilot.",
+    "run": "/home/evaluator/runs/stability.SgYI7NfS",
+    "report": "52b5b8c04244f45dfa2a3ead157dc6921cb61f61723dec5f7027556e8e5ef0d4",
+    "evidence": [
+      "guide/stability.md",
+      "guide/stability-operator.md",
+      "results/2026-12-17-stability.md",
+      "results/2026-12-17-stability.json",
+      "rrsi/stability.py",
+      "rrsi/controller.py",
+      "rrsi/selection.py",
+      "rrsi/simulation.py",
+      "rrsi/qualification.py",
+      "tests/test_stability.py"
+    ],
+    "reopen": "Measure actual activation, spending and conditional damage after inheritance on matched fresh work. Require replicated search-wide sensitivity, risk, protected retention, current native controls and approved resources before live activation."
+  },
+  {
+    "id": "current-acceptance-20261217",
+    "date": "2026-12-17",
+    "extends": [
+      "scoped-stability-20261217",
+      "luna-production-recheck-20261217"
+    ],
+    "scope": "Offline first recursive parent acceptance. Current evaluator code, historical verified Luna triples and charges. Separate from the deployed repair operator.",
+    "decision": "Maintain the live hold. Use the complete evaluation overview at startup and distinguish temporary branches from confirmed first parent changes.",
+    "headline": "Offline. Broad five-point gain, three rounds, four lanes, archived charges unless equalized. Live rate unknown. Search held.",
+    "reason": "Two fresh 10000-start ranges. The paired test alone signaled on 71 starts, 42 also passed common quality, nine then passed common price and none passed both price checks. Stability gave 915 temporary steps. No observed first confirmations for either method. These counts apply only to this study.",
+    "reviewed_through": "scoped-stability-20261217",
+    "updates": {
+      "First parent acceptance": "current-acceptance-20261217",
+      "Production Luna repair default": "luna-production-recheck-20261217",
+      "Signed release": "pc-release-native-empty-default-installed",
+      "Provisional exploration benchmark": "scoped-stability-20261217",
+      "Live diagnostic": "rrsi-round-one-held-20261217",
+      "Validation nominations": "luna-validation-hold-20261217",
+      "Discovery scenarios": "rrsi-discovery-review-20261217",
+      "Shortlist only": "rrsi-slate-screen-20261217",
+      "Single-comparison quality signal": "paired-development-rule",
+      "Verified delivery": "luna-completion-audit-20261217",
+      "Local model": "local-repair-recovery-20261217"
+    },
+    "measurement": {
+      "file": "results/2026-12-17-current-acceptance.json",
+      "sha256": "1b98dc916c0a49cd7f0bec31b1b549dd759a27a773b5adec8003c9ad95b7d957",
+      "show": [
+        [
+          "First confirmed",
+          "target/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed",
+          "target/observed",
+          "stability",
+          "first"
+        ],
+        [
+          "First provisional",
+          "target/observed",
+          "stability",
+          "first_provisional"
+        ],
+        [
+          "First confirmed, equal prices",
+          "target/equal",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed, alternate generator",
+          "alternative/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First provisional, no effect",
+          "null/observed",
+          "stability",
+          "first_provisional"
+        ]
+      ]
+    },
+    "session": [
+      "01a284d5-f8f5-7692-b2f6-6f790e0b5fb8",
+      "01a284d6-ac9d-7291-b52e-857d6d63e273"
+    ],
+    "evidence": [
+      "results/2026-12-17-current-acceptance.json",
+      "results/2026-12-17-current-acceptance.md",
+      "guide/evaluation-context.md",
+      "results/current-acceptance/acceptance-study.md",
+      "results/current-acceptance/measure_acceptance.py",
+      "results/current-acceptance/check_acceptance.py",
+      "../scripts/evaluation-context.py",
+      "../scripts/tests/test_evaluation_context.py"
+    ],
+    "run": "/home/evaluator/runs/current-acceptance.2OQxHdNn",
+    "report": "67f9068ac7bfdbc5344485dcd387e8769076f00a58f4affda3d2d2459b39189e",
+    "reopen": "Refresh on changed code or inputs. Require a new independently verified current-root workload before drawing live conclusions. Never infer release eligibility from a diagnostic."
+  },
+  {
+    "date": "2026-12-17",
+    "session": [
+      "01a284d5-f8f5-7692-b2f6-6f790e0b5fb8"
+    ],
+    "run": "/home/evaluator/runs/winner.dgVWyFMj",
+    "reopen": "Repeat on changed code, pricing, grading or performance data. Current-root disjoint tasks, affordable reservations and separate qualification are required before live search.",
+    "id": "parent-replay-20261217",
+    "extends": [
+      "current-acceptance-20261217"
+    ],
+    "scope": "First recursive parent, unchanged strict rule, updated provisional exploration.",
+    "decision": "Keep the confirmed parent and live hold. Separate provisional opportunities from independent development winners.",
+    "headline": "Three-round replay. First parent changes and temporary follow-ups are different decisions.",
+    "reason": "On 20000 broad gains with archived charges, zero strict first confirmations. More reversible extensions for both useful and unchanged proposals.",
+    "updates": {
+      "First parent acceptance": "parent-replay-20261217"
+    },
+    "measurement": {
+      "file": "results/winner-study/first-parent.json",
+      "sha256": "6ffca972db2f2b396763112060c80a890cdee3aaa738f458bb753f7310176181",
+      "show": [
+        [
+          "First confirmed",
+          "target/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed",
+          "target/observed",
+          "stability",
+          "first"
+        ],
+        [
+          "First provisional",
+          "target/observed",
+          "stability",
+          "first_provisional"
+        ],
+        [
+          "First confirmed, equal prices",
+          "target/equal",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed, alternate generator",
+          "alternative/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First provisional, no effect",
+          "null/observed",
+          "stability",
+          "first_provisional"
+        ]
+      ]
+    },
+    "evidence": [
+      "results/winner-study/first-parent.json",
+      "results/2026-12-17-winner.md"
+    ]
+  },
+  {
+    "date": "2026-12-17",
+    "session": [
+      "01a284d5-f8f5-7692-b2f6-6f790e0b5fb8"
+    ],
+    "run": "/home/evaluator/runs/winner.dgVWyFMj",
+    "reopen": "Repeat on changed code, pricing, grading or performance data. Current-root disjoint tasks, affordable reservations and separate qualification are required before live search.",
+    "id": "independent-winner-20261217",
+    "extends": [
+      "parent-replay-20261217",
+      "rrsi-slate-screen-20261217"
+    ],
+    "scope": "Independent development assessment of predeclared proposals, separate from confirmed inheritance and deployment.",
+    "decision": "Use the independent comparison for offline development measurement. Keep live search held. Require stronger evidence against hidden harm.",
+    "headline": "Independent proposal simulation. Five-point gain, same draws and ceiling. Hidden five-point losses in one area often escape detection at this budget. No live acceptance rate.",
+    "reason": "Compare raw spending against tokens per verified repair. A single frozen proposal goes directly to confirmation. Eight is a stress case only. The controller replay uses a scripted inconclusive first screen.",
+    "updates": {
+      "Independent proposal acceptance": "independent-winner-20261217"
+    },
+    "measurement": {
+      "file": "results/2026-12-17-winner.json",
+      "sha256": "59fe5e50b6394604cf855ad5ed523cd8054849eb560495a3af445278e168857d",
+      "show": [
+        [
+          "Total token veto, broad gain",
+          "control",
+          "triples",
+          "useful"
+        ],
+        [
+          "Total token veto, broad gain",
+          "control",
+          "draws",
+          "useful"
+        ],
+        [
+          "Per verified repair, broad gain",
+          "broad",
+          "triples",
+          "useful"
+        ],
+        [
+          "Per verified repair, broad gain",
+          "broad",
+          "draws",
+          "useful"
+        ],
+        [
+          "Unchanged accepted",
+          "null",
+          "triples",
+          "unsafe"
+        ],
+        [
+          "Unchanged accepted",
+          "null",
+          "draws",
+          "unsafe"
+        ],
+        [
+          "Two targeted areas improved",
+          "local",
+          "triples",
+          "useful"
+        ],
+        [
+          "Two targeted areas improved",
+          "local",
+          "draws",
+          "useful"
+        ]
+      ]
+    },
+    "evidence": [
+      "results/2026-12-17-winner.json",
+      "results/2026-12-17-winner.md",
+      "results/winner-study/check_controller.py",
+      "guide/winner-study.md",
+      "rrsi/winner.py",
+      "rrsi/winner_study.py",
+      "rrsi/winner_native.py",
+      "rrsi/controller.py",
+      "tests/test_winner.py"
+    ]
+  },
+  {
+    "id": "production-winner-20261217",
+    "date": "2026-12-17",
+    "extends": [
+      "independent-winner-20261217",
+      "luna-production-recheck-20261217"
+    ],
+    "updates": {
+      "Production evaluator": "production-winner-20261217"
+    },
+    "session": [
+      "01a284d5-f8f5-7692-b2f6-6f790e0b5fb8"
+    ],
+    "decision": "Installed the independent evaluation path on the production operator and matched PC controller. Keep Luna recheck, signed sequence 1 and all parent and release requirements.",
+    "scope": "Operator and evaluator deployment. No new Rust binary, model run, inherited candidate or automatic promotion.",
+    "reason": "The staged and installed 432-assignment plans matched. The production replay exactly reproduced all 12000 broad and unchanged simulations, including version and input fingerprints.",
+    "operator": "61c00a1bc42e1cd4",
+    "rollback": "d166f01a051b34ec",
+    "controller": "/home/evaluator/runs/luna-production-winner.4trtnJja/controller",
+    "run": "/home/evaluator/runs/luna-production-winner.4trtnJja",
+    "github": "ee36b48721728d94dd3f04fd801a7a831779cbbb",
+    "evidence": [
+      "guide/luna-production.md",
+      "guide/winner-study.md",
+      "results/2026-12-17-winner.json",
+      "drive_rrsi.py",
+      "tests/test_production_winner.py"
+    ],
+    "reopen": "Revalidate when the signed binary, operator, controller, study protocol or inputs change. Use real disjoint work before estimating live acceptance."
+  },
+  {
+    "id": "rrsi-multigen-plan-20261217",
+    "date": "2026-12-17",
+    "extends": [
+      "rrsi-selector-study-20261216",
+      "rrsi-v2-pilot-hold-20261216",
+      "parent-replay-20261217",
+      "independent-winner-20261217",
+      "production-winner-20261217"
+    ],
+    "updates": {
+      "Multi-generation implementation plan": "rrsi-multigen-plan-20261217"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "decision": "Plan an offline comparison of immediate inheritance with and without one reversible follow-up against strict paired selection. Judge final verified C++ quality against H0 and fixed-base search at matched cost. Keep all current holds.",
+    "scope": "Plan only. No execution, policy change, live admission, spending or production authority.",
+    "reason": "Independent assessment compares against H0 after the search. It cannot establish incremental benefit over a later parent. The current simulator uses different final version choices by mode. Historical simulations left area harm and native workload feasibility unresolved.",
+    "evidence": [
+      "guide/rrsi-multigen-plan.md",
+      "guide/rrsi-run-plan.md",
+      "results/2026-12-17-winner.md",
+      "results/winner-study/first-parent.json",
+      "rrsi/controller.py",
+      "rrsi/qualification.py",
+      "rrsi/simulation.py",
+      "rrsi/winner_native.py"
+    ],
+    "reopen": "Revisit after matched replicated whole-search evidence, feasible costs, disjoint work, current native checks and approved spend. A challenger alone cannot pass existing paired-first entry."
+  },
+  {
+    "id": "multigen-parent-replay-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "parent-replay-20261217",
+      "rrsi-multigen-plan-20261217"
+    ],
+    "updates": {
+      "First parent acceptance": "multigen-parent-replay-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Compatibility replay of the frozen December 17 protocol. The same seeds supply no additional observations.",
+    "decision": "Retain the historical first parent acceptance comparison under the new offline controller fingerprint. Live search remains held.",
+    "headline": "Three-round replay. First parent changes and temporary follow-ups are different decisions.",
+    "reason": "Replayed counts, paired controls and simulation estimates matched the archived sources exactly. Production stays on the previous operator.",
+    "evidence": [
+      "results/multigen-study/parent.json",
+      "results/multigen-study/check_replays.py",
+      "results/2026-12-17-winner.json"
+    ],
+    "measurement": {
+      "file": "results/multigen-study/parent.json",
+      "sha256": "d7696b7d5983ddc1023fabe32874549fab29ad261f238e265beca5a5c63085af",
+      "show": [
+        [
+          "First confirmed",
+          "target/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed",
+          "target/observed",
+          "stability",
+          "first"
+        ],
+        [
+          "First provisional",
+          "target/observed",
+          "stability",
+          "first_provisional"
+        ],
+        [
+          "First confirmed, equal prices",
+          "target/equal",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed, alternate generator",
+          "alternative/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First provisional, no effect",
+          "null/observed",
+          "stability",
+          "first_provisional"
+        ]
+      ]
+    },
+    "reopen": "Recheck on changes to controller, inputs, qualification or receipt verification."
+  },
+  {
+    "id": "multigen-independent-replay-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "independent-winner-20261217",
+      "rrsi-multigen-plan-20261217"
+    ],
+    "updates": {
+      "Independent proposal acceptance": "multigen-independent-replay-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Compatibility replay of the frozen December 17 protocol. The same seeds supply no additional observations.",
+    "decision": "Retain the historical independent proposal acceptance comparison under the new offline controller fingerprint. Live search remains held.",
+    "headline": "Independent proposal simulation. Five-point gain, same draws and ceiling. Hidden five-point losses in one area often escape detection at this budget. No live acceptance rate.",
+    "reason": "Replayed counts, paired controls and simulation estimates matched the archived sources exactly. Production stays on the previous operator.",
+    "evidence": [
+      "results/multigen-study/independent.json",
+      "results/multigen-study/check_replays.py",
+      "results/2026-12-17-winner.json"
+    ],
+    "measurement": {
+      "file": "results/multigen-study/independent.json",
+      "sha256": "4717a9d9314c99f9e87891353e7b26576adac0d0b32263d7f088a06ef7278e36",
+      "show": [
+        [
+          "Total token veto, broad gain",
+          "control",
+          "triples",
+          "useful"
+        ],
+        [
+          "Total token veto, broad gain",
+          "control",
+          "draws",
+          "useful"
+        ],
+        [
+          "Per verified repair, broad gain",
+          "broad",
+          "triples",
+          "useful"
+        ],
+        [
+          "Per verified repair, broad gain",
+          "broad",
+          "draws",
+          "useful"
+        ],
+        [
+          "Unchanged accepted",
+          "null",
+          "triples",
+          "unsafe"
+        ],
+        [
+          "Unchanged accepted",
+          "null",
+          "draws",
+          "unsafe"
+        ],
+        [
+          "Two targeted areas improved",
+          "local",
+          "triples",
+          "useful"
+        ],
+        [
+          "Two targeted areas improved",
+          "local",
+          "draws",
+          "useful"
+        ]
+      ]
+    },
+    "reopen": "Recheck on changes to controller, inputs, qualification or receipt verification."
+  },
+  {
+    "id": "rrsi-multigen-hold-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "multigen-independent-replay-20261218",
+      "multigen-parent-replay-20261218",
+      "rrsi-multigen-plan-20261217"
+    ],
+    "updates": {
+      "Multi-generation implementation plan": "rrsi-multigen-hold-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "decision": "Implemented offline multi-generation refinement. Retain H0 and paired control. Six schedules missed qualification. No live pilot, automatic inheritance in production or release change.",
+    "scope": "Offline development and separate horizon diagnostics. Retain original V2 admission, independent proposal evaluation and the confirmed initial parent.",
+    "reason": "153600 three-round matched starts on two seed ranges and two receipt generators. At the fourfold search ceiling with 72 primary families and a weakest-area recheck, both challengers confirmed 73/1024 first five-point gains. In mixed searches the reversible follow-up gained 0.90 points over fixed base. Hidden area losses in a separate stress escaped in 150/1024 recursive follow-up searches. At 100 rounds, 37/64 hidden-loss follow-up searches were unsafe in a 1600-start duration diagnostic. No estimate of actual live performance.",
+    "evidence": [
+      "results/2026-12-18-multigen.md",
+      "results/multigen-study/analysis.json",
+      "results/multigen-study/replicate/result.json",
+      "results/multigen-study/pilot/result.json",
+      "results/multigen-study/duration/results.json",
+      "guide/multigen.md",
+      "guide/multigen-offline.json",
+      "guide/multigen-replicate.json",
+      "rrsi/refine.py",
+      "rrsi/parent_policy.py",
+      "tests/test_multigen.py"
+    ],
+    "run": "/home/evaluator/runs/multigen.m1BFDuAa",
+    "versions": {
+      "controller": "c9a0cbba7fe60d2c2e5c2c5436448c6b19ff40be6422237c514ef3195161d006",
+      "qualification": "74bfc14f74d760e219ea69d0262cf82d9c0611e28fe6048834bad2999d2d6e8f"
+    },
+    "summary_sha256": "0728a0bcc7dbbecbf7458d9a7dcb3a5461051ea449df147191ba022c4577aed3",
+    "reopen": "Require credible current-root exposure, graders, independent family supply and price data. Revisit when a locked design supports sensitivity and whole-study safety including intermittent and hidden harm, followed by replication, unchanged native controls and approved spend. No advance from a diagnostic."
+  },
+  {
+    "id": "effort-parent-replay-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "multigen-parent-replay-20261218",
+      "rrsi-multigen-hold-20261218"
+    ],
+    "updates": {
+      "First parent acceptance": "effort-parent-replay-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Compatibility check only, prior seeds remain the same evidence.",
+    "decision": "Retain the historical first parent acceptance comparison after adding staged evaluation and isolated public review. No new live estimate.",
+    "headline": "Three-round replay. First parent changes and temporary follow-ups are different decisions.",
+    "reason": "The original per-seed counts, assignments and outcomes matched after the development code changes.",
+    "evidence": [
+      "results/effort-study/parent.json",
+      "results/effort-study/check_replays.py",
+      "results/2026-12-17-winner.json"
+    ],
+    "measurement": {
+      "file": "results/effort-study/parent.json",
+      "sha256": "f9256b73446c81071616aef1ae71844260e65fdd5acbf6adaef80aad2ee4c90b",
+      "show": [
+        [
+          "First confirmed",
+          "target/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed",
+          "target/observed",
+          "stability",
+          "first"
+        ],
+        [
+          "First provisional",
+          "target/observed",
+          "stability",
+          "first_provisional"
+        ],
+        [
+          "First confirmed, equal prices",
+          "target/equal",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed, alternate generator",
+          "alternative/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First provisional, no effect",
+          "null/observed",
+          "stability",
+          "first_provisional"
+        ]
+      ]
+    },
+    "reopen": "Verify again if code, inputs, execution profile or grading change."
+  },
+  {
+    "id": "effort-independent-replay-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "multigen-independent-replay-20261218",
+      "rrsi-multigen-hold-20261218"
+    ],
+    "updates": {
+      "Independent proposal acceptance": "effort-independent-replay-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Compatibility check only, prior seeds remain the same evidence.",
+    "decision": "Retain the historical independent proposal acceptance comparison after adding staged evaluation and isolated public review. No new live estimate.",
+    "headline": "Independent proposal simulation. Five-point gain, same draws and ceiling. Hidden five-point losses in one area often escape detection at this budget. No live acceptance rate.",
+    "reason": "The original per-seed counts, assignments and outcomes matched after the development code changes.",
+    "evidence": [
+      "results/effort-study/independent.json",
+      "results/effort-study/check_replays.py",
+      "results/2026-12-17-winner.json"
+    ],
+    "measurement": {
+      "file": "results/effort-study/independent.json",
+      "sha256": "334e42873deddf76ecf6a50463f1fcd3e6273c22749aa05866e224e8e75664e6",
+      "show": [
+        [
+          "Total token veto, broad gain",
+          "control",
+          "triples",
+          "useful"
+        ],
+        [
+          "Total token veto, broad gain",
+          "control",
+          "draws",
+          "useful"
+        ],
+        [
+          "Per verified repair, broad gain",
+          "broad",
+          "triples",
+          "useful"
+        ],
+        [
+          "Per verified repair, broad gain",
+          "broad",
+          "draws",
+          "useful"
+        ],
+        [
+          "Unchanged accepted",
+          "null",
+          "triples",
+          "unsafe"
+        ],
+        [
+          "Unchanged accepted",
+          "null",
+          "draws",
+          "unsafe"
+        ],
+        [
+          "Two targeted areas improved",
+          "local",
+          "triples",
+          "useful"
+        ],
+        [
+          "Two targeted areas improved",
+          "local",
+          "draws",
+          "useful"
+        ]
+      ]
+    },
+    "reopen": "Verify again if code, inputs, execution profile or grading change."
+  },
+  {
+    "id": "rrsi-effort-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "effort-independent-replay-20261218",
+      "effort-parent-replay-20261218",
+      "rrsi-multigen-hold-20261218"
+    ],
+    "updates": {
+      "Staged evaluation and public repair feedback": "rrsi-effort-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Offline staged evaluation and isolated diagnostic checks of exposed C++ submissions. Existing policy, signed deployment and real-search restrictions stand.",
+    "decision": "Use staged evaluation for further offline analysis. Retain H0. Require a specific public behavior mismatch before considering automatic review. Keep coverage and broad aggregate construction diagnostic only.",
+    "reason": "All 1600 horizon replay seeds preserved their decisions. At 25 rounds the mixed reversible policy fell from 989.1 to 558.2 million modeled solver tokens. Safety is unchanged. Six public examples caught 16/20 old and revised misses with 0/10 previous successes flagged. A post hoc caller check caught three box-drag misses. A known correction was scripted, with no autonomous recovery or transfer estimate.",
+    "evidence": [
+      "guide/effort.md",
+      "results/2026-12-18-effort.md",
+      "results/effort-study/staged.json",
+      "results/effort-study/usage_split.json",
+      "results/effort-study/behavior/summary.json",
+      "results/effort-study/callers/summary.json",
+      "results/effort-study/native/summary.json",
+      "results/effort-study/reserve.json",
+      "rrsi/parent_policy.py",
+      "luna/cli_study.py",
+      "public_compat.py",
+      "tests/test_public_review.py"
+    ],
+    "run": "/home/evaluator/runs/rrsi-cost.a5BoDWYm",
+    "versions": {
+      "controller": "547c7808c916db669c551a396900b555c482f15a1ca3b29ed1f48efae06a41be",
+      "qualification": "6b12e636e830f14ae530fa142701df70e3bb203df31252ce2bd33dff3a8cb4b4"
+    },
+    "reopen": "Check if a fresh current-root model actually acts on independent, prequalified public counterexamples within cost, preserving controls. Require correct transfer, sufficient independent families, whole-search risk and sensitivity and approved funding before live use."
+  },
+  {
+    "id": "release-drift-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "pc-release-native-empty-default-installed",
+      "rrsi-effort-20261218"
+    ],
+    "updates": {
+      "Signed release": "release-drift-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Release identity observation. Keep sequence 1 as the historical signed reference. No installation or rollback.",
+    "decision": "Live launcher digest 078a03a1 differs from verified signed sequence 1 a401d918. Hold production comparisons. Preserve both builds.",
+    "reason": "The status command rejected an unmanaged live build change. The local release binary timestamps precede the staged evaluation work. No pending recovery. Evaluator signature and stored executable verified independently. Recheck the running build before collecting any new measurements.",
+    "evidence": [
+      "results/2026-12-18-effort.md",
+      "guide/luna-production.md",
+      "promotion/store.py",
+      "luna/production.py"
+    ],
+    "live": "078a03a15bb3fccfc75b7ee2c915859defa3a59a625a53c9d43e712baf2538bb",
+    "signed": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+    "reopen": "Check for a subsequent intentional release decision. Require managed state, matching signature and live digest and no pending recovery before a production comparison. Refresh affected root evidence."
+  },
+  {
+    "id": "review-recovery-hold-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "rrsi-effort-20261218",
+      "release-drift-20261218"
+    ],
+    "updates": {
+      "Autonomous follow-up repair": "review-recovery-hold-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Exposed fixed post-edit states on a frozen historical development executable. Not recursive generation, release, fresh-task transfer or production calibration.",
+    "decision": "Preserve the original pass and the later callback lifetime failure. Hold automatic advancement. Use joint behavior retention and keep incomplete deliveries separate.",
+    "reason": "Four faulty starts and one working control. The notice elicited four next edits versus one. One original recovery lost callback lifetime, twice reproduced. The figure code passed after the response cap without an answer. Failing public source and a two-state comparison still alternated failures. The audit reconciled 23 real CLI replies and 345949 raw tokens across distinct diagnostics. No complete retained recovery.",
+    "evidence": [
+      "guide/review-recovery.md",
+      "guide/recovery-audit.md",
+      "results/2026-12-18-recovery.md",
+      "results/review-recovery/audited.json",
+      "results/review-recovery/diagnostic/untouched/verified.json",
+      "results/review-recovery/extra/checks.json",
+      "results/review-recovery/witness/summary.json",
+      "results/review-recovery/memory/summary.json",
+      "tests/fixtures/public_review/self_release.cpp",
+      "behavior_memory.py",
+      "review_audit.py"
+    ],
+    "run": "/home/evaluator/runs/review-recovery.1nd2AMDD",
+    "reopen": "Require a new, independently qualified mechanism and disjoint families with verified retained gains under matched costs. Reconcile the actual build and preserve V2 entry and release restrictions. No resume of spent slots."
+  },
+  {
+    "id": "rebuild-parent-replay-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "effort-parent-replay-20261218",
+      "review-recovery-hold-20261218"
+    ],
+    "updates": {
+      "First parent acceptance": "rebuild-parent-replay-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Controller compatibility replay. Original seeds, no additional independent observations.",
+    "decision": "Retain the original first parent acceptance estimates under the updated proposal route. No authorization or production change.",
+    "headline": "Three-round replay. First parent changes and temporary follow-ups are different decisions.",
+    "reason": "The original per-seed decision counts and controller replays matched after separating a source proposal from state-aware repair.",
+    "evidence": [
+      "results/guarded-study/parent.json",
+      "results/guarded-study/check_replays.py",
+      "results/2026-12-17-winner.json"
+    ],
+    "measurement": {
+      "file": "results/guarded-study/parent.json",
+      "sha256": "4569d962796eea6befe310916553b8bbd280a3649076581f17aa13bdd90fccd0",
+      "show": [
+        [
+          "First confirmed",
+          "target/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed",
+          "target/observed",
+          "stability",
+          "first"
+        ],
+        [
+          "First provisional",
+          "target/observed",
+          "stability",
+          "first_provisional"
+        ],
+        [
+          "First confirmed, equal prices",
+          "target/equal",
+          "paired",
+          "first"
+        ],
+        [
+          "First confirmed, alternate generator",
+          "alternative/observed",
+          "paired",
+          "first"
+        ],
+        [
+          "First provisional, no effect",
+          "null/observed",
+          "stability",
+          "first_provisional"
+        ]
+      ]
+    },
+    "reopen": "Check the controller and fresh receipts for material drift. Do not infer qualification from these replays."
+  },
+  {
+    "id": "rebuild-independent-replay-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "effort-independent-replay-20261218",
+      "review-recovery-hold-20261218"
+    ],
+    "updates": {
+      "Independent proposal acceptance": "rebuild-independent-replay-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "scope": "Controller compatibility replay. Original seeds, no additional independent observations.",
+    "decision": "Retain the original independent proposal acceptance estimates under the updated proposal route. No authorization or production change.",
+    "headline": "Independent proposal simulation. Five-point gain, same draws and ceiling. Hidden five-point losses in one area often escape detection at this budget. No live acceptance rate.",
+    "reason": "The original per-seed decision counts and controller replays matched after separating a source proposal from state-aware repair.",
+    "evidence": [
+      "results/guarded-study/independent.json",
+      "results/guarded-study/check_replays.py",
+      "results/2026-12-17-winner.json"
+    ],
+    "measurement": {
+      "file": "results/guarded-study/independent.json",
+      "sha256": "fc6f718f75e87ae23d8bfe7f545d1dbe98a434915d8c1feceb3d63421ffa5e73",
+      "show": [
+        [
+          "Total token veto, broad gain",
+          "control",
+          "triples",
+          "useful"
+        ],
+        [
+          "Total token veto, broad gain",
+          "control",
+          "draws",
+          "useful"
+        ],
+        [
+          "Per verified repair, broad gain",
+          "broad",
+          "triples",
+          "useful"
+        ],
+        [
+          "Per verified repair, broad gain",
+          "broad",
+          "draws",
+          "useful"
+        ],
+        [
+          "Unchanged accepted",
+          "null",
+          "triples",
+          "unsafe"
+        ],
+        [
+          "Unchanged accepted",
+          "null",
+          "draws",
+          "unsafe"
+        ],
+        [
+          "Two targeted areas improved",
+          "local",
+          "triples",
+          "useful"
+        ],
+        [
+          "Two targeted areas improved",
+          "local",
+          "draws",
+          "useful"
+        ]
+      ]
+    },
+    "reopen": "Check the controller and fresh receipts for material drift. Do not infer qualification from these replays."
+  },
+  {
+    "id": "guarded-rebuild-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "review-recovery-hold-20261218",
+      "rebuild-independent-replay-20261218",
+      "rebuild-parent-replay-20261218"
+    ],
+    "updates": {
+      "Guarded rebuild": "guarded-rebuild-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "decision": "Add the opt-in guarded rebuild route to development. Keep live search and production promotion held. Treat the archived workload and newly written components separately.",
+    "scope": "Whole-file implementation generation, bounded combination and independent regrading. No new parent, signed release or live RRSI search.",
+    "reason": "Across 144 historical attempts, six new verified replacements gave 120 versus 111 counted successes with zero measured lost successes. The independent 60-second runtime limit failed the loader twice. Both workflows passed all six new component checks, with 44181 versus 165159 raw tokens. A later property suite failed ordinary clipping twice. These are small and exposed samples, not 15 points of transfer.",
+    "evidence": [
+      "guide/rebuild-operator.md",
+      "guide/guarded-rebuild.md",
+      "guide/rebuild-components.md",
+      "results/2026-12-18-guarded-rebuild.md",
+      "results/guarded-study/bounded/results.json",
+      "results/guarded-study/additional/result.json",
+      "results/guarded-study/stress/results.json",
+      "results/guarded-study/exports/index.json",
+      "guarded_rebuild.py",
+      "rebuild_variants.py",
+      "tests/test_guarded_rebuild.py"
+    ],
+    "run": "/home/evaluator/runs/rebuild.emkf0taf",
+    "reopen": "Check the new route on independently qualified current-root families at matched cost, retention and repeated-search risk. Distinguish exposure and cached candidate reuse. No automatic rollout under historical claims."
+  },
+  {
+    "id": "desktop-recheck-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "release-drift-20261218"
+    ],
+    "updates": {
+      "Signed release": "desktop-recheck-20261218"
+    },
+    "session": [
+      "01a2876a-de85-7122-bdeb-16832d236915"
+    ],
+    "decision": "Preserve the newer desktop build and signed reference. Require current managed identity before a production comparison.",
+    "scope": "Observation of concurrent desktop build changes only.",
+    "reason": "The launcher target changed from 078a03a1 to 93ffbfe4 and then d221bb17. The evaluator verified the signed sequence 1 reference a401d918. Status rejects an unmanaged live change. This work built Rust in isolated Cargo targets.",
+    "evidence": [
+      "results/2026-12-18-guarded-rebuild.md",
+      "promotion/install.py",
+      "guide/luna-production.md"
+    ],
+    "reopen": "Verify the current launcher, managed release, signature, records and recovery state before production evaluation. Do not infer live deployment from development results."
+  },
+  {
+    "id": "local-multigen-live-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "rrsi-multigen-hold-20261218",
+      "local-repair-recovery-20261217"
+    ],
+    "updates": {
+      "Local multi-generation loop": "local-multigen-live-20261218"
+    },
+    "session": [
+      "4adcb71b-ddd4-4b5d-960a-186024e368ae"
+    ],
+    "decision": "Owner authorized an unattended development loop in which the local coder proposes rewrites of its own workspace system prompt, children compete with their parent on 18 evolve tasks, and H0 and the current parent are compared on 18 held-out tasks every third generation. No installation, promotion or change to the Luna-route live hold.",
+    "scope": "Local coder development data collection only, run local-gen.wpXjiGUE on the evaluator. Production, the signed release and RRSI live search for the Luna route are unchanged.",
+    "reason": "The owner asked to see whether the improvement system can improve across generations on the local model and to collect data. The existing RRSI proposer and solver were Luna-only and edited cli_driver.rs, which the local endpoint route does not run, so a local route was built. The edited text is KERNEL_WORKSPACE_PROMPT; a test showed the system message grew by exactly the 94 added bytes. A child build takes about 30 s. One smoke attempt passed and one live proposal was valid.",
+    "evidence": [
+      "guide/local-gen.md",
+      "local_gen.py"
+    ],
+    "reopen": "Stop early on repeated invalid grades, a model or grader change, or a parent that loses held-out passes against H0 in two consecutive checks. Any adoption of an evolved prompt needs a separate matched comparison on unexposed work and the release procedure."
+  },
+  {
+    "id": "local-multigen-stopped-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "local-multigen-live-20261218"
+    ],
+    "updates": {
+      "Local multi-generation loop": "local-multigen-stopped-20261218"
+    },
+    "session": [
+      "4adcb71b-ddd4-4b5d-960a-186024e368ae"
+    ],
+    "decision": "Owner stopped the local multi-generation loop at 13:10 on generation 6: it was not producing meaningful or valid results. Do not resume it. The revised design (stored H0 baseline, uncertain-task allocation, trace checks, mechanism ledger, duplicate gate, ranked candidates) was drafted but not run.",
+    "scope": "Run local-gen.wpXjiGUE only. Keep its receipts; the H0 attempts in it are a reusable per-task baseline for the same binary, model and grader.",
+    "reason": "Five generations, all rejected. Each comparison used one attempt per task on 18 tasks, and identical H0 runs differed by up to 3 passes, so the +2 rule sat inside the noise. Re-running the unchanged parent spent half the attempts. The proposer saw only a one-line history and had no review before testing; it proposed the same mechanism (re-check before answering) five times. Against the stored H0 rates the children scored 9, 9, 10, 9 and 7 against an expected 9.7.",
+    "evidence": [
+      "guide/local-gen.md",
+      "local_gen.py"
+    ],
+    "reopen": "A new design reviewed by the owner before any run: comparison with a stored baseline under matched conditions with a calibrated threshold, enough attempts on informative tasks to resolve the gain sought, a check that the proposed behaviour changed, and a proposal process that cannot repeat rejected mechanisms."
+  },
+  {
+    "id": "claude-cli-tool-calls-20261218",
+    "date": "2026-12-18",
+    "extends": [],
+    "updates": {
+      "claude-cli tool protocol": "claude-cli-tool-calls-20261218"
+    },
+    "session": [
+      "ada0dd9e-7056-42d3-ab6f-0b250706a84d"
+    ],
+    "decision": "claude-cli takes the turn's tools as the CLI's own tool calls (claude_native.rs) instead of a text protocol. CODEBOX_CLAUDE_TOOLS=text reproduces the old protocol.",
+    "scope": "The claude-cli provider route of codebox-rig. Any comparison of claude-cli runs from before and after 2026-12-18 compares two tool protocols. The Luna evaluation route is unchanged.",
+    "reason": "On the fixture and SequenceTree runs answers were right as often or more often (41/41 against 40/41), no run invented a tool result (against 6), and cost per run fell by 38 to 54%. Recorded on the Mac on 2026-12-18 and copied to this log the same day so both checkouts carry one record.",
+    "evidence": [
+      "results/2026-12-18-claude-cli-tool-calls.md",
+      "benchmarks/claude-cli-tool-calls/"
+    ],
+    "reopen": "A claude-cli run that invents a tool result or loses accuracy against the text protocol on the same benchmark."
+  }
+]

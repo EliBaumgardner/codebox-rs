@@ -21,10 +21,20 @@ fn a_repositorys_instruction_files_are_in_the_system_prompt() {
 
     kernel.turn("what is here?");
 
-    let section = directives(&kernel, 0).expect("the system prompt has the repository's instructions");
-    assert!(section.contains(&format!("the repository at {}", dir.display())), "{section}");
-    assert!(section.contains("=== CLAUDE.md ===\nAnswer in French.\n"), "{section}");
-    assert!(section.contains("=== AGENTS.md ===\nRun the tests before reporting."), "{section}");
+    let section =
+        directives(&kernel, 0).expect("the system prompt has the repository's instructions");
+    assert!(
+        section.contains(&format!("the repository at {}", dir.display())),
+        "{section}"
+    );
+    assert!(
+        section.contains("=== CLAUDE.md ===\nAnswer in French.\n"),
+        "{section}"
+    );
+    assert!(
+        section.contains("=== AGENTS.md ===\nRun the tests before reporting."),
+        "{section}"
+    );
 }
 
 #[test]
@@ -43,16 +53,37 @@ fn an_agent_that_moves_is_given_the_instructions_of_the_repository_it_moved_to()
     fs::write(first.join("CLAUDE.md"), "Rule of the first repository.\n").unwrap();
     fs::write(second.join("AGENTS.md"), "Rule of the second repository.\n").unwrap();
     let moves = vec![
-        call("m1", "change_directory", json!({"path": second.display().to_string()})),
-        call("m2", "change_directory", json!({"path": bare.display().to_string()})),
+        call(
+            "m1",
+            "change_directory",
+            json!({"path": second.display().to_string()}),
+        ),
+        call(
+            "m2",
+            "change_directory",
+            json!({"path": bare.display().to_string()}),
+        ),
         say("moved twice"),
     ];
     let mut kernel = Kernel::new(&first, read_policy(&first), None, moves);
 
     kernel.turn("move to the second workspace, then to the bare one");
 
-    assert!(directives(&kernel, 0).unwrap().contains("Rule of the first repository."));
+    assert!(
+        directives(&kernel, 0)
+            .unwrap()
+            .contains("Rule of the first repository.")
+    );
     let after_first_move = directives(&kernel, 1).expect("the second repository has instructions");
-    assert!(after_first_move.contains("Rule of the second repository.") && !after_first_move.contains("Rule of the first repository."), "{after_first_move}");
-    assert_eq!(directives(&kernel, 2), None, "a repository with no instruction file leaves none: {}", system(&kernel, 2));
+    assert!(
+        after_first_move.contains("Rule of the second repository.")
+            && !after_first_move.contains("Rule of the first repository."),
+        "{after_first_move}"
+    );
+    assert_eq!(
+        directives(&kernel, 2),
+        None,
+        "a repository with no instruction file leaves none: {}",
+        system(&kernel, 2)
+    );
 }

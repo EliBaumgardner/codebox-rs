@@ -17,8 +17,8 @@ use serde_json::Value;
 use tokio::runtime::Handle;
 
 use crate::checks::{
-    harness_tool_definitions, mutating_refactor_tool, refactor_tool_result, run_gates_result, verify_claims_result,
-    ToolExecutionResult,
+    ToolExecutionResult, harness_tool_definitions, mutating_refactor_tool, refactor_tool_result,
+    run_gates_result, verify_claims_result,
 };
 use crate::config::HarnessConfig;
 use crate::detect_cxx_workspace;
@@ -32,19 +32,38 @@ pub struct HarnessToolsPlugin {
 
 impl HarnessToolsPlugin {
     pub fn new(config: HarnessConfig, tokio: Handle) -> Self {
-        Self { config: Arc::new(config), tokio }
+        Self {
+            config: Arc::new(config),
+            tokio,
+        }
     }
 }
 
 impl Plugin for HarnessToolsPlugin {
     fn build(&self, app: &mut App) {
         let project_dir = self.config.project_dir.clone();
-        app.insert_resource(HarnessTools { config: self.config.clone(), tokio: self.tokio.clone() })
-            .add_tool_per_call(VerifyClaims { project_dir: project_dir.clone() }, ToolOptions::default());
+        app.insert_resource(HarnessTools {
+            config: self.config.clone(),
+            tokio: self.tokio.clone(),
+        })
+        .add_tool_per_call(
+            VerifyClaims {
+                project_dir: project_dir.clone(),
+            },
+            ToolOptions::default(),
+        );
         if detect_cxx_workspace(&project_dir) {
-            let reads = ToolOptions { footprint: Some(Touches::Reads(Scope::Anything)) };
-            app.add_tool_per_call(RefactorTool { project_dir, tokio: self.tokio.clone() }, ToolOptions::default())
-                .add_open_tool(RUN_GATES, &defined(RUN_GATES).0, reads, on_run_gates);
+            let reads = ToolOptions {
+                footprint: Some(Touches::Reads(Scope::Anything)),
+            };
+            app.add_tool_per_call(
+                RefactorTool {
+                    project_dir,
+                    tokio: self.tokio.clone(),
+                },
+                ToolOptions::default(),
+            )
+            .add_open_tool(RUN_GATES, &defined(RUN_GATES).0, reads, on_run_gates);
         }
     }
 }
@@ -59,8 +78,12 @@ const RUN_GATES: &str = "run_gates";
 
 /// The description and parameters of the harness's tool `name`.
 fn defined(name: &str) -> (String, Value) {
-    let found = harness_tool_definitions().into_iter().find(|definition| definition.name.as_str() == name);
-    found.map(|definition| (definition.description, definition.parameters)).unwrap_or_default()
+    let found = harness_tool_definitions()
+        .into_iter()
+        .find(|definition| definition.name.as_str() == name);
+    found
+        .map(|definition| (definition.description, definition.parameters))
+        .unwrap_or_default()
 }
 
 fn failure(text: String) -> ToolExecutionError {
@@ -68,7 +91,11 @@ fn failure(text: String) -> ToolExecutionError {
 }
 
 fn answered(result: ToolExecutionResult) -> Result<String, ToolExecutionError> {
-    if result.is_error { Err(failure(result.output)) } else { Ok(result.output) }
+    if result.is_error {
+        Err(failure(result.output))
+    } else {
+        Ok(result.output)
+    }
 }
 
 /// Checks the `file:line` quotes a reply is about to make against the files on disk.
@@ -102,7 +129,9 @@ impl Tool for VerifyClaims {
 
 impl PerCallTool for VerifyClaims {
     fn at(&self, place: CallPlace) -> Self {
-        Self { project_dir: place.base }
+        Self {
+            project_dir: place.base,
+        }
     }
 }
 
@@ -128,19 +157,28 @@ impl Tool for RefactorTool {
     }
 
     fn footprint(&self, args: &Value) -> Touches {
-        if mutating_refactor_tool(args).is_some() { Touches::Writes(Scope::Anything) } else { Touches::Reads(Scope::Anything) }
+        if mutating_refactor_tool(args).is_some() {
+            Touches::Writes(Scope::Anything)
+        } else {
+            Touches::Reads(Scope::Anything)
+        }
     }
 
     async fn call(&self, _: &mut ToolContext, args: Value) -> Result<String, ToolExecutionError> {
         let project_dir = self.project_dir.clone();
-        let ran = self.tokio.spawn(async move { refactor_tool_result(&project_dir, &args).await });
+        let ran = self
+            .tokio
+            .spawn(async move { refactor_tool_result(&project_dir, &args).await });
         answered(ran.await.map_err(|join| failure(join.to_string()))?)
     }
 }
 
 impl PerCallTool for RefactorTool {
     fn at(&self, place: CallPlace) -> Self {
-        Self { project_dir: place.base, tokio: self.tokio.clone() }
+        Self {
+            project_dir: place.base,
+            tokio: self.tokio.clone(),
+        }
     }
 }
 
@@ -161,16 +199,35 @@ fn on_run_gates(
     wake: Res<Wake>,
     mut commands: Commands,
 ) {
-    let changes = agents.get(called.agent).ok().and_then(|active| turns.get(active.turn()).ok());
+    let changes = agents
+        .get(called.agent)
+        .ok()
+        .and_then(|active| turns.get(active.turn()).ok());
     let touched = changes.map(TurnChanges::touched_lines).unwrap_or_default();
-    let (config, backend) = (tools.config.clone(), called.args.backend.clone().unwrap_or_else(|| "native-cxx".to_string()));
-    let ran = tools.tokio.spawn(async move { run_gates_result(&config, &backend, &touched).await });
+    let (config, backend) = (
+        tools.config.clone(),
+        called
+            .args
+            .backend
+            .clone()
+            .unwrap_or_else(|| "native-cxx".to_string()),
+    );
+    let ran = tools
+        .tokio
+        .spawn(async move { run_gates_result(&config, &backend, &touched).await });
     let work = async move {
         match ran.await {
-            Ok(result) if result.is_error => Outcome::from(ToolResult::failed(failure(result.output.clone())).with_output(ToolOutput::text(result.output))),
+            Ok(result) if result.is_error => Outcome::from(
+                ToolResult::failed(failure(result.output.clone()))
+                    .with_output(ToolOutput::text(result.output)),
+            ),
             Ok(result) => Outcome::from(ToolResult::success(ToolOutput::text(result.output))),
             Err(join) => Outcome::from(ToolResult::failed(failure(join.to_string()))),
         }
     };
-    commands.entity(called.call).insert(Running::answering(AsyncComputeTaskPool::get(), &wake, work));
+    commands.entity(called.call).insert(Running::answering(
+        AsyncComputeTaskPool::get(),
+        &wake,
+        work,
+    ));
 }

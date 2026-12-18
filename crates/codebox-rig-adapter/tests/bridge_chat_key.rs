@@ -1,5 +1,5 @@
 use codebox_rig_adapter::config::HarnessConfig;
-use codebox_rig_adapter::{run_nudge_command, BridgeSettings, InteractiveSession};
+use codebox_rig_adapter::{BridgeSettings, InteractiveSession, run_nudge_command};
 use std::path::PathBuf;
 
 fn scratch_dir(name: &str) -> PathBuf {
@@ -11,7 +11,11 @@ fn scratch_dir(name: &str) -> PathBuf {
 #[test]
 fn chat_key_is_session_id_and_generation_and_clear_starts_a_new_one() {
     let dir = scratch_dir("session");
-    let mut session = InteractiveSession::new("codebox-rig-repl-42", HarnessConfig::for_project(&dir), None);
+    let mut session = InteractiveSession::new(
+        "codebox-rig-repl-42",
+        HarnessConfig::for_project(&dir),
+        None,
+    );
     assert_eq!(session.bridge_chat_key(), "codebox-rig-repl-42-1");
     assert_eq!(session.bridge_chat_key(), "codebox-rig-repl-42-1");
     session.clear_history();

@@ -84,7 +84,13 @@ pub fn read_edit_roots(repository: &Path) -> Vec<String> {
                         .collect();
                 }
                 "sources" => {
-                    sources = Some(value.trim().trim_matches('"').trim_matches('\'').to_string());
+                    sources = Some(
+                        value
+                            .trim()
+                            .trim_matches('"')
+                            .trim_matches('\'')
+                            .to_string(),
+                    );
                 }
                 _ => {}
             }
@@ -226,7 +232,10 @@ impl<'a> ParsedCommand<'a> {
         let path = lexical_normalize(&path);
         let mut repository = path.parent()?.to_path_buf();
         loop {
-            if REPOSITORY_MARKERS.iter().any(|m| repository.join(m).exists()) {
+            if REPOSITORY_MARKERS
+                .iter()
+                .any(|m| repository.join(m).exists())
+            {
                 break;
             }
             repository = repository.parent()?.to_path_buf();
@@ -311,16 +320,14 @@ fn resolved(
         }
         for caps in p.for_loop.captures_iter(script) {
             let targets = &caps[1];
-            if has_word(targets, &name)
-            {
+            if has_word(targets, &name) {
                 bindings.push(binding_text(script, caps.get(0).unwrap().end()).to_string());
             }
         }
         for caps in p.def.captures_iter(script) {
             let function = caps[1].to_string();
             let params = &caps[2];
-            if !has_word(params, &name)
-            {
+            if !has_word(params, &name) {
                 continue;
             }
             let call = Regex::new(&format!(r"\b{}\(([^\n]*)", regex::escape(&function))).unwrap();
@@ -458,7 +465,10 @@ mod tests {
     /// A folder of the test's own: tests run side by side and each deletes its folder at the end.
     fn scratch_repo() -> PathBuf {
         let number = REPOS.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!("codebox_shell_writes_{}_{number}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "codebox_shell_writes_{}_{number}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join(".git")).unwrap();
         fs::create_dir_all(dir.join("Source")).unwrap();
@@ -470,7 +480,10 @@ mod tests {
     fn blocks_hand_writes_into_guarded_folders_and_allows_reads() {
         let dir = scratch_repo();
         let check = ShellWriteCheck::for_project(&dir);
-        assert_eq!(check.guarded_roots, vec!["Source".to_string(), "Tests".to_string()]);
+        assert_eq!(
+            check.guarded_roots,
+            vec!["Source".to_string(), "Tests".to_string()]
+        );
 
         for blocked in [
             "sed -i 's/a/b/' Source/Engine.cpp",
@@ -512,7 +525,10 @@ mod tests {
         )
         .unwrap();
         let check = ShellWriteCheck::for_project(&dir);
-        assert_eq!(check.guarded_roots, vec!["Lib".to_string(), "Tests".to_string()]);
+        assert_eq!(
+            check.guarded_roots,
+            vec!["Lib".to_string(), "Tests".to_string()]
+        );
         assert!(check.check("echo x > Source/a.cpp").is_allow());
         assert!(check.check("echo x > Lib/a.cpp").is_block());
         let _ = fs::remove_dir_all(&dir);

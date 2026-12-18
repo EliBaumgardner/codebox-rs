@@ -1,0 +1,7 @@
+#!/bin/bash
+# Stands in for `claude`: records each process's arguments, stdin and stream-json output under $STEPLOG/step-NN.
+n=$(ls "$STEPLOG" | grep -c step-)
+d="$STEPLOG/step-$(printf %02d $n)"; mkdir -p "$d"
+printf '%s\0' "$@" > "$d/args"
+tee "$d/stdin" | "${CLAUDE_REAL:-$HOME/.local/bin/claude}" "$@" | tee "$d/stdout"
+exit ${PIPESTATUS[1]}

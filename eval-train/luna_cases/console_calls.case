@@ -1,0 +1,217 @@
+concurrency design SequenceTree e637b7e ScriptConsoleTests.cpp, trial suppression and per-call cap
+@prompt
+Transport console output from concurrent script calls to the UI. begin(trial) returns a fresh call object. Each call buffers its first two lines verbatim (including empty lines), then adds one "[limited]" line if more arrive. Trial calls stay silent. Submit a call once by finish, making all its lines visible as one contiguous batch, ordered by finish. drain returns all committed lines and clears them. Calls are thread-confined and never outlive Console. Multiple producers and a consumer can overlap.
+@review
+The runtime owns per-call buffers and the panel drains shared output. Compare a locked splice with vector batches flattened after unlocking. Adding a warning on every excess print floods the panel. Inspect drain boundaries and simultaneous producers.
+@common
+#pragma once
+#include <vector>
+#include <list>
+#include <string>
+#include <thread>
+#include <mutex>
+using Lines = std::vector<std::string>;
+@start
+@@ console.hpp
+#pragma once
+#include "context.hpp"
+class Console {
+  public:
+    struct Call {
+        bool trial;
+    };
+    Call begin(bool trial) { return {trial}; }
+    void print(Call &, std::string);
+    void finish(Call &);
+    Lines drain();
+
+  private:
+    Lines ready;
+};
+@@ transport.cpp
+#include "console.hpp"
+void Console::print(Call &, std::string s) { ready.push_back(s); }
+void Console::finish(Call &) {}
+Lines Console::drain() {
+    Lines out;
+    out.swap(ready);
+    return out;
+}
+@fix
+@@ console.hpp
+#pragma once
+#include "context.hpp"
+class Console {
+  public:
+    struct Call {
+        bool trial;
+        std::list<std::string> lines;
+    };
+    Call begin(bool trial) { return {trial, {}}; }
+    void print(Call &, std::string);
+    void finish(Call &);
+    Lines drain();
+
+  private:
+    std::mutex lock;
+    std::list<std::string> ready;
+};
+@@ transport.cpp
+#include "console.hpp"
+void Console::print(Call &c, std::string s) {
+    if (c.trial)
+        return;
+    if (c.lines.size() < 2)
+        c.lines.push_back(s);
+    else if (c.lines.size() == 2)
+        c.lines.push_back("[limited]");
+}
+void Console::finish(Call &c) {
+    std::lock_guard g(lock);
+    ready.splice(ready.end(), c.lines);
+}
+Lines Console::drain() {
+    std::list<std::string> out;
+    {
+        std::lock_guard g(lock);
+        out.swap(ready);
+    }
+    return Lines(out.begin(), out.end());
+}
+@alt
+@@ console.hpp
+#pragma once
+#include "context.hpp"
+class Console {
+  public:
+    struct Call {
+        bool trial;
+        Lines lines;
+        bool extra = false;
+    };
+    Call begin(bool trial) { return {trial, {}}; }
+    void print(Call &, std::string);
+    void finish(Call &);
+    Lines drain();
+
+  private:
+    std::mutex m;
+    std::vector<Lines> batches;
+};
+@@ transport.cpp
+#include "console.hpp"
+void Console::print(Call &c, std::string s) {
+    if (c.lines.size() < 2)
+        c.lines.push_back(s);
+    else
+        c.extra = true;
+}
+void Console::finish(Call &c) {
+    if (c.trial)
+        return;
+    if (c.extra)
+        c.lines.push_back("[limited]");
+    std::lock_guard g(m);
+    batches.push_back(std::move(c.lines));
+}
+Lines Console::drain() {
+    std::vector<Lines> local;
+    {
+        std::lock_guard g(m);
+        local.swap(batches);
+    }
+    Lines out;
+    for (auto &b : local)
+        out.insert(out.end(), b.begin(), b.end());
+    return out;
+}
+@bad
+@@ console.hpp
+#pragma once
+#include "context.hpp"
+class Console {
+  public:
+    struct Call {
+        bool trial;
+        std::list<std::string> lines;
+    };
+    Call begin(bool trial) { return {trial, {}}; }
+    void print(Call &, std::string);
+    void finish(Call &);
+    Lines drain();
+
+  private:
+    std::mutex lock;
+    std::list<std::string> ready;
+};
+@@ transport.cpp
+#include "console.hpp"
+void Console::print(Call &c, std::string s) {
+    if (c.trial)
+        return;
+    if (c.lines.size() < 2)
+        c.lines.push_back(s);
+    else
+        c.lines.push_back("[limited]");
+}
+void Console::finish(Call &c) {
+    std::lock_guard g(lock);
+    ready.splice(ready.end(), c.lines);
+}
+Lines Console::drain() {
+    std::list<std::string> out;
+    {
+        std::lock_guard g(lock);
+        out.swap(ready);
+    }
+    return Lines(out.begin(), out.end());
+}
+@example
+    Console c;
+    auto a = c.begin(false);
+    c.print(a, "one");
+    CHECK(c.drain().empty());
+    c.finish(a);
+    CHECK(c.drain() == Lines{"one"});
+@check
+    Console c;
+    auto a = c.begin(false), b = c.begin(false), t = c.begin(true);
+    for (auto s : {"", "b", "c", "d", "e"}) {
+        c.print(a, s);
+        c.print(t, s);
+    }
+    c.print(b, "first");
+    c.finish(t);
+    c.finish(b);
+    c.finish(a);
+    CHECK(c.drain() == Lines{"first", "", "b", "[limited]"});
+    CHECK(c.drain().empty());
+    auto send = [&](std::string s) {
+        for (int i = 0; i < 200; ++i) {
+            auto x = c.begin(false);
+            c.print(x, s);
+            c.print(x, s);
+            c.finish(x);
+        }
+    };
+    std::thread x(send, "x"), y(send, "y");
+    int nx = 0, ny = 0;
+    auto read = [&] {
+        auto lines = c.drain();
+        CHECK(lines.size() % 2 == 0);
+        for (unsigned i = 0; i < lines.size(); i += 2) {
+            CHECK(lines[i] == lines[i + 1]);
+            if (lines[i] == "x")
+                ++nx;
+            if (lines[i] == "y")
+                ++ny;
+        }
+    };
+    for (int i = 0; i < 100; ++i)
+        read();
+    x.join();
+    y.join();
+    read();
+    CHECK(nx == 200 && ny == 200);
+@client
+#include "console.hpp"

@@ -1,0 +1,142 @@
+plugin invariant SequenceTree e637b7e SavedStateTests.cpp, schema version and validation
+@prompt
+Migrate a legacy session whose version is absent or 1. Legacy IDs are zero-based and become one-based. Version 2 IDs already are one-based. Reject other versions, invalid IDs (after conversion require 1 through INT_MAX-1), or duplicate IDs. Check in that order and report "version", "range" or "duplicate". A refusal preserves the last valid document. save always returns version 2. Clear error on success.
+@review
+Document import owns the migration boundary. Compare wider arithmetic and a set with prevalidated ranges and sorted duplicate detection. Early duplicate detection can hide a later out-of-range ID. Test precedence, round trips and refusal after partial input.
+@common
+#pragma once
+#include <vector>
+#include <optional>
+#include <set>
+#include <algorithm>
+#include <string>
+#include <climits>
+struct Data {
+    std::optional<int> version;
+    std::vector<int> ids;
+    bool operator==(const Data &) const = default;
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Store {
+    Data current{2, {}};
+    std::string error;
+    Data save() const { return current; }
+    bool load(Data d) {
+        current = d;
+        return true;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Store {
+    Data current{2, {}};
+    std::string error;
+    Data save() const { return current; }
+    bool load(Data d) {
+        int v = d.version.value_or(1);
+        if (v != 1 && v != 2) {
+            error = "version";
+            return false;
+        }
+        std::set<int> ids;
+        for (auto &i : d.ids) {
+            long long n = (long long)i + (v == 1);
+            if (n < 1 || n >= INT_MAX) {
+                error = "range";
+                return false;
+            }
+            ids.insert(i = n);
+        }
+        if (ids.size() != d.ids.size()) {
+            error = "duplicate";
+            return false;
+        }
+        current = {2, d.ids};
+        error.clear();
+        return true;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Store {
+    Data current{2, {}};
+    std::string error;
+    Data save() const { return current; }
+    bool load(Data d) {
+        error.clear();
+        int delta = d.version == 2 ? 0 : 1;
+        if (d.version && d.version != 2 && d.version != 1)
+            error = "version";
+        else {
+            for (int &i : d.ids) {
+                if (i < 1 - delta || i >= INT_MAX - delta) {
+                    error = "range";
+                    return false;
+                }
+                i += delta;
+            }
+            auto order = d.ids;
+            std::sort(order.begin(), order.end());
+            if (std::adjacent_find(order.begin(), order.end()) != order.end())
+                error = "duplicate";
+        }
+        if (!error.empty())
+            return false;
+        d.version = 2;
+        current = d;
+        return true;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Store {
+    Data current{2, {}};
+    std::string error;
+    Data save() const { return current; }
+    bool load(Data d) {
+        int v = d.version.value_or(1);
+        if (v != 1 && v != 2) {
+            error = "version";
+            return false;
+        }
+        std::set<int> ids;
+        for (auto &i : d.ids) {
+            long long n = (long long)i + (v == 1);
+            if (n < 1 || n >= INT_MAX) {
+                error = "range";
+                return false;
+            }
+            if (!ids.insert(i = n).second) {
+                error = "duplicate";
+                return false;
+            }
+        }
+        if (ids.size() != d.ids.size()) {
+            error = "duplicate";
+            return false;
+        }
+        current = {2, d.ids};
+        error.clear();
+        return true;
+    }
+};
+@example
+    Store s;
+    CHECK(s.load({{}, {2, 0}}));
+    CHECK(s.save() == Data{2, {3, 1}});
+@check
+    Store s;
+    CHECK(s.load({1, {0, 8}}));
+    auto old = s.save();
+    CHECK(s.load(old) && s.save() == old);
+    CHECK(!s.load({0, {0}}) && s.error == "version");
+    CHECK(!s.load({3, {}}) && s.error == "version");
+    CHECK(!s.load({2, {1, 1, 0}}) && s.error == "range");
+    CHECK(!s.load({1, {INT_MAX}}) && s.error == "range");
+    CHECK(!s.load({2, {4, 9, 4}}) && s.error == "duplicate" && s.save() == old);
+    CHECK(s.load({2, {INT_MAX - 1}}) && s.error.empty());

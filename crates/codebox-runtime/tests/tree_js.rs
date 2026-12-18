@@ -3,7 +3,8 @@
 
 use codebox_runtime::trees::State;
 use codebox_runtime::trees::js::{
-    interpolate, number_to_string, split_whitespace, string_of, stringify_state, to_fixed, utf16_len,
+    interpolate, number_to_string, split_whitespace, string_of, stringify_state, to_fixed,
+    utf16_len,
 };
 use serde_json::{Value, json};
 
@@ -67,7 +68,10 @@ fn string_of_matches_javascript_string() {
 
 #[test]
 fn stringify_keeps_insertion_order_and_escapes_as_javascript() {
-    let state: State = serde_json::from_str(r#"{"b":1,"a":"x\"y\n\u0001é","c":[1,{"y":true,"z":2}],"d":null,"e":1.5}"#).unwrap();
+    let state: State = serde_json::from_str(
+        r#"{"b":1,"a":"x\"y\n\u0001é","c":[1,{"y":true,"z":2}],"d":null,"e":1.5}"#,
+    )
+    .unwrap();
     assert_eq!(
         stringify_state(&state),
         "{\"b\":1,\"a\":\"x\\\"y\\n\\u0001é\",\"c\":[1,{\"y\":true,\"z\":2}],\"d\":null,\"e\":1.5}"
@@ -83,15 +87,28 @@ fn utf16_length_counts_code_units() {
 
 #[test]
 fn interpolate_fills_known_keys_and_leaves_the_rest() {
-    let state: State = serde_json::from_str(r#"{"name":"Ada","n":2,"flag":true,"obj":{"a":1},"none":null,"dotted.key":"d"}"#).unwrap();
-    assert_eq!(interpolate("Hi {{ name }} and ${n}", &state), "Hi Ada and 2");
-    assert_eq!(interpolate("{{flag}} {{obj}} {{none}} {{missing}} ${missing}", &state), "true {\"a\":1} {{none}} {{missing}} ${missing}");
+    let state: State = serde_json::from_str(
+        r#"{"name":"Ada","n":2,"flag":true,"obj":{"a":1},"none":null,"dotted.key":"d"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        interpolate("Hi {{ name }} and ${n}", &state),
+        "Hi Ada and 2"
+    );
+    assert_eq!(
+        interpolate("{{flag}} {{obj}} {{none}} {{missing}} ${missing}", &state),
+        "true {\"a\":1} {{none}} {{missing}} ${missing}"
+    );
     assert_eq!(interpolate("{{dotted.key}}", &state), "d");
     assert_eq!(interpolate("", &state), "");
 }
 
 #[test]
 fn nested_objects_keep_their_key_order() {
-    let state: State = serde_json::from_str(r#"{"outer":{"zeta":1,"alpha":{"y":2,"b":3}}}"#).unwrap();
-    assert_eq!(stringify_state(&state), r#"{"outer":{"zeta":1,"alpha":{"y":2,"b":3}}}"#);
+    let state: State =
+        serde_json::from_str(r#"{"outer":{"zeta":1,"alpha":{"y":2,"b":3}}}"#).unwrap();
+    assert_eq!(
+        stringify_state(&state),
+        r#"{"outer":{"zeta":1,"alpha":{"y":2,"b":3}}}"#
+    );
 }

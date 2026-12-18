@@ -79,7 +79,11 @@ pub fn mock_probability(statement: &str, state: &State) -> f64 {
     rounded.clamp(0.15, 0.95)
 }
 
-pub async fn evaluate_noul(config: &NoulConfig, state: &State, evaluator: &Evaluator) -> Result<StepResult> {
+pub async fn evaluate_noul(
+    config: &NoulConfig,
+    state: &State,
+    evaluator: &Evaluator,
+) -> Result<StepResult> {
     let (probability, model, usage) = if let Some(ref m) = config.match_ {
         let given = state.get(&m.field);
         let text = match given {
@@ -87,7 +91,11 @@ pub async fn evaluate_noul(config: &NoulConfig, state: &State, evaluator: &Evalu
             Some(Value::Bool(false)) => "no".to_string(),
             _ => string_of(given),
         };
-        let prob = if text.starts_with(&m.prefix) { 1.0 } else { 0.0 };
+        let prob = if text.starts_with(&m.prefix) {
+            1.0
+        } else {
+            0.0
+        };
         (prob, None, None)
     } else {
         match evaluator {
@@ -119,7 +127,11 @@ pub async fn evaluate_noul(config: &NoulConfig, state: &State, evaluator: &Evalu
     })
 }
 
-pub async fn evaluate_choice(config: &ChoiceConfig, state: &State, evaluator: &Evaluator) -> Result<StepResult> {
+pub async fn evaluate_choice(
+    config: &ChoiceConfig,
+    state: &State,
+    evaluator: &Evaluator,
+) -> Result<StepResult> {
     if config.options.is_empty() {
         bail!("Choice node has no options defined");
     }
@@ -147,7 +159,9 @@ pub async fn evaluate_choice(config: &ChoiceConfig, state: &State, evaluator: &E
             }
             Evaluator::Local => bail!(NEEDS_JUDGEMENT),
             Evaluator::Live(jev) => {
-                let live = jev.choice(&config.instructions, &config.options, state).await?;
+                let live = jev
+                    .choice(&config.instructions, &config.options, state)
+                    .await?;
                 let opt = config
                     .options
                     .iter()
@@ -175,7 +189,11 @@ pub async fn evaluate_choice(config: &ChoiceConfig, state: &State, evaluator: &E
     })
 }
 
-pub async fn evaluate_node(node: &TreeNode, state: &State, evaluator: &Evaluator) -> Result<StepResult> {
+pub async fn evaluate_node(
+    node: &TreeNode,
+    state: &State,
+    evaluator: &Evaluator,
+) -> Result<StepResult> {
     match &node.config {
         DecisionConfig::Noul(config) => evaluate_noul(config, state, evaluator).await,
         DecisionConfig::Choice(config) => evaluate_choice(config, state, evaluator).await,

@@ -1,0 +1,74 @@
+audio integration Kit-Cat 2e1b94d SlicePlayer.cpp, minimum grain fades
+@prompt
+Small grains click after conversion from milliseconds. Use the same envelope on slices and grains. The fade length is the nearest integer sample count (half up), at least one. For every valid index multiply by min(1, distance to nearest endpoint divided by fade length). Use floating gain. Render in place, with zero length a no-op. Rates are 8 to 192 kHz in Hz, fade 0 to 50 integer ms.
+@review
+Mixer calls two gain paths. Compare computing gain at each sample with updating mirrored index pairs. Multiplying overlapping ramps applies attenuation twice. Test short windows and rounded fades.
+@common
+#pragma once
+#include <algorithm>
+#include <cmath>
+@start
+#pragma once
+#include "context.hpp"
+struct Mixer {
+    void slice(float *x, int n, int rate, int ms) {
+        int f = rate * ms / 1000;
+        for (int i = 0; i < f && i < n; ++i)
+            x[i] *= float(i) / f;
+    }
+    void grain(float *x, int n, int rate, int ms) { slice(x, n, rate, ms); }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Mixer {
+    void slice(float *x, int n, int rate, int ms) {
+        int f = std::max(1, (rate * ms + 500) / 1000);
+        for (int i = 0; i < n; ++i)
+            x[i] *= float(std::min({i, n - i - 1, f})) / f;
+    }
+    void grain(float *x, int n, int rate, int ms) { slice(x, n, rate, ms); }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Mixer {
+    void slice(float *x, int n, int rate, int ms) { grain(x, n, rate, ms); }
+    void grain(float *x, int n, int rate, int ms) {
+        double f = std::max(1., std::round(rate * ms / 1000.));
+        for (int i = 0; i < (n + 1) / 2; ++i) {
+            float g = std::min(1., i / f);
+            x[i] *= g;
+            if (i != n - 1 - i)
+                x[n - 1 - i] *= g;
+        }
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Mixer {
+    void slice(float *x, int n, int rate, int ms) {
+        int f = std::max(1, (rate * ms + 500) / 1000);
+        for (int i = 0; i < n; ++i)
+            x[i] *= float(std::min(i, f)) / f * std::min(n - i - 1, f) / f;
+    }
+    void grain(float *x, int n, int rate, int ms) { slice(x, n, rate, ms); }
+};
+@example
+    float x[] = {1, 1, 1};
+    Mixer m;
+    m.grain(x, 3, 48000, 0);
+    CHECK(x[0] == 0 && x[1] == 1 && x[2] == 0);
+@check
+    Mixer m;
+    for (auto render : {&Mixer::slice, &Mixer::grain})
+        for (int n : {0, 1, 7, 43}) {
+            float x[44];
+            std::fill_n(x, 44, -2.f);
+            (m.*render)(x, n, 8500, 1);
+            for (int i = 0; i < n; ++i)
+                CHECK(std::abs(x[i] + 2 * std::min({9, i, n - i - 1}) / 9.f) <
+                      1e-5);
+            CHECK(x[n] == -2);
+        }

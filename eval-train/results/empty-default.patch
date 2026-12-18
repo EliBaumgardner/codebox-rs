@@ -1,0 +1,96 @@
+--- a/crates/codebox-cxx/src/native_cxx.rs
++++ b/crates/codebox-cxx/src/native_cxx.rs
+@@ -152,5 +152,5 @@
+                         parser
+                             .parse(&src, None)
+-                            .map(|tree| !tree.root_node().has_error())
++                            .map(|tree| syntax_ok(tree.root_node()))
+                     })
+                     .unwrap_or(false);
+@@ -161,4 +161,50 @@
+ }
+ 
++fn syntax_ok(root: Node<'_>) -> bool {
++    if !root.has_error() {
++        return true;
++    }
++    let mut pending = vec![root];
++    while let Some(node) = pending.pop() {
++        if node.is_error() {
++            return false;
++        }
++        if node.is_missing() {
++            if !is_empty_argument_default(node) {
++                return false;
++            }
++            continue;
++        }
++        let mut cursor = node.walk();
++        pending.extend(node.children(&mut cursor).filter(Node::has_error));
++    }
++    true
++}
++
++// tree-sitter-cpp 0.23.4 parses a parameter's "= {}" as a compound literal
++// with a missing type. Check the exact role and both braces, including punctuation.
++fn is_empty_argument_default(missing: Node<'_>) -> bool {
++    let Some(literal) = missing.parent() else {
++        return false;
++    };
++    let (Some(parameter), Some(value)) = (literal.parent(), literal.child_by_field_name("value"))
++    else {
++        return false;
++    };
++    let mut cursor = value.walk();
++    missing.kind() == "type_identifier"
++        && literal.kind() == "compound_literal_expression"
++        && literal.child_by_field_name("type") == Some(missing)
++        && parameter.kind() == "optional_parameter_declaration"
++        && parameter.child_by_field_name("default_value") == Some(literal)
++        && value.kind() == "initializer_list"
++        && !value.has_error()
++        && value
++            .children(&mut cursor)
++            .map(|part| part.kind())
++            .filter(|kind| *kind != "comment")
++            .eq(["{", "}"])
++}
++
+ pub(crate) fn new_cpp_parser() -> Result<Parser> {
+     let mut parser = Parser::new();
+@@ -1481,4 +1527,35 @@
+     }
+ 
++    #[test]
++    fn empty_default_arguments_do_not_hide_other_parse_errors() {
++        let dir = std::env::temp_dir().join(format!(
++            "codebox_empty_default_{}_{}",
++            std::process::id(),
++            HEADER_CHECKS.fetch_add(1, Ordering::Relaxed)
++        ));
++        fs::create_dir(&dir).unwrap();
++        let backend = NativeCxxBackend::new(&dir);
++        let header = dir.join("options.hpp");
++        for (declaration, valid) in [
++            (
++                "using Text = int; struct File { bool open(Text, Text path = {}); };",
++                true,
++            ),
++            ("void save(int x = { /* zero */ }, int y = {});", true),
++            ("void save(int x = int{});", true),
++            ("void save(int x = {}); int y = ;", false),
++            ("void save(int x = {}); void broken(", false),
++            ("void save(int x = {}, int y = );", false),
++            ("void save(int x = {,});", false),
++            ("void save(int x = {);", false),
++            ("void save(int x = {} + 1);", false),
++        ] {
++            fs::write(&header, declaration).unwrap();
++            let parsed = backend.parse_files_parallel(std::slice::from_ref(&header));
++            assert_eq!(parsed[0].1, valid, "{declaration}");
++        }
++        fs::remove_dir_all(dir).unwrap();
++    }
++
+     #[tokio::test]
+     async fn verify_build_and_gates_reports_syntax_errors_via_parallel_parse() {

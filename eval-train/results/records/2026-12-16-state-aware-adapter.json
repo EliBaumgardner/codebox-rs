@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-16-state-aware-adapter",
+  "date": "2026-12-16",
+  "decision": "paired-state-aware-delivery",
+  "sessions": [
+    "codex 01a27da4"
+  ],
+  "question": "Does the state-aware Luna adapter repair more tasks than the original adapter?",
+  "kind": "live",
+  "workload": {
+    "name": "Luna Low 48-family C++ panel",
+    "families": 48,
+    "attempts_per_arm": 144,
+    "exposed": false
+  },
+  "solver": "GPT-6 Luna Low",
+  "arms": [
+    {
+      "name": "original adapter",
+      "passes": 99,
+      "attempts": 144,
+      "wrong": 28,
+      "missing": 17
+    },
+    {
+      "name": "state-aware adapter",
+      "passes": 118,
+      "attempts": 144,
+      "wrong": 26,
+      "missing": 0
+    }
+  ],
+  "comparison": {
+    "test": "paired family sign randomization, first planned look",
+    "effect": "+19 passes (68.8% to 81.9%), 45.2% more tokens",
+    "p": 0.0022,
+    "noise": null
+  },
+  "verdict": "gain",
+  "summary": "First measured harness gain: 99 to 118 of 144, p = 0.0022, mostly by removing missing edits.",
+  "limits": [
+    "Development panel, no independent confirmation.",
+    "Token increase held it from nomination at the time."
+  ],
+  "planning": "The paired family test detects a gain of about 13 points on 48 families with three attempts each.",
+  "artifacts": [
+    "guide/paired-result.md",
+    "guide/paired-screen.md"
+  ]
+}

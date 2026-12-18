@@ -5,7 +5,7 @@
 
 mod shell_writes;
 
-pub use shell_writes::{read_edit_roots, ShellWriteCheck, SHELL_WRITE_RULE};
+pub use shell_writes::{SHELL_WRITE_RULE, ShellWriteCheck, read_edit_roots};
 
 use serde::{Deserialize, Serialize};
 use similar::{ChangeTag, TextDiff};
@@ -172,74 +172,80 @@ fn normalize_nontrivial(line: &str) -> Option<String> {
     Some(trimmed.to_string())
 }
 
+/// Read only out-of-line definitions. A qualified expression in a function body
+/// (e.g. a comparison against SlotKind::Slice) does not introduce a member.
+fn member_bodies<'a>(tree: &tree_sitter::Tree, source: &'a str) -> Vec<(&'a str, &'a str)> {
+    let mut members = Vec::new();
+    let mut pending = vec![tree.root_node()];
+    while let Some(node) = pending.pop() {
+        if node.kind() != "function_definition" {
+            pending.extend(node.named_children(&mut node.walk()));
+            continue;
+        }
+        let Some(body) = node.child_by_field_name("body") else {
+            continue;
+        };
+        let Some(mut decl) = node.child_by_field_name("declarator") else {
+            continue;
+        };
+        while decl.kind() != "function_declarator" {
+            let Some(inner) = decl.child_by_field_name("declarator") else {
+                break;
+            };
+            decl = inner;
+        }
+        if let Some(name) = decl.child_by_field_name("declarator")
+            && name.kind() == "qualified_identifier"
+        {
+            members.push((&source[name.byte_range()], &source[body.byte_range()]));
+        }
+    }
+    members
+}
+
 impl MovedBlockCheck {
-    /// Detects newly added C++ member definitions in `post` (whose signature did not exist in `pre`)
-    /// containing `>= min_consecutive_lines` non-trivial lines that already existed in `pre`.
     pub fn check(&self, pre: &str, post: &str) -> GuardVerdict {
-        let pre_lines: HashSet<String> = pre.lines().filter_map(normalize_nontrivial).collect();
-        let pre_members: HashSet<String> = pre
-            .lines()
-            .filter_map(|line| {
-                let t = line.trim();
-                if t.contains("::") && t.contains('(') && !t.ends_with(';') {
-                    Some(
-                        t.split('(')
-                            .next()
-                            .unwrap_or(t)
-                            .split_whitespace()
-                            .last()
-                            .unwrap_or(t)
-                            .to_string(),
-                    )
-                } else {
-                    None
-                }
-            })
+        if !post.contains("::") {
+            return GuardVerdict::Allow;
+        }
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_cpp::LANGUAGE.into())
+            .expect("bundled C++ grammar");
+        let (Some(before), Some(after)) = (parser.parse(pre, None), parser.parse(post, None))
+        else {
+            return GuardVerdict::Block {
+                rule: MOVED_BLOCK_RULE.into(),
+                reason: "Could not parse the C++ edit".into(),
+            };
+        };
+        let old: HashSet<_> = member_bodies(&before, pre)
+            .into_iter()
+            .map(|(name, _)| name)
             .collect();
-
-        let mut current_new_member: Option<String> = None;
-        let mut run_len = 0usize;
-
-        for line in post.lines() {
-            let trimmed = line.trim();
-            if trimmed.contains("::") && trimmed.contains('(') && !trimmed.ends_with(';') {
-                let name = trimmed
-                    .split('(')
-                    .next()
-                    .unwrap_or(trimmed)
-                    .split_whitespace()
-                    .last()
-                    .unwrap_or(trimmed)
-                    .to_string();
-                if pre_members.contains(&name) {
-                    current_new_member = None;
-                } else {
-                    current_new_member = Some(name);
-                }
-                run_len = 0;
+        let pre_lines: HashSet<_> = pre.lines().filter_map(normalize_nontrivial).collect();
+        for (member, body) in member_bodies(&after, post) {
+            if old.contains(member) {
                 continue;
             }
-
-            if let Some(norm) = normalize_nontrivial(trimmed) {
-                if current_new_member.is_some() && pre_lines.contains(&norm) {
-                    run_len += 1;
-                    if run_len >= self.min_consecutive_lines {
-                        let member = current_new_member.unwrap_or_else(|| "new member".into());
-                        return GuardVerdict::RetryWithFeedback {
-                            rule: MOVED_BLOCK_RULE.to_string(),
-                            message: format!(
-                                "Detected {}+ moved lines inside `{member}`. Use `refactor_encap` instead of hand-moving blocks.",
-                                self.min_consecutive_lines
-                            ),
-                            suggested_tool: Some("refactor_encap".to_string()),
-                        };
-                    }
-                } else {
-                    run_len = 0;
+            let mut run = 0;
+            for line in body.lines().filter_map(normalize_nontrivial) {
+                if !pre_lines.contains(&line) {
+                    run = 0;
+                    continue;
+                }
+                run += 1;
+                if run >= self.min_consecutive_lines {
+                    return GuardVerdict::RetryWithFeedback {
+                        rule: MOVED_BLOCK_RULE.into(),
+                        message: format!(
+                            "Detected {run} moved lines inside `{member}`. Use `refactor_tool` with tool `refactor.encap` for this extraction."
+                        ),
+                        suggested_tool: Some("refactor_encap".into()),
+                    };
                 }
             }
         }
-
         GuardVerdict::Allow
     }
 }
@@ -382,13 +388,31 @@ mod tests {
     }
 
     #[test]
+    fn qualified_expressions_and_unrelated_functions_are_not_new_members() {
+        let lines = "a();\nb();\nc();\nd();\ne();\n";
+        let pre = format!("void Player::start() {{\n{lines}}}");
+        let post = format!(
+            "void Player::start() {{\nbool x = (kind == SlotKind::Slice)\n ? a() : b();\n{lines}}}"
+        );
+        assert_eq!(
+            MovedBlockCheck::default().check(&pre, &post),
+            GuardVerdict::Allow
+        );
+        let separate = format!("void Player::newMethod() {{}}\n{pre}");
+        assert_eq!(
+            MovedBlockCheck::default().check(&pre, &separate),
+            GuardVerdict::Allow
+        );
+    }
+
+    #[test]
     fn moved_block_check_flags_five_moved_lines() {
         let pre = "void P::run() {\n    auto a = f1();\n    auto b = f2(a);\n    auto c = f3(b);\n    auto d = f4(c);\n    commit(d);\n}\n";
         let post = "void P::run() {\n    helper();\n}\nvoid P::helper() {\n    auto a = f1();\n    auto b = f2(a);\n    {\n        auto c = f3(b);\n    }\n    auto d = f4(c);\n    commit(d);\n}\n";
         match MovedBlockCheck::default().check(pre, post) {
-            GuardVerdict::RetryWithFeedback {
-                suggested_tool, ..
-            } => assert_eq!(suggested_tool.as_deref(), Some("refactor_encap")),
+            GuardVerdict::RetryWithFeedback { suggested_tool, .. } => {
+                assert_eq!(suggested_tool.as_deref(), Some("refactor_encap"))
+            }
             other => panic!("expected RetryWithFeedback, got {other:?}"),
         }
     }
@@ -402,9 +426,9 @@ mod tests {
             declaring_scopes: vec!["Node.h".into()],
         }]);
         match verdict {
-            GuardVerdict::RetryWithFeedback {
-                suggested_tool, ..
-            } => assert_eq!(suggested_tool.as_deref(), Some("refactor_decap")),
+            GuardVerdict::RetryWithFeedback { suggested_tool, .. } => {
+                assert_eq!(suggested_tool.as_deref(), Some("refactor_decap"))
+            }
             other => panic!("expected RetryWithFeedback, got {other:?}"),
         }
     }
@@ -412,10 +436,30 @@ mod tests {
     #[test]
     fn tests_delegation_guard_is_symmetric() {
         let guard = TestsDelegationGuard::new(["Source/DSP/Filter.cpp", "Tests/Unit/F.cpp"]);
-        assert!(guard.check(AgentRole::Primary, Path::new("Source/DSP/Filter.cpp")).is_block());
-        assert!(guard.check(AgentRole::Primary, Path::new("Tests/Unit/F.cpp")).is_allow());
-        assert!(guard.check(AgentRole::Delegate, Path::new("Tests/Unit/F.cpp")).is_block());
-        assert!(guard.check(AgentRole::Delegate, Path::new("/repo/Tests/Unit/F.cpp")).is_block());
-        assert!(guard.check(AgentRole::Delegate, Path::new("Source/DSP/Filter.cpp")).is_allow());
+        assert!(
+            guard
+                .check(AgentRole::Primary, Path::new("Source/DSP/Filter.cpp"))
+                .is_block()
+        );
+        assert!(
+            guard
+                .check(AgentRole::Primary, Path::new("Tests/Unit/F.cpp"))
+                .is_allow()
+        );
+        assert!(
+            guard
+                .check(AgentRole::Delegate, Path::new("Tests/Unit/F.cpp"))
+                .is_block()
+        );
+        assert!(
+            guard
+                .check(AgentRole::Delegate, Path::new("/repo/Tests/Unit/F.cpp"))
+                .is_block()
+        );
+        assert!(
+            guard
+                .check(AgentRole::Delegate, Path::new("Source/DSP/Filter.cpp"))
+                .is_allow()
+        );
     }
 }

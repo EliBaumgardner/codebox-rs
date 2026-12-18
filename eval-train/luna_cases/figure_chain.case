@@ -1,0 +1,112 @@
+api invariant SequenceTree e637b7e OrnamentFigureTests.cpp, chain lengths and host
+@prompt
+An ornament figure is a chain of steps. choose toggles the host by index, with at most one host. Erasing a middle step transfers its positive duration to its predecessor. Erasing the last does the same. Erasing the first transfers duration to its successor if any. Remove the host only if its own step disappears. Empty chains have no host. Ignore invalid indices. Duration sums fit int.
+@review
+The figure view addresses steps by index. Compare shifting the host index with rebuilding the chain while tracking the chosen member. Forgetting to shift the host after an earlier erase pins it to the wrong step. Test both ends and a middle removal.
+@common
+#pragma once
+#include <vector>
+using Lengths = std::vector<int>;
+@start
+#pragma once
+#include "context.hpp"
+struct Figure {
+    Lengths steps;
+    int host = -1;
+    void choose(int i) { host = i; }
+    void erase(int i) {
+        if (i >= 0 && i < (int)steps.size())
+            steps.erase(steps.begin() + i);
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Figure {
+    Lengths steps;
+    int host = -1;
+    void choose(int i) {
+        if (i >= 0 && i < (int)steps.size())
+            host = i == host ? -1 : i;
+    }
+    void erase(int i) {
+        if (i < 0 || i >= (int)steps.size())
+            return;
+        if (steps.size() > 1)
+            steps[i ? i - 1 : 1] += steps[i];
+        steps.erase(steps.begin() + i);
+        if (host == i)
+            host = -1;
+        else if (host > i)
+            --host;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Figure {
+    Lengths steps;
+    int host = -1;
+    void choose(int i) {
+        if ((unsigned)i < steps.size())
+            host = host == i ? -1 : i;
+    }
+    void erase(int i) {
+        if ((unsigned)i >= steps.size())
+            return;
+        Lengths out;
+        int selected = -1;
+        for (int j = 0; j < (int)steps.size(); ++j)
+            if (j != i) {
+                if (host == j)
+                    selected = out.size();
+                out.push_back(steps[j]);
+            }
+        if (!out.empty())
+            out[std::max(0, i - 1)] += steps[i];
+        host = selected;
+        steps.swap(out);
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Figure {
+    Lengths steps;
+    int host = -1;
+    void choose(int i) {
+        if (i >= 0 && i < (int)steps.size())
+            host = i == host ? -1 : i;
+    }
+    void erase(int i) {
+        if (i < 0 || i >= (int)steps.size())
+            return;
+        if (steps.size() > 1)
+            steps[i ? i - 1 : 1] += steps[i];
+        steps.erase(steps.begin() + i);
+        if (host == i)
+            host = -1;
+    }
+};
+@example
+    Figure f{{2, 3, 5}};
+    f.erase(1);
+    CHECK(f.steps == Lengths{5, 5});
+@check
+    Figure f{{1, 2, 3, 4}};
+    f.choose(2);
+    f.choose(3);
+    f.erase(0);
+    CHECK(f.host == 2 && f.steps == Lengths{3, 3, 4});
+    f.choose(2);
+    CHECK(f.host == -1);
+    f.choose(1);
+    f.erase(2);
+    CHECK(f.steps == Lengths{3, 7} && f.host == 1);
+    f.erase(-1);
+    f.choose(3);
+    CHECK(f.host == 1);
+    f.erase(1);
+    CHECK(f.host == -1 && f.steps == Lengths{10});
+    f.erase(0);
+    CHECK(f.steps.empty() && f.host == -1);

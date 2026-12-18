@@ -67,9 +67,17 @@ pub struct ToolNote {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnEnd {
-    Release { reports: Vec<String> },
-    Retry { feedback: String, reports: Vec<String> },
-    Stop { reason: String, reports: Vec<String> },
+    Release {
+        reports: Vec<String>,
+    },
+    Retry {
+        feedback: String,
+        reports: Vec<String>,
+    },
+    Stop {
+        reason: String,
+        reports: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -81,11 +89,19 @@ pub struct FlowHarness {
 }
 
 fn joined(parts: &[String]) -> String {
-    parts.iter().filter(|part| !part.trim().is_empty()).map(String::as_str).collect::<Vec<_>>().join("\n\n")
+    parts
+        .iter()
+        .filter(|part| !part.trim().is_empty())
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 fn kept(parts: Vec<String>) -> Vec<String> {
-    parts.into_iter().filter(|part| !part.trim().is_empty()).collect()
+    parts
+        .into_iter()
+        .filter(|part| !part.trim().is_empty())
+        .collect()
 }
 
 fn tail_chars(text: &str, count: usize) -> String {
@@ -94,23 +110,39 @@ fn tail_chars(text: &str, count: usize) -> String {
 }
 
 fn setup_failure(reason: String) -> FlowFailure {
-    FlowFailure { reason, event: "setup".to_string(), step_id: None }
+    FlowFailure {
+        reason,
+        event: "setup".to_string(),
+        step_id: None,
+    }
 }
 
 /// Where turn records are kept: beside the harness's other session data, keyed by project inside, so
 /// nothing is written into a project's own folder.
 fn state_dir_for(home: &Path) -> PathBuf {
-    let named = |name: &str| std::env::var_os(name).filter(|dir| !dir.is_empty()).map(PathBuf::from);
+    let named = |name: &str| {
+        std::env::var_os(name)
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from)
+    };
     if let Some(dir) = named(STATE_DIR_ENV) {
         return dir;
     }
-    let sessions = named(SESSION_DIR_ENV).unwrap_or_else(|| home.join(".local").join("share").join("codebox-rig"));
+    let sessions = named(SESSION_DIR_ENV)
+        .unwrap_or_else(|| home.join(".local").join("share").join("codebox-rig"));
     sessions.join("flow")
 }
 
 fn evaluator_for(project_dir: &Path) -> Result<Evaluator, FlowFailure> {
-    let local: Option<Value> = std::fs::read_to_string(project_dir.join(".treejev.json")).ok().and_then(|text| serde_json::from_str(&text).ok());
-    if local.as_ref().and_then(|config| config.get("evaluationMode")).and_then(Value::as_str) == Some("mock") {
+    let local: Option<Value> = std::fs::read_to_string(project_dir.join(".treejev.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok());
+    if local
+        .as_ref()
+        .and_then(|config| config.get("evaluationMode"))
+        .and_then(Value::as_str)
+        == Some("mock")
+    {
         return Ok(Evaluator::Mock);
     }
     match LiveJev::from_config(project_dir, &global_dir()) {
@@ -122,12 +154,17 @@ fn evaluator_for(project_dir: &Path) -> Result<Evaluator, FlowFailure> {
 }
 
 impl FlowHarness {
-    pub fn discover(working_dir: &Path, session_id: &str) -> Result<Option<FlowHarness>, FlowFailure> {
+    pub fn discover(
+        working_dir: &Path,
+        session_id: &str,
+    ) -> Result<Option<FlowHarness>, FlowFailure> {
         let project_dir = project_root_for(working_dir);
         let Some(flow_id) = harness_flow_id(&project_paths(&project_dir), HARNESS) else {
             return Ok(None);
         };
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default();
         let state_dir = state_dir_for(&home);
         let options = LaneOptions {
             agent: HARNESS.to_string(),
@@ -140,7 +177,12 @@ impl FlowHarness {
             flow_id: Some(flow_id.clone()),
             tree_tool: Some(TREE_TOOL.to_string()),
         };
-        Ok(Some(FlowHarness { project_dir, session_id: session_id.to_string(), flow_id, options }))
+        Ok(Some(FlowHarness {
+            project_dir,
+            session_id: session_id.to_string(),
+            flow_id,
+            options,
+        }))
     }
 
     /// Whether the project that holds `working_dir` names a flow for this harness.
@@ -175,49 +217,111 @@ impl FlowHarness {
 
     async fn lane(&self, event: &'static str, fields: Value) -> Result<LaneOutcome, FlowFailure> {
         let payload = self.payload(event, fields);
-        run_lane_in_process(event, &payload, &self.project_dir, &self.session_id, &self.options).await
+        run_lane_in_process(
+            event,
+            &payload,
+            &self.project_dir,
+            &self.session_id,
+            &self.options,
+        )
+        .await
     }
 
     pub fn agent_trees(&self) -> Vec<AgentTreeMention> {
         let paths = project_paths(&self.project_dir);
-        let Ok(flow) = load_flow(&paths, &self.flow_id) else { return Vec::new() };
+        let Ok(flow) = load_flow(&paths, &self.flow_id) else {
+            return Vec::new();
+        };
         let loader = |tree_id: &str| crate::trees::load_tree(&paths.trees_dir, tree_id).ok();
         agent_trees_of(&flow, &loader)
     }
 
     /// The unit checks the project's flow declares, by the name a turn's guardrails switch each on with.
     pub fn unit_checks(&self) -> IndexMap<String, FlowUnitCheck> {
-        load_flow(&project_paths(&self.project_dir), &self.flow_id).ok().and_then(|flow| flow.unit_checks).unwrap_or_default()
+        load_flow(&project_paths(&self.project_dir), &self.flow_id)
+            .ok()
+            .and_then(|flow| flow.unit_checks)
+            .unwrap_or_default()
     }
 
     /// Judges `units` with the project's tree `tree_id`, one walk per unit, and says which the tree flags, which
     /// it passes and which it is not sure of.
-    pub async fn judge_units(&self, tree_id: &str, units: &[Value]) -> Result<UnitRunReport, FlowFailure> {
-        self.units_walked(tree_id, units, &self.options.evaluator, "Stop").await
+    pub async fn judge_units(
+        &self,
+        tree_id: &str,
+        units: &[Value],
+    ) -> Result<UnitRunReport, FlowFailure> {
+        self.units_walked(tree_id, units, &self.options.evaluator, "Stop")
+            .await
     }
 
     /// Judges `units` as far as their measured fields settle them, asking no model: a unit whose walk reaches a
     /// node that needs a judgement is left undecided, among the report's rejected. This is what can be said
     /// about a fact straight after the edit that wrote it, while the code around it is still changing.
-    pub async fn settle_units(&self, tree_id: &str, units: &[Value]) -> Result<UnitRunReport, FlowFailure> {
-        self.units_walked(tree_id, units, &Evaluator::Local, "PostToolUse").await
+    pub async fn settle_units(
+        &self,
+        tree_id: &str,
+        units: &[Value],
+    ) -> Result<UnitRunReport, FlowFailure> {
+        self.units_walked(tree_id, units, &Evaluator::Local, "PostToolUse")
+            .await
     }
 
-    async fn units_walked(&self, tree_id: &str, units: &[Value], evaluator: &Evaluator, event: &str) -> Result<UnitRunReport, FlowFailure> {
-        let failed = |reason: String| FlowFailure { reason, event: event.to_string(), step_id: None };
-        let graph = load_tree(&project_paths(&self.project_dir).trees_dir, tree_id).map_err(|error| failed(format!("tree \"{tree_id}\" does not load: {error}")))?;
-        run_tree_over_units(&graph, tree_id, units, &State::new(), evaluator, DEFAULT_MAX_STEPS, DEFAULT_UNIT_CONCURRENCY)
-            .await
-            .map_err(|error| failed(error.to_string()))
+    async fn units_walked(
+        &self,
+        tree_id: &str,
+        units: &[Value],
+        evaluator: &Evaluator,
+        event: &str,
+    ) -> Result<UnitRunReport, FlowFailure> {
+        let failed = |reason: String| FlowFailure {
+            reason,
+            event: event.to_string(),
+            step_id: None,
+        };
+        let graph = load_tree(&project_paths(&self.project_dir).trees_dir, tree_id)
+            .map_err(|error| failed(format!("tree \"{tree_id}\" does not load: {error}")))?;
+        run_tree_over_units(
+            &graph,
+            tree_id,
+            units,
+            &State::new(),
+            evaluator,
+            DEFAULT_MAX_STEPS,
+            DEFAULT_UNIT_CONCURRENCY,
+        )
+        .await
+        .map_err(|error| failed(error.to_string()))
     }
 
     /// The turn step's action, whether it may write, and the checks the flow chose for it, when it chose any.
-    fn turn_decision(&self, flow: &FlowDocument, record: &TurnRecord) -> (Option<String>, Option<bool>, Option<Vec<String>>) {
+    fn turn_decision(
+        &self,
+        flow: &FlowDocument,
+        record: &TurnRecord,
+    ) -> (Option<String>, Option<bool>, Option<Vec<String>>) {
         for step in flow.steps("UserPromptSubmit") {
-            let Some(writing) = &step.writes else { continue };
-            let Some(action) = record.steps.get(&step.id).and_then(|entry| entry.get("action")).and_then(Value::as_str) else { continue };
-            let guardrails = step.guardrails.as_ref().and_then(|chosen| chosen.get(action)).cloned();
-            return (Some(action.to_string()), Some(writing.iter().any(|label| label == action)), guardrails);
+            let Some(writing) = &step.writes else {
+                continue;
+            };
+            let Some(action) = record
+                .steps
+                .get(&step.id)
+                .and_then(|entry| entry.get("action"))
+                .and_then(Value::as_str)
+            else {
+                continue;
+            };
+            let guardrails = step
+                .guardrails
+                .as_ref()
+                .and_then(|chosen| chosen.get(action))
+                .cloned();
+            return (
+                Some(action.to_string()),
+                Some(writing.iter().any(|label| label == action)),
+                guardrails,
+            );
         }
         (None, None, None)
     }
@@ -225,18 +329,43 @@ impl FlowHarness {
     /// The trees this turn's actions owe that the harness's flow names as not run yet.
     fn deferred_owed(flow: &FlowDocument, record: &TurnRecord) -> Vec<String> {
         let deferred = flow.deferred_trees.clone().unwrap_or_default();
-        record.trees_owed.iter().filter(|tree_id| deferred.contains(tree_id)).cloned().collect()
+        record
+            .trees_owed
+            .iter()
+            .filter(|tree_id| deferred.contains(tree_id))
+            .cloned()
+            .collect()
     }
 
     /// Starts a turn. `previous_reply` is the agent's last reply in this session, which a turn tree may read
     /// together with the values the previous turn left (`payload.previous.reply`, `payload.previous.values`).
-    pub async fn turn_start(&self, prompt: &str, previous_reply: Option<&str>) -> Result<TurnStart, FlowFailure> {
-        let earlier = read_turn(&self.options.global_dir, &self.project_dir, &self.session_id);
-        let reply_tail: String = previous_reply.map(|reply| tail_chars(reply, PREVIOUS_REPLY_CHARS)).unwrap_or_default();
+    pub async fn turn_start(
+        &self,
+        prompt: &str,
+        previous_reply: Option<&str>,
+    ) -> Result<TurnStart, FlowFailure> {
+        let earlier = read_turn(
+            &self.options.global_dir,
+            &self.project_dir,
+            &self.session_id,
+        );
+        let reply_tail: String = previous_reply
+            .map(|reply| tail_chars(reply, PREVIOUS_REPLY_CHARS))
+            .unwrap_or_default();
         let previous = json!({"values": earlier.values, "reply": reply_tail});
-        let outcome = self.lane("UserPromptSubmit", json!({"prompt": prompt, "previous": previous})).await?;
-        let record = read_turn(&self.options.global_dir, &self.project_dir, &self.session_id);
-        let flow = load_flow(&project_paths(&self.project_dir), &self.flow_id).map_err(|error| setup_failure(error.to_string()))?;
+        let outcome = self
+            .lane(
+                "UserPromptSubmit",
+                json!({"prompt": prompt, "previous": previous}),
+            )
+            .await?;
+        let record = read_turn(
+            &self.options.global_dir,
+            &self.project_dir,
+            &self.session_id,
+        );
+        let flow = load_flow(&project_paths(&self.project_dir), &self.flow_id)
+            .map_err(|error| setup_failure(error.to_string()))?;
         let (action, writes, guardrails) = self.turn_decision(&flow, &record);
         let trees_deferred = Self::deferred_owed(&flow, &record);
         let refusal = Some(joined(&outcome.blocks)).filter(|text| !text.is_empty());
@@ -255,7 +384,12 @@ impl FlowHarness {
     }
 
     pub async fn before_tool(&self, tool: &ToolEvent<'_>) -> Result<ToolGate, FlowFailure> {
-        let outcome = self.lane("PreToolUse", json!({"tool_name": tool.name, "tool_input": tool.input})).await?;
+        let outcome = self
+            .lane(
+                "PreToolUse",
+                json!({"tool_name": tool.name, "tool_input": tool.input}),
+            )
+            .await?;
         if let Some(reason) = outcome.stop_reason.filter(|reason| !reason.is_empty()) {
             return Ok(ToolGate::Stop { reason });
         }
@@ -263,13 +397,24 @@ impl FlowHarness {
         if !reason.is_empty() {
             return Ok(ToolGate::Deny { reason });
         }
-        Ok(ToolGate::Proceed { context: kept(outcome.context) })
+        Ok(ToolGate::Proceed {
+            context: kept(outcome.context),
+        })
     }
 
-    pub async fn after_tool(&self, tool: &ToolEvent<'_>, output: &str, is_error: bool) -> Result<ToolNote, FlowFailure> {
+    pub async fn after_tool(
+        &self,
+        tool: &ToolEvent<'_>,
+        output: &str,
+        is_error: bool,
+    ) -> Result<ToolNote, FlowFailure> {
         let fields = json!({"tool_name": tool.name, "tool_input": tool.input, "tool_response": {"output": output, "is_error": is_error}});
         let outcome = self.lane("PostToolUse", fields).await?;
-        Ok(ToolNote { context: kept(outcome.context), feedback: kept(outcome.blocks), stop: outcome.stop_reason.filter(|reason| !reason.is_empty()) })
+        Ok(ToolNote {
+            context: kept(outcome.context),
+            feedback: kept(outcome.blocks),
+            stop: outcome.stop_reason.filter(|reason| !reason.is_empty()),
+        })
     }
 
     fn unrun_trees(&self) -> Vec<String> {
@@ -284,9 +429,17 @@ impl FlowHarness {
     pub async fn turn_end(&self, reply: &str, already_held: bool) -> Result<TurnEnd, FlowFailure> {
         let unrun = self.unrun_trees();
         if !unrun.is_empty() && !already_held {
-            return Ok(TurnEnd::Retry { feedback: unrun.join("\n\n"), reports: Vec::new() });
+            return Ok(TurnEnd::Retry {
+                feedback: unrun.join("\n\n"),
+                reports: Vec::new(),
+            });
         }
-        let tree_runs = read_turn(&self.options.global_dir, &self.project_dir, &self.session_id).tree_runs;
+        let tree_runs = read_turn(
+            &self.options.global_dir,
+            &self.project_dir,
+            &self.session_id,
+        )
+        .tree_runs;
         let reply_read_by = trees_that_read(&tree_runs, reply);
         let outcome = self.lane("Stop", json!({"stop_hook_active": already_held, "reply": reply, "reply_read_by": reply_read_by})).await?;
         let mut reports = kept(outcome.reports);
@@ -304,7 +457,20 @@ impl FlowHarness {
         Ok(TurnEnd::Retry { feedback, reports })
     }
 
-    pub async fn run_tree(&self, tree_id: &str, state: &State, units: Option<&[Value]>) -> Result<AgentTreeRun, FlowFailure> {
-        run_agent_tree(tree_id, state, units, &self.project_dir, &self.session_id, &self.options).await
+    pub async fn run_tree(
+        &self,
+        tree_id: &str,
+        state: &State,
+        units: Option<&[Value]>,
+    ) -> Result<AgentTreeRun, FlowFailure> {
+        run_agent_tree(
+            tree_id,
+            state,
+            units,
+            &self.project_dir,
+            &self.session_id,
+            &self.options,
+        )
+        .await
     }
 }

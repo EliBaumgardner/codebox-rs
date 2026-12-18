@@ -1,0 +1,13 @@
+{
+    "historical_tokens": 110384,
+    "original_record": "cbbb9cb21bcbef81bf0a239ac81e62957e797d3464b3fc890431baf1358edaeb",
+    "provider_calls": 0,
+    "refused": {
+        "call": 6,
+        "observed_tokens": 110384,
+        "request_digest": "e5d979a8eabfa2e5a148c7ae3819cce402557aad4638fd700b37751e6ade1242",
+        "status": "not_dispatched"
+    },
+    "replayed": 6,
+    "retained_status": "invalid"
+}

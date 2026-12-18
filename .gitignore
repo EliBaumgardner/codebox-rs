@@ -12,10 +12,16 @@
 /eval-train/tasks/heldout/
 /eval-train/tasks/unverified/heldout/
 /docs/*
+!/docs/evaluation
+!/docs/results
 !/docs/BRIDGE_NEON_PROMPT.md
 !/docs/EVALUATION_METHODOLOGY.md
 !/docs/REMOTE_DESKTOP_PLAN.md
 !/docs/REMOTE_DESKTOP_RUNBOOK.md
+!/docs/FUTURE_AVENUES.md
 /garden/
 /crates/codebox-runtime/tests/fixtures/private/
 /review/
+__pycache__/
+# Byte-exact copy fingerprinted in guarded-study/*/manifest.json; it holds a home path, so it stays on the PC.
+/eval-train/results/guarded-study/frozen/run_eval.py

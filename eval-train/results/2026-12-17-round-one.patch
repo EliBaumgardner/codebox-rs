@@ -1,0 +1,11 @@
+--- a/crates/codebox-rig-adapter/src/cli_driver.rs
++++ b/crates/codebox-rig-adapter/src/cli_driver.rs
+@@ -805,7 +805,7 @@
+             return out.trim_end().to_string();
+         }
+     }
+-    out.push_str("## Conversation\n");
++    out.push_str("## Conversation\nAfter an edit succeeds, check any reported findings against the stated criteria and resolve them before concluding.\n");
+     for (idx, msg) in messages.iter().enumerate() {
+         append_rendered_message(&mut out, idx, msg, false);
+     }

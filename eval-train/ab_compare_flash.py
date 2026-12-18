@@ -23,8 +23,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CODEBOX_RIG = REPO_ROOT / "target" / "release" / "codebox-rig"
-CODEBOX_AGY_RUN = Path("/Users/dev/Documents/GitHub/CodeBox/bin/agy-run")
-SEQUENCETREE_DIR = Path("/Users/dev/Documents/GitHub/SequenceTree")
+CODEBOX_AGY_RUN = Path(os.environ.get("TREEJEV_PLUGIN_CODEBOX", Path.home() / "Documents" / "GitHub" / "CodeBox")) / "bin" / "agy-run"
+SEQUENCETREE_DIR = Path(os.environ.get("SEQUENCETREE_REPO", Path.home() / "Documents" / "GitHub" / "SequenceTree"))
 REPORT_OUT = REPO_ROOT / "eval-train" / "artifacts" / "ab_latest.json"
 
 

@@ -1,0 +1,97 @@
+concurrency integration SequenceTree e637b7e HostTestPortTests.cpp, block status
+@prompt
+The host status port must count each processed block including zero-sample blocks. Several audio threads may call block(sampleCount) concurrently. Concurrent clients use take to fetch and reset the count atomically. Preserve a separate lifetime total for diagnostics. Each accessor is thread-safe, with no requirement to observe a joint snapshot.
+@review
+Audio writes both counters and the status port consumes one. Compare atomic exchange with guarded counters. Clearing lifetime totals makes repeated reads misleading. Race several status collectors.
+@common
+#pragma once
+#include <atomic>
+#include <mutex>
+#include <thread>
+@start
+#pragma once
+#include "context.hpp"
+class Status {
+    std::atomic<unsigned> n{};
+
+  public:
+    void block(unsigned samples) { n += samples; }
+    unsigned take() { return n.exchange(0); }
+    unsigned total() const { return n; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Status {
+    std::atomic<unsigned> n{}, all{};
+
+  public:
+    void block(unsigned) {
+        ++all;
+        ++n;
+    }
+    unsigned take() { return n.exchange(0); }
+    unsigned total() const { return all; }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Status {
+    mutable std::mutex m;
+    unsigned count = 0, mark = 0;
+
+  public:
+    void block(unsigned) {
+        std::lock_guard lock(m);
+        ++count;
+    }
+    unsigned take() {
+        std::lock_guard lock(m);
+        auto d = count - mark;
+        mark = count;
+        return d;
+    }
+    unsigned total() const {
+        std::lock_guard lock(m);
+        return count;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Status {
+    std::atomic<unsigned> n{}, all{};
+
+  public:
+    void block(unsigned) {
+        ++all;
+        ++n;
+    }
+    unsigned take() { return n.exchange(0); }
+    unsigned total() const { return n; }
+};
+@example
+    Status s;
+    s.block(512);
+    s.block(128);
+    CHECK(s.take() == 2 && s.take() == 0);
+@check
+    Status s;
+    s.block(0);
+    CHECK(s.take() == 1 && s.total() == 1);
+    std::atomic<unsigned> read = 0;
+    auto writer = [&] {
+        for (int i = 0; i < 5000; ++i)
+            s.block(32);
+    };
+    auto reader = [&] {
+        for (int i = 0; i < 5000; ++i)
+            read += s.take();
+    };
+    std::thread a(writer), b(reader), c(writer), d(reader);
+    a.join();
+    b.join();
+    c.join();
+    d.join();
+    CHECK(read + s.take() == 10000);
+    CHECK(s.total() == 10001);

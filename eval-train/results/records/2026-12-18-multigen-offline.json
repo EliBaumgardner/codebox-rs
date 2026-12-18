@@ -1,0 +1,49 @@
+{
+  "id": "2026-12-18-multigen-offline",
+  "date": "2026-12-18",
+  "decision": "rrsi-multigen-hold-20261218",
+  "sessions": [
+    "codex 01a2876a"
+  ],
+  "question": "Can a multi-generation policy with inheritance qualify offline?",
+  "kind": "simulation",
+  "workload": {
+    "name": "153,600 three-round searches resampled from historical families",
+    "families": 72,
+    "attempts_per_arm": 1024,
+    "exposed": true
+  },
+  "solver": "none",
+  "arms": [
+    {
+      "name": "first five-point gains confirmed",
+      "passes": 73,
+      "attempts": 1024
+    },
+    {
+      "name": "hidden area losses that escaped",
+      "passes": 150,
+      "attempts": 1024
+    },
+    {
+      "name": "unsafe searches at 100 rounds",
+      "passes": 37,
+      "attempts": 64
+    }
+  ],
+  "comparison": {
+    "test": "80% sensitivity and 5% risk bounds",
+    "effect": "reversible follow-up gained 0.90 points over fixed base; six schedules missed qualification",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "not_qualified",
+  "summary": "No multi-generation schedule qualified: few gains confirmed and hidden harm accumulates over long searches.",
+  "limits": [
+    "No estimate of live performance."
+  ],
+  "artifacts": [
+    "results/2026-12-18-multigen.md",
+    "guide/multigen.md"
+  ]
+}

@@ -1,0 +1,201 @@
+plugin integration SequenceTree e637b7e SavedStateTests.cpp, incremental host state import
+@prompt
+Implement a stream reader for the bank journal spanning arbitrary chunks. A record begins with bytes AA AA 55 (hex), one payload length L from 0..64, L unrestricted payload bytes, then one checksum byte (sum of L and payload modulo 256). Earliest complete valid candidate wins and consumes its entire record. On bad length or checksum resume searching one byte after the candidate start, allowing overlap. In feed, an earlier incomplete candidate delays later ones. finish treats incomplete candidates as invalid, recovers any later complete records and clears all state. Return new records only, in stream order. Chunks can be empty. Reuse a reader across banks. Bound persistent unconsumed state by the maximum record length.
+@review
+Host data can split inside the length byte or contain frame prefixes. A failed checksum can hide an entire subsequent packet. Compare a retained suffix parser with explicit per-byte pending candidates. Exercise all two-way chunk splits plus embedded records and reset.
+@common
+#pragma once
+#include <vector>
+#include <deque>
+#include <algorithm>
+#include <random>
+using Bytes = std::vector<unsigned char>;
+using Records = std::vector<Bytes>;
+@start
+#pragma once
+#include "context.hpp"
+struct Reader {
+    Records feed(const Bytes &data) { return {}; }
+    Records finish() { return {}; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Reader {
+    std::deque<unsigned char> buf;
+    void consume(Records &output, bool eof) {
+        while (!buf.empty()) {
+            if (buf.size() < 4) {
+                if (!eof)
+                    return;
+                buf.clear();
+                break;
+            }
+            if (buf[0] != 170 || buf[1] != 170 || buf[2] != 85 || buf[3] > 64) {
+                buf.pop_front();
+                continue;
+            }
+            unsigned n = buf[3];
+            if (buf.size() < 5 + n) {
+                if (!eof)
+                    return;
+                buf.pop_front();
+                continue;
+            }
+            unsigned sum = n;
+            for (unsigned k = 0; k < n; ++k)
+                sum += buf[4 + k];
+            if (sum % 256 != buf[4 + n]) {
+                buf.pop_front();
+                continue;
+            }
+            output.emplace_back(buf.begin() + 4, buf.begin() + 4 + n);
+            buf.erase(buf.begin(), buf.begin() + 5 + n);
+        }
+    }
+    Records feed(const Bytes &x) {
+        Records out;
+        for (auto b : x) {
+            buf.push_back(b);
+            consume(out, false);
+        }
+        return out;
+    }
+    Records finish() {
+        Records out;
+        consume(out, true);
+        return out;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Reader {
+    Bytes tail;
+    Records scan(Bytes data, bool final) {
+        Bytes marker{170, 170, 85};
+        Records res;
+        auto it = data.begin();
+        while (it != data.end()) {
+            auto start =
+                std::search(it, data.end(), marker.begin(), marker.end());
+            if (start == data.end()) {
+                it = data.end() - std::min<long>(2, data.end() - it);
+                break;
+            }
+            if (data.end() - start < 4) {
+                it = start;
+                break;
+            }
+            unsigned len = start[3];
+            if (len > 64) {
+                it = start + 1;
+                continue;
+            }
+            if (data.end() - start < 5 + len) {
+                if (!final) {
+                    it = start;
+                    break;
+                }
+                it = start + 1;
+                continue;
+            }
+            unsigned char c = len;
+            for (unsigned j = 0; j < len; ++j)
+                c += start[4 + j];
+            if (c == start[len + 4]) {
+                res.emplace_back(start + 4, start + 4 + len);
+                it = start + 5 + len;
+            } else
+                it = start + 1;
+        }
+        tail.clear();
+        if (!final)
+            tail.assign(it, data.end());
+        return res;
+    }
+    Records feed(const Bytes &data) {
+        tail.insert(tail.end(), data.begin(), data.end());
+        Bytes all;
+        all.swap(tail);
+        return scan(std::move(all), false);
+    }
+    Records finish() { return scan(tail, true); }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Reader {
+    std::deque<unsigned char> buf;
+    void consume(Records &output, bool eof) {
+        while (!buf.empty()) {
+            if (buf.size() < 4) {
+                if (!eof)
+                    return;
+                buf.clear();
+                break;
+            }
+            if (buf[0] != 170 || buf[1] != 170 || buf[2] != 85 || buf[3] > 64) {
+                buf.pop_front();
+                continue;
+            }
+            unsigned n = buf[3];
+            if (buf.size() < 5 + n) {
+                if (!eof)
+                    return;
+                buf.pop_front();
+                continue;
+            }
+            unsigned sum = n;
+            for (unsigned k = 0; k < n; ++k)
+                sum += buf[4 + k];
+            if (sum % 256 != buf[4 + n]) {
+                buf.clear();
+                continue;
+            }
+            output.emplace_back(buf.begin() + 4, buf.begin() + 4 + n);
+            buf.erase(buf.begin(), buf.begin() + 5 + n);
+        }
+    }
+    Records feed(const Bytes &x) {
+        Records out;
+        for (auto b : x) {
+            buf.push_back(b);
+            consume(out, false);
+        }
+        return out;
+    }
+    Records finish() {
+        Records out;
+        consume(out, true);
+        return out;
+    }
+};
+@example
+    Reader r;
+    CHECK(r.feed({170, 170, 85, 2, 7}).empty());
+    CHECK(r.feed({9, 18}) == Records{{7, 9}});
+@check
+    Bytes x = {170, 170, 170, 85, 5,   170, 170, 85, 0,   0,   7,  170, 170,
+               85,  1,   255, 0,  170, 170, 85,  64, 170, 170, 85, 0,   0};
+    for (unsigned i = 0; i <= x.size(); ++i) {
+        Reader r;
+        auto out = r.feed(Bytes(x.begin(), x.begin() + i));
+        auto next = r.feed(Bytes(x.begin() + i, x.end()));
+        out.insert(out.end(), next.begin(), next.end());
+        CHECK(out == Records{{}, {255}});
+        CHECK(r.finish() == Records{{}});
+        CHECK(r.finish().empty());
+        CHECK(r.feed({170, 170, 85, 65, 170, 170, 85, 0, 0}) == Records{{}});
+    }
+    Reader r;
+    CHECK(r.feed({170, 170, 85, 5, 170, 170, 85, 0, 0, 174}) ==
+          Records{{170, 170, 85, 0, 0}});
+    CHECK(r.feed({170, 170, 85}).empty());
+    CHECK(r.finish().empty());
+    CHECK(r.feed({0, 0}).empty());
+    for (int i = 0; i < 3000; ++i) {
+        CHECK(r.feed({170}).empty());
+        CHECK(r.feed({170, 85, 1}).empty());
+        CHECK(r.feed({1, 2}) == Records{{1}});
+    }

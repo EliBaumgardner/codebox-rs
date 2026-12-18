@@ -1,0 +1,51 @@
+--- a/unit.hpp
++++ b/unit.hpp
+@@ -1,4 +1,47 @@
+ #pragma once
+ #include "api.hpp"
+ using Assets=std::map<std::string,int>; using Moves=std::vector<std::pair<std::string,std::string>>;
+-inline bool renameAssets(Assets& a,const Moves& moves){ return false; }
++
++namespace rename_assets_detail {
++inline bool validate(const Assets& assets, const Moves& moves) {
++    std::set<std::string> sources;
++    std::set<std::string> destinations;
++    for (const auto& move : moves) {
++        if (assets.find(move.first) == assets.end()) {
++            return false;
++        }
++        if (!sources.insert(move.first).second) {
++            return false;
++        }
++        if (!destinations.insert(move.second).second) {
++            return false;
++        }
++    }
++    for (const auto& destination : destinations) {
++        if (assets.find(destination) != assets.end() && sources.find(destination) == sources.end()) {
++            return false;
++        }
++    }
++    return true;
++}
++
++inline Assets collect_results(const Assets& assets, const Moves& moves) {
++    Assets results;
++    for (const auto& move : moves) {
++        results.emplace(move.second, assets.at(move.first));
++    }
++    return results;
++}
++}
++
++inline bool renameAssets(Assets& a, const Moves& moves) {
++    if (!rename_assets_detail::validate(a, moves)) {
++        return false;
++    }
++    Assets results = rename_assets_detail::collect_results(a, moves);
++    for (const auto& move : moves) {
++        a.erase(move.first);
++    }
++    a.insert(results.begin(), results.end());
++    return true;
++}

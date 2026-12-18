@@ -19,6 +19,7 @@ use rig_harness::services::TokioRuntime;
 use serde_json::Value;
 
 use crate::checks::MAX_STOP_HOLDS;
+use crate::kernel_run::FinalAnswerOnly;
 
 /// How the findings still failing are set apart from a reply they are left on.
 pub(crate) const STOP_NOTE: &str = "\n\n[codebox] Stop checks still failing";
@@ -49,7 +50,14 @@ impl<T: Send + Sync + 'static> Applied<T> {
 }
 
 /// Holds `held` and runs `question` on tokio; the answer lands on the hold, which is returned, as a `Done`.
-pub(crate) fn ask<T, E, Q>(commands: &mut Commands, held: Entity, tokio: &TokioRuntime, wake: &Wake, by: &'static str, question: Q) -> Entity
+pub(crate) fn ask<T, E, Q>(
+    commands: &mut Commands,
+    held: Entity,
+    tokio: &TokioRuntime,
+    wake: &Wake,
+    by: &'static str,
+    question: Q,
+) -> Entity
 where
     T: Send + Sync + 'static,
     E: ToString + Send + 'static,
@@ -64,12 +72,24 @@ where
         }
     };
     commands.entity(held).insert(Asked::<T>::new());
-    commands.spawn((HoldOf(held), Name::new(by), Running::spawn(AsyncComputeTaskPool::get(), wake, work))).id()
+    commands
+        .spawn((
+            HoldOf(held),
+            Name::new(by),
+            Running::spawn(AsyncComputeTaskPool::get(), wake, work),
+        ))
+        .id()
 }
 
 /// Holds the proposed ending of `turn` and runs `question` about it on tokio.
-pub(crate) fn ask_ending<T, E, Q>(commands: &mut Commands, turn: Entity, tokio: &TokioRuntime, wake: &Wake, by: &'static str, question: Q)
-where
+pub(crate) fn ask_ending<T, E, Q>(
+    commands: &mut Commands,
+    turn: Entity,
+    tokio: &TokioRuntime,
+    wake: &Wake,
+    by: &'static str,
+    question: Q,
+) where
     T: Send + Sync + 'static,
     E: ToString + Send + 'static,
     Q: Future<Output = Result<T, E>> + Send + 'static,
@@ -79,7 +99,10 @@ where
 }
 
 /// Before the loop: a finished answer moves from its hold to the effect, and the hold is released.
-pub(crate) fn take<T: Clone + Send + Sync + 'static>(holds: Query<(Entity, &HoldOf, &Done<Result<T, String>>)>, mut commands: Commands) {
+pub(crate) fn take<T: Clone + Send + Sync + 'static>(
+    holds: Query<(Entity, &HoldOf, &Done<Result<T, String>>)>,
+    mut commands: Commands,
+) {
     for (hold, held, done) in &holds {
         commands.entity(held.0).try_insert(Answer(done.0.clone()));
         commands.entity(hold).despawn();
@@ -91,7 +114,10 @@ pub(crate) fn said(outcome: &Outcome) -> (String, bool) {
     match &outcome.0 {
         Ok(Answered::ToolResult { result }) => {
             let output = result.output();
-            let text = output.as_text().map(str::to_string).or_else(|| output.as_json().map(Value::to_string));
+            let text = output
+                .as_text()
+                .map(str::to_string)
+                .or_else(|| output.as_json().map(Value::to_string));
             (text.unwrap_or_default(), result.is_error())
         }
         Ok(_) => (String::new(), false),
@@ -104,7 +130,9 @@ pub(crate) fn add_to_result(outcome: &mut Outcome, added: &[&str]) {
     if added.is_empty() {
         return;
     }
-    let Ok(Answered::ToolResult { result }) = &outcome.0 else { return };
+    let Ok(Answered::ToolResult { result }) = &outcome.0 else {
+        return;
+    };
     let text = format!("{}\n\n{}", said(outcome).0, added.join("\n\n"));
     let replaced = result.clone().with_output(ToolOutput::text(text));
     *outcome = Outcome::from(replaced);
@@ -165,7 +193,9 @@ pub(crate) struct HoldPlugin;
 impl Plugin for HoldPlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(|started: On<Add<TurnOf>>, mut commands: Commands| {
-            commands.entity(started.entity).try_insert(SentBack::default());
+            commands
+                .entity(started.entity)
+                .try_insert(SentBack::default());
         })
         .configure_sets(Update, TakeEndings.after(PollTasks).before(AgentLoop))
         .add_systems(Update, send_back.after(TakeEndings).before(AgentLoop));
@@ -173,14 +203,20 @@ impl Plugin for HoldPlugin {
 }
 
 /// When a turn's proposed ending is taken away, the question `T` is open again for the next one.
-pub(crate) fn ask_again<T: Send + Sync + 'static>(taken: On<Remove<TurnOutcome>>, mut commands: Commands) {
+pub(crate) fn ask_again<T: Send + Sync + 'static>(
+    taken: On<Remove<TurnOutcome>>,
+    mut commands: Commands,
+) {
     commands.entity(taken.entity).try_remove::<Asked<T>>();
 }
 
 /// Before the loop: an ending the check lets stand is released; one it sends back stays held with the
 /// feedback until the other checks on it have answered; a failed one fails the turn.
 pub(crate) fn take_ending<T: JudgesEnding>(
-    holds: Query<(Entity, &HoldOf, &Done<Result<T, String>>), (Without<Judged>, Without<FeedbackSent>)>,
+    holds: Query<
+        (Entity, &HoldOf, &Done<Result<T, String>>),
+        (Without<Judged>, Without<FeedbackSent>),
+    >,
     turns: Query<Option<&Returned<T>>>,
     mut commands: Commands,
 ) {
@@ -193,12 +229,21 @@ pub(crate) fn take_ending<T: JudgesEnding>(
         match ending {
             Ending::Release => commands.entity(hold).despawn(),
             Ending::SendBack(feedback) => {
-                let times = turns.get(turn).ok().flatten().map_or(0, |returned| returned.0) + 1;
-                commands.entity(turn).try_insert(Returned::<T>(times, PhantomData));
+                let times = turns
+                    .get(turn)
+                    .ok()
+                    .flatten()
+                    .map_or(0, |returned| returned.0)
+                    + 1;
+                commands
+                    .entity(turn)
+                    .try_insert(Returned::<T>(times, PhantomData));
                 commands.entity(hold).insert(Judged(feedback, T::AUTHOR));
             }
             Ending::Fail(reason) => {
-                commands.entity(turn).try_insert(TurnOutcome::Failed(reason));
+                commands
+                    .entity(turn)
+                    .try_insert(TurnOutcome::Failed(reason));
                 commands.entity(hold).despawn();
             }
         }
@@ -210,7 +255,12 @@ pub(crate) fn take_ending<T: JudgesEnding>(
 /// `MAX_STOP_HOLDS` times ends instead, with the findings on its reply.
 fn send_back(
     holds: Query<(Entity, &HoldOf, Option<&Judged>), (With<EndingHold>, Without<FeedbackSent>)>,
-    mut turns: Query<(&TurnOf, &mut SentBack, &mut TurnOutcome)>,
+    mut turns: Query<(
+        &TurnOf,
+        &mut SentBack,
+        &mut TurnOutcome,
+        Has<FinalAnswerOnly>,
+    )>,
     mut commands: Commands,
 ) {
     let mut held: BTreeMap<Entity, Vec<(Entity, Option<&Judged>)>> = BTreeMap::new();
@@ -221,11 +271,22 @@ fn send_back(
         if holds.iter().any(|(_, judged)| judged.is_none()) {
             continue;
         }
-        let Ok((&TurnOf(agent), mut sent, mut outcome)) = turns.get_mut(turn) else { continue };
-        if sent.0 >= MAX_STOP_HOLDS {
+        let Ok((&TurnOf(agent), mut sent, mut outcome, final_answer)) = turns.get_mut(turn) else {
+            continue;
+        };
+        if final_answer || sent.0 >= MAX_STOP_HOLDS {
             if let TurnOutcome::Answered(Message::Assistant(reply)) = &mut *outcome {
-                let findings: Vec<&str> = holds.iter().flat_map(|(_, judged)| *judged).map(|judged| judged.0.as_str()).collect();
-                let note = format!("{STOP_NOTE} after {} hold(s):\n{}", sent.0, findings.join("\n\n"));
+                let findings: Vec<&str> = holds
+                    .iter()
+                    .flat_map(|(_, judged)| *judged)
+                    .map(|judged| judged.0.as_str())
+                    .collect();
+                let reason = if final_answer {
+                    "at the episode's final answer".to_string()
+                } else {
+                    format!("after {} hold(s)", sent.0)
+                };
+                let note = format!("{STOP_NOTE} {reason}:\n{}", findings.join("\n\n"));
                 reply.content.push(AssistantContent::Text(Text::from(note)));
             }
             for (hold, _) in holds {
@@ -235,9 +296,14 @@ fn send_back(
         }
         sent.0 += 1;
         for (hold, judged) in holds {
-            let Some(Judged(feedback, author)) = judged else { continue };
+            let Some(Judged(feedback, author)) = judged else {
+                continue;
+            };
             commands.entity(hold).insert(FeedbackSent);
-            commands.trigger(Deliver::new(agent, feedback.clone(), DeliveryMode::Queue).with_author(Author::plugin(*author)));
+            commands.trigger(
+                Deliver::new(agent, feedback.clone(), DeliveryMode::Queue)
+                    .with_author(Author::plugin(*author)),
+            );
         }
     }
 }

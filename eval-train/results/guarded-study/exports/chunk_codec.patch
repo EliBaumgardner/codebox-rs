@@ -1,0 +1,126 @@
+--- a/chunk_codec.hpp
++++ b/chunk_codec.hpp
+@@ -1,7 +1,120 @@
+ #pragma once
+ #include "context.hpp"
+-Bytes encode(const Bytes &in) { return in; }
+-bool decode(const Bytes &data, Bytes &dest, std::size_t limit) {
+-    dest = data;
++
++#include <limits>
++#include <utility>
++
++namespace chunk_codec_detail {
++
++struct Choice {
++    std::size_t cost = std::numeric_limits<std::size_t>::max();
++    std::size_t length = 0;
++    bool repeat = false;
++};
++
++inline bool better(const Choice &candidate, const Choice &current) {
++    if (candidate.cost != current.cost) {
++        return candidate.cost < current.cost;
++    }
++    if (candidate.repeat != current.repeat) {
++        return candidate.repeat;
++    }
++    return candidate.length > current.length;
++}
++
++inline Choice choose(const Bytes &input, const std::vector<std::size_t> &costs,
++                     std::size_t start) {
++    Choice best;
++    const std::size_t remaining = input.size() - start;
++    const std::size_t literal_limit = std::min<std::size_t>(128, remaining);
++
++    for (std::size_t length = 1; length <= literal_limit; ++length) {
++        Choice candidate;
++        candidate.cost = 1 + length + costs[start + length];
++        candidate.length = length;
++        if (better(candidate, best)) {
++            best = candidate;
++        }
++    }
++
++    std::size_t repeat_limit = 1;
++    while (repeat_limit < remaining && repeat_limit < 130 &&
++           input[start + repeat_limit] == input[start]) {
++        ++repeat_limit;
++    }
++    for (std::size_t length = 3; length <= repeat_limit; ++length) {
++        Choice candidate;
++        candidate.cost = 2 + costs[start + length];
++        candidate.length = length;
++        candidate.repeat = true;
++        if (better(candidate, best)) {
++            best = candidate;
++        }
++    }
++    return best;
++}
++
++}
++
++inline Bytes encode(const Bytes &in) {
++    const std::size_t size = in.size();
++    std::vector<std::size_t> costs(size + 1, 0);
++    std::vector<chunk_codec_detail::Choice> choices(size);
++
++    for (std::size_t index = size; index > 0; --index) {
++        const std::size_t start = index - 1;
++        choices[start] = chunk_codec_detail::choose(in, costs, start);
++        costs[start] = choices[start].cost;
++    }
++
++    Bytes encoded;
++    encoded.reserve(costs[0]);
++    std::size_t position = 0;
++    while (position < size) {
++        const chunk_codec_detail::Choice choice = choices[position];
++        if (choice.repeat) {
++            encoded.push_back(static_cast<unsigned char>(128 + choice.length - 3));
++            encoded.push_back(in[position]);
++        } else {
++            encoded.push_back(static_cast<unsigned char>(choice.length - 1));
++            for (std::size_t offset = 0; offset < choice.length; ++offset) {
++                encoded.push_back(in[position + offset]);
++            }
++        }
++        position += choice.length;
++    }
++    return encoded;
++}
++
++inline bool decode(const Bytes &data, Bytes &dest, std::size_t limit) {
++    Bytes decoded;
++    std::size_t position = 0;
++    while (position < data.size()) {
++        const unsigned char header = data[position];
++        ++position;
++        if (header < 128) {
++            const std::size_t length = static_cast<std::size_t>(header) + 1;
++            if (length > data.size() - position) {
++                return false;
++            }
++            if (length > limit - std::min(limit, decoded.size())) {
++                return false;
++            }
++            decoded.insert(decoded.end(), data.begin() + static_cast<std::ptrdiff_t>(position),
++                           data.begin() + static_cast<std::ptrdiff_t>(position + length));
++            position += length;
++        } else {
++            const std::size_t length = 3 + static_cast<std::size_t>(header - 128);
++            if (position == data.size()) {
++                return false;
++            }
++            if (length > limit - std::min(limit, decoded.size())) {
++                return false;
++            }
++            decoded.insert(decoded.end(), length, data[position]);
++            ++position;
++        }
++    }
++    dest.swap(decoded);
+     return true;
+ }

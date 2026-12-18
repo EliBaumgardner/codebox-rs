@@ -1,0 +1,192 @@
+plugin design SequenceTree 1ef2730 and e637b7e PatchFileTests.cpp, explicit save and switching
+@prompt
+Separate hostSave (pure, returns current text) from file writes. Track dirty by difference from the last saved or loaded contents. open(name,choice,destination) must first require an existing target. If dirty, Cancel leaves everything alone, Discard loads directly, Save first writes to destination or, if empty, the current path. Reject an empty or locked save path. Failed operations change nothing. Open reads the target after any successful save, even when paths alias. Initially untitled with empty content.
+@review
+Coordinate file switching, save-as and the host serializer. Compare direct writes after validation with staging a disk map. Eager target capture discards edits when saving onto the target itself. Observe paths and dirty state on failures.
+@common
+#pragma once
+#include <set>
+#include <string>
+#include <map>
+using Text = std::string;
+struct Disk {
+    std::map<Text, Text> files;
+    std::set<Text> locked;
+};
+enum Choice { Cancel, Discard, Save };
+@start
+@@ patch.hpp
+#pragma once
+#include "context.hpp"
+struct Patch {
+    Disk &disk;
+    explicit Patch(Disk &d) : disk(d) {}
+    Text path;
+    Text hostSave();
+    void edit(Text);
+    bool dirty() const;
+    bool open(Text, Choice, Text destination = {});
+
+  private:
+    Text data;
+};
+@@ switch.cpp
+#include "patch.hpp"
+Text Patch::hostSave() { return disk.files[path] = data; }
+void Patch::edit(Text v) { data = v; }
+bool Patch::dirty() const { return !data.empty(); }
+bool Patch::open(Text name, Choice, Text) {
+    path = name;
+    data = disk.files[name];
+    return true;
+}
+@fix
+@@ patch.hpp
+#pragma once
+#include "context.hpp"
+struct Patch {
+    Disk &disk;
+    explicit Patch(Disk &d) : disk(d) {}
+    Text path;
+    Text hostSave();
+    void edit(Text);
+    bool dirty() const;
+    bool open(Text, Choice, Text destination = {});
+
+  private:
+    Text data, baseline;
+};
+@@ switch.cpp
+#include "patch.hpp"
+Text Patch::hostSave() { return data; }
+void Patch::edit(Text v) { data = v; }
+bool Patch::dirty() const { return data != baseline; }
+bool Patch::open(Text name, Choice choice, Text dest) {
+    if (!disk.files.contains(name))
+        return false;
+    const auto &next = disk.files.at(name);
+    if (dirty()) {
+        if (choice == Cancel)
+            return false;
+        if (choice == Save) {
+            if (dest.empty())
+                dest = path;
+            if (dest.empty() || disk.locked.contains(dest))
+                return false;
+            disk.files[dest] = data;
+        }
+    }
+    path = name;
+    data = baseline = next;
+    return true;
+}
+@alt
+@@ patch.hpp
+#pragma once
+#include "context.hpp"
+struct Patch {
+    Disk &disk;
+    explicit Patch(Disk &d) : disk(d) {}
+    Text path;
+    Text hostSave();
+    void edit(Text);
+    bool dirty() const;
+    bool open(Text, Choice, Text destination = {});
+
+  private:
+    Text original, working;
+    bool changed = false;
+};
+@@ switch.cpp
+#include "patch.hpp"
+Text Patch::hostSave() { return working; }
+void Patch::edit(Text v) {
+    working = v;
+    changed = original != v;
+}
+bool Patch::dirty() const { return changed; }
+bool Patch::open(Text name, Choice choice, Text dest) {
+    auto next = disk.files;
+    auto target = next.find(name);
+    if (target == next.end() || (changed && choice == Cancel))
+        return false;
+    if (changed && choice == Save) {
+        Text saveTo = dest.empty() ? path : dest;
+        if (saveTo.empty() || disk.locked.count(saveTo))
+            return false;
+        next[saveTo] = working;
+    }
+    original = target->second;
+    edit(original);
+    path = name;
+    disk.files.swap(next);
+    return true;
+}
+@bad
+@@ patch.hpp
+#pragma once
+#include "context.hpp"
+struct Patch {
+    Disk &disk;
+    explicit Patch(Disk &d) : disk(d) {}
+    Text path;
+    Text hostSave();
+    void edit(Text);
+    bool dirty() const;
+    bool open(Text, Choice, Text destination = {});
+
+  private:
+    Text data, baseline;
+};
+@@ switch.cpp
+#include "patch.hpp"
+Text Patch::hostSave() { return data; }
+void Patch::edit(Text v) { data = v; }
+bool Patch::dirty() const { return data != baseline; }
+bool Patch::open(Text name, Choice choice, Text dest) {
+    if (!disk.files.contains(name))
+        return false;
+    const auto next = disk.files.at(name);
+    if (dirty()) {
+        if (choice == Cancel)
+            return false;
+        if (choice == Save) {
+            if (dest.empty())
+                dest = path;
+            if (dest.empty() || disk.locked.contains(dest))
+                return false;
+            disk.files[dest] = data;
+        }
+    }
+    path = name;
+    data = baseline = next;
+    return true;
+}
+@example
+    Disk d;
+    d.files["b"] = "beta";
+    Patch p(d);
+    p.edit("song");
+    CHECK(p.hostSave() == "song" && d.files.size() == 1);
+    CHECK(!p.open("b", Cancel));
+@check
+    Disk d;
+    d.files = {{"a", "1"}, {"b", "2"}};
+    Patch p(d);
+    p.edit("x");
+    CHECK(!p.open("b", Save));
+    CHECK(!p.open("missing", Save, "new") && !d.files.contains("new"));
+    CHECK(p.dirty() && p.path.empty());
+    CHECK(p.open("a", Save, "new") && d.files.at("new") == "x" && !p.dirty());
+    p.edit("new");
+    p.edit("1");
+    CHECK(!p.dirty());
+    p.edit("y");
+    d.locked.insert("a");
+    CHECK(!p.open("b", Save) && p.hostSave() == "y" && p.path == "a");
+    CHECK(p.open("b", Save, "b") && p.hostSave() == "y" && d.files.at("b") == "y" &&
+          !p.dirty());
+    p.edit("other");
+    CHECK(p.open("a", Discard) && p.hostSave() == "1" && d.files.at("b") == "y");
+@client
+#include "patch.hpp"

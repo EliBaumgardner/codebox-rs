@@ -8,10 +8,7 @@ use ratatui::{
 use regex::Regex;
 use std::sync::OnceLock;
 use syntect::{
-    easy::HighlightLines,
-    highlighting::ThemeSet,
-    parsing::SyntaxSet,
-    util::LinesWithEndings,
+    easy::HighlightLines, highlighting::ThemeSet, parsing::SyntaxSet, util::LinesWithEndings,
 };
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -82,7 +79,10 @@ fn base_indent() -> Span<'static> {
 fn quote_gutter(depth: usize) -> Vec<Span<'static>> {
     let mut spans = vec![base_indent()];
     for _ in 0..depth {
-        spans.push(Span::styled("│ ", Style::default().fg(crate::theme::active().divider)));
+        spans.push(Span::styled(
+            "│ ",
+            Style::default().fg(crate::theme::active().divider),
+        ));
     }
     spans
 }
@@ -93,15 +93,9 @@ fn heading_style(level: HeadingLevel) -> Style {
         HeadingLevel::H1 => Style::default()
             .fg(heading[0])
             .add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
-        HeadingLevel::H2 => Style::default()
-            .fg(heading[1])
-            .add_modifier(Modifier::BOLD),
-        HeadingLevel::H3 => Style::default()
-            .fg(heading[2])
-            .add_modifier(Modifier::BOLD),
-        _ => Style::default()
-            .fg(heading[3])
-            .add_modifier(Modifier::BOLD),
+        HeadingLevel::H2 => Style::default().fg(heading[1]).add_modifier(Modifier::BOLD),
+        HeadingLevel::H3 => Style::default().fg(heading[2]).add_modifier(Modifier::BOLD),
+        _ => Style::default().fg(heading[3]).add_modifier(Modifier::BOLD),
     }
 }
 
@@ -188,7 +182,9 @@ impl TableState {
                 for sp in cell {
                     let mut st = sp.style;
                     if is_header {
-                        st = st.fg(crate::theme::active().accent).add_modifier(Modifier::BOLD);
+                        st = st
+                            .fg(crate::theme::active().accent)
+                            .add_modifier(Modifier::BOLD);
                     }
                     spans.push(Span::styled(sp.content.clone(), st));
                 }
@@ -218,7 +214,10 @@ impl TableState {
 }
 
 fn spans_display_width(spans: &[Span<'_>]) -> usize {
-    spans.iter().map(|s| UnicodeWidthStr::width(s.content.as_ref())).sum()
+    spans
+        .iter()
+        .map(|s| UnicodeWidthStr::width(s.content.as_ref()))
+        .sum()
 }
 
 fn render_code_block(lang: &str, code: &str, quote_depth: usize) -> Vec<StyledLine> {
@@ -240,7 +239,10 @@ fn render_code_block(lang: &str, code: &str, quote_depth: usize) -> Vec<StyledLi
                 .fg(crate::theme::active().accent)
                 .add_modifier(Modifier::BOLD),
         ));
-        top_spans.push(Span::styled(" ──────────────────────────────", border_style));
+        top_spans.push(Span::styled(
+            " ──────────────────────────────",
+            border_style,
+        ));
     }
     out.push(StyledLine::raw_full_width(Line::from(top_spans)));
 
@@ -284,7 +286,9 @@ fn render_code_block(lang: &str, code: &str, quote_depth: usize) -> Vec<StyledLi
                 Err(_) => {
                     spans.push(Span::styled(
                         trimmed_nl.to_string(),
-                        Style::default().fg(crate::theme::active().text_muted).bg(CODE_BLOCK_BG),
+                        Style::default()
+                            .fg(crate::theme::active().text_muted)
+                            .bg(CODE_BLOCK_BG),
                     ));
                 }
             }
@@ -296,7 +300,9 @@ fn render_code_block(lang: &str, code: &str, quote_depth: usize) -> Vec<StyledLi
             });
         }
     } else {
-        let fallback_style = Style::default().fg(crate::theme::active().code_inline).bg(CODE_BLOCK_BG);
+        let fallback_style = Style::default()
+            .fg(crate::theme::active().code_inline)
+            .bg(CODE_BLOCK_BG);
         for raw_line in code.lines() {
             let mut spans = gutter.clone();
             spans.push(Span::styled(raw_line.to_string(), fallback_style));
@@ -343,7 +349,12 @@ fn is_subscript_digit(ch: char) -> bool {
     matches!(ch, '₀'..='₉')
 }
 
-fn push_styled_text(spans: &mut Vec<Span<'static>>, text: &str, base: Style, style_subscripts: bool) {
+fn push_styled_text(
+    spans: &mut Vec<Span<'static>>,
+    text: &str,
+    base: Style,
+    style_subscripts: bool,
+) {
     if !style_subscripts || !text.chars().any(is_subscript_digit) {
         spans.push(Span::styled(text.to_string(), base));
         return;
@@ -490,7 +501,7 @@ fn extract_inline_citations(md: &str) -> String {
                 pass1.push_str(m.as_str());
             } else {
                 // Trim a single space before `(` when attached to a preceding non-whitespace token.
-                if pass1.ends_with(' ') && pass1.trim_end().len() > 0 {
+                if pass1.ends_with(' ') && !pass1.trim_end().is_empty() {
                     pass1.pop();
                 }
                 let joined = nums
@@ -578,12 +589,11 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
     let mut in_heading = false;
 
     let ensure_blank_before = |out: &mut Vec<StyledLine>| {
-        if let Some(last) = out.last() {
-            if !last.line.spans.is_empty()
-                && last.line.spans.iter().any(|s| !s.content.is_empty())
-            {
-                out.push(StyledLine::blank());
-            }
+        if let Some(last) = out.last()
+            && !last.line.spans.is_empty()
+            && last.line.spans.iter().any(|s| !s.content.is_empty())
+        {
+            out.push(StyledLine::blank());
         }
     };
 
@@ -679,7 +689,10 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
                 }
                 Event::Start(Tag::Strong) => {
                     let base = *style_stack.last().unwrap();
-                    style_stack.push(base.fg(crate::theme::active().text_strong).add_modifier(Modifier::BOLD));
+                    style_stack.push(
+                        base.fg(crate::theme::active().text_strong)
+                            .add_modifier(Modifier::BOLD),
+                    );
                 }
                 Event::End(TagEnd::Strong) => {
                     if style_stack.len() > 1 {
@@ -702,7 +715,9 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
                 Event::Code(c) => {
                     tbl.current_cell.push(Span::styled(
                         c.into_string(),
-                        Style::default().fg(crate::theme::active().code_inline).bg(CODE_INLINE_BG),
+                        Style::default()
+                            .fg(crate::theme::active().code_inline)
+                            .bg(CODE_INLINE_BG),
                     ));
                 }
                 Event::End(TagEnd::Table) => {
@@ -746,7 +761,10 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
                 flush_line(&mut out, &mut cur_spans, &cur_cont_prefix);
                 quote_depth += 1;
                 let base = *style_stack.last().unwrap();
-                style_stack.push(base.fg(crate::theme::active().text_muted).add_modifier(Modifier::ITALIC));
+                style_stack.push(
+                    base.fg(crate::theme::active().text_muted)
+                        .add_modifier(Modifier::ITALIC),
+                );
             }
             Event::End(TagEnd::BlockQuote(_)) => {
                 flush_line(&mut out, &mut cur_spans, &cur_cont_prefix);
@@ -787,11 +805,9 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
                 in_code_block = true;
                 code_buf.clear();
                 code_lang = match kind {
-                    CodeBlockKind::Fenced(info) => info
-                        .split_whitespace()
-                        .next()
-                        .unwrap_or("")
-                        .to_string(),
+                    CodeBlockKind::Fenced(info) => {
+                        info.split_whitespace().next().unwrap_or("").to_string()
+                    }
                     CodeBlockKind::Indented => String::new(),
                 };
             }
@@ -811,7 +827,8 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
                 let next = if in_heading {
                     base.add_modifier(Modifier::BOLD)
                 } else {
-                    base.fg(crate::theme::active().text_strong).add_modifier(Modifier::BOLD)
+                    base.fg(crate::theme::active().text_strong)
+                        .add_modifier(Modifier::BOLD)
                 };
                 style_stack.push(next);
             }
@@ -831,7 +848,10 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
             }
             Event::Start(Tag::Strikethrough) => {
                 let base = *style_stack.last().unwrap();
-                style_stack.push(base.fg(crate::theme::active().divider).add_modifier(Modifier::CROSSED_OUT));
+                style_stack.push(
+                    base.fg(crate::theme::active().divider)
+                        .add_modifier(Modifier::CROSSED_OUT),
+                );
             }
             Event::End(TagEnd::Strikethrough) => {
                 if style_stack.len() > 1 {
@@ -850,13 +870,13 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
                 if style_stack.len() > 1 {
                     style_stack.pop();
                 }
-                if let Some(dest) = link_dest_stack.pop() {
-                    if !dest.is_empty() {
-                        cur_spans.push(Span::styled(
-                            format!(" ({dest})"),
-                            Style::default().fg(crate::theme::active().divider),
-                        ));
-                    }
+                if let Some(dest) = link_dest_stack.pop()
+                    && !dest.is_empty()
+                {
+                    cur_spans.push(Span::styled(
+                        format!(" ({dest})"),
+                        Style::default().fg(crate::theme::active().divider),
+                    ));
                 }
             }
             Event::TaskListMarker(checked) => {
@@ -910,7 +930,9 @@ pub fn render_markdown(md: &str) -> Vec<StyledLine> {
                 );
                 cur_spans.push(Span::styled(
                     code.into_string(),
-                    Style::default().fg(crate::theme::active().code_inline).bg(CODE_INLINE_BG),
+                    Style::default()
+                        .fg(crate::theme::active().code_inline)
+                        .bg(CODE_INLINE_BG),
                 ));
             }
             Event::SoftBreak => {
@@ -1077,11 +1099,12 @@ pub fn wrap_styled_lines(
                 idx += 1;
             }
 
-            if wrapped && styled.word_wrap {
-                if let Some((trim_len, next_i)) = last_break {
-                    row.truncate(trim_len);
-                    idx = next_i;
-                }
+            if wrapped
+                && styled.word_wrap
+                && let Some((trim_len, next_i)) = last_break
+            {
+                row.truncate(trim_len);
+                idx = next_i;
             }
 
             push_chars_as_line(&row, &mut wrapped_lines, &mut plain_lines);
@@ -1141,10 +1164,20 @@ mod tests {
         let md = "```rust\nfn main() { println!(\"hi\"); }\n```";
         let lines = render_markdown(md);
         assert!(lines.len() >= 3);
-        let first: String = lines[0].line.spans.iter().map(|s| s.content.as_ref()).collect();
+        let first: String = lines[0]
+            .line
+            .spans
+            .iter()
+            .map(|s| s.content.as_ref())
+            .collect();
         assert!(first.contains("╭─ rust"));
         let code_line = &lines[1].line;
-        assert!(code_line.spans.iter().any(|s| matches!(s.style.fg, Some(Color::Rgb(_, _, _)))));
+        assert!(
+            code_line
+                .spans
+                .iter()
+                .any(|s| matches!(s.style.fg, Some(Color::Rgb(_, _, _))))
+        );
     }
 
     #[test]
@@ -1156,7 +1189,11 @@ mod tests {
             .map(|l| l.line.spans.iter().map(|s| s.content.as_ref()).collect())
             .collect();
         assert!(plain.iter().any(|l| l.contains("┌") && l.contains("┬")));
-        assert!(plain.iter().any(|l| l.contains("Col A") && l.contains("Col B")));
+        assert!(
+            plain
+                .iter()
+                .any(|l| l.contains("Col A") && l.contains("Col B"))
+        );
         assert!(plain.iter().any(|l| l.contains("foo") && l.contains("42")));
         assert!(plain.iter().any(|l| l.contains("└") && l.contains("┴")));
     }
@@ -1184,9 +1221,18 @@ mod tests {
         assert!(joined.contains("Only the header is styled₁."), "{joined}");
         assert!(joined.contains("Zoom shortcuts live in₂,₃."), "{joined}");
         assert!(joined.contains("References"), "{joined}");
-        assert!(joined.contains("₁ crates/codebox-cli/src/tui.rs:2257-2265"), "{joined}");
-        assert!(joined.contains("₂ crates/codebox-cli/src/tui.rs:2116-2126"), "{joined}");
-        assert!(joined.contains("₃ crates/codebox-cli/src/tui.rs:3166-3262"), "{joined}");
+        assert!(
+            joined.contains("₁ crates/codebox-cli/src/tui.rs:2257-2265"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("₂ crates/codebox-cli/src/tui.rs:2116-2126"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("₃ crates/codebox-cli/src/tui.rs:3166-3262"),
+            "{joined}"
+        );
     }
 
     #[test]
@@ -1199,7 +1245,10 @@ mod tests {
             .collect();
         let joined = plain.join("\n");
         assert!(joined.contains("Added deps to crates/codebox-cli/Cargo.toml₁ and verified crates/codebox-cli/Cargo.toml₁."), "{joined}");
-        assert!(joined.contains("₁ crates/codebox-cli/Cargo.toml:21-24"), "{joined}");
+        assert!(
+            joined.contains("₁ crates/codebox-cli/Cargo.toml:21-24"),
+            "{joined}"
+        );
         assert!(!joined.contains("₂"), "{joined}");
     }
 
@@ -1212,7 +1261,10 @@ mod tests {
             .map(|l| l.line.spans.iter().map(|s| s.content.as_ref()).collect())
             .collect();
         let joined = plain.join("\n");
-        assert!(joined.contains("// crates/codebox-cli/src/tui.rs:10"), "{joined}");
+        assert!(
+            joined.contains("// crates/codebox-cli/src/tui.rs:10"),
+            "{joined}"
+        );
         assert_eq!(joined.matches("References").count(), 1, "{joined}");
     }
 
@@ -1220,9 +1272,9 @@ mod tests {
     fn subscript_digits_get_distinct_accent_style() {
         let lines = render_markdown("Claim₁ and claim₂.");
         let body = &lines[0].line;
-        assert!(body
-            .spans
-            .iter()
-            .any(|s| s.content.as_ref() == "₁" && s.style.fg == Some(crate::theme::active().subscript)));
+        assert!(
+            body.spans.iter().any(|s| s.content.as_ref() == "₁"
+                && s.style.fg == Some(crate::theme::active().subscript))
+        );
     }
 }

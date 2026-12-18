@@ -8,13 +8,9 @@
 
 use crate::config::HarnessConfig;
 use crate::kernel_models::{configured_models, provide_driver};
-use crate::kernel_run::{run_session_turn, KernelRun, SessionTurn, TurnEnd};
-use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
-use tokio::runtime::Handle;
-use crate::{detect_cxx_workspace, is_cxx_source_path, TurnPolicyBridge};
-use anyhow::{anyhow, Result};
-use std::path::PathBuf;
+use crate::kernel_run::{KernelRun, SessionTurn, TurnEnd, run_session_turn};
+use crate::{TurnPolicyBridge, detect_cxx_workspace, is_cxx_source_path};
+use anyhow::{Result, anyhow};
 use async_trait::async_trait;
 use codebox_cxx::{LanguageBackend, NativeCxxBackend};
 use codebox_guardrails::TouchedLinesMap;
@@ -22,6 +18,10 @@ use codebox_runtime::{
     OuterWorkflowState, PermissionMode, StageOutcome, StageRunner, TurnMode, TurnProfile,
     WorkflowStage,
 };
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use tokio::runtime::Handle;
 
 pub struct ModelStageRunner {
     config: HarnessConfig,
@@ -45,12 +45,23 @@ impl ModelStageRunner {
 
     /// The stage's model: the one the configuration's subagent factory builds, else the provider's, each new
     /// for the stage.
-    async fn models(&self, session_id: &str, tokio: Handle) -> Result<(rig_ecs::prelude::Models, String)> {
+    async fn models(
+        &self,
+        session_id: &str,
+        tokio: Handle,
+    ) -> Result<(rig_ecs::prelude::Models, String)> {
         match &self.config.subagent_factory {
             Some(factory) => {
-                let driver = (factory.0)().ok_or_else(|| anyhow!("the workflow's model factory built no model"))?;
+                let driver = (factory.0)()
+                    .ok_or_else(|| anyhow!("the workflow's model factory built no model"))?;
                 let mut connector = rig_core::catalog::Connector::default();
-                let choice = provide_driver(&mut connector, "workflow", &self.config.provider.model, Arc::from(driver), tokio)?;
+                let choice = provide_driver(
+                    &mut connector,
+                    "workflow",
+                    &self.config.provider.model,
+                    Arc::from(driver),
+                    tokio,
+                )?;
                 Ok((rig_ecs::prelude::Models(connector), choice))
             }
             None => configured_models(&self.config, session_id, tokio).await,
@@ -87,10 +98,16 @@ impl ModelStageRunner {
         let tokio = Handle::current();
         let (models, choice) = self.models(&session_id, tokio.clone()).await?;
         let run = KernelRun::with_models(config, &session_id, policy, models, choice)?;
-        let turn = SessionTurn { earlier: Vec::new(), stop: Arc::new(AtomicBool::new(false)) };
-        tokio::task::spawn_blocking(move || run_session_turn(run, &session_id, &prompt, trace, tokio, turn))
-            .await
-            .map_err(|failure| anyhow!("the stage's run ended without a result: {failure}"))?
+        let turn = SessionTurn {
+            earlier: Vec::new(),
+            spent: 0,
+            stop: Arc::new(AtomicBool::new(false)),
+        };
+        tokio::task::spawn_blocking(move || {
+            run_session_turn(run, &session_id, &prompt, trace, tokio, turn)
+        })
+        .await
+        .map_err(|failure| anyhow!("the stage's run ended without a result: {failure}"))?
     }
 
     async fn read_only(&self, stage: WorkflowStage, prompt: String) -> Result<StageOutcome> {
@@ -117,7 +134,9 @@ impl ModelStageRunner {
             let text = if changed == 0 {
                 "Implement left no changed lines, so there is nothing to gate.".to_string()
             } else {
-                format!("Implement changed {changed} file(s) and none is C++ source, so there are no C++ gates to run.")
+                format!(
+                    "Implement changed {changed} file(s) and none is C++ source, so there are no C++ gates to run."
+                )
             };
             return Ok(StageOutcome {
                 text,

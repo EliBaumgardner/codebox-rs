@@ -1,0 +1,81 @@
+#!/usr/bin/python3 -I
+"""Linux account entry point for the desktop's codebox-rig release binary."""
+
+import http.client
+import json
+import os
+from pathlib import Path
+import sys
+
+ENDPOINT = "http://127.0.0.1:8080/v1"
+KEY = Path("/etc/codebox-model/codebox.key")
+RIG = Path.home() / "src/codebox-rs/target/release/codebox-rig"
+
+
+def use_desktop(args, env):
+    # Respect explicit configuration, including a different OpenAI-compatible host.
+    if env.get("CODEBOX_PROVIDER", "openai") != "openai":
+        return False
+    if env.get("CODEBOX_MODEL", "coder") != "coder":
+        return False
+    if env.get("CODEBOX_BASE_URL", env.get("OPENAI_BASE_URL", ENDPOINT)) != ENDPOINT:
+        return False
+    if env.get("CODEBOX_API_KEY") or env.get("OPENAI_API_KEY"):
+        return False
+    for i, arg in enumerate(args):
+        name, sep, value = arg.partition("=")
+        if name in ("--provider", "--model"):
+            if not sep:
+                value = args[i + 1] if i + 1 < len(args) else ""
+            if value != {"--provider": "openai", "--model": "coder"}[name]:
+                return False
+    return True
+
+
+def check(key):
+    connection = http.client.HTTPConnection("127.0.0.1", 8080, timeout=5)
+    try:
+        connection.request(
+            "GET", "/v1/models", headers={"Authorization": "Bearer " + key}
+        )
+        response = connection.getresponse()
+        if response.status != 200:
+            raise SystemExit(f"model access unavailable (HTTP {response.status})")
+        if not any(m["id"] == "coder" for m in json.load(response)["data"]):
+            raise SystemExit("coder unavailable")
+        print("coder authenticated")
+    finally:
+        connection.close()
+
+
+def brings_endpoint(args, env):
+    """True when the launch names a direct API provider or carries an address or key of its own."""
+    names = ("CODEBOX_BASE_URL", "OPENAI_BASE_URL", "CODEBOX_API_KEY", "OPENAI_API_KEY")
+    if any(env.get(name) for name in (*names, "ANTHROPIC_API_KEY", "GEMINI_API_KEY")):
+        return True
+    provider = env.get("CODEBOX_PROVIDER", "openai")
+    for i, arg in enumerate(args):
+        name, sep, value = arg.partition("=")
+        if name == "--provider":
+            provider = value if sep else (args[i + 1] if i + 1 < len(args) else "")
+    return provider.lower() in ("openai", "anthropic", "gemini")
+
+
+def main(args):
+    env = os.environ.copy()
+    desktop = use_desktop(args, env)
+    # A session started on the bridge or a CLI still holds the local model, so /provider can switch to it.
+    if args == ["--check-local-model"] or desktop or not brings_endpoint(args, env):
+        key = KEY.read_text().strip()
+        if not key or not key.isalnum():
+            raise SystemExit("invalid desktop model configuration")
+        if args == ["--check-local-model"]:
+            return check(key)
+        env.update(CODEBOX_BASE_URL=ENDPOINT, CODEBOX_API_KEY=key)
+        if desktop:
+            env.update(CODEBOX_PROVIDER="openai", CODEBOX_MODEL="coder")
+    os.execve(RIG, [str(RIG), *args], env)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

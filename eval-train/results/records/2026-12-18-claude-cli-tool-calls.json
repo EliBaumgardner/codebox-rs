@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-18-claude-cli-tool-calls",
+  "date": "2026-12-18",
+  "decision": "claude-cli-tool-calls-20261218",
+  "sessions": [
+    "claude ada0dd9e"
+  ],
+  "question": "Do native tool calls in claude-cli give right answers without invented tool results?",
+  "kind": "live",
+  "workload": {
+    "name": "Fixture tasks, 5-turn session and SequenceTree questions",
+    "families": 3,
+    "attempts_per_arm": 41,
+    "exposed": true
+  },
+  "solver": "Claude sonnet via claude CLI",
+  "arms": [
+    {
+      "name": "text protocol",
+      "passes": 40,
+      "attempts": 41
+    },
+    {
+      "name": "native tool calls",
+      "passes": 41,
+      "attempts": 41
+    }
+  ],
+  "comparison": {
+    "test": "two builds of the same source on the same tasks",
+    "effect": "runs with invented tool results 6 to 0; cost per run 38 to 54% lower",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "adopted",
+  "summary": "claude-cli now passes tools as the CLI's own tool calls: 41/41 right, no invented results, 38 to 54% cheaper.",
+  "limits": [
+    "Small task sets on the Mac; not a C++ repair measurement."
+  ],
+  "artifacts": [
+    "results/2026-12-18-claude-cli-tool-calls.md",
+    "benchmarks/claude-cli-tool-calls/"
+  ]
+}

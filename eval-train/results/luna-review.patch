@@ -1,0 +1,12 @@
+--- a/crates/codebox-rig-adapter/src/kernel_run.rs
++++ b/crates/codebox-rig-adapter/src/kernel_run.rs
+@@ -152,7 +152,8 @@
+             let worked = conversation.messages().iter().any(|message| matches!(message.as_ref(), Message::Assistant(reply) if reply.content.iter().any(|block| matches!(block, AssistantContent::ToolCall(_)))));
+             let looped = build_system_prompt(&prompted, policy, worked);
+             let prompt = if looped == WORKSPACE_PROMPT { workspace_prompt.to_string() } else { looped };
+-            commands.entity(decided.entity).try_insert(SystemPrompt(format!("{prompt}\n\n{CRITERIA_PROCEDURE}")));
++            let review = "Verification policy for this work order: before proposing the patch, check it against each stated requirement, including interactions between requirements. Choose an edge case the visible example does not cover and check the proposed implementation against it. If the implementation falls short, correct the patch before returning the operations. Do not claim that a test ran unless the worker returned its result.";
++            commands.entity(decided.entity).try_insert(SystemPrompt(format!("{prompt}\n\n{CRITERIA_PROCEDURE}\n\n{review}")));
+         });
+     if let Some(flow) = flow {
+         app.add_plugins(FlowPlugin::new(flow));

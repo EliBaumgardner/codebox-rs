@@ -1,0 +1,4 @@
+# coding.toml with two checks no default list has: `header_link` and `cut_off_recovery`.
+# `active_guardrails` replaces the turn's list, so the write checks are named with them.
+mode = "code"
+active_guardrails = ["moved_block", "orphaned_caller", "tests_delegation", "shell_writes", "post_edit_checks", "stop_gates", "reply_paths", "header_link", "cut_off_recovery"]

@@ -1,0 +1,67 @@
+--- a/critical_routes.hpp
++++ b/critical_routes.hpp
+@@ -1,3 +1,63 @@
+ #pragma once
+ #include "context.hpp"
+-Counts mandatory(const Graph &links) { return Counts(links.size()); }
++
++Counts mandatory(const Graph &links) {
++    const int n = static_cast<int>(links.size());
++    Counts result(n, 0);
++    if (n == 0) {
++        return result;
++    }
++
++    std::vector<unsigned char> originally_reachable(n, 0);
++    std::vector<int> stack;
++    stack.reserve(n);
++    stack.push_back(0);
++    originally_reachable[0] = 1;
++    while (!stack.empty()) {
++        int current = stack.back();
++        stack.pop_back();
++        for (int next : links[current]) {
++            if (!originally_reachable[next]) {
++                originally_reachable[next] = 1;
++                stack.push_back(next);
++            }
++        }
++    }
++
++    std::vector<unsigned char> visited(n, 0);
++    for (int removed = 0; removed < n; ++removed) {
++        if (!originally_reachable[removed]) {
++            continue;
++        }
++
++        std::fill(visited.begin(), visited.end(), 0);
++        if (removed != 0) {
++            stack.clear();
++            stack.push_back(0);
++            visited[0] = 1;
++        } else {
++            stack.clear();
++        }
++
++        while (!stack.empty()) {
++            int current = stack.back();
++            stack.pop_back();
++            for (int next : links[current]) {
++                if (next == removed || visited[next]) {
++                    continue;
++                }
++                visited[next] = 1;
++                stack.push_back(next);
++            }
++        }
++
++        int lost = 0;
++        for (int vertex = 0; vertex < n; ++vertex) {
++            if (vertex != removed && originally_reachable[vertex] && !visited[vertex]) {
++                ++lost;
++            }
++        }
++        result[removed] = lost;
++    }
++    return result;
++}

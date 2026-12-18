@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_percent",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "percent in stats/percent.h divides by zero when whole is 0, and it cuts the fraction off. Fix it to return 0 when whole is 0 and otherwise the percentage rounded to the nearest whole number, with a half rounded up, so that percent(1, 8) is 13. Keep its signature.",
+  "test_command": "c++ -std=c++17 -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

@@ -1,0 +1,157 @@
+api invariant SequenceTree e637b7e GraphSnapshot.h, playback path dependency analysis
+@prompt
+Implement mandatory routing nodes for the editor. For each vertex i report how many OTHER originally reachable vertices become unreachable from entry 0 if i and its incident arcs are removed. Unreachable vertices report zero. Graph is directed, may be cyclic, disconnected, contain duplicate edges, and have self-loops. Zero vertices is valid. Up to 6000 vertices and 30000 directed arcs. Inputs use valid vertex IDs. This is an offline analysis. Extra storage must stay under 128 MiB.
+@review
+Counting descendants fails at joins and cycles. Compare deletion and reachability with a reverse data-flow intersection solver. Preserve unreachable vertices and test loops with alternate entry points and back edges.
+@common
+#pragma once
+#include <vector>
+#include <bitset>
+#include <algorithm>
+#include <random>
+using Counts = std::vector<int>;
+using Graph = std::vector<Counts>;
+@start
+#pragma once
+#include "context.hpp"
+Counts mandatory(const Graph &links) { return Counts(links.size()); }
+@fix
+#pragma once
+#include "context.hpp"
+Counts mandatory(const Graph &links) {
+    int n = links.size();
+    Counts ans(n), vis(n, -1), todo;
+    if (!n)
+        return {};
+    auto flow = [&](int skip) {
+        todo.clear();
+        if (skip == 0)
+            return 0;
+        todo.push_back(0);
+        vis[0] = skip;
+        for (unsigned i = 0; i < todo.size(); ++i)
+            for (int j : links[todo[i]])
+                if (j != skip && vis[j] != skip) {
+                    vis[j] = skip;
+                    todo.push_back(j);
+                }
+        return int(todo.size());
+    };
+    int total = flow(n);
+    Counts orig = todo;
+    for (auto id : orig)
+        ans[id] = total - 1 - flow(id);
+    return ans;
+}
+@alt
+#pragma once
+#include "context.hpp"
+Counts mandatory(const Graph &g) {
+    int n = g.size();
+    if (!n)
+        return {};
+    using Bits = std::bitset<6000>;
+    Bits seen;
+    seen[0] = 1;
+    Counts q = {0};
+    Graph pred(n);
+    for (unsigned i = 0; i < q.size(); ++i)
+        for (int j : g[q[i]]) {
+            pred[j].push_back(q[i]);
+            if (!seen[j]) {
+                seen[j] = 1;
+                q.push_back(j);
+            }
+        }
+    std::vector<Bits> dom(n, seen);
+    dom.front().reset();
+    dom.front().set(0);
+    bool more = true;
+    while (more) {
+        more = false;
+        for (int k : q)
+            if (k) {
+                Bits x = seen;
+                for (int p : pred[k])
+                    x &= dom[p];
+                x[k] = 1;
+                if (x != dom[k]) {
+                    more = true;
+                    dom[k] = x;
+                }
+            }
+    }
+    Counts out(n);
+    for (int k : q)
+        for (int j : q)
+            if (k != j && dom[k][j])
+                ++out[j];
+    return out;
+}
+@bad
+#pragma once
+#include "context.hpp"
+Counts mandatory(const Graph &links) {
+    int n = links.size();
+    Counts ans(n), vis(n, -1), todo;
+    if (!n)
+        return {};
+    auto flow = [&](int skip) {
+        todo.clear();
+        if (skip == 0)
+            return 0;
+        todo.push_back(0);
+        vis[0] = skip;
+        for (unsigned i = 0; i < todo.size(); ++i)
+            for (int j : links[todo[i]])
+                if (j != skip && vis[j] != skip) {
+                    vis[j] = skip;
+                    todo.push_back(j);
+                }
+        return int(todo.size());
+    };
+    flow(n);
+    int total = n;
+    Counts orig = todo;
+    for (auto id : orig)
+        ans[id] = total - 1 - flow(id);
+    return ans;
+}
+@example
+    CHECK(mandatory({{1}, {2}, {}}) == Counts({2, 1, 0}));
+@check
+    CHECK(mandatory({}).empty());
+    CHECK(mandatory({{1, 2}, {3}, {3}, {1, 4, 4}, {4}, {3}}) ==
+          Counts({4, 0, 0, 1, 0, 0}));
+    std::mt19937 g(371);
+    for (int k = 2; k <= 22; ++k) {
+        Graph a(k);
+        for (int i = 0; i < 2 * k; ++i)
+            a[g() % k].push_back(g() % k);
+        auto solve = [&](int bad) {
+            Counts seen(k, 0);
+            seen[0] = bad != 0;
+            for (int turn = 0; turn < k; ++turn)
+                for (int i = 0; i < k; ++i)
+                    if (seen[i])
+                        for (int j : a[i])
+                            if (j != bad)
+                                seen[j] = 1;
+            return seen;
+        };
+        Counts want(k), initial = solve(-1);
+        for (int i = 0; i < k; ++i) {
+            auto after = solve(i);
+            for (int j = 0; j < k; ++j)
+                want[i] += j != i && initial[j] && !after[j];
+        }
+        CHECK(mandatory(a) == want);
+    }
+    Graph chain(6000);
+    for (int i = 0; i < 5999; ++i) {
+        chain[i].push_back(i + 1);
+        chain[i + 1].push_back(i);
+    }
+    auto out = mandatory(chain);
+    for (int i = 0; i < 6000; ++i)
+        CHECK(out[i] == 5999 - i);

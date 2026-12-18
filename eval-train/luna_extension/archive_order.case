@@ -1,0 +1,367 @@
+build design SequenceTree e637b7e CMakeLists.txt, static modules shared between core and plugin
+@prompt
+The project links several static archives into each client. Implement a reduced linker diagnostic in resolve. Return the object IDs pulled in order, each defined symbol's winning object ID, unresolved strong references, and the set of multiply defined strong symbols. Each invocation starts fresh. Object IDs are globally unique nonempty strings. Definition and reference lists contain no internal duplicates. A definition is either strong or weak. An object may refer to a symbol it defines.
+Process command items from left to right. A direct object loads unconditionally. A search item is a group of zero or more archives. Scan each archive in order, visiting members in listed order, pulling a not-yet-loaded member only if at least one of its definitions (even a weak one) currently satisfies an unresolved strong reference. Finish that pass before restarting at the first member. Repeat passes on this archive until no change. After the last archive, repeat the entire group until no change. Never revisit earlier command items. Empty archives are allowed.
+On load, record all definitions and references, even for conflicting objects. The first definition wins among equal strengths. A later strong definition replaces a weak one if that object loads for another reason. Two strong definitions always create a conflict. Weak references never pull a member or appear in unresolved. Continue after conflicts. Hidden inputs have at most 200 objects. Keep the public resolve interface.
+@review
+Static archive extraction depends on unresolved names at each member, archive and group boundary. Compare an incremental symbol table with rebuilding unresolved names from the loaded prefix. A single archive pass before moving to the next archive binds the wrong implementation. The independent trace oracle checks 150 generated tiny link lines plus hand-derived weak, cyclic and duplicate cases.
+@common
+#pragma once
+#include <map>
+#include <set>
+#include <vector>
+#include <variant>
+#include <string>
+#include <algorithm>
+using Name = std::string;
+using Names = std::vector<Name>;
+using Symbols = std::set<Name>;
+struct Object {
+    Name id;
+    Names strong, weak, uses, optional;
+};
+using Archive = std::vector<Object>;
+using Group = std::vector<Archive>;
+using Line = std::vector<std::variant<Object, Group>>;
+struct Report {
+    Names order;
+    std::map<Name, Name> provider;
+    Symbols unresolved, conflicts;
+    bool operator==(const Report &) const = default;
+};
+@start
+@@ link.hpp
+#pragma once
+#include "context.hpp"
+Report resolve(const Line &);
+struct Search {
+    Report report;
+    void read(const Object &);
+};
+@@ resolve.cpp
+#include "link.hpp"
+void Search::read(const Object &o) {
+    report.order.push_back(o.id);
+    for (auto &name : o.strong)
+        report.provider[name] = o.id;
+    for (auto &name : o.uses)
+        report.unresolved.insert(name);
+}
+Report resolve(const Line &line) {
+    Search s;
+    for (auto &item : line)
+        if (auto p = std::get_if<Object>(&item))
+            s.read(*p);
+        else
+            for (auto &a : std::get<Group>(item))
+                for (auto &o : a)
+                    s.read(o);
+    return s.report;
+}
+@fix
+@@ link.hpp
+#pragma once
+#include "context.hpp"
+Report resolve(const Line &);
+struct Search {
+    Report report;
+    Symbols strong, seen;
+    void read(const Object &);
+    bool wanted(const Object &) const;
+    void scan(const Archive &);
+    void scan(const Group &);
+};
+@@ resolve.cpp
+#include "link.hpp"
+void Search::read(const Object &o) {
+    seen.insert(o.id);
+    report.order.push_back(o.id);
+    for (auto &s : o.weak) {
+        report.provider.emplace(s, o.id);
+        report.unresolved.erase(s);
+    }
+    for (auto &s : o.strong) {
+        if (!strong.insert(s).second)
+            report.conflicts.insert(s);
+        else
+            report.provider[s] = o.id;
+        report.unresolved.erase(s);
+    }
+    for (auto &s : o.uses)
+        if (!report.provider.contains(s))
+            report.unresolved.insert(s);
+}
+bool Search::wanted(const Object &o) const {
+    if (seen.contains(o.id))
+        return false;
+    auto missing = [&](const Name &s) { return report.unresolved.contains(s); };
+    return std::any_of(o.strong.begin(), o.strong.end(), missing) ||
+           std::any_of(o.weak.begin(), o.weak.end(), missing);
+}
+void Search::scan(const Archive &a) {
+    size_t n;
+    do {
+        n = seen.size();
+        for (auto &o : a)
+            if (wanted(o))
+                read(o);
+    } while (n != seen.size());
+}
+void Search::scan(const Group &g) {
+    size_t n;
+    do {
+        n = seen.size();
+        for (auto &a : g)
+            scan(a);
+    } while (n != seen.size());
+}
+Report resolve(const Line &line) {
+    Search s;
+    for (auto &item : line)
+        if (auto obj = std::get_if<Object>(&item))
+            s.read(*obj);
+        else
+            s.scan(std::get<Group>(item));
+    return s.report;
+}
+@alt
+@@ link.hpp
+#pragma once
+#include "context.hpp"
+Report resolve(const Line &);
+Report summarize(const std::vector<const Object *> &loaded);
+@@ resolve.cpp
+#include "link.hpp"
+Report summarize(const std::vector<const Object *> &loaded) {
+    Report out;
+    for (auto o : loaded) {
+        out.order.push_back(o->id);
+        for (auto &s : o->strong)
+            if (!out.provider.emplace(s, o->id).second)
+                out.conflicts.insert(s);
+    }
+    for (auto o : loaded) {
+        for (auto &s : o->weak)
+            out.provider.emplace(s, o->id);
+        out.unresolved.insert(o->uses.begin(), o->uses.end());
+    }
+    for (auto &kv : out.provider)
+        out.unresolved.erase(kv.first);
+    return out;
+}
+Report resolve(const Line &line) {
+    std::vector<const Object *> loaded;
+    for (auto &entry : line) {
+        if (auto obj = std::get_if<Object>(&entry)) {
+            loaded.push_back(obj);
+            continue;
+        }
+        auto &libs = std::get<Group>(entry);
+        size_t lib = 0;
+        bool dirty = false;
+        while (lib < libs.size()) {
+            size_t before = loaded.size();
+            for (auto &member : libs[lib]) {
+                if (std::find(loaded.begin(), loaded.end(), &member) !=
+                    loaded.end())
+                    continue;
+                auto need = summarize(loaded).unresolved;
+                Names exports = member.weak;
+                exports.insert(exports.end(), member.strong.begin(),
+                               member.strong.end());
+                for (auto &x : exports)
+                    if (need.count(x)) {
+                        loaded.push_back(&member);
+                        break;
+                    }
+            }
+            if (loaded.size() != before)
+                dirty = true;
+            else if (++lib == libs.size() && dirty) {
+                lib = 0;
+                dirty = false;
+            }
+        }
+    }
+    return summarize(loaded);
+}
+@bad
+@@ link.hpp
+#pragma once
+#include "context.hpp"
+Report resolve(const Line &);
+struct Search {
+    Report report;
+    Symbols strong, seen;
+    void read(const Object &);
+    bool wanted(const Object &) const;
+    void scan(const Archive &);
+    void scan(const Group &);
+};
+@@ resolve.cpp
+#include "link.hpp"
+void Search::read(const Object &o) {
+    seen.insert(o.id);
+    report.order.push_back(o.id);
+    for (auto &s : o.weak) {
+        report.provider.emplace(s, o.id);
+        report.unresolved.erase(s);
+    }
+    for (auto &s : o.strong) {
+        if (!strong.insert(s).second)
+            report.conflicts.insert(s);
+        else
+            report.provider[s] = o.id;
+        report.unresolved.erase(s);
+    }
+    for (auto &s : o.uses)
+        if (!report.provider.contains(s))
+            report.unresolved.insert(s);
+}
+bool Search::wanted(const Object &o) const {
+    if (seen.contains(o.id))
+        return false;
+    auto missing = [&](const Name &s) { return report.unresolved.contains(s); };
+    return std::any_of(o.strong.begin(), o.strong.end(), missing) ||
+           std::any_of(o.weak.begin(), o.weak.end(), missing);
+}
+void Search::scan(const Archive &a) {
+    size_t n;
+    do {
+        n = seen.size();
+        for (auto &o : a)
+            if (wanted(o))
+                read(o);
+    } while (false);
+}
+void Search::scan(const Group &g) {
+    size_t n;
+    do {
+        n = seen.size();
+        for (auto &a : g)
+            scan(a);
+    } while (n != seen.size());
+}
+Report resolve(const Line &line) {
+    Search s;
+    for (auto &item : line)
+        if (auto obj = std::get_if<Object>(&item))
+            s.read(*obj);
+        else
+            s.scan(std::get<Group>(item));
+    return s.report;
+}
+@example
+    Object mainUnit{"main", {}, {}, {"read"}};
+    Archive lib{{"unused", {"write"}}, {"reader", {"read"}}};
+    Report r = resolve({mainUnit, Group{lib}});
+    CHECK(r.order == Names{"main", "reader"} && r.unresolved.empty() &&
+          r.provider.at("read") == "reader");
+@check
+    Object app{"app", {}, {"w"}, {"root", "missing"}, {"optional"}};
+    Archive a{{"first", {"tail", "w"}, {}, {"late"}},
+              {"rootObj", {"root"}, {}, {"tail"}},
+              {"lateObj", {}, {"later"}},
+              {"opt", {"optional"}}};
+    Archive b{{"wrong", {"tail"}}, {"second", {"late", "w"}, {}, {"later"}}};
+    auto r = resolve({app, Group{a, b}});
+    CHECK(r.order == Names{"app", "rootObj", "first", "second", "lateObj"});
+    CHECK(r.provider.at("w") == "first" && r.conflicts == Symbols{"w"} &&
+          r.unresolved == Symbols{"missing"});
+    CHECK(resolve({Group{a}, app, Group{b}}).unresolved ==
+          Symbols{"root", "missing"});
+    CHECK(resolve({}) == Report{});
+    Object start{"main", {}, {}, {"x", "y"}};
+    Archive cyc{{"u", {"z"}}, {"x", {}, {"x"}, {"z"}}, {"y", {"y", "z"}}};
+    CHECK(resolve({start, Group{cyc}}).order == Names{"main", "x", "y"});
+    unsigned state = 9;
+    auto draw = [&](unsigned n) {
+        state = 1664525u * state + 1013904223u;
+        return (state >> 8) % n;
+    };
+    for (int round = 0; round < 150; round++) {
+        int index = 0;
+        auto object = [&] {
+            Object o;
+            o.id = std::to_string(++index);
+            for (Name key : {"A", "B", "C", "D", "E", "F", "G", "H"}) {
+                auto def = draw(12);
+                if (def == 0)
+                    o.strong.push_back(key);
+                if (def == 1)
+                    o.weak.push_back(key);
+                auto use = draw(9);
+                if (!use)
+                    o.uses.push_back(key);
+                if (use == 1)
+                    o.optional.push_back(key);
+            }
+            return o;
+        };
+        Line line{object()};
+        for (int g = 0; g < 3; ++g) {
+            Group libs(draw(4));
+            for (auto &lib : libs) {
+                int count = draw(7);
+                while (count--)
+                    lib.push_back(object());
+            }
+            line.push_back(libs);
+            line.push_back(object());
+        }
+        Report want;
+        std::map<Name, Names> owners;
+        std::map<Name, Name> fallback;
+        Symbols requests;
+        auto add = [&](const Object &o) {
+            want.order.push_back(o.id);
+            for (auto &s : o.strong)
+                owners[s].push_back(o.id);
+            for (auto &s : o.weak)
+                fallback.emplace(s, o.id);
+            requests.insert(o.uses.begin(), o.uses.end());
+        };
+        auto needed = [&](const Name &s) {
+            return requests.contains(s) && !owners.count(s) && !fallback.count(s);
+        };
+        for (auto &item : line) {
+            if (auto o = std::get_if<Object>(&item)) {
+                add(*o);
+                continue;
+            }
+            auto libs = std::get<Group>(item);
+            for (int pass = 0; pass <= index; ++pass) {
+                auto old = want.order.size();
+                for (auto &lib : libs) {
+                    for (;;) {
+                        auto size = lib.size();
+                        std::erase_if(lib, [&](const Object &obj) {
+                            if (std::none_of(obj.strong.begin(), obj.strong.end(),
+                                             needed) &&
+                                std::none_of(obj.weak.begin(), obj.weak.end(),
+                                             needed))
+                                return false;
+                            add(obj);
+                            return true;
+                        });
+                        if (size == lib.size())
+                            break;
+                    }
+                }
+                if (want.order.size() == old)
+                    break;
+            }
+        }
+        want.provider = fallback;
+        for (auto &[key, defs] : owners) {
+            want.provider[key] = defs.front();
+            if (defs.size() > 1)
+                want.conflicts.insert(key);
+        }
+        for (auto &key : requests)
+            if (needed(key))
+                want.unresolved.insert(key);
+        CHECK(resolve(line) == want);
+    }
+@client
+#include "link.hpp"

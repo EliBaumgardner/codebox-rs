@@ -1,0 +1,56 @@
+--- a/unit.hpp
++++ b/unit.hpp
+@@ -1,3 +1,52 @@
+ #pragma once
+ #include "api.hpp"
+-struct Reader { std::vector<std::string> push(std::string){return {};}std::string finish(){return {};} };
++
++struct Reader {
++    std::vector<std::string> push(std::string fragment) {
++        std::vector<std::string> completed;
++        for (char byte : fragment) {
++            consume(byte, completed);
++        }
++        return completed;
++    }
++
++    std::string finish() {
++        appendPendingBackslash();
++        std::string unfinished = std::move(record_);
++        reset();
++        return unfinished;
++    }
++
++private:
++    std::string record_;
++    bool escaped_ = false;
++
++    void consume(char byte, std::vector<std::string>& completed) {
++        if (escaped_) {
++            record_.push_back(byte);
++            escaped_ = false;
++            return;
++        }
++        if (byte == '\\') {
++            escaped_ = true;
++            return;
++        }
++        if (byte == ';') {
++            completed.push_back(std::move(record_));
++            record_.clear();
++            return;
++        }
++        record_.push_back(byte);
++    }
++
++    void appendPendingBackslash() {
++        if (escaped_) {
++            record_.push_back('\\');
++        }
++    }
++
++    void reset() {
++        record_.clear();
++        escaped_ = false;
++    }
++};

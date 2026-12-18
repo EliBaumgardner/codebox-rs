@@ -1,0 +1,93 @@
+plugin integration Kit-Cat 2e1b94d PluginProcessor.cpp, missing colour presets
+@prompt
+Loading an old session without usable colour presets should preserve the current palette. Always load gain. When at least one valid preset (nonnegative RGB through 0xffffff) is supplied, replace the palette with valid entries in saved order, preserving duplicates. A session saved after restore must contain the effective palette.
+@review
+The processor's loader updates gain and theme settings. Compare filtering into a scratch vector with erasing invalid colours from a copy. Checking only that the field exists clears all colours on empty imports. Verify a save after a malformed palette.
+@common
+#pragma once
+#include <vector>
+#include <optional>
+#include <algorithm>
+using Colors = std::vector<int>;
+struct Session {
+    int gain;
+    std::optional<Colors> colors;
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Processor {
+    int gain = 0;
+    Colors palette{17};
+    Session save() const { return {gain, palette}; }
+    void load(Session s) {
+        gain = s.gain;
+        palette = s.colors.value_or(Colors{});
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Processor {
+    int gain = 0;
+    Colors palette{17};
+    Session save() const { return {gain, palette}; }
+    void load(Session s) {
+        gain = s.gain;
+        Colors clean;
+        if (s.colors)
+            for (int c : *s.colors)
+                if (c >= 0 && c <= 0xffffff)
+                    clean.push_back(c);
+        if (!clean.empty())
+            palette = clean;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Processor {
+    int gain = 0;
+    Colors palette{17};
+    Session save() const { return {gain, palette}; }
+    void load(Session s) {
+        gain = s.gain;
+        if (!s.colors)
+            return;
+        auto &v = *s.colors;
+        std::erase_if(v, [](int c) { return (unsigned)c > 0xffffff; });
+        if (v.size())
+            palette.swap(v);
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Processor {
+    int gain = 0;
+    Colors palette{17};
+    Session save() const { return {gain, palette}; }
+    void load(Session s) {
+        gain = s.gain;
+        Colors clean;
+        if (s.colors)
+            for (int c : *s.colors)
+                if (c >= 0 && c <= 0xffffff)
+                    clean.push_back(c);
+        if (s.colors)
+            palette = clean;
+    }
+};
+@example
+    Processor p;
+    p.load({4, {}});
+    CHECK(p.gain == 4 && p.palette == Colors{17});
+@check
+    Processor p;
+    p.load({8, Colors{9, -1, 0, 9, 0xffffff, 0x1000000}});
+    CHECK(p.palette == Colors{9, 0, 9, 0xffffff});
+    p.load({3, Colors{}});
+    p.load({5, Colors{-1}});
+    p.load({6, {}});
+    auto s = p.save();
+    CHECK(s.gain == 6 && s.colors == Colors{9, 0, 9, 0xffffff});

@@ -75,10 +75,9 @@ struct StageTask {
 
 impl StageTask {
     async fn run_stage(&self, state: &OuterWorkflowState) -> graph_flow::Result<StageOutcome> {
-        self.runner
-            .run_stage(self.stage, state)
-            .await
-            .map_err(|e| GraphError::TaskExecutionFailed(format!("{}: {e:#}", self.stage.task_id())))
+        self.runner.run_stage(self.stage, state).await.map_err(|e| {
+            GraphError::TaskExecutionFailed(format!("{}: {e:#}", self.stage.task_id()))
+        })
     }
 }
 
@@ -218,12 +217,18 @@ impl WorkflowController {
         runner: Arc<dyn StageRunner>,
     ) -> graph_flow::Result<Self> {
         Ok(Self {
-            storage: Arc::new(crate::storage::JsonFileSessionStorage::for_project(project_root)),
+            storage: Arc::new(crate::storage::JsonFileSessionStorage::for_project(
+                project_root,
+            )),
             graph: Arc::new(build_outer_workflow(runner)?),
         })
     }
 
-    pub async fn start(&self, run_id: &str, topic: &str) -> graph_flow::Result<WorkflowStatusReport> {
+    pub async fn start(
+        &self,
+        run_id: &str,
+        topic: &str,
+    ) -> graph_flow::Result<WorkflowStatusReport> {
         use graph_flow::{ExecutionStatus, FlowRunner, Session, SessionStorage};
 
         let session = Session::new_from_task(run_id.to_string(), "analyze");
@@ -382,7 +387,10 @@ mod tests {
         assert!(matches!(status, Some(ExecutionStatus::WaitingForInput)));
 
         let unapproved = runner.run(session_id).await.unwrap();
-        assert!(matches!(unapproved.status, ExecutionStatus::WaitingForInput));
+        assert!(matches!(
+            unapproved.status,
+            ExecutionStatus::WaitingForInput
+        ));
 
         let reloaded = storage.get(session_id).await.unwrap().unwrap();
         let mut st: OuterWorkflowState = reloaded.context.get("workflow_state").unwrap();
@@ -404,7 +412,9 @@ mod tests {
         let final_state: OuterWorkflowState = final_session.context.get("workflow_state").unwrap();
         assert!(final_state.verification_passed);
         assert_eq!(
-            final_state.implemented_lines.get(std::path::Path::new("Source/A.cpp")),
+            final_state
+                .implemented_lines
+                .get(std::path::Path::new("Source/A.cpp")),
             Some(&vec![3, 4])
         );
         assert_eq!(

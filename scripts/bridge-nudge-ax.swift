@@ -5,7 +5,9 @@
 //   bridge-nudge-ax <bundle-id> nudge <chat-key> <state-file> <bootstrap> <text>
 //       open the chat recorded for <chat-key> in <state-file>, or set up a new one (Task mode,
 //       the model and folder below, <bootstrap> sent first) and record it; then send <text>
-//   bridge-nudge-ax <bundle-id> check   find Gemini's window and chat input, change nothing
+//   bridge-nudge-ax <bundle-id> check   find Gemini's window and chat input; wakes a sleeping
+//                                       display and changes nothing else
+//   bridge-nudge-ax <bundle-id> state   print the display, screen lock and window as they are
 //   bridge-nudge-ax <bundle-id> dump    list the inputs and buttons it can see
 //   bridge-nudge-ax <bundle-id> usage   read Current usage / Weekly limit % from Settings
 //
@@ -15,12 +17,18 @@
 // _AXUIElementCreateWithRemoteToken. CODEBOX_BRIDGE_MODEL_LABEL (default Neon) and
 // CODEBOX_BRIDGE_FOLDER (default GitHub) choose the new chat's model and folder.
 //
+// Gemini's window leaves the Accessibility tree while the Mac's display is asleep, so a nudge that
+// finds no window wakes the display first and waits for the window to come back, and holds the
+// display awake until it has sent its message. A locked screen or a display that will not wake
+// (a closed lid) is reported as such, with its own exit code.
+//
 // Gemini hands a local MCP server's tools to the model only for a message that @-mentions the
 // server, so every message starts with an @-mention of the reply tool's server, picked from
 // Gemini's @ menu (CODEBOX_BRIDGE_TOOL_HANDLE, default codebox-bridge; empty turns it off). When the
 // menu has no such server the message goes without it, and Neon writes the reply file instead.
 import AppKit
 import ApplicationServices
+import IOKit.pwr_mgt
 
 @_silgen_name("_AXUIElementCreateWithRemoteToken")
 func _AXUIElementCreateWithRemoteToken(_ token: CFData) -> Unmanaged<AXUIElement>?
@@ -35,6 +43,9 @@ let sendSettleSeconds = 0.4
 let sendConfirmPolls = 20
 let menuReadyPolls = 100
 let windowOpenPolls = 80
+let displayWakePolls = 150
+/// A screen still locked this long after its display came on is waiting for a password.
+let lockSettlePolls = 30
 let fullScreenExitPolls = 40
 let chatLoadPolls = 60
 let setupStepPolls = 30
@@ -47,16 +58,35 @@ let modelLabel = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_MODEL_LABEL
 let folderLabel = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_FOLDER"] ?? "GitHub"
 let toolHandle = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_TOOL_HANDLE"] ?? "codebox-bridge"
 let mentionPolls = 20
+let snapshotMaxElements = 4000
+let snapshotRoles: Set<String> = ["AXButton", "AXMenu", "AXMenuItem", "AXMenuButton", "AXPopUpButton", "AXPopover", "AXSheet", "AXTextArea", "AXTextField"]
 
 let exitAppMissing: Int32 = 3
 let exitNoWindow: Int32 = 4
 let exitNotSent: Int32 = 5
 let exitChatMissing: Int32 = 6
 let exitSetupFailed: Int32 = 7
+let exitScreenLocked: Int32 = 8
+let exitDisplayAsleep: Int32 = 9
+let powerAssertionName = "codebox-rig bridge nudge"
 let exitUsage: Int32 = 64
 
+/// The app a failed nudge describes in its snapshot, and the file the snapshot goes to. Both are
+/// set once a nudge knows its bridge folder; a failure before that leaves no snapshot.
+var snapshotApp: NSRunningApplication?
+var snapshotPath: String?
+/// The app that was in front when Gemini's window was brought on screen, to give the front back to.
+var frontToRestore: NSRunningApplication?
+/// What setting up a new chat needed, for the line the nudge prints.
+var chatSetupNote = ""
+
 func fail(_ message: String, _ code: Int32) -> Never {
-    FileHandle.standardError.write(("bridge-nudge-ax: " + message + "\n").data(using: .utf8)!)
+    var line = "bridge-nudge-ax: " + message
+    if let path = writeFailureSnapshot(message, code) {
+        line += " (what the nudge saw: \(path))"
+    }
+    giveFrontBack()
+    FileHandle.standardError.write((line + "\n").data(using: .utf8)!)
     exit(code)
 }
 
@@ -201,8 +231,178 @@ func leaveFullScreen(_ window: AXUIElement) {
     _ = poll(fullScreenExitPolls) { attribute(window, "AXFullScreen") as? Bool != true }
 }
 
-func ensureWindow(app: NSRunningApplication, root: AXUIElement) -> AXUIElement {
+func displayAsleep() -> Bool {
+    return CGDisplayIsAsleep(CGMainDisplayID()) != 0
+}
+
+func screenLocked() -> Bool {
+    let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+    return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
+}
+
+func allElements(from roots: [AXUIElement], limit: Int, where matches: (AXUIElement) -> Bool) -> [AXUIElement] {
+    var found: [AXUIElement] = []
+    var queue = roots
+    var index = 0
+    while index < queue.count && index < limit {
+        let element = queue[index]
+        index += 1
+        if matches(element) {
+            found.append(element)
+        }
+        queue.append(contentsOf: children(element))
+    }
+    return found
+}
+
+/// One line for each control under `root` that a nudge acts on or waits for.
+func describeControls(under root: AXUIElement) -> [String] {
+    let controls = allElements(from: [root], limit: snapshotMaxElements) { snapshotRoles.contains(text($0, kAXRoleAttribute)) }
+    return controls.compactMap { element in
+        let role = text(element, kAXRoleAttribute)
+        let title = text(element, kAXTitleAttribute)
+        let label = text(element, kAXDescriptionAttribute)
+        let help = text(element, kAXHelpAttribute)
+        if role != "AXMenu" && (title + label + help).isEmpty {
+            return nil
+        }
+        return "  \(role) title=\(title) desc=\(label) help=\(help)"
+    }
+}
+
+/// Appends what a failing nudge can see of the app to `snapshotPath`: the display and lock, how
+/// the window is reached, and the controls under it and under the app's other elements (the menu
+/// bar left out, since it lists every chat). Returns the file's path, or nil when none was written.
+func writeFailureSnapshot(_ message: String, _ code: Int32) -> String? {
+    guard let app = snapshotApp, let path = snapshotPath else { return nil }
+    snapshotPath = nil
+    let root = AXUIElementCreateApplication(app.processIdentifier)
+    let publicWindows = attribute(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    let window = mainWindow(of: app, root: root)
+    let menuBar = attribute(root, kAXMenuBarAttribute)
+    let turn = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_TURN_ID"] ?? "unknown"
+    var route = "none"
+    if let window {
+        route = publicWindows.contains(where: { CFEqual($0, window) }) ? "public API" : "remote token only"
+    }
+    var lines = [
+        "nudge for \(turn) failed with exit \(code): \(message)",
+        "at \(ISO8601DateFormatter().string(from: Date()))",
+        "display=\(displayAsleep() ? "asleep" : "awake") screen=\(screenLocked() ? "locked" : "unlocked") frontmost=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?") hidden=\(app.isHidden) window on screen=\(windowOnScreen(app))",
+        "windows through the public API=\(publicWindows.count) main window=\(route)",
+    ]
+    if let window {
+        lines.append("window title=\(text(window, kAXTitleAttribute)) minimized=\(attribute(window, kAXMinimizedAttribute) as? Bool ?? false) fullscreen=\(attribute(window, "AXFullScreen") as? Bool ?? false)")
+        lines.append("controls under the window:")
+        lines += describeControls(under: window)
+    }
+    let others = children(root).filter { child in
+        if let menuBar, CFEqual(child, menuBar) {
+            return false
+        }
+        if let window, CFEqual(child, window) {
+            return false
+        }
+        return true
+    }
+    lines.append("other elements of the app: \(others.count)")
+    for other in others {
+        lines.append(" \(text(other, kAXRoleAttribute)) subrole=\(text(other, kAXSubroleAttribute)) title=\(text(other, kAXTitleAttribute))")
+        lines += describeControls(under: other)
+    }
+    let block = (lines.joined(separator: "\n") + "\n\n").data(using: .utf8)!
+    if let handle = FileHandle(forWritingAtPath: path) {
+        handle.seekToEndOfFile()
+        handle.write(block)
+        handle.closeFile()
+        return path
+    }
+    return FileManager.default.createFile(atPath: path, contents: block) ? path : nil
+}
+
+/// Keeps the display from sleeping for as long as this process runs.
+/// Whether a window of `app` is on the screen the person sees: not on another desktop, not behind
+/// the lock screen.
+func windowOnScreen(_ app: NSRunningApplication) -> Bool {
+    let shown = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    return shown.contains { window in
+        window[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier && window[kCGWindowLayer as String] as? Int == 0
+    }
+}
+
+/// Gemini opens its pop-up menus, the Folders menu and the @ menu, only while its window is on
+/// screen: with the window on another desktop the button is pressed and no menu appears. Brings
+/// the window on screen when it is not, and remembers the app to give the front back to.
+/// Returns whether it had to.
+@discardableResult
+func bringOnScreen(_ app: NSRunningApplication) -> Bool {
+    if windowOnScreen(app) {
+        return false
+    }
+    let previous = NSWorkspace.shared.frontmostApplication
+    app.activate()
+    _ = poll(windowOpenPolls) { windowOnScreen(app) }
+    if let previous, previous.processIdentifier != app.processIdentifier {
+        frontToRestore = previous
+    }
+    return true
+}
+
+func giveFrontBack() {
+    frontToRestore?.activate()
+    frontToRestore = nil
+}
+
+func holdDisplayAwake() {
+    var assertion: IOPMAssertionID = 0
+    IOPMAssertionCreateWithName(
+        kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+        IOPMAssertionLevel(kIOPMAssertionLevelOn),
+        powerAssertionName as CFString,
+        &assertion)
+}
+
+/// Gemini's window as the Accessibility tree has it now, after waking the display when the window
+/// is missing because the display is asleep. Returns nil when Gemini has no window open.
+///
+/// The session reports itself locked from the moment the display sleeps, also inside the delay
+/// before a password is required, where waking the display is all it takes. So a lock is judged
+/// only after the wake: a screen still locked with the display on needs its password.
+func reachableWindow(app: NSRunningApplication, root: AXUIElement) -> AXUIElement? {
     if let window = mainWindow(of: app, root: root) {
+        return window
+    }
+    let name = app.localizedName ?? "the app"
+    let lockedMessage = "the Mac's screen is locked, so \(name)'s window cannot be reached; unlock the Mac"
+    guard displayAsleep() else {
+        if screenLocked() {
+            fail(lockedMessage, exitScreenLocked)
+        }
+        return nil
+    }
+    var activity: IOPMAssertionID = 0
+    IOPMAssertionDeclareUserActivity(powerAssertionName as CFString, kIOPMUserActiveLocal, &activity)
+    var window: AXUIElement?
+    var lockedPolls = 0
+    _ = poll(displayWakePolls) {
+        window = mainWindow(of: app, root: root)
+        if window != nil {
+            return true
+        }
+        lockedPolls = !displayAsleep() && screenLocked() ? lockedPolls + 1 : 0
+        return lockedPolls >= lockSettlePolls
+    }
+    if window == nil && displayAsleep() {
+        fail("the Mac's display is asleep and did not wake (is the lid closed?), so \(name)'s window cannot be reached", exitDisplayAsleep)
+    }
+    if window == nil && screenLocked() {
+        fail(lockedMessage, exitScreenLocked)
+    }
+    return window
+}
+
+func ensureWindow(app: NSRunningApplication, root: AXUIElement) -> AXUIElement {
+    if let window = reachableWindow(app: app, root: root) {
         leaveFullScreen(window)
         return window
     }
@@ -226,7 +426,14 @@ func ensureWindow(app: NSRunningApplication, root: AXUIElement) -> AXUIElement {
         previous.activate()
     }
     guard let window = opened else {
-        fail("\(app.localizedName ?? "the app")'s window did not open; open it from the Dock", exitNoWindow)
+        let name = app.localizedName ?? "the app"
+        if screenLocked() {
+            fail("the Mac's screen is locked, so \(name)'s window cannot be reached; unlock the Mac", exitScreenLocked)
+        }
+        if displayAsleep() {
+            fail("the Mac's display went to sleep, so \(name)'s window cannot be reached", exitDisplayAsleep)
+        }
+        fail("\(name)'s window did not open; open it from the Dock", exitNoWindow)
     }
     leaveFullScreen(window)
     return window
@@ -367,7 +574,10 @@ func selectFolder(window: AXUIElement) {
         return folderItem != nil
     }
     guard let folderItem else {
-        fail("folder \(folderLabel) is not in Gemini's Folders menu; add it once in Gemini (set CODEBOX_BRIDGE_FOLDER)", exitSetupFailed)
+        let items = allElements(from: [window], limit: maxVisitedElements) { text($0, kAXRoleAttribute) == "AXMenuItem" }
+        let titles = items.map { text($0, kAXTitleAttribute) }.filter { !$0.isEmpty }
+        let seen = titles.isEmpty ? "no menu items appeared under the window" : "the menu showed " + titles.joined(separator: ", ")
+        fail("folder \(folderLabel) was not found in Gemini's Folders menu within \(setupStepPolls / 10) s: \(seen) (CODEBOX_BRIDGE_FOLDER names the folder)", exitSetupFailed)
     }
     press(folderItem)
     if !poll(setupStepPolls, until: { button(in: window, described: folderLabel) != nil }) {
@@ -385,6 +595,10 @@ func startChat(_ key: String, bootstrap: String, window: AXUIElement, root: AXUI
     }
     switchToTask(root: root)
     selectModel(window: window, root: root)
+    let broughtOnScreen = bringOnScreen(app)
+    chatSetupNote = broughtOnScreen
+        ? " (new chat; Gemini's window was brought on screen for its menus)"
+        : " (new chat; Gemini's window was on screen)"
     selectFolder(window: window)
     send("codebox-rig \(chatMarker(key))\n\n" + bootstrap, in: window, app: app, root: root)
     let answered = poll(bootstrapReplyPolls) {
@@ -403,15 +617,32 @@ func nudge(_ arguments: [String], app: NSRunningApplication, root: AXUIElement) 
     }
     let key = arguments[3]
     let stateFile = arguments[4]
+    let turn = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_TURN_ID"] ?? "unknown"
+    snapshotApp = app
+    snapshotPath = ((stateFile as NSString).deletingLastPathComponent as NSString).appendingPathComponent("nudge-failure-\(turn).txt")
+    holdDisplayAwake()
     let window = ensureWindow(app: app, root: root)
     if let record = readChatRecord(stateFile), record.key == key {
         returnToChat(record, window: window, root: root)
+        // The MCP tool returns before Gemini finishes its Task. Give the previous
+        // acknowledgement time to arrive before composing another message.
+        if let prior = ProcessInfo.processInfo.environment["CODEBOX_BRIDGE_PREVIOUS_TURN"],
+           !prior.isEmpty {
+            let expected = "Done: " + prior
+            _ = poll(chatLoadPolls) {
+                firstElement(from: [window]) { item in
+                    text(item, kAXDescriptionAttribute).contains(expected)
+                        || text(item, kAXValueAttribute).contains(expected)
+                } != nil
+            }
+        }
     } else {
         let record = startChat(key, bootstrap: arguments[5], window: window, root: root, app: app)
         writeChatRecord(record, to: stateFile)
     }
     let mentioned = send(arguments[6], in: window, app: app, root: root)
-    print("sent to \(chatTitle(of: window))" + (mentioned ? " with @\(toolHandle)" : " without @\(toolHandle) (not in Gemini's @ menu)"))
+    giveFrontBack()
+    print("sent to \(chatTitle(of: window))" + (mentioned ? " with @\(toolHandle)" : " without @\(toolHandle) (not in Gemini's @ menu)") + chatSetupNote)
 }
 
 func settingsWindow(of root: AXUIElement) -> AXUIElement? {
@@ -525,7 +756,7 @@ func readUsage(root: AXUIElement) {
 
 let arguments = CommandLine.arguments
 if arguments.count < 3 {
-    fail("usage: bridge-nudge-ax <bundle-id> nudge <chat-key> <state-file> <bootstrap> <text> | check | dump | usage", exitUsage)
+    fail("usage: bridge-nudge-ax <bundle-id> nudge <chat-key> <state-file> <bootstrap> <text> | check | state | dump | usage", exitUsage)
 }
 if !AXIsProcessTrusted() {
     fail("Accessibility permission is not granted to the app running this command", 2)
@@ -539,7 +770,7 @@ switch arguments[2] {
 case "nudge":
     nudge(arguments, app: app, root: root)
 case "check":
-    guard let window = mainWindow(of: app, root: root) else {
+    guard let window = reachableWindow(app: app, root: root) else {
         print("no window open; the next nudge opens one")
         exit(0)
     }
@@ -553,6 +784,9 @@ case "check":
         exit(0)
     }
     print("chat input found in \"\(chatTitle(of: window))\"")
+case "state":
+    let window = mainWindow(of: app, root: root) != nil
+    print("display=\(displayAsleep() ? "asleep" : "awake") screen=\(screenLocked() ? "locked" : "unlocked") window=\(window ? "reachable" : "missing")")
 case "dump":
     guard let window = mainWindow(of: app, root: root) else {
         fail("no window open", exitNoWindow)

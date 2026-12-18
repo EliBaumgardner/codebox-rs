@@ -1,0 +1,94 @@
+audio invariant SequenceTree e637b7e PlaybackTests.cpp, orphaned note restarts
+@prompt
+A live graph edit can delete several nodes while their notes are sounding. At the next boundary, retire every voice whose node is absent, logging its own walk id once per retired voice. Preserve all live voices and their walk ownership. Voice and log order do not matter. Rechecking an unchanged graph is silent.
+@review
+The voice pool holds a node and walk per voice. Compare swap removal with stable compaction. Advancing after swap skips a second orphan. Verify the surviving owners and sorted restart records.
+@common
+#pragma once
+#include <vector>
+#include <set>
+#include <algorithm>
+struct Voice {
+    int node, walk;
+    bool operator==(const Voice &) const = default;
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Engine {
+    std::vector<Voice> voices;
+    std::vector<int> update(const std::set<int> &live) {
+        std::vector<int> log;
+        for (unsigned i = 0; i < voices.size(); ++i)
+            if (!live.contains(voices[i].node)) {
+                voices[i] = voices.back();
+                log.push_back(voices[i].walk);
+                voices.pop_back();
+            }
+        return log;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Engine {
+    std::vector<Voice> voices;
+    std::vector<int> update(const std::set<int> &live) {
+        std::vector<int> log;
+        for (unsigned i = 0; i < voices.size();)
+            if (!live.contains(voices[i].node)) {
+                log.push_back(voices[i].walk);
+                voices[i] = voices.back();
+                voices.pop_back();
+            } else
+                ++i;
+        return log;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Engine {
+    std::vector<Voice> voices;
+    std::vector<int> update(const std::set<int> &live) {
+        std::vector<int> log;
+        std::erase_if(voices, [&](Voice v) {
+            if (live.contains(v.node))
+                return false;
+            log.push_back(v.walk);
+            return true;
+        });
+        return log;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Engine {
+    std::vector<Voice> voices;
+    std::vector<int> update(const std::set<int> &live) {
+        std::vector<int> log;
+        for (unsigned i = 0; i < voices.size();)
+            if (!live.contains(voices[i].node)) {
+                log.push_back(voices[i].walk);
+                voices[i] = voices.back();
+                voices.pop_back();
+                ++i;
+            } else
+                ++i;
+        return log;
+    }
+};
+@example
+    Engine e{{{2, 9}, {3, 4}}};
+    CHECK(e.update({3}) == std::vector<int>{9});
+@check
+    Engine e{{{2, 7}, {3, 8}, {2, 7}, {4, 1}, {9, 6}}};
+    auto gone = e.update({3, 4});
+    std::sort(gone.begin(), gone.end());
+    CHECK(gone == std::vector<int>{6, 7, 7});
+    CHECK(e.update({3, 4}).empty());
+    std::sort(e.voices.begin(), e.voices.end(),
+              [](Voice a, Voice b) { return a.node < b.node; });
+    CHECK(e.voices == std::vector<Voice>{{3, 8}, {4, 1}});
+    CHECK(e.update({}).size() == 2 && e.voices.empty());

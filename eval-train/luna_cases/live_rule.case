@@ -1,0 +1,151 @@
+concurrency invariant SequenceTree e637b7e RulePublishingTests.cpp, delayed editor updates
+@prompt
+Typing in the active rule should publish to the engine only after two quiet ticks. Inactive edits update the document without resetting the delay. Selecting a different rule immediately publishes its latest text, cancelling prior work. Reselecting the same rule does nothing. Suppress duplicate publications of an unchanged (id,text) pair. Repeating the same text is a no-op. IDs 0 and 1 only. Initially the engine has rule 0 with empty text. Use serialized timer callbacks.
+@review
+Editor owns pending text. Compare a countdown with a due tick. Text-only deduplication misses a rule change with identical text. Check edits during the waiting period, cancellation and reversion.
+@common
+#pragma once
+#include <string>
+#include <vector>
+#include <utility>
+using Rule = std::pair<int, std::string>;
+@start
+#pragma once
+#include "context.hpp"
+struct Editor {
+    std::vector<Rule> sent;
+    std::string text[2];
+    int live = 0;
+    void edit(int i, std::string s) {
+        text[i] = s;
+        if (i == live)
+            sent.push_back({i, s});
+    }
+    void select(int i) { live = i; }
+    void tick() {}
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Editor {
+    std::vector<Rule> sent;
+    std::string text[2];
+    int live = 0;
+    int left = 0;
+    Rule last{0, ""};
+    void publish() {
+        Rule r{live, text[live]};
+        if (r != last)
+            sent.push_back(last = r);
+        left = 0;
+    }
+    void edit(int i, std::string s) {
+        if (text[i] != s) {
+            text[i] = s;
+            if (i == live)
+                left = 2;
+        }
+    }
+    void select(int i) {
+        if (live != i) {
+            live = i;
+            publish();
+        }
+    }
+    void tick() {
+        if (left && !--left)
+            publish();
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Editor {
+    std::vector<Rule> sent;
+    std::string text[2];
+    int live = 0;
+    int clock = 0, due = -1;
+    void edit(int i, std::string s) {
+        if (i == live && s != text[i])
+            due = clock + 2;
+        text[i] = s;
+    }
+    void select(int i) {
+        if (i == live)
+            return;
+        live = i;
+        due = -1;
+        sent.emplace_back(i, text[i]);
+    }
+    void tick() {
+        if (++clock == due &&
+            text[live] != (sent.empty() ? "" : sent.back().second))
+            sent.emplace_back(live, text[live]);
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Editor {
+    std::vector<Rule> sent;
+    std::string text[2];
+    int live = 0;
+    int left = 0;
+    Rule last{0, ""};
+    void publish() {
+        Rule r{live, text[live]};
+        if (r.second != last.second)
+            sent.push_back(last = r);
+        left = 0;
+    }
+    void edit(int i, std::string s) {
+        if (text[i] != s) {
+            text[i] = s;
+            if (i == live)
+                left = 2;
+        }
+    }
+    void select(int i) {
+        if (live != i) {
+            live = i;
+            publish();
+        }
+    }
+    void tick() {
+        if (left && !--left)
+            publish();
+    }
+};
+@example
+    Editor e;
+    e.edit(0, "a");
+    e.tick();
+    CHECK(e.sent.empty());
+    e.tick();
+    CHECK(e.sent == std::vector<Rule>{{0, "a"}});
+@check
+    Editor e;
+    e.edit(0, "a");
+    e.tick();
+    e.edit(0, "b");
+    e.tick();
+    CHECK(e.sent.empty());
+    e.edit(1, "b");
+    e.edit(0, "b");
+    e.select(0);
+    e.tick();
+    e.select(1);
+    CHECK(e.sent == std::vector<Rule>{{0, "b"}, {1, "b"}});
+    e.edit(1, "c");
+    e.tick();
+    e.edit(1, "b");
+    e.tick();
+    e.tick();
+    CHECK(e.sent.size() == 2);
+    e.edit(1, "d");
+    e.select(0);
+    e.tick();
+    e.tick();
+    CHECK(e.sent.size() == 3 && e.sent.back() == Rule{0, "b"});
+    e.select(1);
+    CHECK(e.sent.back() == Rule{1, "d"});

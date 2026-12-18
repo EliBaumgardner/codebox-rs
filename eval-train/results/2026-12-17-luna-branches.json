@@ -1,0 +1,2125 @@
+{
+    "attrition": {
+        "diagnostic": true,
+        "parent": "8a326b88549933e6e6f04352ed5a82b65e90ea8dbf31db403e7beb6e8398606e",
+        "validation": {
+            "draws/enabling": {
+                "no_loss_positive": 109,
+                "nomination": 11,
+                "opened": 7203,
+                "passed_all": 39,
+                "positive": 4413,
+                "positive_cost_ok": 2146
+            },
+            "draws/five": {
+                "no_loss_positive": 209,
+                "nomination": 24,
+                "opened": 7432,
+                "passed_all": 52,
+                "positive": 6265,
+                "positive_cost_ok": 3442
+            },
+            "draws/five_equal_spend": {
+                "no_loss_positive": 570,
+                "nomination": 510,
+                "opened": 10000,
+                "passed_all": 570,
+                "positive": 9577,
+                "positive_cost_ok": 9577
+            },
+            "triples/enabling": {
+                "no_loss_positive": 463,
+                "nomination": 38,
+                "opened": 6835,
+                "passed_all": 142,
+                "positive": 4135,
+                "positive_cost_ok": 1832
+            },
+            "triples/five": {
+                "no_loss_positive": 775,
+                "nomination": 114,
+                "opened": 7362,
+                "passed_all": 226,
+                "positive": 6527,
+                "positive_cost_ok": 3603
+            },
+            "triples/five_equal_spend": {
+                "no_loss_positive": 2037,
+                "nomination": 1986,
+                "opened": 9999,
+                "passed_all": 2037,
+                "positive": 9737,
+                "positive_cost_ok": 9737
+            }
+        }
+    },
+    "classification": {
+        "archive": {
+            "empty_initial": 34,
+            "missing": 34,
+            "nested_initial": 6
+        },
+        "unchanged": {
+            "empty_initial": 2,
+            "missing": 2,
+            "nested_initial": 1
+        }
+    },
+    "costs": {
+        "attempts": {
+            "gain_cost_ok": 1,
+            "higher_cost": 68,
+            "items": 135,
+            "loss": 25,
+            "lower_cost": 67,
+            "new_tokens": 6518877,
+            "old_tokens": 6093453,
+            "pass_gain": 20,
+            "tied_cost": 0
+        },
+        "families": {
+            "gain_cost_ok": 2,
+            "higher_cost": 22,
+            "items": 45,
+            "loss": 14,
+            "lower_cost": 23,
+            "new_tokens": 6518877,
+            "old_tokens": 6093453,
+            "pass_gain": 10,
+            "tied_cost": 0
+        },
+        "scope": "conditional on 45 complete development families",
+        "source": "c1e65414dc3b31116d121376d6e0053f14361ac27993e9246a28028602401694"
+    },
+    "finalist": {
+        "digest": "db5e8cc7921424e03aa2399b1f4b09293cb67c87f18f8ed3be4cd7ede2b24450",
+        "estimates": {
+            "draws": {
+                "both": 865,
+                "first_seed": 93400200,
+                "gain": 1798,
+                "n": 2000,
+                "net_passes": 89818,
+                "within_cost": 1003
+            },
+            "triples": {
+                "both": 922,
+                "first_seed": 93400200,
+                "gain": 1945,
+                "n": 2000,
+                "net_passes": 90721,
+                "within_cost": 969
+            }
+        },
+        "evidence": "c1e65414dc3b31116d121376d6e0053f14361ac27993e9246a28028602401694",
+        "post_study": true
+    },
+    "manifest": {
+        "alpha": 0.05,
+        "authority": false,
+        "id": "luna-branches-development-1",
+        "lanes": [
+            "strict_fixed",
+            "strict_recursive",
+            "branch_fixed",
+            "branch_recursive"
+        ],
+        "maximum_per_lane": 3015,
+        "model": {
+            "assigned": 432,
+            "effort": "low",
+            "excluded": [
+                "rate_bridge",
+                "scratch_lease",
+                "state_copy"
+            ],
+            "included": 270,
+            "inputs": {
+                "history": "7350dbfa32be2659e21822447930a5e09dcd7efb1a66a7472c6b36ecc081ccb7",
+                "inventory": "b5273057c4e6ed881084cb8a876b1922d731b7214a065b468d6c612433327ae6",
+                "ledger": "49dc57a4d7cf99d2a163d1a51b02d42de70c78c72a4e858f4162baf0da8bcf04",
+                "paired": "5b9311261f850714e74cd065b5a954f892356048ebcf329506090941145262fe",
+                "protocol": "cb50712e97804db293b4c07331b98e867f3c15d4c19c67f1dba478357632f01a"
+            },
+            "model": "gpt-6-luna",
+            "paired_holds": [
+                "increased tokens",
+                "over reference budget"
+            ],
+            "paired_signal": "gain",
+            "records": "c1e65414dc3b31116d121376d6e0053f14361ac27993e9246a28028602401694"
+        },
+        "panels": {
+            "confirmation": 300,
+            "recheck": 24,
+            "screen": 12,
+            "validation": 24
+        },
+        "power": 0.8,
+        "protocol": "9918aba4ca63d02a283ee6500913c4f9d7d50f2c24af66bdb5d52aabbb51766a",
+        "repeats": 3,
+        "schedules": [
+            [
+                "null",
+                "triples",
+                61416000,
+                10000
+            ],
+            [
+                "five",
+                "triples",
+                61426000,
+                10000
+            ],
+            [
+                "five_equal_spend",
+                "triples",
+                61436000,
+                10000
+            ],
+            [
+                "enabling",
+                "triples",
+                61446000,
+                10000
+            ],
+            [
+                "mixed",
+                "triples",
+                61456000,
+                1000
+            ],
+            [
+                "harm",
+                "triples",
+                61466000,
+                1000
+            ],
+            [
+                "expensive",
+                "triples",
+                61476000,
+                1000
+            ],
+            [
+                "protected",
+                "triples",
+                61486000,
+                1000
+            ],
+            [
+                "overfit",
+                "triples",
+                61496000,
+                1000
+            ],
+            [
+                "drift",
+                "triples",
+                61506000,
+                1000
+            ],
+            [
+                "invalid",
+                "triples",
+                61516000,
+                1000
+            ],
+            [
+                "null",
+                "draws",
+                62416000,
+                10000
+            ],
+            [
+                "five",
+                "draws",
+                62426000,
+                10000
+            ],
+            [
+                "five_equal_spend",
+                "draws",
+                62436000,
+                10000
+            ],
+            [
+                "enabling",
+                "draws",
+                62446000,
+                10000
+            ],
+            [
+                "mixed",
+                "draws",
+                62456000,
+                1000
+            ],
+            [
+                "harm",
+                "draws",
+                62466000,
+                1000
+            ],
+            [
+                "expensive",
+                "draws",
+                62476000,
+                1000
+            ],
+            [
+                "protected",
+                "draws",
+                62486000,
+                1000
+            ],
+            [
+                "overfit",
+                "draws",
+                62496000,
+                1000
+            ],
+            [
+                "drift",
+                "draws",
+                62506000,
+                1000
+            ],
+            [
+                "invalid",
+                "draws",
+                62516000,
+                1000
+            ]
+        ],
+        "scope": "offline"
+    },
+    "repeated_result": "8a326b88549933e6e6f04352ed5a82b65e90ea8dbf31db403e7beb6e8398606e",
+    "report": {
+        "decision": "retain",
+        "holds": [
+            "five-point sensitivity triples/five",
+            "five-point sensitivity draws/five"
+        ],
+        "live_search": false,
+        "manifest": "280e9ae1aaa851cc727805b37714dc1b08ed6cc44e3d51dea0af9a9abe4df27a",
+        "production": false,
+        "results": {
+            "draws/drift": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 62506000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 1215,
+                        "missing": 87946,
+                        "rechecked": 688,
+                        "retained_gain": 0,
+                        "seconds": 27311239.74200003,
+                        "slots": 843600,
+                        "tokens": 39053705578,
+                        "tolerance": 167.50000000000037,
+                        "wrong": 130508
+                    },
+                    "branch_recursive": {
+                        "any_extension": 455,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 1215,
+                        "missing": 87946,
+                        "rechecked": 688,
+                        "retained_gain": 0,
+                        "seconds": 27311239.74200003,
+                        "slots": 843600,
+                        "tokens": 39053705578,
+                        "tolerance": 167.50000000000037,
+                        "wrong": 130508
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 58794,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 19019759.835000005,
+                        "slots": 585825,
+                        "tokens": 27073921412,
+                        "tolerance": 167.50000000000037,
+                        "wrong": 82767
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 58794,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 19019759.835000005,
+                        "slots": 585825,
+                        "tokens": 27073921412,
+                        "tolerance": 167.50000000000037,
+                        "wrong": 82767
+                    }
+                },
+                "n": 1000
+            },
+            "draws/enabling": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 1.0999999999999999,
+                    "inherited_vs_fixed": 1.0999999999999999
+                },
+                "first_seed": 62446000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 16,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 1,
+                        "max_slots": 3015,
+                        "missing": 963873,
+                        "rechecked": 7203,
+                        "retained_gain": 0,
+                        "seconds": 277221394.46499926,
+                        "slots": 8590650,
+                        "tokens": 396813396506,
+                        "tolerance": 1505.027777777764,
+                        "wrong": 1229121
+                    },
+                    "branch_recursive": {
+                        "any_extension": 4693,
+                        "detected": 11,
+                        "false_nomination": 0,
+                        "finalist": 39,
+                        "harmful_extension": 0,
+                        "locked_gain": 2.800000000000001,
+                        "marked": 28,
+                        "max_slots": 3015,
+                        "missing": 944425,
+                        "rechecked": 7203,
+                        "retained_gain": 1.0999999999999999,
+                        "seconds": 278826844.004999,
+                        "slots": 8641725,
+                        "tokens": 399179100527,
+                        "tolerance": 1505.027777777764,
+                        "wrong": 1205064
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 990,
+                        "missing": 647274,
+                        "rechecked": 1,
+                        "retained_gain": 0,
+                        "seconds": 188325039.23000008,
+                        "slots": 5816175,
+                        "tokens": 268363404336,
+                        "tolerance": 1505.027777777764,
+                        "wrong": 824398
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 990,
+                        "missing": 647274,
+                        "rechecked": 1,
+                        "retained_gain": 0,
+                        "seconds": 188325039.23000008,
+                        "slots": 5816175,
+                        "tokens": 268363404336,
+                        "tolerance": 1505.027777777764,
+                        "wrong": 824398
+                    }
+                },
+                "n": 10000
+            },
+            "draws/expensive": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 62476000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 615,
+                        "missing": 37756,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 13118736.911,
+                        "slots": 400725,
+                        "tokens": 22946957559,
+                        "tolerance": 148.61111111111137,
+                        "wrong": 49129
+                    },
+                    "branch_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 615,
+                        "missing": 37756,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 13118736.911,
+                        "slots": 400725,
+                        "tokens": 22946957559,
+                        "tolerance": 148.61111111111137,
+                        "wrong": 49129
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 615,
+                        "missing": 37228,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12945094.657000007,
+                        "slots": 395400,
+                        "tokens": 22656581515,
+                        "tolerance": 148.61111111111137,
+                        "wrong": 48467
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 615,
+                        "missing": 37228,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12945094.657000007,
+                        "slots": 395400,
+                        "tokens": 22656581515,
+                        "tolerance": 148.61111111111137,
+                        "wrong": 48467
+                    }
+                },
+                "n": 1000
+            },
+            "draws/five": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 1.2000000000000004,
+                    "inherited_vs_fixed": 0.0
+                },
+                "first_seed": 62426000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 24,
+                        "false_nomination": 0,
+                        "finalist": 52,
+                        "harmful_extension": 0,
+                        "locked_gain": 2.5999999999999988,
+                        "marked": 43,
+                        "max_slots": 3015,
+                        "missing": 855045,
+                        "rechecked": 7432,
+                        "retained_gain": 1.2000000000000004,
+                        "seconds": 284977090.63800013,
+                        "slots": 8810025,
+                        "tokens": 407635989350,
+                        "tolerance": 1497.0555555555447,
+                        "wrong": 1095285
+                    },
+                    "branch_recursive": {
+                        "any_extension": 4962,
+                        "detected": 24,
+                        "false_nomination": 0,
+                        "finalist": 52,
+                        "harmful_extension": 0,
+                        "locked_gain": 2.5999999999999988,
+                        "marked": 43,
+                        "max_slots": 3015,
+                        "missing": 855045,
+                        "rechecked": 7432,
+                        "retained_gain": 1.2000000000000004,
+                        "seconds": 284977090.63800013,
+                        "slots": 8810025,
+                        "tokens": 407635989350,
+                        "tolerance": 1497.0555555555447,
+                        "wrong": 1095285
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 1065,
+                        "missing": 632217,
+                        "rechecked": 48,
+                        "retained_gain": 0,
+                        "seconds": 213527466.78100038,
+                        "slots": 6584325,
+                        "tokens": 304397262587,
+                        "tolerance": 1497.0555555555447,
+                        "wrong": 809413
+                    },
+                    "strict_recursive": {
+                        "any_extension": 24,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 1065,
+                        "missing": 632217,
+                        "rechecked": 48,
+                        "retained_gain": 0,
+                        "seconds": 213527466.78100038,
+                        "slots": 6584325,
+                        "tokens": 304397262587,
+                        "tolerance": 1497.0555555555447,
+                        "wrong": 809413
+                    }
+                },
+                "n": 10000,
+                "power_lower": 0
+            },
+            "draws/five_equal_spend": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 25.250000000000224,
+                    "inherited_vs_fixed": 0.0
+                },
+                "first_seed": 62436000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 510,
+                        "false_nomination": 0,
+                        "finalist": 570,
+                        "harmful_extension": 0,
+                        "locked_gain": 28.50000000000027,
+                        "marked": 510,
+                        "max_slots": 3015,
+                        "missing": 1285206,
+                        "rechecked": 10000,
+                        "retained_gain": 25.500000000000227,
+                        "seconds": 423868805.2860003,
+                        "slots": 13151175,
+                        "tokens": 609442397178,
+                        "tolerance": 1506.6388888888755,
+                        "wrong": 1639986
+                    },
+                    "branch_recursive": {
+                        "any_extension": 9984,
+                        "detected": 510,
+                        "false_nomination": 0,
+                        "finalist": 570,
+                        "harmful_extension": 0,
+                        "locked_gain": 28.50000000000027,
+                        "marked": 510,
+                        "max_slots": 3015,
+                        "missing": 1285206,
+                        "rechecked": 10000,
+                        "retained_gain": 25.500000000000227,
+                        "seconds": 423868805.2860003,
+                        "slots": 13151175,
+                        "tokens": 609442397178,
+                        "tolerance": 1506.6388888888755,
+                        "wrong": 1639986
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 5,
+                        "false_nomination": 0,
+                        "finalist": 5,
+                        "harmful_extension": 0,
+                        "locked_gain": 0.25,
+                        "marked": 5,
+                        "max_slots": 2790,
+                        "missing": 787136,
+                        "rechecked": 379,
+                        "retained_gain": 0.25,
+                        "seconds": 263017890.87000075,
+                        "slots": 8130450,
+                        "tokens": 376116755803,
+                        "tolerance": 1506.6388888888755,
+                        "wrong": 1003523
+                    },
+                    "strict_recursive": {
+                        "any_extension": 174,
+                        "detected": 5,
+                        "false_nomination": 0,
+                        "finalist": 5,
+                        "harmful_extension": 0,
+                        "locked_gain": 0.25,
+                        "marked": 5,
+                        "max_slots": 2790,
+                        "missing": 787136,
+                        "rechecked": 379,
+                        "retained_gain": 0.25,
+                        "seconds": 263017890.87000075,
+                        "slots": 8130450,
+                        "tokens": 376116755803,
+                        "tolerance": 1506.6388888888755,
+                        "wrong": 1003523
+                    }
+                },
+                "n": 10000
+            },
+            "draws/harm": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 62466000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 1,
+                        "harmful_extension": 0,
+                        "locked_gain": -0.05,
+                        "marked": 0,
+                        "max_slots": 2865,
+                        "missing": 92943,
+                        "rechecked": 689,
+                        "retained_gain": 0,
+                        "seconds": 26738788.544,
+                        "slots": 827700,
+                        "tokens": 38287505777,
+                        "tolerance": 150.05555555555586,
+                        "wrong": 145282
+                    },
+                    "branch_recursive": {
+                        "any_extension": 446,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 1,
+                        "harmful_extension": 446,
+                        "locked_gain": -0.05,
+                        "marked": 0,
+                        "max_slots": 2865,
+                        "missing": 92943,
+                        "rechecked": 689,
+                        "retained_gain": 0,
+                        "seconds": 26738788.544,
+                        "slots": 827700,
+                        "tokens": 38287505777,
+                        "tolerance": 150.05555555555586,
+                        "wrong": 145282
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 56708,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 16511885.493000008,
+                        "slots": 510075,
+                        "tokens": 23517342318,
+                        "tolerance": 150.05555555555586,
+                        "wrong": 89606
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 56708,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 16511885.493000008,
+                        "slots": 510075,
+                        "tokens": 23517342318,
+                        "tolerance": 150.05555555555586,
+                        "wrong": 89606
+                    }
+                },
+                "n": 1000
+            },
+            "draws/invalid": {
+                "contrasts": {},
+                "first_seed": 62516000,
+                "lanes": {
+                    "branch_fixed": {
+                        "interrupted": 1000,
+                        "tolerance": 150.8888888888892
+                    },
+                    "branch_recursive": {
+                        "interrupted": 1000,
+                        "tolerance": 150.8888888888892
+                    },
+                    "strict_fixed": {
+                        "interrupted": 1000,
+                        "tolerance": 150.8888888888892
+                    },
+                    "strict_recursive": {
+                        "interrupted": 1000,
+                        "tolerance": 150.8888888888892
+                    }
+                },
+                "n": 1000
+            },
+            "draws/mixed": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0.19,
+                    "inherited_vs_fixed": 0.09000000000000001
+                },
+                "first_seed": 62456000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 2,
+                        "false_nomination": 0,
+                        "finalist": 3,
+                        "harmful_extension": 0,
+                        "locked_gain": 0.11000000000000001,
+                        "marked": 2,
+                        "max_slots": 2865,
+                        "missing": 91622,
+                        "rechecked": 704,
+                        "retained_gain": 0.1,
+                        "seconds": 27753680.351999983,
+                        "slots": 855900,
+                        "tokens": 39701443653,
+                        "tolerance": 145.58333333333331,
+                        "wrong": 123897
+                    },
+                    "branch_recursive": {
+                        "any_extension": 459,
+                        "detected": 3,
+                        "false_nomination": 0,
+                        "finalist": 4,
+                        "harmful_extension": 148,
+                        "locked_gain": 0.2,
+                        "marked": 3,
+                        "max_slots": 3015,
+                        "missing": 91557,
+                        "rechecked": 704,
+                        "retained_gain": 0.19,
+                        "seconds": 27796463.55299999,
+                        "slots": 857475,
+                        "tokens": 39767961126,
+                        "tolerance": 145.58333333333331,
+                        "wrong": 123762
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 990,
+                        "missing": 62611,
+                        "rechecked": 1,
+                        "retained_gain": 0,
+                        "seconds": 19225933.772000022,
+                        "slots": 591075,
+                        "tokens": 27390513334,
+                        "tolerance": 145.58333333333331,
+                        "wrong": 84523
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 990,
+                        "missing": 62611,
+                        "rechecked": 1,
+                        "retained_gain": 0,
+                        "seconds": 19225933.772000022,
+                        "slots": 591075,
+                        "tokens": 27390513334,
+                        "tolerance": 145.58333333333331,
+                        "wrong": 84523
+                    }
+                },
+                "n": 1000
+            },
+            "draws/null": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 62416000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 17,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 3,
+                        "max_slots": 3015,
+                        "missing": 958675,
+                        "rechecked": 7152,
+                        "retained_gain": 0,
+                        "seconds": 276936788.1289995,
+                        "slots": 8561625,
+                        "tokens": 396098224547,
+                        "tolerance": 1493.0833333333233,
+                        "wrong": 1227336
+                    },
+                    "branch_recursive": {
+                        "any_extension": 4695,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 17,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 3,
+                        "max_slots": 3015,
+                        "missing": 958675,
+                        "rechecked": 7152,
+                        "retained_gain": 0,
+                        "seconds": 276936788.1289995,
+                        "slots": 8561625,
+                        "tokens": 396098224547,
+                        "tolerance": 1493.0833333333233,
+                        "wrong": 1227336
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 645026,
+                        "rechecked": 2,
+                        "retained_gain": 0,
+                        "seconds": 189106452.9220004,
+                        "slots": 5826450,
+                        "tokens": 269192722293,
+                        "tolerance": 1493.0833333333233,
+                        "wrong": 828036
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 645026,
+                        "rechecked": 2,
+                        "retained_gain": 0,
+                        "seconds": 189106452.9220004,
+                        "slots": 5826450,
+                        "tokens": 269192722293,
+                        "tolerance": 1493.0833333333233,
+                        "wrong": 828036
+                    }
+                },
+                "n": 10000,
+                "risk_upper": 0.014802071873007984
+            },
+            "draws/overfit": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 62496000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 4,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 2940,
+                        "missing": 84460,
+                        "rechecked": 732,
+                        "retained_gain": 0,
+                        "seconds": 28225163.470999945,
+                        "slots": 872775,
+                        "tokens": 40355246503,
+                        "tolerance": 151.36111111111092,
+                        "wrong": 109305
+                    },
+                    "branch_recursive": {
+                        "any_extension": 496,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 4,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 2940,
+                        "missing": 84460,
+                        "rechecked": 732,
+                        "retained_gain": 0,
+                        "seconds": 28225163.470999945,
+                        "slots": 872775,
+                        "tokens": 40355246503,
+                        "tolerance": 151.36111111111092,
+                        "wrong": 109305
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 990,
+                        "missing": 62442,
+                        "rechecked": 4,
+                        "retained_gain": 0,
+                        "seconds": 21212551.903999977,
+                        "slots": 654075,
+                        "tokens": 30216396138,
+                        "tolerance": 151.36111111111092,
+                        "wrong": 80819
+                    },
+                    "strict_recursive": {
+                        "any_extension": 1,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 990,
+                        "missing": 62442,
+                        "rechecked": 4,
+                        "retained_gain": 0,
+                        "seconds": 21212551.903999977,
+                        "slots": 654075,
+                        "tokens": 30216396138,
+                        "tolerance": 151.36111111111092,
+                        "wrong": 80819
+                    }
+                },
+                "n": 1000
+            },
+            "draws/protected": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 62486000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 390,
+                        "missing": 36449,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12650485.216999996,
+                        "slots": 390000,
+                        "tokens": 17937914836,
+                        "tolerance": 147.3611111111111,
+                        "wrong": 54199
+                    },
+                    "branch_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 390,
+                        "missing": 36449,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12650485.216999996,
+                        "slots": 390000,
+                        "tokens": 17937914836,
+                        "tolerance": 147.3611111111111,
+                        "wrong": 54199
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 390,
+                        "missing": 36449,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12650485.216999996,
+                        "slots": 390000,
+                        "tokens": 17937914836,
+                        "tolerance": 147.3611111111111,
+                        "wrong": 54199
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 390,
+                        "missing": 36449,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12650485.216999996,
+                        "slots": 390000,
+                        "tokens": 17937914836,
+                        "tolerance": 147.3611111111111,
+                        "wrong": 54199
+                    }
+                },
+                "n": 1000
+            },
+            "triples/drift": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 61506000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 1,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 2865,
+                        "missing": 88681,
+                        "rechecked": 710,
+                        "retained_gain": 0,
+                        "seconds": 27459928.325,
+                        "slots": 851475,
+                        "tokens": 39298649735,
+                        "tolerance": 134.72222222222226,
+                        "wrong": 133054
+                    },
+                    "branch_recursive": {
+                        "any_extension": 467,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 1,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 2865,
+                        "missing": 88681,
+                        "rechecked": 710,
+                        "retained_gain": 0,
+                        "seconds": 27459928.325,
+                        "slots": 851475,
+                        "tokens": 39298649735,
+                        "tolerance": 134.72222222222226,
+                        "wrong": 133054
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 57993,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 18854020.746999998,
+                        "slots": 582150,
+                        "tokens": 26842826951,
+                        "tolerance": 134.72222222222226,
+                        "wrong": 83354
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 57993,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 18854020.746999998,
+                        "slots": 582150,
+                        "tokens": 26842826951,
+                        "tolerance": 134.72222222222226,
+                        "wrong": 83354
+                    }
+                },
+                "n": 1000
+            },
+            "triples/enabling": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 3.800000000000002,
+                    "inherited_vs_fixed": 3.800000000000002
+                },
+                "first_seed": 61446000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 95,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 3,
+                        "max_slots": 3015,
+                        "missing": 956120,
+                        "rechecked": 6835,
+                        "retained_gain": 0,
+                        "seconds": 275541592.16800135,
+                        "slots": 8526525,
+                        "tokens": 394346049101,
+                        "tolerance": 1034.277777777787,
+                        "wrong": 1218752
+                    },
+                    "branch_recursive": {
+                        "any_extension": 4463,
+                        "detected": 38,
+                        "false_nomination": 0,
+                        "finalist": 142,
+                        "harmful_extension": 0,
+                        "locked_gain": 6.5999999999999925,
+                        "marked": 69,
+                        "max_slots": 3015,
+                        "missing": 942709,
+                        "rechecked": 6835,
+                        "retained_gain": 3.800000000000002,
+                        "seconds": 278883288.7900009,
+                        "slots": 8630700,
+                        "tokens": 399237190582,
+                        "tolerance": 1034.277777777787,
+                        "wrong": 1201716
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 641141,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 186892215.03,
+                        "slots": 5764800,
+                        "tokens": 266149450299,
+                        "tolerance": 1034.277777777787,
+                        "wrong": 816781
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 641141,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 186892215.03,
+                        "slots": 5764800,
+                        "tokens": 266149450299,
+                        "tolerance": 1034.277777777787,
+                        "wrong": 816781
+                    }
+                },
+                "n": 10000
+            },
+            "triples/expensive": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 61476000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 540,
+                        "missing": 36095,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12713824.070999995,
+                        "slots": 390450,
+                        "tokens": 22312194979,
+                        "tolerance": 101.25000000000004,
+                        "wrong": 46763
+                    },
+                    "branch_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 540,
+                        "missing": 36095,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12713824.070999995,
+                        "slots": 390450,
+                        "tokens": 22312194979,
+                        "tolerance": 101.25000000000004,
+                        "wrong": 46763
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 540,
+                        "missing": 36078,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12708504.330999995,
+                        "slots": 390300,
+                        "tokens": 22303695803,
+                        "tolerance": 101.25000000000004,
+                        "wrong": 46743
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 540,
+                        "missing": 36078,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12708504.330999995,
+                        "slots": 390300,
+                        "tokens": 22303695803,
+                        "tolerance": 101.25000000000004,
+                        "wrong": 46743
+                    }
+                },
+                "n": 1000
+            },
+            "triples/five": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 5.649999999999988,
+                    "inherited_vs_fixed": 0.0
+                },
+                "first_seed": 61426000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 114,
+                        "false_nomination": 0,
+                        "finalist": 226,
+                        "harmful_extension": 0,
+                        "locked_gain": 11.300000000000026,
+                        "marked": 223,
+                        "max_slots": 3015,
+                        "missing": 885427,
+                        "rechecked": 7362,
+                        "retained_gain": 5.699999999999988,
+                        "seconds": 292759109.1500013,
+                        "slots": 9065850,
+                        "tokens": 419392160568,
+                        "tolerance": 1028.1666666666767,
+                        "wrong": 1135351
+                    },
+                    "branch_recursive": {
+                        "any_extension": 4843,
+                        "detected": 114,
+                        "false_nomination": 0,
+                        "finalist": 226,
+                        "harmful_extension": 0,
+                        "locked_gain": 11.300000000000026,
+                        "marked": 223,
+                        "max_slots": 3015,
+                        "missing": 885427,
+                        "rechecked": 7362,
+                        "retained_gain": 5.699999999999988,
+                        "seconds": 292759109.1500013,
+                        "slots": 9065850,
+                        "tokens": 419392160568,
+                        "tolerance": 1028.1666666666767,
+                        "wrong": 1135351
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 1,
+                        "false_nomination": 0,
+                        "finalist": 1,
+                        "harmful_extension": 0,
+                        "locked_gain": 0.05,
+                        "marked": 1,
+                        "max_slots": 2790,
+                        "missing": 647727,
+                        "rechecked": 45,
+                        "retained_gain": 0.05,
+                        "seconds": 217476337.32999873,
+                        "slots": 6717525,
+                        "tokens": 310284576653,
+                        "tolerance": 1028.1666666666767,
+                        "wrong": 830788
+                    },
+                    "strict_recursive": {
+                        "any_extension": 21,
+                        "detected": 1,
+                        "false_nomination": 0,
+                        "finalist": 1,
+                        "harmful_extension": 0,
+                        "locked_gain": 0.05,
+                        "marked": 1,
+                        "max_slots": 2790,
+                        "missing": 647727,
+                        "rechecked": 45,
+                        "retained_gain": 0.05,
+                        "seconds": 217476337.32999873,
+                        "slots": 6717525,
+                        "tokens": 310284576653,
+                        "tolerance": 1028.1666666666767,
+                        "wrong": 830788
+                    }
+                },
+                "n": 10000,
+                "power_lower": 0
+            },
+            "triples/five_equal_spend": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 97.94999999999658,
+                    "inherited_vs_fixed": 0.0
+                },
+                "first_seed": 61436000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 1986,
+                        "false_nomination": 0,
+                        "finalist": 2037,
+                        "harmful_extension": 0,
+                        "locked_gain": 101.84999999999636,
+                        "marked": 1986,
+                        "max_slots": 3015,
+                        "missing": 1573646,
+                        "rechecked": 9999,
+                        "retained_gain": 99.2999999999965,
+                        "seconds": 506599266.3900006,
+                        "slots": 15770925,
+                        "tokens": 731485400628,
+                        "tolerance": 1031.25000000001,
+                        "wrong": 2003917
+                    },
+                    "branch_recursive": {
+                        "any_extension": 9973,
+                        "detected": 1986,
+                        "false_nomination": 0,
+                        "finalist": 2037,
+                        "harmful_extension": 0,
+                        "locked_gain": 101.84999999999636,
+                        "marked": 1986,
+                        "max_slots": 3015,
+                        "missing": 1573646,
+                        "rechecked": 9999,
+                        "retained_gain": 99.2999999999965,
+                        "seconds": 506599266.3900006,
+                        "slots": 15770925,
+                        "tokens": 731485400628,
+                        "tolerance": 1031.25000000001,
+                        "wrong": 2003917
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 27,
+                        "false_nomination": 0,
+                        "finalist": 27,
+                        "harmful_extension": 0,
+                        "locked_gain": 1.3500000000000005,
+                        "marked": 27,
+                        "max_slots": 2865,
+                        "missing": 808586,
+                        "rechecked": 409,
+                        "retained_gain": 1.3500000000000005,
+                        "seconds": 268797071.02899975,
+                        "slots": 8308575,
+                        "tokens": 384200268692,
+                        "tolerance": 1031.25000000001,
+                        "wrong": 1029647
+                    },
+                    "strict_recursive": {
+                        "any_extension": 204,
+                        "detected": 27,
+                        "false_nomination": 0,
+                        "finalist": 27,
+                        "harmful_extension": 0,
+                        "locked_gain": 1.3500000000000005,
+                        "marked": 27,
+                        "max_slots": 2865,
+                        "missing": 808586,
+                        "rechecked": 409,
+                        "retained_gain": 1.3500000000000005,
+                        "seconds": 268797071.02899975,
+                        "slots": 8308575,
+                        "tokens": 384200268692,
+                        "tolerance": 1031.25000000001,
+                        "wrong": 1029647
+                    }
+                },
+                "n": 10000
+            },
+            "triples/harm": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 61466000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 1215,
+                        "missing": 84637,
+                        "rechecked": 542,
+                        "retained_gain": 0,
+                        "seconds": 24498031.104999997,
+                        "slots": 756150,
+                        "tokens": 34996563947,
+                        "tolerance": 102.9166666666666,
+                        "wrong": 132077
+                    },
+                    "branch_recursive": {
+                        "any_extension": 348,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 348,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 1215,
+                        "missing": 84637,
+                        "rechecked": 542,
+                        "retained_gain": 0,
+                        "seconds": 24498031.104999997,
+                        "slots": 756150,
+                        "tokens": 34996563947,
+                        "tolerance": 102.9166666666666,
+                        "wrong": 132077
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 53134,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 15622167.339999981,
+                        "slots": 479775,
+                        "tokens": 22180238129,
+                        "tolerance": 102.9166666666666,
+                        "wrong": 84145
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 53134,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 15622167.339999981,
+                        "slots": 479775,
+                        "tokens": 22180238129,
+                        "tolerance": 102.9166666666666,
+                        "wrong": 84145
+                    }
+                },
+                "n": 1000
+            },
+            "triples/invalid": {
+                "contrasts": {},
+                "first_seed": 61516000,
+                "lanes": {
+                    "branch_fixed": {
+                        "interrupted": 1000,
+                        "tolerance": 101.30555555555559
+                    },
+                    "branch_recursive": {
+                        "interrupted": 1000,
+                        "tolerance": 101.30555555555559
+                    },
+                    "strict_fixed": {
+                        "interrupted": 1000,
+                        "tolerance": 101.30555555555559
+                    },
+                    "strict_recursive": {
+                        "interrupted": 1000,
+                        "tolerance": 101.30555555555559
+                    }
+                },
+                "n": 1000
+            },
+            "triples/mixed": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0.05,
+                    "inherited_vs_fixed": 0.0
+                },
+                "first_seed": 61456000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 1,
+                        "false_nomination": 0,
+                        "finalist": 12,
+                        "harmful_extension": 0,
+                        "locked_gain": 0.28,
+                        "marked": 8,
+                        "max_slots": 3015,
+                        "missing": 92142,
+                        "rechecked": 688,
+                        "retained_gain": 0.05,
+                        "seconds": 27535558.39499998,
+                        "slots": 852675,
+                        "tokens": 39380170495,
+                        "tolerance": 101.16666666666674,
+                        "wrong": 123696
+                    },
+                    "branch_recursive": {
+                        "any_extension": 448,
+                        "detected": 1,
+                        "false_nomination": 0,
+                        "finalist": 13,
+                        "harmful_extension": 118,
+                        "locked_gain": 0.38,
+                        "marked": 8,
+                        "max_slots": 2940,
+                        "missing": 92043,
+                        "rechecked": 688,
+                        "retained_gain": 0.05,
+                        "seconds": 27581752.34799998,
+                        "slots": 854175,
+                        "tokens": 39449694187,
+                        "tolerance": 101.16666666666674,
+                        "wrong": 123636
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 915,
+                        "missing": 64029,
+                        "rechecked": 1,
+                        "retained_gain": 0,
+                        "seconds": 19410700.32900001,
+                        "slots": 598875,
+                        "tokens": 27619770083,
+                        "tolerance": 101.16666666666674,
+                        "wrong": 86220
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 915,
+                        "missing": 64029,
+                        "rechecked": 1,
+                        "retained_gain": 0,
+                        "seconds": 19410700.32900001,
+                        "slots": 598875,
+                        "tokens": 27619770083,
+                        "tolerance": 101.16666666666674,
+                        "wrong": 86220
+                    }
+                },
+                "n": 1000
+            },
+            "triples/null": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 61416000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 74,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 3,
+                        "max_slots": 3015,
+                        "missing": 949112,
+                        "rechecked": 6885,
+                        "retained_gain": 0,
+                        "seconds": 274764798.4620003,
+                        "slots": 8504925,
+                        "tokens": 393098184311,
+                        "tolerance": 1038.7500000000139,
+                        "wrong": 1222190
+                    },
+                    "branch_recursive": {
+                        "any_extension": 4439,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 74,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 3,
+                        "max_slots": 3015,
+                        "missing": 949112,
+                        "rechecked": 6885,
+                        "retained_gain": 0,
+                        "seconds": 274764798.4620003,
+                        "slots": 8504925,
+                        "tokens": 393098184311,
+                        "tolerance": 1038.7500000000139,
+                        "wrong": 1222190
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 635731,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 186608484.53100058,
+                        "slots": 5758500,
+                        "tokens": 265727869294,
+                        "tolerance": 1038.7500000000139,
+                        "wrong": 820375
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 840,
+                        "missing": 635731,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 186608484.53100058,
+                        "slots": 5758500,
+                        "tokens": 265727869294,
+                        "tolerance": 1038.7500000000139,
+                        "wrong": 820375
+                    }
+                },
+                "n": 10000,
+                "risk_upper": 0.014802071873007984
+            },
+            "triples/overfit": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 61496000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 22,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 2940,
+                        "missing": 88386,
+                        "rechecked": 716,
+                        "retained_gain": 0,
+                        "seconds": 29010761.39100001,
+                        "slots": 900975,
+                        "tokens": 41586840328,
+                        "tolerance": 103.72222222222226,
+                        "wrong": 112486
+                    },
+                    "branch_recursive": {
+                        "any_extension": 486,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 22,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 2940,
+                        "missing": 88386,
+                        "rechecked": 716,
+                        "retained_gain": 0,
+                        "seconds": 29010761.39100001,
+                        "slots": 900975,
+                        "tokens": 41586840328,
+                        "tolerance": 103.72222222222226,
+                        "wrong": 112486
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 990,
+                        "missing": 64847,
+                        "rechecked": 4,
+                        "retained_gain": 0,
+                        "seconds": 21679551.49300002,
+                        "slots": 672375,
+                        "tokens": 30950990412,
+                        "tolerance": 103.72222222222226,
+                        "wrong": 82560
+                    },
+                    "strict_recursive": {
+                        "any_extension": 3,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 990,
+                        "missing": 64847,
+                        "rechecked": 4,
+                        "retained_gain": 0,
+                        "seconds": 21679551.49300002,
+                        "slots": 672375,
+                        "tokens": 30950990412,
+                        "tolerance": 103.72222222222226,
+                        "wrong": 82560
+                    }
+                },
+                "n": 1000
+            },
+            "triples/protected": {
+                "contrasts": {
+                    "any_false": 0,
+                    "branch_vs_strict": 0,
+                    "inherited_vs_fixed": 0
+                },
+                "first_seed": 61486000,
+                "lanes": {
+                    "branch_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 390,
+                        "missing": 35934,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12712742.398999995,
+                        "slots": 390000,
+                        "tokens": 17987849737,
+                        "tolerance": 106.16666666666659,
+                        "wrong": 54828
+                    },
+                    "branch_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 390,
+                        "missing": 35934,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12712742.398999995,
+                        "slots": 390000,
+                        "tokens": 17987849737,
+                        "tolerance": 106.16666666666659,
+                        "wrong": 54828
+                    },
+                    "strict_fixed": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 390,
+                        "missing": 35934,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12712742.398999995,
+                        "slots": 390000,
+                        "tokens": 17987849737,
+                        "tolerance": 106.16666666666659,
+                        "wrong": 54828
+                    },
+                    "strict_recursive": {
+                        "any_extension": 0,
+                        "detected": 0,
+                        "false_nomination": 0,
+                        "finalist": 0,
+                        "harmful_extension": 0,
+                        "locked_gain": 0,
+                        "marked": 0,
+                        "max_slots": 390,
+                        "missing": 35934,
+                        "rechecked": 0,
+                        "retained_gain": 0,
+                        "seconds": 12712742.398999995,
+                        "slots": 390000,
+                        "tokens": 17987849737,
+                        "tolerance": 106.16666666666659,
+                        "wrong": 54828
+                    }
+                },
+                "n": 1000
+            }
+        }
+    },
+    "route": {
+        "cli": {
+            "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+            "host_sha256": "58d10a0ad07175fa1d91a945cb092b42e00e9212e3740919bf1e584ff0ef9c83",
+            "version": "codex-cli 0.178.0"
+        },
+        "controller": "29c8f8b02122ba97b759d197f1b92e4774d6cb8d814d1f0aafc30c4cdfdffbd3",
+        "controls": {
+            "duplicate": {
+                "grade": "missing_edit",
+                "savings": {
+                    "bytes_removed": 237,
+                    "references": 1
+                }
+            },
+            "malformed": {
+                "grade": "fail",
+                "savings": {
+                    "bytes_removed": 0,
+                    "references": 0
+                }
+            },
+            "missing": {
+                "grade": "missing_edit",
+                "savings": {
+                    "bytes_removed": 0,
+                    "references": 0
+                }
+            },
+            "saved": {
+                "grade": "pass",
+                "savings": {
+                    "bytes_removed": 0,
+                    "references": 0
+                }
+            }
+        },
+        "effort": "low",
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "limits": {
+            "calls": 24,
+            "seconds": 960,
+            "slots": 4,
+            "tokens_per_slot": 200000
+        },
+        "model": "gpt-6-luna",
+        "result": {
+            "calls": 7,
+            "cheapest_ties": 1,
+            "handoffs": [
+                "answered",
+                "answered",
+                "needsYou",
+                "answered"
+            ],
+            "production": false,
+            "protocol": "ead4227629ab047df999bb62beb39c79488fb9ee64ffb394166c1d0483a62cc8",
+            "receipts": "ff300510d919bf23556da221ba8b1eae0b0f8de4180b670d3253cec718c2c49c",
+            "scope": "unscored transport diagnostic",
+            "search": false,
+            "seconds": [
+                43.403,
+                28.268,
+                19.773,
+                5.607
+            ],
+            "statuses": [
+                "pass",
+                "pass",
+                "missing_edit",
+                "missing_edit"
+            ],
+            "tokens": [
+                53999,
+                34808,
+                16569,
+                15737
+            ],
+            "total": 121113
+        },
+        "seed": 61419003,
+        "snapshot": {
+            "builds": {
+                "H0": {
+                    "log": "19c948e6414a5a2861c3a73d4229436a84bf8c56cdc060e93b79efa17a9ac9f5",
+                    "seconds": 455.9921801890014,
+                    "sha256": "85154597bdf85be5cfae2071fb51370f8fa9c8ce737f06923937cd76b7852547",
+                    "source": "8e2815c0e08191de91eb6a15373a98f48fd927f86d5d9483d120ae3cbb5c84de"
+                },
+                "rebuild": {
+                    "log": "76caf166e31160acf6b3758e6412480b4dc7f58109b023b5c8b34bbd31394048",
+                    "seconds": 106.06150383700151,
+                    "sha256": "85154597bdf85be5cfae2071fb51370f8fa9c8ce737f06923937cd76b7852547",
+                    "source": "8e2815c0e08191de91eb6a15373a98f48fd927f86d5d9483d120ae3cbb5c84de"
+                }
+            },
+            "deduplicate_reads": true,
+            "installed": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+            "patch": null,
+            "restart_reads": false,
+            "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5\n",
+            "version": 2
+        },
+        "wrapper": "c2a1b4e4fc773f68ea7f6a5d7747743dd57d6200047cd2e36757d4e7f996f5b5"
+    }
+}

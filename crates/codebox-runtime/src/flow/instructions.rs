@@ -23,7 +23,11 @@ const AGENT_PROTOCOL_NAME: &str = "TreeJevAgentProtocol.md";
 pub fn agent_protocol_file_for(project_dir: &Path) -> String {
     let protocol = project_treejev_dir(project_dir).join(AGENT_PROTOCOL_NAME);
     let relative = protocol.strip_prefix(project_dir).unwrap_or(&protocol);
-    relative.components().map(|part| part.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")
+    relative
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 fn lane_heading(event: &str) -> &'static str {
@@ -37,7 +41,10 @@ fn lane_heading(event: &str) -> &'static str {
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 fn or_undefined(text: Option<&String>) -> &str {
@@ -67,13 +74,26 @@ fn describe_condition(condition: &FlowCondition) -> String {
 }
 
 fn describe_when(when: Option<&FlowWhen>) -> String {
-    let Some(when) = when else { return String::new() };
+    let Some(when) = when else {
+        return String::new();
+    };
     let mut parts: Vec<String> = Vec::new();
     if let Some(all) = when.all.as_ref().filter(|all| !all.is_empty()) {
-        parts.push(all.iter().map(describe_condition).collect::<Vec<_>>().join(" and "));
+        parts.push(
+            all.iter()
+                .map(describe_condition)
+                .collect::<Vec<_>>()
+                .join(" and "),
+        );
     }
     if let Some(any) = when.any.as_ref().filter(|any| !any.is_empty()) {
-        parts.push(format!("({})", any.iter().map(describe_condition).collect::<Vec<_>>().join(" or ")));
+        parts.push(format!(
+            "({})",
+            any.iter()
+                .map(describe_condition)
+                .collect::<Vec<_>>()
+                .join(" or ")
+        ));
     }
     format!(" Only when {}.", parts.join(" and "))
 }
@@ -110,12 +130,22 @@ fn describe_step(flow: &FlowDocument, event: &str, step: &FlowStep) -> String {
                     floor.action
                 ));
             }
-            let note_text = if notes.is_empty() { String::new() } else { format!(" Then {}.", notes.join("; ")) };
+            let note_text = if notes.is_empty() {
+                String::new()
+            } else {
+                format!(" Then {}.", notes.join("; "))
+            };
             let reads = match &step.input {
-                Some(input) if input.from == "command" => format!("the output of `{}`", or_undefined(input.command.as_ref())),
+                Some(input) if input.from == "command" => {
+                    format!("the output of `{}`", or_undefined(input.command.as_ref()))
+                }
                 _ => "the hook payload".to_string(),
             };
-            let owed_text = if step.owed == Some(true) { " Only when a tree action earlier in the turn owed this tree." } else { "" };
+            let owed_text = if step.owed == Some(true) {
+                " Only when a tree action earlier in the turn owed this tree."
+            } else {
+                ""
+            };
             format!(
                 "- **{label}**: tree `{tree_id}` reads {reads}. Its action's directive reaches you as `[TreeJev: {tree_id} | Final Action: <action>]` and is the decision: follow it, and do not run the tree again yourself.{note_text}{owed_text}{matcher}{when}"
             )
@@ -137,16 +167,28 @@ fn describe_step(flow: &FlowDocument, event: &str, step: &FlowStep) -> String {
                 .filter(|(_, check)| check.event == event)
                 .map(|(name, _)| format!("`{name}`"))
                 .collect();
-            let check_text = if checks.is_empty() { String::new() } else { format!(" Checks: {}.", checks.join(", ")) };
-            format!("- **{label}**: runs the checks the turn's tree actions marked as owed.{check_text}{matcher}{when}")
+            let check_text = if checks.is_empty() {
+                String::new()
+            } else {
+                format!(" Checks: {}.", checks.join(", "))
+            };
+            format!(
+                "- **{label}**: runs the checks the turn's tree actions marked as owed.{check_text}{matcher}{when}"
+            )
         }
-        _ => format!("- **{label}**: shows the user every tree this turn ran and the action each reached.{when}"),
+        _ => format!(
+            "- **{label}**: shows the user every tree this turn ran and the action each reached.{when}"
+        ),
     }
 }
 
 fn visit_graph(graph: &TreeGraph, tree_id: &str, mentions: &mut Vec<AgentTreeMention>) {
     for (label, action) in collect_actions(graph) {
-        let delegated = action.effects.as_ref().and_then(|effects| effects.get("delegate")).and_then(|d| d.as_array());
+        let delegated = action
+            .effects
+            .as_ref()
+            .and_then(|effects| effects.get("delegate"))
+            .and_then(|d| d.as_array());
         for item in delegated.into_iter().flatten() {
             mentions.push(AgentTreeMention {
                 tree_id: string_of(item.get("treeId")),
@@ -173,11 +215,16 @@ fn visit_graph(graph: &TreeGraph, tree_id: &str, mentions: &mut Vec<AgentTreeMen
     }
 }
 
-pub fn agent_trees_of(flow: &FlowDocument, load_graph: &dyn Fn(&str) -> Option<TreeGraph>) -> Vec<AgentTreeMention> {
+pub fn agent_trees_of(
+    flow: &FlowDocument,
+    load_graph: &dyn Fn(&str) -> Option<TreeGraph>,
+) -> Vec<AgentTreeMention> {
     let mut mentions = Vec::new();
     for event in FLOW_EVENTS {
         for step in flow.steps(event) {
-            let Some(tree_id) = step.tree_id.as_ref().filter(|t| !t.is_empty()) else { continue };
+            let Some(tree_id) = step.tree_id.as_ref().filter(|t| !t.is_empty()) else {
+                continue;
+            };
             if step.kind == "agentTree" {
                 mentions.push(AgentTreeMention {
                     tree_id: tree_id.clone(),
@@ -203,10 +250,16 @@ pub fn agent_trees_of(flow: &FlowDocument, load_graph: &dyn Fn(&str) -> Option<T
 }
 
 fn tree_steps<'a>(flow: &'a FlowDocument, event: &str) -> Vec<&'a FlowStep> {
-    flow.steps(event).iter().filter(|step| step.kind == "tree" && filled(step.tree_id.as_ref())).collect()
+    flow.steps(event)
+        .iter()
+        .filter(|step| step.kind == "tree" && filled(step.tree_id.as_ref()))
+        .collect()
 }
 
-pub fn render_flow_instructions(flow: &FlowDocument, load_graph: &dyn Fn(&str) -> Option<TreeGraph>) -> String {
+pub fn render_flow_instructions(
+    flow: &FlowDocument,
+    load_graph: &dyn Fn(&str) -> Option<TreeGraph>,
+) -> String {
     let mut lines: Vec<String> = vec![
         "# TreeJev Agent Protocol".to_string(),
         String::new(),
@@ -253,10 +306,16 @@ pub fn render_flow_instructions(flow: &FlowDocument, load_graph: &dyn Fn(&str) -
         lines.push("## Agents without hooks".to_string());
         lines.push("Cursor and other agents without lifecycle hooks run these trees themselves and follow the directive each returns:".to_string());
         for step in prompt_trees {
-            lines.push(format!("- Before starting work: `treejev run {}` (or the `treejev_evaluate` tool).", or_undefined(step.tree_id.as_ref())));
+            lines.push(format!(
+                "- Before starting work: `treejev run {}` (or the `treejev_evaluate` tool).",
+                or_undefined(step.tree_id.as_ref())
+            ));
         }
         for step in stop_trees {
-            lines.push(format!("- Before finishing: `treejev run {}`.", or_undefined(step.tree_id.as_ref())));
+            lines.push(format!(
+                "- Before finishing: `treejev run {}`.",
+                or_undefined(step.tree_id.as_ref())
+            ));
         }
     }
 
@@ -276,19 +335,32 @@ pub fn render_flow_instructions(flow: &FlowDocument, load_graph: &dyn Fn(&str) -
 }
 
 pub fn render_cursor_rule(flow: &FlowDocument) -> String {
-    let mut lines: Vec<String> =
-        ["---", "description: TreeJev Policy Gate", "globs: *", "alwaysApply: true", "---", "# TreeJev Policy Verification"]
-            .iter()
-            .map(|line| line.to_string())
-            .collect();
-    for step in flow.steps("UserPromptSubmit").iter().filter(|step| step.kind == "tree") {
+    let mut lines: Vec<String> = [
+        "---",
+        "description: TreeJev Policy Gate",
+        "globs: *",
+        "alwaysApply: true",
+        "---",
+        "# TreeJev Policy Verification",
+    ]
+    .iter()
+    .map(|line| line.to_string())
+    .collect();
+    for step in flow
+        .steps("UserPromptSubmit")
+        .iter()
+        .filter(|step| step.kind == "tree")
+    {
         lines.push(format!(
             "Before proposing or applying changes, run `npx -y treejev run {}` and follow its directive.",
             or_undefined(step.tree_id.as_ref())
         ));
     }
     for step in flow.steps("Stop").iter().filter(|step| step.kind == "tree") {
-        lines.push(format!("Before you finish, run `npx -y treejev run {}` and do what its directive asks.", or_undefined(step.tree_id.as_ref())));
+        lines.push(format!(
+            "Before you finish, run `npx -y treejev run {}` and do what its directive asks.",
+            or_undefined(step.tree_id.as_ref())
+        ));
     }
     lines.join("\n") + "\n"
 }

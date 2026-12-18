@@ -1,0 +1,4 @@
+# recovery.toml with the boundary cases: after the first edit of a C++ header, a separate model call that
+# sees the request and the header's declarations writes cases, and the ones that fail go on the edit's result.
+# `active_guardrails` replaces the turn's list, so the write checks are named with them.
+active_guardrails = ["moved_block", "orphaned_caller", "tests_delegation", "shell_writes", "post_edit_checks", "stop_gates", "reply_paths", "header_link", "cut_off_recovery", "boundary_cases"]

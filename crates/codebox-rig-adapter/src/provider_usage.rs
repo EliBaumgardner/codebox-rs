@@ -87,10 +87,9 @@ pub fn compute_sync_provider_usage(query: &ProviderUsageQuery) -> Option<Provide
     let updated_at_ms = now_epoch_ms();
 
     match norm.as_str() {
-        "agy-cli" | "agy" | "antigravity" | "gemini-pro"
-        | "claude-cli" | "claude_cli" | "claude-code"
-        | "codex-cli" | "codex" | "codex_cli"
-        | "bridge" | "desktop-bridge" | "http-bridge" => None,
+        "agy-cli" | "agy" | "antigravity" | "gemini-pro" | "claude-cli" | "claude_cli"
+        | "claude-code" | "codex-cli" | "codex" | "codex_cli" | "bridge" | "desktop-bridge"
+        | "http-bridge" => None,
         "gemini-cli" | "gemini_cli" => {
             let new_in = query
                 .session_prompt_tokens
@@ -281,7 +280,11 @@ pub fn parse_agy_usage_json(raw: &str) -> Option<ProviderUsageSnapshot> {
         } else if win == "weekly" || win == "7d" || win.contains("week") {
             weekly = Some(weekly.map_or(used, |cur| cur.max(used)));
         } else if fallback.is_none() {
-            let tag = if win.is_empty() { "quota".to_string() } else { win };
+            let tag = if win.is_empty() {
+                "quota".to_string()
+            } else {
+                win
+            };
             fallback = Some((tag, used));
         }
     }
@@ -316,7 +319,10 @@ async fn fetch_agy_usage() -> Option<ProviderUsageSnapshot> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .output();
-    let output = tokio::time::timeout(SUBPROCESS_TIMEOUT, fut).await.ok()?.ok()?;
+    let output = tokio::time::timeout(SUBPROCESS_TIMEOUT, fut)
+        .await
+        .ok()?
+        .ok()?;
     if !output.status.success() {
         return None;
     }
@@ -387,7 +393,12 @@ async fn read_claude_oauth_access_token() -> Option<String> {
     #[cfg(target_os = "macos")]
     {
         let fut = Command::new("security")
-            .args(["find-generic-password", "-s", "Claude Code-credentials", "-w"])
+            .args([
+                "find-generic-password",
+                "-s",
+                "Claude Code-credentials",
+                "-w",
+            ])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -407,7 +418,9 @@ async fn read_claude_oauth_access_token() -> Option<String> {
 
     // 2. Fallback to ~/.claude/.credentials.json (Linux / file-backed Claude Code)
     if let Some(home) = std::env::var_os("HOME") {
-        let path = PathBuf::from(home).join(".claude").join(".credentials.json");
+        let path = PathBuf::from(home)
+            .join(".claude")
+            .join(".credentials.json");
         if let Ok(text) = tokio::fs::read_to_string(path).await
             && let Ok(creds) = serde_json::from_str::<ClaudeCredentialsFile>(text.trim())
             && let Some(tok) = creds
@@ -682,7 +695,10 @@ async fn read_bridge_usage() -> Option<ProviderUsageSnapshot> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .output();
-    let output = tokio::time::timeout(BRIDGE_USAGE_TIMEOUT, fut).await.ok()?.ok()?;
+    let output = tokio::time::timeout(BRIDGE_USAGE_TIMEOUT, fut)
+        .await
+        .ok()?
+        .ok()?;
     if !output.status.success() {
         return None;
     }
@@ -825,8 +841,10 @@ mod tests {
     #[test]
     fn parses_codex_rollout_rate_limits_from_latest_event() {
         let jsonl = concat!(
-            r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":10.0,"window_minutes":300},"secondary":{"used_percent":2.0,"window_minutes":10080}}}}"#, "\n",
-            r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":23.0,"window_minutes":300},"secondary":{"used_percent":4.0,"window_minutes":10080}}}}"#, "\n"
+            r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":10.0,"window_minutes":300},"secondary":{"used_percent":2.0,"window_minutes":10080}}}}"#,
+            "\n",
+            r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":23.0,"window_minutes":300},"secondary":{"used_percent":4.0,"window_minutes":10080}}}}"#,
+            "\n"
         );
         let snap = parse_codex_rollout_rate_limits(jsonl).unwrap();
         assert_eq!(snap.label, "Codex");
@@ -872,12 +890,14 @@ mod tests {
         assert_eq!(gemini.label, "Gemini");
         assert_eq!(gemini.summary, "14k tok (3 req)");
 
-        assert!(compute_sync_provider_usage(&ProviderUsageQuery {
-            provider: "bridge".into(),
-            prompts_completed: 2,
-            ..Default::default()
-        })
-        .is_none());
+        assert!(
+            compute_sync_provider_usage(&ProviderUsageQuery {
+                provider: "bridge".into(),
+                prompts_completed: 2,
+                ..Default::default()
+            })
+            .is_none()
+        );
     }
 
     #[test]

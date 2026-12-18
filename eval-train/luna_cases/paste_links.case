@@ -1,0 +1,180 @@
+api design SequenceTree e637b7e ClipboardTests.cpp, copied parent links and binding offsets
+@prompt
+Paste selected nodes into the same score. Assign consecutive fresh IDs above the current maximum in first-occurrence order of valid selected IDs. Ignore missing IDs and duplicates. Copy color and pitch offset verbatim. Remap all parent links pointing to copied nodes (including forward and cyclic links), preserving their order. Drop external links. Return new root IDs in paste order, meaning copied nodes without any retained parent. Never change originals. IDs are positive, increments fit int.
+@review
+Clipboard import has to allocate independent identities before fixing relationships. Compare a remap pass with indexed lookup in a stable selection list. Single-pass link rewriting silently drops forward parents. Include duplicate selections, prior holes and mutually linked members.
+@common
+#pragma once
+#include <algorithm>
+#include <map>
+#include <vector>
+using Ids = std::vector<int>;
+struct Node {
+    int color, pitch;
+    Ids parents;
+    bool operator==(const Node &) const = default;
+};
+using Score = std::map<int, Node>;
+@start
+@@ clipboard.hpp
+#pragma once
+#include "context.hpp"
+struct Clipboard {
+    Score &score;
+    Ids paste(Ids selected);
+};
+@@ paste.cpp
+#include "clipboard.hpp"
+Ids Clipboard::paste(Ids selected) {
+    Ids roots;
+    for (int id : selected)
+        if (score.contains(id)) {
+            int copy = score.rbegin()->first + 1;
+            score[copy] = score.at(id);
+            roots.push_back(copy);
+        }
+    return roots;
+}
+@fix
+@@ clipboard.hpp
+#pragma once
+#include "context.hpp"
+struct Clipboard {
+    Score &score;
+    Ids paste(Ids selected);
+
+  private:
+    Node clone(int, const std::map<int, int> &) const;
+};
+@@ paste.cpp
+#include "clipboard.hpp"
+Node Clipboard::clone(int id, const std::map<int, int> &remap) const {
+    auto copy = score.at(id);
+    copy.parents.clear();
+    for (int p : score.at(id).parents)
+        if (remap.contains(p))
+            copy.parents.push_back(remap.at(p));
+    return copy;
+}
+Ids Clipboard::paste(Ids selected) {
+    Ids order, roots;
+    std::map<int, int> remap;
+    int next = score.empty() ? 0 : score.rbegin()->first;
+    for (int id : selected)
+        if (score.contains(id) && !remap.contains(id)) {
+            order.push_back(id);
+            remap[id] = ++next;
+        }
+    for (int id : order) {
+        int key = remap.at(id);
+        auto node = clone(id, remap);
+        if (node.parents.empty())
+            roots.push_back(key);
+        score[key] = node;
+    }
+    return roots;
+}
+@alt
+@@ clipboard.hpp
+#pragma once
+#include "context.hpp"
+struct Clipboard {
+    Score &score;
+    Ids paste(Ids selected);
+
+  private:
+    Ids unique(Ids) const;
+};
+@@ paste.cpp
+#include "clipboard.hpp"
+Ids Clipboard::unique(Ids ids) const {
+    Ids out;
+    for (int x : ids)
+        if (score.count(x) && std::find(out.begin(), out.end(), x) == out.end())
+            out.push_back(x);
+    return out;
+}
+Ids Clipboard::paste(Ids selected) {
+    auto ids = unique(selected);
+    Ids roots;
+    if (ids.empty())
+        return roots;
+    int base = score.rbegin()->first;
+    int i = 0;
+    for (int id : ids) {
+        int key = base + (++i);
+        Node n = score.at(id);
+        Ids links;
+        for (int parent : n.parents) {
+            auto it = std::find(ids.begin(), ids.end(), parent);
+            if (it != ids.end())
+                links.push_back(base + 1 + (it - ids.begin()));
+        }
+        n.parents = links;
+        if (n.parents.empty())
+            roots.push_back(key);
+        score.emplace(key, n);
+    }
+    return roots;
+}
+@bad
+@@ clipboard.hpp
+#pragma once
+#include "context.hpp"
+struct Clipboard {
+    Score &score;
+    Ids paste(Ids selected);
+
+  private:
+    Node clone(int, const std::map<int, int> &) const;
+};
+@@ paste.cpp
+#include "clipboard.hpp"
+Node Clipboard::clone(int id, const std::map<int, int> &remap) const {
+    auto copy = score.at(id);
+    copy.parents.clear();
+    for (int p : score.at(id).parents)
+        if (remap.contains(p) && remap.at(p) < remap.at(id))
+            copy.parents.push_back(remap.at(p));
+    return copy;
+}
+Ids Clipboard::paste(Ids selected) {
+    Ids order, roots;
+    std::map<int, int> remap;
+    int next = score.empty() ? 0 : score.rbegin()->first;
+    for (int id : selected)
+        if (score.contains(id) && !remap.contains(id)) {
+            order.push_back(id);
+            remap[id] = ++next;
+        }
+    for (int id : order) {
+        int key = remap.at(id);
+        auto node = clone(id, remap);
+        if (node.parents.empty())
+            roots.push_back(key);
+        score[key] = node;
+    }
+    return roots;
+}
+@example
+    Score s{{1, {5, 2, {}}}, {2, {9, -1, {1}}}};
+    Clipboard c{s};
+    CHECK(c.paste({1, 2}) == Ids{3});
+    CHECK(s.at(4) == Node{9, -1, {3}});
+@check
+    Score s{{2, {9, 4, {8, 5, 6}}},
+            {5, {1, -1, {8}}},
+            {6, {7, 0, {2}}},
+            {8, {4, 2, {}}}};
+    auto old = s;
+    Clipboard c{s};
+    CHECK(c.paste({2, 9, 6, 5, 6, 16}) == Ids{11});
+    CHECK(s.size() == 7);
+    CHECK(s.at(9) == Node{9, 4, {11, 10}} && s.at(10) == Node{7, 0, {9}} &&
+          s.at(11) == Node{1, -1, {}});
+    for (auto [k, v] : old)
+        CHECK(s.at(k) == v);
+    CHECK(c.paste({6, 5}) == Ids{12, 13});
+    CHECK(c.paste({}).empty() && s.size() == 9);
+@client
+#include "clipboard.hpp"

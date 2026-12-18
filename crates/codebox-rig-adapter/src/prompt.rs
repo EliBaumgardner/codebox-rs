@@ -3,8 +3,8 @@
 
 use codebox_runtime::TurnMode;
 
-use crate::config::HarnessConfig;
 use crate::TurnPolicyBridge;
+use crate::config::HarnessConfig;
 
 /// Providers with server-side KV prefix caching + persistent `--resume` benefit far more
 /// from a byte-immutable system prompt & tool catalog than from a smaller Turn-1 Chat stub.
@@ -54,10 +54,19 @@ mod tests {
     fn workspace_system_prompt_is_byte_immutable_across_dir_and_mode_changes() {
         let cfg_a = HarnessConfig::for_project(PathBuf::from("/tmp/proj_a"));
         let cfg_b = HarnessConfig::for_project(PathBuf::from("/tmp/proj_b"));
-        let inquiry = TurnPolicyBridge::from_profile(TurnProfile::classify_heuristic("where is processBlock", "cxx"));
-        let code = TurnPolicyBridge::from_profile(TurnProfile::classify_heuristic("implement commit_safe in Source/Engine.cpp", "cxx"));
+        let inquiry = TurnPolicyBridge::from_profile(TurnProfile::classify_heuristic(
+            "where is processBlock",
+            "cxx",
+        ));
+        let code = TurnPolicyBridge::from_profile(TurnProfile::classify_heuristic(
+            "implement commit_safe in Source/Engine.cpp",
+            "cxx",
+        ));
 
-        assert_eq!(build_system_prompt(&cfg_a, &inquiry, false), build_system_prompt(&cfg_b, &code, true));
+        assert_eq!(
+            build_system_prompt(&cfg_a, &inquiry, false),
+            build_system_prompt(&cfg_b, &code, true)
+        );
     }
 
     #[test]

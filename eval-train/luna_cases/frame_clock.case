@@ -1,0 +1,205 @@
+ui design ArsNovaUI 675de44 FrameClock.cpp, advance
+@prompt
+Canvas animations share one display source. Fix FrameClock so that active callbacks run in subscription order, removals take effect immediately (even self-removal), and additions wait until the next frame. A Lease is a shared subscription, released by the last copy. Attach once on the first subscription, detach once at the last release or clock destruction. Destroying a lease after the clock is safe. Display outlives the clock. Single UI thread, no nested frames, no destroying the clock inside callbacks.
+@review
+The canvas owns the clock. Each item owns its lease. Compare a weak slot snapshot with stable indices into a growing list. A strong callback snapshot still invokes removed subscribers. Trace order and source transitions.
+@common
+#pragma once
+#include <memory>
+#include <functional>
+#include <vector>
+using Action = std::function<void()>;
+using Lease = std::shared_ptr<void>;
+struct Display {
+    int opens = 0, closes = 0;
+    void attach() { ++opens; }
+    void detach() { ++closes; }
+};
+@start
+#pragma once
+#include "context.hpp"
+struct FrameClock {
+    Display &display;
+    explicit FrameClock(Display &d) : display(d) {}
+    std::vector<Action> items;
+    Lease subscribe(Action f) {
+        display.attach();
+        items.push_back(f);
+        return std::make_shared<int>(1);
+    }
+    void advance() {
+        for (auto &f : items)
+            f();
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct FrameClock {
+    Display &display;
+    explicit FrameClock(Display &d) : display(d) {}
+    struct State {
+        Display *d;
+        unsigned count = 0;
+        ~State() {
+            if (count)
+                d->detach();
+        }
+    };
+    std::shared_ptr<State> state{new State{&display}};
+    std::vector<std::weak_ptr<std::shared_ptr<Action>>> items;
+    Lease subscribe(Action f) {
+        if (!state->count++)
+            display.attach();
+        std::shared_ptr<std::shared_ptr<Action>> action(
+            new std::shared_ptr<Action>(std::make_shared<Action>(f)),
+            [s = std::weak_ptr<State>(state)](auto *a) {
+                if (auto p = s.lock(); p && !--p->count)
+                    p->d->detach();
+                delete a;
+            });
+        items.push_back(action);
+        return action;
+    }
+    void advance() {
+        auto frame = items;
+        for (auto &weak : frame)
+            if (auto a = weak.lock()) {
+                auto fn = *a;
+                a.reset();
+                (*fn)();
+            }
+        std::erase_if(items, [](auto &w) { return w.expired(); });
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct FrameClock {
+    Display &display;
+    explicit FrameClock(Display &d) : display(d) {}
+    struct List {
+        std::vector<std::shared_ptr<Action>> actions;
+        Display *d;
+        int live = 0;
+        ~List() {
+            if (live)
+                d->detach();
+        }
+    };
+    std::shared_ptr<List> list{new List{{}, &display}};
+    Lease subscribe(Action f) {
+        auto i = list->actions.size();
+        list->actions.push_back(std::make_shared<Action>(f));
+        if (++list->live == 1)
+            display.attach();
+        return Lease(new int, [w = std::weak_ptr<List>(list), i](void *p) {
+            delete static_cast<int *>(p);
+            if (auto s = w.lock()) {
+                s->actions[i].reset();
+                if (!--s->live)
+                    s->d->detach();
+            }
+        });
+    }
+    void advance() {
+        auto n = list->actions.size();
+        for (unsigned i = 0; i < n; ++i)
+            if (auto f = list->actions[i])
+                (*f)();
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct FrameClock {
+    Display &display;
+    explicit FrameClock(Display &d) : display(d) {}
+    struct State {
+        Display *d;
+        unsigned count = 0;
+        ~State() {
+            if (count)
+                d->detach();
+        }
+    };
+    std::shared_ptr<State> state{new State{&display}};
+    std::vector<std::weak_ptr<Action>> items;
+    Lease subscribe(Action f) {
+        if (!state->count++)
+            display.attach();
+        std::shared_ptr<Action> action(
+            new Action(f), [s = std::weak_ptr<State>(state)](Action *a) {
+                if (auto p = s.lock(); p && !--p->count)
+                    p->d->detach();
+                delete a;
+            });
+        items.push_back(action);
+        return action;
+    }
+    void advance() {
+        std::vector<Action> frame;
+        for (auto &weak : items)
+            if (auto a = weak.lock())
+                frame.push_back(*a);
+        for (auto &f : frame)
+            f();
+        std::erase_if(items, [](auto &w) { return w.expired(); });
+    }
+};
+@example
+    Display d;
+    FrameClock clock(d);
+    int n = 0;
+    auto a = clock.subscribe([&] { ++n; });
+    clock.advance();
+    a.reset();
+    clock.advance();
+    CHECK(n == 1);
+    CHECK(d.opens == 1 && d.closes == 1);
+@check
+    Display d;
+    Lease a, b, c;
+    std::vector<int> log;
+    {
+        FrameClock clock(d);
+        a = clock.subscribe([&] {
+            log.push_back(1);
+            b.reset();
+            c = clock.subscribe([&] { log.push_back(3); });
+            a.reset();
+        });
+        b = clock.subscribe([&] { log.push_back(2); });
+        auto keep = clock.subscribe([&] { log.push_back(4); });
+        clock.advance();
+        CHECK(log == std::vector<int>{1, 4});
+        clock.advance();
+        CHECK(log == std::vector<int>{1, 4, 4, 3});
+        auto copy = keep;
+        keep.reset();
+        c.reset();
+        CHECK(d.closes == 0);
+        copy.reset();
+        CHECK(d.closes == 1);
+        b = clock.subscribe([] {});
+        CHECK(d.opens == 2);
+    }
+    CHECK(d.closes == 2);
+    b.reset();
+    CHECK(d.closes == 2);
+    {
+        FrameClock clock(d);
+        int n = 0;
+        a = clock.subscribe([&, i = 0]() mutable {
+            n = ++i;
+            if (n == 2) {
+                a.reset();
+                CHECK(d.closes == 3);
+            }
+        });
+        clock.advance();
+        clock.advance();
+        clock.advance();
+        CHECK(n == 2);
+        CHECK(d.opens == 3);
+    }

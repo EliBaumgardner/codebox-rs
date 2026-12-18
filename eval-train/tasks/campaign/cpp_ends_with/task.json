@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_ends_with",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "ends_with in text/suffix.h fails when suffix is longer than text. Fix it to return false in that case and to keep its results otherwise, with an empty suffix matching every text. Keep its signature.",
+  "test_command": "c++ -std=c++17 -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

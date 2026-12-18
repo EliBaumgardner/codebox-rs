@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CodeBox recursive development study v2",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+$"
+    },
+    "scope": {
+      "enum": [
+        "development",
+        "research"
+      ]
+    },
+    "provider_revision": {
+      "const": "opaque"
+    },
+    "plan": {
+      "type": "string",
+      "minLength": 1
+    },
+    "snapshot": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "binary_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evidence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "qualification": {
+      "type": "string",
+      "minLength": 1
+    },
+    "root_check": {
+      "type": "string",
+      "minLength": 1
+    },
+    "finalist": {"type": "string", "minLength": 1},
+    "private": {
+      "type": "string",
+      "minLength": 1
+    },
+    "useful": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "noninferiority": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "saving": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "target_families": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "policies": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "const": "paired"
+        },
+        {
+          "enum": [
+            "sequential",
+            "bayes",
+            "explore",
+            "stability",
+            "hybrid"
+          ]
+        }
+      ]
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 50,
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "object",
+          "properties": {
+            "folder": {
+              "type": "string",
+              "minLength": 1
+            },
+            "family": {
+              "type": "string",
+              "minLength": 1
+            },
+            "editable": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "folder",
+            "family",
+            "editable"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "ram": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scratch": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "retained": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "ram",
+        "scratch",
+        "retained"
+      ],
+      "additionalProperties": false
+    },
+    "budgets": {
+      "type": "object",
+      "properties": {
+        "winner": {"$ref": "#/$defs/budget"},
+        "lane": {
+          "$ref": "#/$defs/budget"
+        },
+        "root": {
+          "$ref": "#/$defs/budget"
+        },
+        "validation": {
+          "$ref": "#/$defs/budget"
+        },
+        "research": {
+          "$ref": "#/$defs/budget"
+        }
+      },
+      "required": [
+        "lane",
+        "root"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "id",
+    "scope",
+    "provider_revision",
+    "plan",
+    "snapshot",
+    "source",
+    "source_digest",
+    "binary_digest",
+    "evidence",
+    "evidence_digest",
+    "qualification",
+    "root_check",
+    "useful",
+    "noninferiority",
+    "saving",
+    "policies",
+    "blocks",
+    "resources",
+    "budgets"
+  ],
+  "additionalProperties": false,
+  "allOf": [{
+    "if": {"required": ["finalist"]},
+    "then": {"properties": {"scope": {"const": "development"}, "budgets": {"required": ["winner"]}}},
+    "else": {"properties": {"budgets": {"not": {"required": ["winner"]}}}}
+  }, {
+    "if": {"properties": {"policies": {"contains": {"const": "stability"}}}},
+    "then": {"required": ["target_families"]},
+    "else": {"not": {"required": ["target_families"]}}
+  }],
+  "$defs": {
+    "budget": {
+      "type": "object",
+      "properties": {
+        "tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "calls": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "trials": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "tokens",
+        "calls",
+        "trials",
+        "seconds"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "if": {
+    "properties": {
+      "scope": {
+        "const": "research"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "private"
+    ],
+    "properties": {
+      "budgets": {
+        "required": [
+          "research",
+          "validation"
+        ]
+      }
+    }
+  },
+  "else": {
+    "not": {
+      "required": [
+        "private"
+      ]
+    },
+    "properties": {
+      "budgets": {
+        "not": {"anyOf": [{"required": ["research"]}, {"required": ["validation"]}]}
+      }
+    }
+  }
+}

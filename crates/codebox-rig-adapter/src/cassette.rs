@@ -100,7 +100,9 @@ fn is_token_count_key(lower_key: &str) -> bool {
 pub fn scrub_json(val: &serde_json::Value) -> serde_json::Value {
     match val {
         serde_json::Value::String(s) => serde_json::Value::String(scrub_secrets(s)),
-        serde_json::Value::Array(arr) => serde_json::Value::Array(arr.iter().map(scrub_json).collect()),
+        serde_json::Value::Array(arr) => {
+            serde_json::Value::Array(arr.iter().map(scrub_json).collect())
+        }
         serde_json::Value::Object(map) => {
             let mut next = serde_json::Map::new();
             for (k, v) in map {

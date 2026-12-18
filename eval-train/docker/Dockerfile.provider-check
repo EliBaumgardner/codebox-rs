@@ -1,0 +1,5 @@
+# Public standalone C++ fixtures only. Repository campaigns use Dockerfile.worker.
+FROM ubuntu:24.04
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    g++ python3 git ca-certificates && rm -rf /var/lib/apt/lists/* && mkdir -p /worker
+WORKDIR /work

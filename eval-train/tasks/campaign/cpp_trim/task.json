@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_trim",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "trim in text/trim.h fails on input that is empty or holds only blanks (space, tab, carriage return, newline). Fix it to return an empty view in those cases and to keep returning a view into the original text otherwise. Keep its signature.",
+  "test_command": "c++ -std=c++17 -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

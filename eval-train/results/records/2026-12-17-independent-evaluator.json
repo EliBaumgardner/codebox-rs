@@ -1,0 +1,57 @@
+{
+  "id": "2026-12-17-independent-evaluator",
+  "date": "2026-12-17",
+  "decision": "independent-winner-20261217",
+  "sessions": [
+    "codex 01a284d5"
+  ],
+  "question": "How often does the independent evaluator accept a real five-point gain, and how often harm?",
+  "kind": "simulation",
+  "workload": {
+    "name": "Resampled from 45 historical families",
+    "families": 258,
+    "attempts_per_arm": 774,
+    "exposed": true
+  },
+  "solver": "none",
+  "arms": [
+    {
+      "name": "five-point gain accepted, attempts kept in threes",
+      "passes": 2716,
+      "attempts": 3000
+    },
+    {
+      "name": "five-point gain accepted, attempts drawn singly",
+      "passes": 2389,
+      "attempts": 3000
+    },
+    {
+      "name": "unchanged proposal accepted, threes",
+      "passes": 101,
+      "attempts": 3000
+    },
+    {
+      "name": "unchanged proposal accepted, singly",
+      "passes": 97,
+      "attempts": 3000
+    }
+  ],
+  "comparison": {
+    "test": "paired family test with tokens per verified repair",
+    "effect": "79.6 to 90.5% sensitivity, under 4.1% false acceptance; a five-point loss in one area offset elsewhere passes 17.2 to 21.9%",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "qualified",
+  "summary": "The evaluator accepts most simulated five-point gains but lets about a fifth of hidden one-area losses through at the ordinary budget.",
+  "limits": [
+    "Simulated; live acceptance unknown.",
+    "Resampling 45 families cannot create independent tasks.",
+    "Proposal generation and the early screen were scripted."
+  ],
+  "planning": "One independent decision reserves about 2,436 to 2,592 solver assignments (about 125 million modeled tokens); hidden-harm escape falls under 2% only at four times that budget.",
+  "artifacts": [
+    "results/2026-12-17-winner.md",
+    "results/2026-12-17-winner.json"
+  ]
+}

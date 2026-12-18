@@ -22,9 +22,9 @@ pub use model::{
     TreeGraph, TreeNode, UnitField, UnitOutcome, UnitSpec,
 };
 pub use units::{
-    UnitRejection, UnitRunReport, UnitVerdict, read_file_fields, run_tree_over_units,
-    validate_unit,
+    UnitRejection, UnitRunReport, UnitVerdict, read_file_fields, run_tree_over_units, validate_unit,
 };
 pub use walk::{
-    EvaluatorUsage, RunResult, RunStatus, Step, TerminalAction, evaluator_usage, run_tree, step_confidence,
+    EvaluatorUsage, RunResult, RunStatus, Step, TerminalAction, evaluator_usage, run_tree,
+    step_confidence,
 };

@@ -61,6 +61,29 @@ def test_losses_do_not_cancel_and_repeats_do_not_inflate_families():
     assert compare(tasks, rows, **params)["problems"]
 
 
+@pytest.mark.parametrize("value", [None, True, 1.5, 0, -1, 60, 61])
+def test_shell_timeout_must_fit_the_worker_budget(tmp_path, value):
+    path = tmp_path / "plan.json"
+    plan = dict(repeats=1, timeout=60, token_cap=100, max_trials=1, shell_timeout=value)
+    campaign.write(path, plan)
+    with pytest.raises(ValueError, match="shell_timeout must"):
+        campaign.plan_from(path)
+
+
+def test_local_accuracy_keeps_observed_cost_without_a_cost_veto():
+    tasks, rows, params = panel([(False, True)] * 100)
+    params.update(objective="local_accuracy", token_cap=None)
+    for row in rows:
+        if row["arm"] == "b":
+            row["tokens"] = 180000
+    result = compare(tasks, rows, **params)
+    assert result["eligible"] and result["decision"] == "improved"
+    assert result["token_bounds"] is None and result["tokens_delta"] > 0
+    assert campaign.select({"b": {"baseline/val": result}}, "local_accuracy") == "b"
+    rows[0]["tokens"] = None
+    assert compare(tasks, rows, **params)["problems"]
+
+
 def test_strict_uncertainty_and_cost():
     tasks, rows, params = panel([(False, True)])
     result = compare(tasks, rows, **params)
@@ -182,6 +205,23 @@ def make_plan(tmp_path):
     path = tmp_path / "input.json"
     campaign.write(path, spec)
     return path, spec
+
+
+def test_shell_budget_changes_the_plan_and_reaches_the_solver(tmp_path):
+    path, spec = make_plan(tmp_path)
+    original = campaign.plan_from(path)
+    campaign.write(path, dict(spec, shell_timeout=2))
+    bounded = campaign.plan_from(path)
+    assert campaign.fingerprint(bounded) != campaign.fingerprint(original)
+    script = tmp_path / "worker"
+    script.write_text('#!/bin/sh\nprintf "%s" "$CODEBOX_EVAL_SHELL_SECONDS" > shell-budget\n')
+    script.chmod(0o755)
+    for plan, expected in [(original, ""), (bounded, "2")]:
+        work = tmp_path / ("run" + expected)
+        project = work / "project"
+        project.mkdir(parents=True)
+        workers.solve(plan, campaign._arm(tmp_path, {"binary": "worker"}), work, ["go"], work)
+        assert (project / "shell-budget").read_text() == expected
 
 
 def fake_trial(plan, task, arm, dest):

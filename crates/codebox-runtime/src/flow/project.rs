@@ -58,7 +58,9 @@ fn find_local_project_tree_dir(start_dir: &Path) -> Option<PathBuf> {
 pub fn sanitize_tree_id(identifier: &str, now_ms: u64) -> String {
     let trimmed = identifier.trim();
     let without_ext = match trimmed.len().checked_sub(5) {
-        Some(idx) if trimmed.is_char_boundary(idx) && trimmed[idx..].eq_ignore_ascii_case(".json") => {
+        Some(idx)
+            if trimmed.is_char_boundary(idx) && trimmed[idx..].eq_ignore_ascii_case(".json") =>
+        {
             &trimmed[..idx]
         }
         _ => trimmed,
@@ -135,11 +137,15 @@ pub fn harness_flow_id(paths: &ProjectPaths, harness: &str) -> Option<String> {
 }
 
 pub fn load_flow(paths: &ProjectPaths, flow_id: &str) -> Result<FlowDocument> {
-    let flow_path = paths
-        .flows_dir
-        .join(format!("{}.json", sanitize_tree_id(flow_id, current_time_ms())));
+    let flow_path = paths.flows_dir.join(format!(
+        "{}.json",
+        sanitize_tree_id(flow_id, current_time_ms())
+    ));
     if !flow_path.exists() {
-        bail!("Flow \"{flow_id}\" not found in {}", paths.flows_dir.display());
+        bail!(
+            "Flow \"{flow_id}\" not found in {}",
+            paths.flows_dir.display()
+        );
     }
     let raw = fs::read_to_string(&flow_path)?;
     match serde_json::from_str::<FlowDocument>(&raw) {
@@ -148,7 +154,10 @@ pub fn load_flow(paths: &ProjectPaths, flow_id: &str) -> Result<FlowDocument> {
     }
 }
 
-pub fn default_flow_for(project_config: &Map<String, Value>, explicit_tree_id: Option<&str>) -> FlowDocument {
+pub fn default_flow_for(
+    project_config: &Map<String, Value>,
+    explicit_tree_id: Option<&str>,
+) -> FlowDocument {
     let tree_id = match explicit_tree_id {
         Some(id) if !id.is_empty() => id.to_string(),
         _ => project_config
@@ -194,7 +203,12 @@ pub fn default_flow_for(project_config: &Map<String, Value>, explicit_tree_id: O
         name: "Default flow".to_string(),
         description: Some("The project tree on every prompt".to_string()),
         plugins: None,
-        report_trees: Some(project_config.get("reportTreesOnStop").and_then(Value::as_bool) == Some(true)),
+        report_trees: Some(
+            project_config
+                .get("reportTreesOnStop")
+                .and_then(Value::as_bool)
+                == Some(true),
+        ),
         inject_instructions: Some(true),
         checks: None,
         hook_descriptions: None,

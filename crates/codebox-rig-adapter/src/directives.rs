@@ -174,7 +174,11 @@ impl ProjectDirectives {
             out.push('\n');
         }
         if !self.over_budget.is_empty() {
-            let names: Vec<String> = self.over_budget.iter().map(|path| path.display().to_string()).collect();
+            let names: Vec<String> = self
+                .over_budget
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect();
             out.push_str(&format!(
                 "\nNot included (over the {} KB budget); read them with `read` when the work reaches them: {}\n",
                 DIRECTIVES_BUDGET_BYTES / 1024,
@@ -207,13 +211,21 @@ mod tests {
         let dir = scratch();
         fs::write(dir.join(".claude/CLAUDE.md"), "Core includes no JUCE.\n").unwrap();
         fs::write(dir.join("AGENTS.md"), "Run the tests before reporting.\n").unwrap();
-        fs::write(dir.join(".claude/design-rules.md"), "Never use ternary operators.\n").unwrap();
+        fs::write(
+            dir.join(".claude/design-rules.md"),
+            "Never use ternary operators.\n",
+        )
+        .unwrap();
         fs::write(
             dir.join(".claude/refactor.toml"),
             "edit_roots = [\"Source\"]\n[gates]\nrules_file = \".claude/design-rules.md\"\nprocedure_file = \".claude/missing.md\"\n",
         )
         .unwrap();
-        fs::write(dir.join("Source/Core/AGENTS.md"), "Core: plain structs only.\n").unwrap();
+        fs::write(
+            dir.join("Source/Core/AGENTS.md"),
+            "Core: plain structs only.\n",
+        )
+        .unwrap();
 
         let directives = ProjectDirectives::discover(&dir.join("Source/Core"));
         let names: Vec<String> = directives

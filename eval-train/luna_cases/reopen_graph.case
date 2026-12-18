@@ -1,0 +1,129 @@
+plugin invariant SequenceTree e637b7e EditorOpeningTests.cpp, deferred restore
+@prompt
+A pending graph restore is lost when the plugin window closes. Preserve graph state independently of the editor. queue accepts an owned copy. drain on the message thread applies the most recent pending graph (including empty) once, updating an open editor too. open displays the last applied graph. close removes the editor. While closed, shown is empty optional. The audio tick must never apply pending changes.
+@review
+Processor and window share graph state. Compare a retained document and lazy rendering with explicit synchronization into the view. Restoring only to the open view loses work across close. Drain while closed and reopen.
+@common
+#pragma once
+#include <optional>
+#include <vector>
+using Graph = std::vector<int>;
+@start
+#pragma once
+#include "context.hpp"
+struct Plugin {
+    std::optional<Graph> window, pending;
+    void open() { window = Graph{}; }
+    void close() {
+        window.reset();
+        pending.reset();
+    }
+    void queue(Graph g) { pending = g; }
+    void audio() { drain(); }
+    void drain() {
+        if (window && pending)
+            window = pending;
+        pending.reset();
+    }
+    std::optional<Graph> shown() const { return window; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Plugin {
+    std::optional<Graph> pending;
+    Graph graph;
+    bool active = false;
+    void open() { active = true; }
+    void close() { active = false; }
+    void queue(Graph g) { pending = g; }
+    void audio() {}
+    void drain() {
+        if (pending)
+            graph = *pending;
+        pending.reset();
+    }
+    std::optional<Graph> shown() const {
+        if (active)
+            return graph;
+        return {};
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Plugin {
+    std::optional<Graph> view;
+    Graph document, next;
+    bool waiting = false;
+    void open() { view = document; }
+    void close() { view.reset(); }
+    void queue(Graph g) {
+        waiting = true;
+        next.swap(g);
+    }
+    void audio() {}
+    void drain() {
+        if (!waiting)
+            return;
+        waiting = false;
+        document.swap(next);
+        if (view)
+            open();
+    }
+    std::optional<Graph> shown() const { return view; }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Plugin {
+    std::optional<Graph> pending;
+    Graph graph;
+    bool active = false;
+    void open() { active = true; }
+    void close() { active = false; }
+    void queue(Graph g) { pending = g; }
+    void audio() {}
+    void drain() {
+        if (active && pending)
+            graph = *pending;
+        pending.reset();
+    }
+    std::optional<Graph> shown() const {
+        if (active)
+            return graph;
+        return {};
+    }
+};
+@example
+    Plugin p;
+    p.open();
+    p.queue({1, 2});
+    p.audio();
+    CHECK(p.shown() == Graph{});
+    p.drain();
+    CHECK(p.shown() == Graph{1, 2});
+@check
+    Plugin p;
+    p.open();
+    p.queue({5});
+    p.close();
+    p.drain();
+    CHECK(!p.shown());
+    p.open();
+    CHECK(p.shown() == Graph{5});
+    Graph x{9};
+    p.queue({8});
+    p.queue(x);
+    x.clear();
+    p.close();
+    p.open();
+    CHECK(p.shown() == Graph{5});
+    p.drain();
+    p.drain();
+    CHECK(p.shown() == Graph{9});
+    p.queue({});
+    p.drain();
+    p.close();
+    p.open();
+    CHECK(p.shown() == Graph{});

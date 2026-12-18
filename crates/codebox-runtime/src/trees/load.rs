@@ -112,9 +112,7 @@ fn resolve_references(trees_dir: &Path, graph: &mut TreeGraph, open: &[String]) 
         }
 
         if enc.subgraph.is_some() {
-            bail!(
-                "Encapsulator \"{node_id}\" has both treeRef and an embedded subgraph"
-            );
+            bail!("Encapsulator \"{node_id}\" has both treeRef and an embedded subgraph");
         }
 
         let ref_id = tree_id_stem(&tree_ref);
@@ -137,9 +135,7 @@ fn resolve_references(trees_dir: &Path, graph: &mut TreeGraph, open: &[String]) 
             if !parents.contains(leaf_id.as_str())
                 && !matches!(leaf_node.config, DecisionConfig::Action(_))
             {
-                bail!(
-                    "Referenced tree \"{tree_ref}\" has a non-action leaf \"{leaf_id}\""
-                );
+                bail!("Referenced tree \"{tree_ref}\" has a non-action leaf \"{leaf_id}\"");
             }
         }
 
@@ -173,7 +169,10 @@ pub fn validate_tree(graph: &TreeGraph) -> Vec<String> {
     if roots.is_empty() {
         errors.push("No root node found (every node has a parent)".to_string());
     } else if roots.len() > 1 {
-        errors.push(format!("Multiple root candidates found: {}", roots.join(", ")));
+        errors.push(format!(
+            "Multiple root candidates found: {}",
+            roots.join(", ")
+        ));
     }
 
     match graph.nodes.get(&graph.root_id) {
@@ -185,7 +184,10 @@ pub fn validate_tree(graph: &TreeGraph) -> Vec<String> {
         }
         Some(root) => {
             if root.parent_id.is_some() {
-                errors.push(format!("Root node \"{}\" cannot have a parent", graph.root_id));
+                errors.push(format!(
+                    "Root node \"{}\" cannot have a parent",
+                    graph.root_id
+                ));
             }
         }
     }
@@ -280,7 +282,9 @@ fn effects_shape_errors(id: &str, label: &str, effects: &IndexMap<String, Value>
     if let Some(Value::Object(set)) = effects.get("set") {
         for (key, value) in set {
             if !(value.is_string() || value.is_number() || value.is_boolean()) {
-                errors.push(format!("{place} sets \"{key}\" to a value that is not text, a number or true/false"));
+                errors.push(format!(
+                    "{place} sets \"{key}\" to a value that is not text, a number or true/false"
+                ));
             }
         }
     }
@@ -288,7 +292,10 @@ fn effects_shape_errors(id: &str, label: &str, effects: &IndexMap<String, Value>
         None => {}
         Some(Value::Array(delegated)) => {
             for entry in delegated {
-                if !entry["treeId"].as_str().is_some_and(|tree| !tree.is_empty()) {
+                if !entry["treeId"]
+                    .as_str()
+                    .is_some_and(|tree| !tree.is_empty())
+                {
                     errors.push(format!("{place} delegates to a tree without a treeId"));
                 }
                 if !entry["instruction"].is_string() {

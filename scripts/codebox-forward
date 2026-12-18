@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# The usage reader invokes this hook with bash. Both paths use the same private socket.
+set -eu
+exec /usr/bin/python3 -I "$HOME/.local/libexec/codebox-link" nudge "$@"

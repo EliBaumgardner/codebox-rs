@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-18-guarded-rebuild",
+  "date": "2026-12-18",
+  "decision": "guarded-rebuild-20261218",
+  "sessions": [
+    "codex 01a2876a"
+  ],
+  "question": "Does the guarded rebuild route add verified repairs?",
+  "kind": "reanalysis",
+  "workload": {
+    "name": "Historical Luna attempts plus six new components",
+    "families": 48,
+    "attempts_per_arm": 144,
+    "exposed": true
+  },
+  "solver": "GPT-6 Luna Low",
+  "arms": [
+    {
+      "name": "without rebuild",
+      "passes": 111,
+      "attempts": 144
+    },
+    {
+      "name": "with guarded rebuild",
+      "passes": 120,
+      "attempts": 144
+    }
+  ],
+  "comparison": {
+    "test": "historical replay with six verified replacements",
+    "effect": "+9 verified successes, none lost; six new components passed with 44,181 against 165,159 raw tokens",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "inconclusive",
+  "summary": "Guarded rebuild raised historical verified successes from 111 to 120 of 144; development only.",
+  "limits": [
+    "Small and exposed samples, not 15 points of transfer.",
+    "The loader failed the 60-second runtime limit twice."
+  ],
+  "artifacts": [
+    "results/2026-12-18-guarded-rebuild.md",
+    "guide/guarded-rebuild.md"
+  ]
+}

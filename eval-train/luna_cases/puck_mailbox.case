@@ -1,0 +1,129 @@
+concurrency invariant Kit-Cat 2e1b94d LiveMatchingTests.cpp, inactive puck
+@prompt
+When live matching turns off, the map must receive one inactive update (-1). Coordinate a latest-value mailbox for the UI and a serial audio producer. Initially disabled. point accepts nonnegative coordinates only while enabled. Changing to disabled overwrites any unread update. Enabling alone never cancels an unread update. poll consumes once and returns -2 if empty. Repeated enable calls with unchanged state do nothing. poll can run concurrently with the producer.
+@review
+Match tracker owns the enabled bit and passes only latest data. Compare atomic exchange with a mutex. Clearing on re-enable hides a pending inactive update. Test rapid toggles and overwrite.
+@common
+#pragma once
+#include <atomic>
+#include <mutex>
+#include <thread>
+@start
+#pragma once
+#include "context.hpp"
+class Tracker {
+    bool active = false;
+    std::atomic<int> value{-2};
+
+  public:
+    void enable(bool b) { active = b; }
+    void point(int p) {
+        if (active)
+            value = p;
+    }
+    int poll() { return value.exchange(-2); }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Tracker {
+    bool active = false;
+    std::atomic<int> value{-2};
+
+  public:
+    void enable(bool b) {
+        if (active && !b)
+            value = -1;
+        active = b;
+    }
+    void point(int p) {
+        if (active)
+            value = p;
+    }
+    int poll() { return value.exchange(-2); }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Tracker {
+    std::mutex m;
+    int last = -2;
+    bool off = true;
+
+  public:
+    void enable(bool b) {
+        std::lock_guard l(m);
+        if (!off && !b)
+            last = -1;
+        off = !b;
+    }
+    void point(int p) {
+        std::lock_guard l(m);
+        if (!off)
+            last = p;
+    }
+    int poll() {
+        std::lock_guard l(m);
+        int p = last;
+        last = -2;
+        return p;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Tracker {
+    bool active = false;
+    std::atomic<int> value{-2};
+
+  public:
+    void enable(bool b) {
+        if (active && !b)
+            value = -1;
+        if (b && !active)
+            value = -2;
+        active = b;
+    }
+    void point(int p) {
+        if (active)
+            value = p;
+    }
+    int poll() { return value.exchange(-2); }
+};
+@example
+    Tracker t;
+    t.enable(true);
+    t.point(7);
+    CHECK(t.poll() == 7);
+    t.enable(false);
+    CHECK(t.poll() == -1);
+@check
+    Tracker t;
+    t.point(4);
+    t.enable(false);
+    CHECK(t.poll() == -2);
+    t.enable(true);
+    t.point(3);
+    t.point(6);
+    CHECK(t.poll() == 6 && t.poll() == -2);
+    t.point(8);
+    t.enable(false);
+    t.point(3);
+    t.enable(true);
+    CHECK(t.poll() == -1 && t.poll() == -2);
+    std::thread p([&] {
+        for (int i = 0; i < 5000; ++i)
+            t.point(i);
+        t.enable(false);
+    });
+    int last = -2;
+    for (int i = 0; i < 5000; ++i) {
+        int v = t.poll();
+        if (v != -2) {
+            CHECK(last != -1 && (v == -1 || v > last));
+            last = v;
+        }
+    }
+    p.join();
+    int v = t.poll();
+    CHECK((v == -1 && last != -1) || (v == -2 && last == -1));

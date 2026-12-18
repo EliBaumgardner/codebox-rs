@@ -74,8 +74,8 @@ impl SessionStorage for JsonFileSessionStorage {
         let raw = fs::read_to_string(&path)
             .await
             .map_err(|e| GraphError::StorageError(e.to_string()))?;
-        let session: Session = serde_json::from_str(&raw)
-            .map_err(|e| GraphError::StorageError(e.to_string()))?;
+        let session: Session =
+            serde_json::from_str(&raw).map_err(|e| GraphError::StorageError(e.to_string()))?;
         Ok(Some(session))
     }
 

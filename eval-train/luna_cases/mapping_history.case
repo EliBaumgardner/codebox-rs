@@ -1,0 +1,282 @@
+api design Kit-Cat 2e1b94d MidiMappingTests.cpp, note history and serialization
+@prompt
+Implement mapping history and session interchange. Notes 0..127 each map to one nonnegative slice, or -1 if unmapped or invalid. set(note,-1) removes a mapping. Ignore other invalid edits. clearSlice removes every mapping to one slice as a single edit. Undo and redo step through actual changes, returning false when exhausted. Only a changed edit clears redo. save emits (note,slice) pairs in ascending note order. load replaces everything, ignores invalid pairs including negative slices, last valid pair wins, and clears both histories.
+@review
+The processor and keyboard share one history boundary. Compare before/after snapshots with reversible per-note changes. Losing redo on ignored edits breaks the user's next action. Test a multi-note transaction, branch and independent session restore.
+@common
+#pragma once
+#include <map>
+#include <vector>
+#include <utility>
+#include <algorithm>
+using Table = std::map<int, int>;
+using Pairs = std::vector<std::pair<int, int>>;
+@start
+@@ mapping.hpp
+#pragma once
+#include "context.hpp"
+class Mapping {
+  public:
+    int get(int) const;
+    void set(int, int);
+    void clearSlice(int);
+    bool undo();
+    bool redo();
+    Pairs save() const;
+    void load(Pairs);
+
+  private:
+    Table t;
+};
+@@ history.cpp
+#include "mapping.hpp"
+int Mapping::get(int n) const { return t.count(n) ? t.at(n) : -1; }
+void Mapping::set(int n, int s) { t[n] = s; }
+void Mapping::clearSlice(int s) {
+    std::erase_if(t, [s](auto p) { return p.second == s; });
+}
+bool Mapping::undo() { return false; }
+bool Mapping::redo() { return false; }
+Pairs Mapping::save() const { return Pairs(t.begin(), t.end()); }
+void Mapping::load(Pairs rows) { t = Table(rows.begin(), rows.end()); }
+@fix
+@@ mapping.hpp
+#pragma once
+#include "context.hpp"
+class Mapping {
+  public:
+    int get(int) const;
+    void set(int, int);
+    void clearSlice(int);
+    bool undo();
+    bool redo();
+    Pairs save() const;
+    void load(Pairs);
+
+  private:
+    Table t;
+    std::vector<Table> past, future;
+    void edit(Table);
+    bool step(std::vector<Table> &, std::vector<Table> &);
+};
+@@ history.cpp
+#include "mapping.hpp"
+int Mapping::get(int n) const { return t.count(n) ? t.at(n) : -1; }
+void Mapping::edit(Table next) {
+    if (t == next)
+        return;
+    past.push_back(t);
+    future.clear();
+    t = next;
+}
+void Mapping::set(int n, int s) {
+    if (n < 0 || n >= 128 || s < -1)
+        return;
+    auto next = t;
+    if (s == -1)
+        next.erase(n);
+    else
+        next[n] = s;
+    edit(next);
+}
+void Mapping::clearSlice(int s) {
+    auto next = t;
+    std::erase_if(next, [s](auto p) { return p.second == s; });
+    edit(next);
+}
+bool Mapping::step(std::vector<Table> &from, std::vector<Table> &to) {
+    if (from.empty())
+        return false;
+    to.push_back(t);
+    t = from.back();
+    from.pop_back();
+    return true;
+}
+bool Mapping::undo() { return step(past, future); }
+bool Mapping::redo() { return step(future, past); }
+Pairs Mapping::save() const { return Pairs(t.begin(), t.end()); }
+void Mapping::load(Pairs rows) {
+    t.clear();
+    past.clear();
+    future.clear();
+    for (auto [n, s] : rows)
+        if (n >= 0 && n < 128 && s >= 0)
+            t[n] = s;
+}
+@alt
+@@ mapping.hpp
+#pragma once
+#include "context.hpp"
+class Mapping {
+  public:
+    int get(int) const;
+    void set(int, int);
+    void clearSlice(int);
+    bool undo();
+    bool redo();
+    Pairs save() const;
+    void load(Pairs);
+
+  private:
+    Table t;
+    using Change = std::pair<Pairs, Pairs>;
+    std::vector<Change> log;
+    unsigned cursor = 0;
+    void apply(const Pairs &);
+    void record(Pairs);
+};
+@@ history.cpp
+#include "mapping.hpp"
+int Mapping::get(int n) const {
+    auto it = t.find(n);
+    return it == t.end() ? -1 : it->second;
+}
+void Mapping::apply(const Pairs &entries) {
+    for (auto [n, s] : entries)
+        if (s < 0)
+            t.erase(n);
+        else
+            t[n] = s;
+}
+void Mapping::record(Pairs data) {
+    if (data.empty())
+        return;
+    Pairs before;
+    for (auto [n, s] : data)
+        before.emplace_back(n, get(n));
+    log.resize(cursor++);
+    log.emplace_back(before, data);
+    apply(data);
+}
+void Mapping::set(int n, int s) {
+    if ((unsigned)n < 128 && s >= -1 && s != get(n))
+        record({{n, s}});
+}
+void Mapping::clearSlice(int s) {
+    Pairs off;
+    for (auto [n, v] : t)
+        if (v == s)
+            off.emplace_back(n, -1);
+    record(off);
+}
+bool Mapping::undo() {
+    if (!cursor)
+        return false;
+    apply(log[--cursor].first);
+    return true;
+}
+bool Mapping::redo() {
+    if (cursor == log.size())
+        return false;
+    apply(log[cursor++].second);
+    return true;
+}
+Pairs Mapping::save() const {
+    Pairs out;
+    for (auto kv : t)
+        out.push_back(kv);
+    return out;
+}
+void Mapping::load(Pairs rows) {
+    *this = Mapping{};
+    for (auto [n, s] : rows)
+        if ((unsigned)n < 128 && s >= 0)
+            t.insert_or_assign(n, s);
+}
+@bad
+@@ mapping.hpp
+#pragma once
+#include "context.hpp"
+class Mapping {
+  public:
+    int get(int) const;
+    void set(int, int);
+    void clearSlice(int);
+    bool undo();
+    bool redo();
+    Pairs save() const;
+    void load(Pairs);
+
+  private:
+    Table t;
+    std::vector<Table> past, future;
+    void edit(Table);
+    bool step(std::vector<Table> &, std::vector<Table> &);
+};
+@@ history.cpp
+#include "mapping.hpp"
+int Mapping::get(int n) const { return t.count(n) ? t.at(n) : -1; }
+void Mapping::edit(Table next) {
+    if (t == next) {
+        future.clear();
+        return;
+    }
+    past.push_back(t);
+    future.clear();
+    t = next;
+}
+void Mapping::set(int n, int s) {
+    if (n < 0 || n >= 128 || s < -1)
+        return;
+    auto next = t;
+    if (s == -1)
+        next.erase(n);
+    else
+        next[n] = s;
+    edit(next);
+}
+void Mapping::clearSlice(int s) {
+    auto next = t;
+    std::erase_if(next, [s](auto p) { return p.second == s; });
+    edit(next);
+}
+bool Mapping::step(std::vector<Table> &from, std::vector<Table> &to) {
+    if (from.empty())
+        return false;
+    to.push_back(t);
+    t = from.back();
+    from.pop_back();
+    return true;
+}
+bool Mapping::undo() { return step(past, future); }
+bool Mapping::redo() { return step(future, past); }
+Pairs Mapping::save() const { return Pairs(t.begin(), t.end()); }
+void Mapping::load(Pairs rows) {
+    t.clear();
+    past.clear();
+    future.clear();
+    for (auto [n, s] : rows)
+        if (n >= 0 && n < 128 && s >= 0)
+            t[n] = s;
+}
+@example
+    Mapping m;
+    m.set(60, 4);
+    CHECK(m.get(60) == 4 && m.undo() && m.get(60) == -1 && m.redo() &&
+          m.get(60) == 4);
+@check
+    Mapping m;
+    m.load(
+        {{60, 4}, {127, 4}, {0, 3}, {128, 5}, {-1, 2}, {60, 5}, {60, -1}, {77, 4}});
+    CHECK(m.save() == Pairs{{0, 3}, {60, 5}, {77, 4}, {127, 4}} && !m.undo());
+    m.clearSlice(4);
+    CHECK(m.save() == Pairs{{0, 3}, {60, 5}});
+    CHECK(m.undo());
+    m.set(60, 5);
+    m.set(128, 1);
+    m.clearSlice(99);
+    CHECK(m.redo());
+    m.set(0, -1);
+    m.set(60, -2);
+    CHECK(m.undo() && m.undo() && !m.undo());
+    m.set(60, 9);
+    CHECK(!m.redo());
+    Mapping n;
+    n.load(m.save());
+    CHECK(n.get(0) == 3 && n.get(77) == 4 && n.get(60) == 9 && n.get(127) == 4 &&
+          n.get(128) == -1);
+    CHECK(m.undo());
+    m.load({});
+    CHECK(!m.undo() && !m.redo() && m.save().empty() && n.get(60) == 9);
+@client
+#include "mapping.hpp"

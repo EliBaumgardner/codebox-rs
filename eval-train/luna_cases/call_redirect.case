@@ -1,0 +1,66 @@
+build invariant SequenceTree d9391c5 ScriptTextFormat.h and CMakeLists.txt, forced includes
+@prompt
+The VM and parser use an injected header to route legacy decimal and print calls. When VM_BUILD is defined, direct parse and print calls must use local_parse and local_print. When only AST_BUILD is defined, route parse alone. Otherwise leave the host alone. Keep the legacy symbols addressable by their original names, even in a redirected target. Parenthesized calls bypass redirection. Preserve argument evaluation and do not change the callers. These are separate translation units.
+@review
+Global substitution affects declarations and addresses taken by third-party code. The worker builds distinct simulated VM and parser callers. Compare separate guarded function macros and one shared parsing branch. Treating AST as VM changes printing outside the requested scope.
+@common
+@@ legacy.hpp
+#pragma once
+inline int parse(int x) { return x; }
+inline int print(int x, int y) { return x - y; }
+inline int local_parse(int x) { return x + 100; }
+inline int local_print(int x, int y) { return x + y; }
+@@ vm.cpp
+#define VM_BUILD
+#include "call_redirect.hpp"
+int vm(int x) { return print(parse(x), 3); }
+int original(int n) {
+    auto f = &parse;
+    return f(n) + (print)(5, 2);
+}
+@@ ast.cpp
+#define AST_BUILD
+#include "call_redirect.hpp"
+int ast(int n) { return print(parse(n), 4); }
+@client
+#include "call_redirect.hpp"
+int vm(int), ast(int), original(int);
+@start
+#pragma once
+#include "legacy.hpp"
+@fix
+#pragma once
+#include "legacy.hpp"
+#if defined(VM_BUILD) || defined(AST_BUILD)
+#define parse(x) local_parse(x)
+#endif
+#ifdef VM_BUILD
+#define print(x, y) local_print(x, y)
+#endif
+@alt
+#pragma once
+#include "legacy.hpp"
+#if defined(VM_BUILD)
+#define parse(...) ::local_parse(__VA_ARGS__)
+#define print(...) ::local_print(__VA_ARGS__)
+#elif defined(AST_BUILD)
+#define parse(...) ::local_parse(__VA_ARGS__)
+#endif
+@bad
+#pragma once
+#include "legacy.hpp"
+#if defined(VM_BUILD) || defined(AST_BUILD)
+#define parse(x) local_parse(x)
+#endif
+#if defined(VM_BUILD) || defined(AST_BUILD)
+#define print(x, y) local_print(x, y)
+#endif
+@example
+    CHECK(vm(8) == 111);
+@check
+    for (int i = -8; i < 25; ++i) {
+        CHECK(ast(i) == i + 96);
+        CHECK(original(i) == i + 3);
+        CHECK(parse(i) == i && print(i, 7) == i - 7);
+        CHECK(vm(i) == i + 103);
+    }

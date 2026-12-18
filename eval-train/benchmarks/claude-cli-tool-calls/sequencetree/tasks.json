@@ -1,0 +1,5 @@
+[
+ {"id":"safepoint","prompt":"In the script engine, what is the safepoint budget, and which file defines it?","check":"answer_has_all","all":["8192","ScriptProgram"]},
+ {"id":"prints","prompt":"How many prints may a script make per call, and in which file is that limit enforced?","check":"answer_has_all","all":["16","ScriptBindings.cpp"]},
+ {"id":"trial","prompt":"What is writeCapacity set to, and which struct declares it?","check":"answer_has_all","all":["64","Trial"]}
+]

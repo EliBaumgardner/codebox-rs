@@ -82,7 +82,12 @@ pub fn read_repair(global: &Path, session_id: &str, now_ms: u64) -> Option<Repai
     })
 }
 
-pub fn enter_repair(global: &Path, session_id: &str, details: &RepairDetails, now_ms: u64) -> Result<()> {
+pub fn enter_repair(
+    global: &Path,
+    session_id: &str,
+    details: &RepairDetails,
+    now_ms: u64,
+) -> Result<()> {
     let dir = repair_dir(global, session_id);
     let existing = dir.exists();
     fs::create_dir_all(&dir)?;
@@ -101,7 +106,10 @@ pub fn enter_repair(global: &Path, session_id: &str, details: &RepairDetails, no
     };
 
     fs::write(dir.join("prompt"), prompt)?;
-    fs::write(dir.join("cwd"), details.project_dir.as_os_str().as_encoded_bytes())?;
+    fs::write(
+        dir.join("cwd"),
+        details.project_dir.as_os_str().as_encoded_bytes(),
+    )?;
     fs::write(dir.join("steps"), details.step_ids.join("\n"))?;
     fs::write(dir.join("attempts"), "0")?;
     fs::write(dir.join("since"), now_ms.to_string())?;
@@ -118,7 +126,11 @@ pub fn clear_repair(global: &Path, session_id: &str) {
 }
 
 pub fn repair_notice(reason: &str, agent: &str) -> String {
-    let name = if agent == "agy" { "Antigravity" } else { "Claude" };
+    let name = if agent == "agy" {
+        "Antigravity"
+    } else {
+        "Claude"
+    };
     format!("TreeJev is broken: {reason}. Your request is paused while {name} repairs it.")
 }
 

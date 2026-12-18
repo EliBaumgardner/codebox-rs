@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_moving_average",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "MovingAverage::push in average.h must return the mean of the most recent `window` values pushed so far, or of all values pushed while fewer than `window` have arrived. It currently divides by the window size from the first push and never drops the value that leaves the window. Fix it. The window is at least 1. Keep the public interface.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

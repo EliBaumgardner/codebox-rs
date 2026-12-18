@@ -1,0 +1,142 @@
+ui invariant SequenceTree e637b7e EncapsulationGestureTests.cpp, two-click span
+@prompt
+Span tool clicks identify a tree and a zero-based member index. The second click in the same tree groups both endpoints and every intervening member, then clears the pending start. Clicking another tree restarts the span there. A click inside a group dissolves that group and cancels any pending span. Leaving the tool clears only the pending start. New groups never cross existing groups. Member indices are below 10000. grouped reports membership by tree and index.
+@review
+The span gesture owns a pending endpoint and committed groups. Compare intervals with sets keyed by tree. Ignoring the second tree joins unrelated members. Test reversed endpoints, leave and dissolution.
+@common
+#pragma once
+#include <map>
+#include <set>
+#include <vector>
+#include <optional>
+#include <algorithm>
+@start
+#pragma once
+#include "context.hpp"
+class Span {
+    std::set<int> ids;
+
+  public:
+    void click(int tree, int i) { ids.insert(i); }
+    bool grouped(int tree, int i) const { return ids.contains(i); }
+    void leave() {}
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Span {
+    struct Range {
+        int tree, a, b;
+        bool has(int t, int i) const { return t == tree && a <= i && i <= b; }
+    };
+    std::vector<Range> groups;
+    std::optional<std::pair<int, int>> start;
+
+  public:
+    void click(int t, int i) {
+        if (std::erase_if(groups, [&](auto g) { return g.has(t, i); }))
+            return leave();
+        if (!start || start->first != t)
+            start = {{t, i}};
+        else {
+            int j = start->second;
+            groups.push_back({t, std::min(i, j), std::max(i, j)});
+            leave();
+        }
+    }
+    bool grouped(int t, int i) const {
+        for (auto g : groups)
+            if (g.has(t, i))
+                return true;
+        return false;
+    }
+    void leave() { start.reset(); }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Span {
+    std::map<int, std::vector<std::set<int>>> groups;
+    int owner = 0, first = -1;
+
+  public:
+    void click(int t, int i) {
+        auto &list = groups[t];
+        for (auto it = list.begin(); it != list.end(); ++it)
+            if (it->count(i)) {
+                list.erase(it);
+                leave();
+                return;
+            }
+        if (first < 0 || owner != t) {
+            owner = t;
+            first = i;
+            return;
+        }
+        auto &group = list.emplace_back();
+        for (int k = std::min(i, first); k <= std::max(i, first); ++k)
+            group.insert(k);
+        leave();
+    }
+    bool grouped(int t, int i) const {
+        if (groups.count(t))
+            for (auto &g : groups.at(t))
+                if (g.count(i))
+                    return true;
+        return false;
+    }
+    void leave() { first = -1; }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Span {
+    struct Range {
+        int tree, a, b;
+        bool has(int t, int i) const { return t == tree && a <= i && i <= b; }
+    };
+    std::vector<Range> groups;
+    std::optional<std::pair<int, int>> start;
+
+  public:
+    void click(int t, int i) {
+        if (std::erase_if(groups, [&](auto g) { return g.has(t, i); }))
+            return leave();
+        if (!start)
+            start = {{t, i}};
+        else {
+            int j = start->second;
+            groups.push_back({t, std::min(i, j), std::max(i, j)});
+            leave();
+        }
+    }
+    bool grouped(int t, int i) const {
+        for (auto g : groups)
+            if (g.has(t, i))
+                return true;
+        return false;
+    }
+    void leave() { start.reset(); }
+};
+@example
+    Span s;
+    s.click(1, 2);
+    s.click(1, 4);
+    CHECK(s.grouped(1, 3));
+@check
+    Span s;
+    s.click(0, 2);
+    s.click(1, 4);
+    CHECK(!s.grouped(1, 4));
+    s.click(1, 0);
+    CHECK(s.grouped(1, 2) && !s.grouped(0, 2));
+    s.click(1, 9);
+    s.click(1, 1);
+    CHECK(!s.grouped(1, 4));
+    s.click(1, 8);
+    CHECK(!s.grouped(1, 8));
+    s.leave();
+    s.click(1, 7);
+    CHECK(!s.grouped(1, 7));
+    s.click(1, 9);
+    CHECK(s.grouped(1, 8));

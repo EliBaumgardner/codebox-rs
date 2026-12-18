@@ -1,0 +1,673 @@
+{
+  "worlds": 2000,
+  "seed": 20261215,
+  "scenarios": [
+    {
+      "name": "broad-24x3-0",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.6
+          ]
+        ]
+      },
+      "group": "broad-0"
+    },
+    {
+      "name": "broad-24x3-2",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.62
+          ]
+        ]
+      },
+      "group": "broad-2"
+    },
+    {
+      "name": "broad-24x3-5",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.65
+          ]
+        ]
+      },
+      "group": "broad-5"
+    },
+    {
+      "name": "broad-24x3-10",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.7
+          ]
+        ]
+      },
+      "group": "broad-10"
+    },
+    {
+      "name": "broad-72x1-0",
+      "parameters": {
+        "families": 72,
+        "repeats": 1,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.6
+          ]
+        ]
+      },
+      "group": "broad-0"
+    },
+    {
+      "name": "broad-72x1-2",
+      "parameters": {
+        "families": 72,
+        "repeats": 1,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.62
+          ]
+        ]
+      },
+      "group": "broad-2"
+    },
+    {
+      "name": "broad-72x1-5",
+      "parameters": {
+        "families": 72,
+        "repeats": 1,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.65
+          ]
+        ]
+      },
+      "group": "broad-5"
+    },
+    {
+      "name": "broad-72x1-10",
+      "parameters": {
+        "families": 72,
+        "repeats": 1,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.7
+          ]
+        ]
+      },
+      "group": "broad-10"
+    },
+    {
+      "name": "broad-120x3-0",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.6
+          ]
+        ]
+      },
+      "group": "broad-0"
+    },
+    {
+      "name": "broad-120x3-2",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.62
+          ]
+        ]
+      },
+      "group": "broad-2"
+    },
+    {
+      "name": "broad-120x3-5",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.65
+          ]
+        ]
+      },
+      "group": "broad-5"
+    },
+    {
+      "name": "broad-120x3-10",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.7
+          ]
+        ]
+      },
+      "group": "broad-10"
+    },
+    {
+      "name": "broad-360x1-0",
+      "parameters": {
+        "families": 360,
+        "repeats": 1,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.6
+          ]
+        ]
+      },
+      "group": "broad-0"
+    },
+    {
+      "name": "broad-360x1-2",
+      "parameters": {
+        "families": 360,
+        "repeats": 1,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.62
+          ]
+        ]
+      },
+      "group": "broad-2"
+    },
+    {
+      "name": "broad-360x1-5",
+      "parameters": {
+        "families": 360,
+        "repeats": 1,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.65
+          ]
+        ]
+      },
+      "group": "broad-5"
+    },
+    {
+      "name": "broad-360x1-10",
+      "parameters": {
+        "families": 360,
+        "repeats": 1,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.7
+          ]
+        ]
+      },
+      "group": "broad-10"
+    },
+    {
+      "name": "broad-360x3-0",
+      "parameters": {
+        "families": 360,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.6
+          ]
+        ]
+      },
+      "group": "broad-0"
+    },
+    {
+      "name": "broad-360x3-2",
+      "parameters": {
+        "families": 360,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.62
+          ]
+        ]
+      },
+      "group": "broad-2"
+    },
+    {
+      "name": "broad-360x3-5",
+      "parameters": {
+        "families": 360,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.65
+          ]
+        ]
+      },
+      "group": "broad-5"
+    },
+    {
+      "name": "broad-360x3-10",
+      "parameters": {
+        "families": 360,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.7
+          ]
+        ]
+      },
+      "group": "broad-10"
+    },
+    {
+      "name": "target",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.5,
+            0.7
+          ]
+        ]
+      },
+      "group": "targeted-20"
+    },
+    {
+      "name": "mix",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            0.2,
+            0.5,
+            0.7
+          ],
+          [
+            0.8,
+            0.8,
+            0.8
+          ]
+        ]
+      },
+      "group": "mixed-4"
+    },
+    {
+      "name": "harm",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            0.2,
+            0.5,
+            0.7
+          ],
+          [
+            0.8,
+            0.8,
+            0.73
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ceiling",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.98,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "floor",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0,
+            0.1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "coupled",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.7
+          ]
+        ],
+        "shared": 0.5
+      }
+    },
+    {
+      "name": "invalid",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.7
+          ]
+        ],
+        "invalid": 0.001
+      }
+    },
+    {
+      "name": "regression",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.6,
+            0.7
+          ]
+        ],
+        "retention": [
+          1,
+          0.8
+        ]
+      }
+    },
+    {
+      "name": "stable-positive",
+      "parameters": {
+        "families": 12,
+        "repeats": 3,
+        "strata": [
+          [
+            0.25,
+            1,
+            1
+          ],
+          [
+            0.75,
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "heterogeneous-breadth",
+      "parameters": {
+        "families": 72,
+        "repeats": 1,
+        "strata": [
+          [
+            0.2,
+            0.5,
+            0.7
+          ],
+          [
+            0.8,
+            0.8,
+            0.8
+          ]
+        ]
+      },
+      "group": "mixed-4"
+    },
+    {
+      "name": "heterogeneous-repeats",
+      "parameters": {
+        "families": 8,
+        "repeats": 9,
+        "strata": [
+          [
+            0.2,
+            0.5,
+            0.7
+          ],
+          [
+            0.8,
+            0.8,
+            0.8
+          ]
+        ]
+      },
+      "group": "mixed-4"
+    },
+    {
+      "name": "target-48",
+      "parameters": {
+        "families": 48,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.5,
+            0.7
+          ]
+        ]
+      },
+      "group": "targeted-20"
+    },
+    {
+      "name": "target-48-null",
+      "parameters": {
+        "families": 48,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.5,
+            0.5
+          ]
+        ]
+      }
+    },
+    {
+      "name": "target-48-smaller",
+      "parameters": {
+        "families": 48,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.5,
+            0.6
+          ]
+        ]
+      },
+      "group": "targeted-10"
+    },
+    {
+      "name": "mix-48",
+      "parameters": {
+        "families": 48,
+        "repeats": 3,
+        "strata": [
+          [
+            0.2,
+            0.5,
+            0.7
+          ],
+          [
+            0.8,
+            0.8,
+            0.8
+          ]
+        ]
+      },
+      "group": "mixed-4"
+    },
+    {
+      "name": "sparse-10-24x3",
+      "group": "sparse-10",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            0.5,
+            0.3,
+            0.5
+          ],
+          [
+            0.5,
+            0.7,
+            0.7
+          ]
+        ]
+      }
+    },
+    {
+      "name": "targeted-10-24x3",
+      "group": "targeted-10",
+      "parameters": {
+        "families": 24,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.5,
+            0.6
+          ]
+        ]
+      }
+    },
+    {
+      "name": "sparse-10-48x3",
+      "group": "sparse-10",
+      "parameters": {
+        "families": 48,
+        "repeats": 3,
+        "strata": [
+          [
+            0.5,
+            0.3,
+            0.5
+          ],
+          [
+            0.5,
+            0.7,
+            0.7
+          ]
+        ]
+      }
+    },
+    {
+      "name": "sparse-10-120x3",
+      "group": "sparse-10",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            0.5,
+            0.3,
+            0.5
+          ],
+          [
+            0.5,
+            0.7,
+            0.7
+          ]
+        ]
+      }
+    },
+    {
+      "name": "targeted-10-120x3",
+      "group": "targeted-10",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            1,
+            0.5,
+            0.6
+          ]
+        ]
+      }
+    },
+    {
+      "name": "mixed-4-120x3",
+      "group": "mixed-4",
+      "parameters": {
+        "families": 120,
+        "repeats": 3,
+        "strata": [
+          [
+            0.2,
+            0.5,
+            0.7
+          ],
+          [
+            0.8,
+            0.8,
+            0.8
+          ]
+        ]
+      }
+    }
+  ],
+  "criteria": {
+    "minimum_detection": 0.8,
+    "maximum_false_alarm": 0.065
+  }
+}

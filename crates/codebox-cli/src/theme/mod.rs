@@ -37,6 +37,8 @@ pub struct Theme {
     pub border: Color,
     pub select_bg: Color,
     pub select_fg: Color,
+    pub scrollbar_track: Color,
+    pub scrollbar_thumb: Color,
 
     // Footer notices.
     pub notice_warn: Color,
@@ -82,7 +84,9 @@ pub fn all() -> &'static [&'static Theme] {
 /// Registry index of the theme with this (case-insensitive, trimmed) name.
 fn position(name: &str) -> Option<usize> {
     let name = name.trim();
-    THEMES.iter().position(|t| t.name.eq_ignore_ascii_case(name))
+    THEMES
+        .iter()
+        .position(|t| t.name.eq_ignore_ascii_case(name))
 }
 
 /// Make the named theme active. Returns the theme, or an error listing the valid names.

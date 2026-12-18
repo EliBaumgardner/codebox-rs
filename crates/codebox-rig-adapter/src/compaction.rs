@@ -177,9 +177,11 @@ impl CompactionConfig {
             return self.target_tokens.max(MIN_COMPACTION_THRESHOLD_TOKENS);
         }
         let safe_ceiling = context_window.saturating_sub(self.safety_reserve_tokens);
-        self.target_tokens
-            .min(safe_ceiling)
-            .max(MIN_COMPACTION_THRESHOLD_TOKENS.min(context_window / 2).max(1))
+        self.target_tokens.min(safe_ceiling).max(
+            MIN_COMPACTION_THRESHOLD_TOKENS
+                .min(context_window / 2)
+                .max(1),
+        )
     }
 
     /// Maximum token budget for the verbatim retained tail after compaction.
@@ -362,6 +364,99 @@ pub fn extract_side_constraints(messages: &[Message]) -> Vec<String> {
     }
 
     constraints
+}
+
+pub(crate) enum ToolTextBudget {
+    Shared(u64),
+    PerResult(u64),
+}
+
+pub(crate) fn fit_tool_text(
+    history: &mut rig_core::conversation::Conversation,
+    parts: (Option<&str>, Option<&str>),
+    budget: ToolTextBudget,
+) {
+    let limit = match budget {
+        ToolTextBudget::PerResult(bytes) => bytes as usize,
+        ToolTextBudget::Shared(input) => shared_tool_limit(history, parts, input),
+    };
+
+    if limit != usize::MAX {
+        history.edit_each(
+            rig_core::conversation::Author::plugin("request_budget"),
+            |entry| shorten_results(entry.message, limit),
+        );
+    }
+}
+
+fn shared_tool_limit(
+    history: &rig_core::conversation::Conversation,
+    parts: (Option<&str>, Option<&str>),
+    input: u64,
+) -> usize {
+    let mut lengths = Vec::new();
+    let mut fixed = rig_memory::request_tokens(parts, &[] as &[Message], None);
+    for message in history.messages() {
+        if message.results().next().is_none() {
+            let single = std::slice::from_ref(message);
+            fixed = fixed.saturating_add(rig_memory::request_tokens((None, None), single, None));
+        }
+        for result in message.results() {
+            for item in &result.content {
+                if let ToolResultContent::Text(text) = item {
+                    lengths.push(text.text.len());
+                }
+            }
+        }
+    }
+
+    let mut room = input.saturating_sub(fixed) as usize;
+    lengths.sort_unstable();
+    let mut limit = room;
+    for (index, length) in lengths.iter().enumerate() {
+        limit = room / (lengths.len() - index);
+        if *length > limit {
+            break;
+        }
+        room -= length;
+    }
+    if lengths.last().is_none_or(|length| *length <= limit) {
+        return usize::MAX;
+    }
+
+    limit
+}
+
+fn shorten_results(message: &Message, limit: usize) -> Option<Message> {
+    const NOTICE: &str = "\n[Tool output shortened. Request a narrower range.]\n";
+
+    let Message::User { content } = message else {
+        return None;
+    };
+    let mut content = content.clone();
+    let mut changed = false;
+    for part in &mut content {
+        let UserContent::ToolResult(result) = part else {
+            continue;
+        };
+        for item in &mut result.content {
+            let ToolResultContent::Text(text) = item else {
+                continue;
+            };
+            let source = &text.text;
+            if source.len() <= limit.max(NOTICE.len()) {
+                continue;
+            }
+            let side = limit.saturating_sub(NOTICE.len()) / 2;
+            let first = source.floor_char_boundary(side);
+            let last = source.ceil_char_boundary(source.len() - side);
+            let excerpt = format!("{}{NOTICE}{}", &source[..first], &source[last..]);
+
+            *text = Text::from(excerpt);
+            changed = true;
+        }
+    }
+    changed.then_some(Message::User { content })
 }
 
 /// Stage-1 observation masking (Lindenbauer et al., 2025, arXiv:2508.21433).
@@ -760,6 +855,65 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn a_long_turn_keeps_the_latest_diagnostic_until_exact_history_fitting() {
+        let name = ToolName::new("shell").unwrap();
+        let diagnostic = format!("compiler failure: {}: missing symbol", "detail ".repeat(80));
+        let call = Message::Assistant(AssistantMessage::new(vec![AssistantContent::tool_call(
+            "check",
+            name.clone(),
+            json!({"command":"build"}),
+        )]));
+        let result = Message::tool_result(CallId::from_wire("check"), name, diagnostic);
+        let messages = [Message::user("keep this"), call, result];
+        let saved = rig_core::conversation::Conversation::from_messages(messages.clone());
+        let prompt = "previous output ".repeat(8192);
+        let parts = (Some(prompt.as_str()), None);
+        let mut shared = saved.request_view();
+        let mut local = saved.request_view();
+
+        fit_tool_text(&mut shared, parts, ToolTextBudget::Shared(4096));
+        fit_tool_text(&mut local, parts, ToolTextBudget::PerResult(4096));
+
+        assert_ne!(*shared.messages()[2], messages[2]);
+        assert_eq!(*local.messages()[2], messages[2]);
+        assert_eq!(*saved.messages()[2], messages[2]);
+    }
+
+    #[test]
+    fn request_keeps_tool_pairs_and_small_results_without_changing_saved_history() {
+        let name = ToolName::new("read").unwrap();
+        let source = format!("start{}end", "漢".repeat(18000));
+        let big = Message::tool_result(CallId::from_wire("large"), name.clone(), source.clone());
+        let small =
+            Message::tool_result(CallId::from_wire("small"), name.clone(), "error: missing");
+        let call = Message::Assistant(AssistantMessage::new(vec![
+            AssistantContent::tool_call("large", name.clone(), json!({"path":"a"})),
+            AssistantContent::tool_call("small", name, json!({"path":"b"})),
+        ]));
+        let messages = [Message::user("keep this"), call, big, small];
+        let saved = rig_core::conversation::Conversation::from_messages(messages.clone());
+        let mut view = saved.request_view();
+
+        fit_tool_text(
+            &mut view,
+            (Some("system"), Some("tools")),
+            ToolTextBudget::Shared(4096),
+        );
+
+        assert_eq!(*view.messages()[0], messages[0]);
+        assert_eq!(*view.messages()[1], messages[1]);
+        assert_eq!(*view.messages()[3], messages[3]);
+        assert_eq!(*saved.messages()[2], messages[2]);
+        let result = view.messages()[2].results().next().unwrap();
+        assert_eq!(result.call, CallId::from_wire("large"));
+        let ToolResultContent::Text(text) = &result.content[0] else {
+            panic!()
+        };
+        assert!(text.text.len() < 4096 && text.text.contains("shortened"));
+        assert!(text.text.starts_with("start") && text.text.ends_with("end"));
+    }
+
+    #[test]
     fn effective_threshold_respects_200k_target_and_clamps_for_200k_windows() {
         let cfg = CompactionConfig {
             target_tokens: 200_000,
@@ -852,7 +1006,9 @@ mod tests {
                 UserContent::Text(Text::from(
                     "[PROJECT_DIRECTIVES fingerprint=abc]\nNever use ternary operators. Do not add code comments.\n[/PROJECT_DIRECTIVES]",
                 )),
-                UserContent::Text(Text::from("[SESSION_STATE cwd=/x permission_mode=read_only backend=cxx]")),
+                UserContent::Text(Text::from(
+                    "[SESSION_STATE cwd=/x permission_mode=read_only backend=cxx]",
+                )),
                 UserContent::Text(Text::from(
                     "[ROUTE independent_analyst] Never adopt the analyst's verdict without your own evidence.",
                 )),
@@ -863,8 +1019,14 @@ mod tests {
         let constraints = extract_side_constraints(&msgs);
         let summary = build_checkpoint_summary(&msgs, &[], 0, &[]);
 
-        assert_eq!(constraints, vec!["Do not touch the Tests folder".to_string()]);
-        assert!(!summary.contains("PROJECT_DIRECTIVES") && !summary.contains("[ROUTE"), "{summary}");
+        assert_eq!(
+            constraints,
+            vec!["Do not touch the Tests folder".to_string()]
+        );
+        assert!(
+            !summary.contains("PROJECT_DIRECTIVES") && !summary.contains("[ROUTE"),
+            "{summary}"
+        );
     }
 
     #[test]
@@ -976,7 +1138,9 @@ mod tests {
     fn provider_profile_calibrates_local_vs_frontier_defaults() {
         let local = CompactionConfig::for_provider("local", "qwen3-4b-local");
         let claude = CompactionConfig::for_provider("claude-cli", "sonnet");
-        assert!(local.observation_mask_keep_recent_groups < claude.observation_mask_keep_recent_groups);
+        assert!(
+            local.observation_mask_keep_recent_groups < claude.observation_mask_keep_recent_groups
+        );
         assert!(local.observation_mask_min_chars < claude.observation_mask_min_chars);
     }
 

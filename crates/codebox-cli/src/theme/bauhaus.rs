@@ -34,6 +34,8 @@ pub static THEME: Theme = Theme {
     border: WARM_GRAY,
     select_bg: BLUE,
     select_fg: CREAM,
+    scrollbar_track: STEEL,
+    scrollbar_thumb: CREAM,
 
     notice_warn: YELLOW,
     notice_ok: SOFT_BLUE,

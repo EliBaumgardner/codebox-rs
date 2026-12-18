@@ -1,0 +1,231 @@
+{
+  "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+  "panel": "7550d578456d6695d7812ca477882a382f7c3ba6ab89093e89af8556b9babde9",
+  "rows": [
+    {
+      "binary": "7e2b741f8ece12145d463fb371cc669eadb8f6cae768e225d95fdc514fd6015e",
+      "caps": [
+        4166
+      ],
+      "changed": [
+        "answer.hpp"
+      ],
+      "grade": "pass",
+      "handoff": "answered",
+      "profile": "e84b96738a81e28326ffc4a531a178d7b7b0c0eaafeaff4daceba8d35aa8a7eb",
+      "public_checks": [
+        "sh check.sh returned exit status: 0"
+      ],
+      "receipt": "6da35f45a7fed00d512c2049728cb85f3f571dcccc90e10a3d7d334509e20e44",
+      "refused": 0,
+      "seconds": 14.814,
+      "task": "probe",
+      "tokens": 8055,
+      "version": "initial",
+      "write_attempts": 1
+    },
+    {
+      "binary": "7e2b741f8ece12145d463fb371cc669eadb8f6cae768e225d95fdc514fd6015e",
+      "caps": [
+        4166,
+        4061,
+        3991,
+        3956,
+        3921,
+        3851,
+        3816,
+        3746,
+        3711,
+        3676,
+        3606,
+        3571,
+        3501,
+        3466,
+        3396,
+        3361,
+        3326,
+        3256,
+        3221,
+        3151,
+        3116,
+        3081,
+        3011,
+        2976
+      ],
+      "changed": [],
+      "grade": "missing_edit",
+      "handoff": "held",
+      "profile": "e84b96738a81e28326ffc4a531a178d7b7b0c0eaafeaff4daceba8d35aa8a7eb",
+      "public_checks": [],
+      "receipt": "1cb27b61ec7a9a3d92580410ff3e8d9dad12b81188a72d82a2b5ce8d549a2881",
+      "refused": 23,
+      "seconds": 40.841,
+      "task": "analysis_handoff",
+      "tokens": 70533,
+      "version": "initial",
+      "write_attempts": 23
+    },
+    {
+      "binary": "7e2b741f8ece12145d463fb371cc669eadb8f6cae768e225d95fdc514fd6015e",
+      "caps": [
+        4201,
+        5951
+      ],
+      "changed": [
+        "bridge.hpp"
+      ],
+      "grade": "fail",
+      "handoff": "held",
+      "profile": "e84b96738a81e28326ffc4a531a178d7b7b0c0eaafeaff4daceba8d35aa8a7eb",
+      "public_checks": [
+        "sh check.sh returned exit status: 1",
+        "sh check.sh returned exit status: 1"
+      ],
+      "receipt": "15406ef327df519979d8bd7c54c111b5fa76a067e18a052d2d1298288816310d",
+      "refused": 0,
+      "seconds": 21.291,
+      "task": "rate_bridge",
+      "tokens": 8109,
+      "version": "initial",
+      "write_attempts": 2
+    },
+    {
+      "binary": "dc5322b44886bbe638ba018a1b6f4b298e0c569bbc2ffa6cc6b4a7435f61d665",
+      "caps": [
+        4166,
+        3081
+      ],
+      "changed": [
+        "deliver.cpp",
+        "loader.hpp"
+      ],
+      "grade": "fail",
+      "handoff": "held",
+      "profile": "e84b96738a81e28326ffc4a531a178d7b7b0c0eaafeaff4daceba8d35aa8a7eb",
+      "public_checks": [
+        "sh check.sh returned exit status: 1",
+        "sh check.sh returned exit status: 139"
+      ],
+      "receipt": "78799b218507f702566ef9f22a2f33e013222d7c27c022741ca8bd3a8f35c010",
+      "refused": 0,
+      "seconds": 148.392,
+      "task": "analysis_handoff",
+      "tokens": 25748,
+      "version": "paths",
+      "write_attempts": 3
+    },
+    {
+      "binary": "dc5322b44886bbe638ba018a1b6f4b298e0c569bbc2ffa6cc6b4a7435f61d665",
+      "caps": [
+        4201,
+        2871
+      ],
+      "changed": [
+        "bridge.hpp",
+        "convert.cpp"
+      ],
+      "grade": "fail",
+      "handoff": "held",
+      "profile": "e84b96738a81e28326ffc4a531a178d7b7b0c0eaafeaff4daceba8d35aa8a7eb",
+      "public_checks": [
+        "sh check.sh returned exit status: 1",
+        "sh check.sh returned exit status: 23"
+      ],
+      "receipt": "f667537831cccfc2dc98c8178bb621783f99379e9b4d4409f3a5524eb8476999",
+      "refused": 1,
+      "seconds": 129.515,
+      "task": "rate_bridge",
+      "tokens": 24008,
+      "version": "paths",
+      "write_attempts": 4
+    },
+    {
+      "binary": "8ecf19447271f32573308fe111d9f192bf4cd47208cc42e7fa10582c58a9edc3",
+      "caps": [
+        4201
+      ],
+      "changed": [
+        "answer.hpp"
+      ],
+      "grade": "pass",
+      "handoff": "answered",
+      "profile": "e84b96738a81e28326ffc4a531a178d7b7b0c0eaafeaff4daceba8d35aa8a7eb",
+      "public_checks": [
+        "sh check.sh returned exit status: 0"
+      ],
+      "receipt": "36911c807ac47e5dcc34013627e008597701146c8b2750ae3411bf3c9712652d",
+      "refused": 0,
+      "seconds": 19.518,
+      "task": "probe",
+      "tokens": 14149,
+      "version": "final",
+      "write_attempts": 1
+    },
+    {
+      "binary": "8ecf19447271f32573308fe111d9f192bf4cd47208cc42e7fa10582c58a9edc3",
+      "caps": [
+        4166,
+        2801
+      ],
+      "changed": [
+        "deliver.cpp",
+        "loader.hpp"
+      ],
+      "grade": "pass",
+      "handoff": "answered",
+      "profile": "e84b96738a81e28326ffc4a531a178d7b7b0c0eaafeaff4daceba8d35aa8a7eb",
+      "public_checks": [
+        "sh check.sh returned exit status: 1",
+        "sh check.sh returned exit status: 0"
+      ],
+      "receipt": "a70ce0607a4e3eed085b67d9cde52399e80f0e503440514bf432612317008c75",
+      "refused": 0,
+      "seconds": 128.271,
+      "task": "analysis_handoff",
+      "tokens": 22772,
+      "version": "final",
+      "write_attempts": 2
+    },
+    {
+      "binary": "8ecf19447271f32573308fe111d9f192bf4cd47208cc42e7fa10582c58a9edc3",
+      "caps": [
+        4166,
+        2941,
+        2206,
+        1051
+      ],
+      "changed": [
+        "bridge.hpp",
+        "convert.cpp"
+      ],
+      "grade": "fail",
+      "handoff": "held",
+      "profile": "e84b96738a81e28326ffc4a531a178d7b7b0c0eaafeaff4daceba8d35aa8a7eb",
+      "public_checks": [
+        "sh check.sh returned exit status: 1",
+        "sh check.sh returned exit status: 1",
+        "sh check.sh returned exit status: 23",
+        "sh check.sh returned exit status: 23"
+      ],
+      "receipt": "b4ebb4f7631d05e2c42b560ad33683bf45447b4277c6848f56007f01f285d9e7",
+      "refused": 1,
+      "seconds": 193.873,
+      "task": "rate_bridge",
+      "tokens": 53613,
+      "version": "final",
+      "write_attempts": 6
+    }
+  ],
+  "scope": "Selected live diagnostics only, no independent panel comparison",
+  "server": "b12556-50518b64c",
+  "additional_check": {
+    "requirement": "release canceled sample data while stale callbacks exist",
+    "task": "analysis_handoff",
+    "method": "observe original sample allocation on cancellation and after callback destruction",
+    "observed": {
+      "model": "released on cancellation=0, released after callback destruction=1",
+      "reference": "released on cancellation=1, released after callback destruction=1",
+      "alternate": "released on cancellation=1, released after callback destruction=1"
+    }
+  }
+}

@@ -1,0 +1,72 @@
+ui integration ArsNovaUI 675de44 ContextMenu.cpp, anchor placement
+@prompt
+Position the menu in global coordinates, left-aligned to the anchor and below it if there is room. Otherwise prefer above when it fits. If neither fits, use the side with more space (below on ties) and shorten the menu to that space. Limit width to the display and slide horizontally to stay inside. Display origins may be negative. The anchor is inside the display. Sizes are positive and arithmetic fits int.
+@review
+The popup receives display and button bounds. Compare available-space arithmetic with candidate rectangles. Always flipping on overflow misses ties and larger lower space. Check an offset display and oversized menu.
+@common
+#pragma once
+#include <algorithm>
+struct Rect {
+    int x, y, w, h;
+    bool operator==(const Rect &) const = default;
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Popup {
+    static Rect place(Rect d, Rect a, int w, int h) {
+        return {a.x, a.y + a.h, w, h};
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Popup {
+    static Rect place(Rect d, Rect a, int w, int h) {
+        int up = a.y - d.y, down = d.y + d.h - a.y - a.h;
+        w = std::min(w, d.w);
+        bool below = down >= h || down >= up;
+        h = std::min(h, below ? down : up);
+        return {std::clamp(a.x, d.x, d.x + d.w - w),
+                below ? a.y + a.h : a.y - h, w, h};
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Popup {
+    static Rect place(Rect d, Rect a, int w, int h) {
+        Rect r{a.x, a.y + a.h, std::min(w, d.w), h};
+        r.x = std::min(r.x, d.x + d.w - r.w);
+        if (r.y + h > d.y + d.h) {
+            int available = d.y + d.h - r.y;
+            if (a.y - d.y > available) {
+                r.h = std::min(a.y - d.y, h);
+                r.y = a.y - r.h;
+            } else
+                r.h = available;
+        }
+        return r;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Popup {
+    static Rect place(Rect d, Rect a, int w, int h) {
+        int up = a.y - d.y, down = d.y + d.h - a.y - a.h;
+        w = std::min(w, d.w);
+        bool below = down >= h;
+        h = std::min(h, below ? down : up);
+        return {std::clamp(a.x, d.x, d.x + d.w - w),
+                below ? a.y + a.h : a.y - h, w, h};
+    }
+};
+@example
+    CHECK(Popup::place({0, 0, 100, 100}, {30, 80, 10, 10}, 40, 30) ==
+          Rect{30, 50, 40, 30});
+@check
+    Rect d{-200, 10, 100, 90};
+    CHECK(Popup::place(d, {-109, 50, 9, 10}, 120, 60) == Rect{-200, 60, 100, 40});
+    CHECK(Popup::place(d, {-140, 60, 4, 10}, 60, 30) == Rect{-160, 70, 60, 30});
+    CHECK(Popup::place(d, {-140, 72, 4, 10}, 20, 90) == Rect{-140, 10, 20, 62});

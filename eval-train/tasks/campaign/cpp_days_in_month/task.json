@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_days_in_month",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "days_in_month in calendar/days.h gives February 29 days in every year divisible by 4. Fix it to follow the Gregorian rule: a year divisible by 100 is a leap year only when it is also divisible by 400, so February has 28 days in 1900 and 29 in 2000. Keep its signature.",
+  "test_command": "c++ -std=c++17 -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

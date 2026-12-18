@@ -5,7 +5,13 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub const FLOW_EVENTS: [&str; 5] = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"];
+pub const FLOW_EVENTS: [&str; 5] = [
+    "SessionStart",
+    "UserPromptSubmit",
+    "PreToolUse",
+    "PostToolUse",
+    "Stop",
+];
 
 pub const FLOW_STEP_KINDS: [&str; 5] = ["tree", "agentTree", "command", "owedChecks", "treeReport"];
 
@@ -91,6 +97,11 @@ pub struct FlowStep {
     pub tree_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owed: Option<bool>,
+    /// On an owed tree step: the owed tree this step runs a form of. A harness whose tools differ from the agent
+    /// a tree was written for runs its own form of the tree (`answer_hold_codebox` for `answer_hold`), and the
+    /// step stands for the tree the turn tree owes by name, so the turn tree stays shared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stands_for: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input: Option<FlowInput>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -109,6 +120,16 @@ pub struct FlowStep {
     /// entry keeps the list its write permission gives.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guardrails: Option<IndexMap<String, Vec<String>>>,
+}
+
+impl FlowStep {
+    /// The owed tree this step runs: the tree it stands for, or else its own tree.
+    pub fn owed_tree(&self) -> Option<&str> {
+        self.stands_for
+            .as_deref()
+            .or(self.tree_id.as_deref())
+            .filter(|tree_id| !tree_id.is_empty())
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -182,6 +203,9 @@ pub struct FlowDocument {
 
 impl FlowDocument {
     pub fn steps(&self, event: &str) -> &[FlowStep] {
-        self.lanes.get(event).map(|lane| lane.steps.as_slice()).unwrap_or(&[])
+        self.lanes
+            .get(event)
+            .map(|lane| lane.steps.as_slice())
+            .unwrap_or(&[])
     }
 }

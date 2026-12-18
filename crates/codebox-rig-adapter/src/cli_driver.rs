@@ -18,17 +18,15 @@
 //! since; one whose continuity is `ResendsHistory` is sent the whole conversation at every step. Both are
 //! counted in `CliSessionState` (`resumed_steps`, `full_history_steps`) and shown in the status line.
 
-use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
-use crate::config::ModelProviderConfig;
 use crate::TraceToolCall;
-use anyhow::{anyhow, Context, Result};
+use crate::config::ModelProviderConfig;
+use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
+use anyhow::{Context, Result, anyhow};
 use async_trait::async_trait;
-use rig_core::completion::message::{
-    AssistantContent, Message, ToolResultContent, UserContent,
-};
 use rig_core::completion::ToolDefinition;
+use rig_core::completion::message::{AssistantContent, Message, ToolResultContent, UserContent};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
@@ -64,6 +62,28 @@ pub struct CliSessionState {
     /// session no longer matched (another system prompt, model or history), a failed resume, and every step
     /// of a backend whose continuity is `ResendsHistory`.
     pub full_history_steps: u64,
+    /// The last reply wrote tool results of its own after its call block, so the next prompt says they were
+    /// not results.
+    pub invented_results: bool,
+}
+
+/// What the model is told after a reply that wrote its own tool results.
+pub const INVENTED_RESULTS_NOTE: &str = "[HARNESS] Your last reply went on after its </tool_calls> block and wrote what read as the tools' results. No tool had run yet, so those were not results: that text was discarded and the person never saw it, so do not mention it. The tools' results are only the [TOOL_RESULT] blocks the harness sends; base your next step on those alone.";
+
+/// Whether a reply goes on after its first call block with text written as a tool's result. A model that
+/// does this (claude-cli sonnet, 2026-12-18) then reports the invented results as what it found.
+fn invents_results(reply: &str) -> bool {
+    const RESULT_MARKERS: &[&str] = &[
+        "<tool_call_result",
+        "<tool_result",
+        "<tool_response",
+        "<function_results",
+        "[TOOL_RESULT",
+    ];
+    reply.find("</tool_calls>").is_some_and(|close| {
+        let after = &reply[close..];
+        RESULT_MARKERS.iter().any(|marker| after.contains(marker))
+    })
 }
 
 /// How a backend carries the conversation from one model step to the next.
@@ -185,11 +205,18 @@ pub struct SubprocessCliDriver {
     model: Option<String>,
     timeout_secs: u64,
     session_state: Arc<Mutex<CliSessionState>>,
+    /// Native tool calls for the `claude` CLI (`claude_native`); `None` keeps the `<tool_calls>` text protocol.
+    native: Option<crate::claude_native::NativeClaude>,
 }
 
 impl SubprocessCliDriver {
     pub fn new(backend: Box<dyn CliBackend>, model: Option<String>, timeout_secs: u64) -> Self {
-        Self::with_session_state(backend, model, timeout_secs, Arc::new(Mutex::new(CliSessionState::default())))
+        Self::with_session_state(
+            backend,
+            model,
+            timeout_secs,
+            Arc::new(Mutex::new(CliSessionState::default())),
+        )
     }
 
     pub fn with_session_state(
@@ -203,7 +230,14 @@ impl SubprocessCliDriver {
             model,
             timeout_secs: timeout_secs.max(1),
             session_state,
+            native: None,
         }
+    }
+
+    /// Gives the model the workspace tools as native tools of the `claude` CLI (`claude_native`).
+    pub fn with_native_claude_tools(mut self, binary: impl Into<String>) -> Self {
+        self.native = Some(crate::claude_native::NativeClaude::new(binary.into()));
+        self
     }
 
     pub fn backend_name(&self) -> &'static str {
@@ -294,6 +328,11 @@ impl SubprocessCliDriver {
             .output_file
             .as_ref()
             .and_then(|p| fs::read_to_string(p).ok());
+        if (invents_results(&stdout) || output_file_content.as_deref().is_some_and(invents_results))
+            && let Ok(mut st) = self.session_state.lock()
+        {
+            st.invented_results = true;
+        }
 
         if !output.status.success() {
             if let Err(parsed_err) = self.backend.parse_output_detailed(
@@ -328,13 +367,13 @@ impl SubprocessCliDriver {
     }
 }
 
-fn hash_str(s: &str) -> u64 {
+pub(crate) fn hash_str(s: &str) -> u64 {
     let mut h = DefaultHasher::new();
     s.hash(&mut h);
     h.finish()
 }
 
-fn hash_messages_prefix(messages: &[Message]) -> u64 {
+pub(crate) fn hash_messages_prefix(messages: &[Message]) -> u64 {
     let mut buf = String::new();
     for (idx, msg) in messages.iter().enumerate() {
         append_rendered_message(&mut buf, idx, msg, false);
@@ -375,18 +414,31 @@ pub fn build_cli_driver_with_state(
         Some(cfg.model.clone())
     };
     match cfg.provider.to_lowercase().as_str() {
-        "claude-cli" | "claude_cli" | "claude-code" => Ok(SubprocessCliDriver::with_session_state(
-            Box::new(ClaudeCliBackend::from_env()),
-            model,
-            read_timeout_env("CODEBOX_CLAUDE_TIMEOUT_SECS"),
-            session_state,
-        )),
-        "agy-cli" | "agy" | "antigravity" | "gemini-pro" => Ok(SubprocessCliDriver::with_session_state(
-            Box::new(AgyCliBackend::from_env()),
-            model,
-            read_timeout_env("CODEBOX_AGY_TIMEOUT_SECS"),
-            session_state,
-        )),
+        "claude-cli" | "claude_cli" | "claude-code" => {
+            let backend = ClaudeCliBackend::from_env();
+            let binary = backend.binary.clone();
+            let driver = SubprocessCliDriver::with_session_state(
+                Box::new(backend),
+                model,
+                read_timeout_env("CODEBOX_CLAUDE_TIMEOUT_SECS"),
+                session_state,
+            );
+            // `CODEBOX_CLAUDE_TOOLS=text` keeps the `<tool_calls>` text protocol.
+            let text = std::env::var("CODEBOX_CLAUDE_TOOLS").is_ok_and(|v| v.trim() == "text");
+            Ok(if text {
+                driver
+            } else {
+                driver.with_native_claude_tools(binary)
+            })
+        }
+        "agy-cli" | "agy" | "antigravity" | "gemini-pro" => {
+            Ok(SubprocessCliDriver::with_session_state(
+                Box::new(AgyCliBackend::from_env()),
+                model,
+                read_timeout_env("CODEBOX_AGY_TIMEOUT_SECS"),
+                session_state,
+            ))
+        }
         "gemini-cli" | "gemini_cli" => Ok(SubprocessCliDriver::with_session_state(
             Box::new(GeminiCliBackend::from_env()),
             model,
@@ -403,6 +455,31 @@ pub fn build_cli_driver_with_state(
     }
 }
 
+/// Where a saved CLI session can be resumed for `messages`: its ID and the index of the first message it has
+/// not seen. Requires the same provider, model and system prompt (`sys_hash`), and the exact messages the
+/// session was last given as a prefix of `messages`, so compaction or a rollback never sends a corrupt delta.
+pub(crate) fn resume_point(
+    st: &CliSessionState,
+    provider: &str,
+    model: &str,
+    sys_hash: u64,
+    messages: &[Message],
+) -> Option<(String, usize)> {
+    let sid = st.resume_session_id.as_ref()?;
+    let provider_ok = st.provider.is_empty() || st.provider == provider;
+    let model_ok = st.model == model;
+    let prefix_ok = st.synced_input_len > 0
+        && st.synced_input_len <= messages.len()
+        && hash_messages_prefix(&messages[..st.synced_input_len]) == st.synced_input_hash;
+    (provider_ok
+        && model_ok
+        && prefix_ok
+        && st.system_prompt_hash == sys_hash
+        && st.synced_message_count > 0
+        && st.synced_message_count < messages.len())
+    .then(|| (sid.clone(), st.synced_message_count))
+}
+
 #[async_trait]
 impl ModelTurnDriver for SubprocessCliDriver {
     async fn next_turn(
@@ -412,6 +489,25 @@ impl ModelTurnDriver for SubprocessCliDriver {
         tools: &[ToolDefinition],
     ) -> Result<ModelTurnResponse> {
         let expect_structured = !tools.is_empty();
+        if expect_structured && let Some(native) = &self.native {
+            let step = crate::claude_native::Step {
+                model: self.model.as_deref(),
+                timeout: Duration::from_secs(self.timeout_secs),
+                state: &self.session_state,
+                system_prompt,
+                messages,
+                tools,
+            };
+            match native.turn(step).await {
+                // The CLI could not reach the harness's tool server: this step goes by the text protocol.
+                Err(err) if crate::claude_native::is_unavailable(&err) => {
+                    tracing::warn!(
+                        "claude CLI native tools unavailable, using text tool calls: {err:#}"
+                    );
+                }
+                other => return other,
+            }
+        }
 
         // Move static compact tool definitions into `effective_system_prompt` when the backend
         // supports `--system-prompt`, keeping the prompt prefix byte-identical for caching.
@@ -430,26 +526,10 @@ impl ModelTurnDriver for SubprocessCliDriver {
         // `messages[..synced_input_len]` so compaction or rollbacks never send corrupt deltas.
         let resumes = self.backend.continuity() == Continuity::Resumes;
         let active_resume: Option<(String, usize)> = if resumes {
-            let guard = self.session_state.lock().ok();
-            guard.and_then(|st| {
-                let sid = st.resume_session_id.as_ref()?;
-                let provider_ok = st.provider.is_empty() || st.provider == active_provider;
-                let model_ok = st.model == active_model;
-                let prefix_ok = st.synced_input_len > 0
-                    && st.synced_input_len <= messages.len()
-                    && hash_messages_prefix(&messages[..st.synced_input_len]) == st.synced_input_hash;
-                if provider_ok
-                    && model_ok
-                    && prefix_ok
-                    && st.system_prompt_hash == sys_hash
-                    && st.synced_message_count > 0
-                    && st.synced_message_count < messages.len()
-                {
-                    Some((sid.clone(), st.synced_message_count))
-                } else {
-                    None
-                }
-            })
+            self.session_state
+                .lock()
+                .ok()
+                .and_then(|st| resume_point(&st, active_provider, active_model, sys_hash, messages))
         } else {
             None
         };
@@ -464,6 +544,19 @@ impl ModelTurnDriver for SubprocessCliDriver {
             };
             (render_turn_prompt_with_system(embedded_sys, messages), None)
         };
+
+        // After a reply that wrote its own tool results, the next prompt says first that they were not results.
+        let invented = self
+            .session_state
+            .lock()
+            .ok()
+            .is_some_and(|mut st| std::mem::take(&mut st.invented_results));
+        let note = if invented {
+            format!("{INVENTED_RESULTS_NOTE}\n\n")
+        } else {
+            String::new()
+        };
+        let rendered_prompt = format!("{note}{rendered_prompt}");
 
         // Pass 1: Optimistic 1-turn execution (NO `--json-schema` on the happy path).
         let inv = self.backend.build_invocation_with_resume(
@@ -489,7 +582,10 @@ impl ModelTurnDriver for SubprocessCliDriver {
                 } else {
                     Some(effective_system_prompt.as_str())
                 };
-                let full_prompt = render_turn_prompt_with_system(embedded_sys, messages);
+                let full_prompt = format!(
+                    "{note}{}",
+                    render_turn_prompt_with_system(embedded_sys, messages)
+                );
                 let retry_inv = self.backend.build_invocation_with_resume(
                     &effective_system_prompt,
                     &full_prompt,
@@ -520,7 +616,8 @@ impl ModelTurnDriver for SubprocessCliDriver {
                 parsed.session_id.as_deref().or(resume_id.as_deref()),
             )?;
             if let Ok(repaired) = self.run_invocation(repair_inv, true).await {
-                let combined_prompt = parsed.response.prompt_tokens + repaired.response.prompt_tokens;
+                let combined_prompt =
+                    parsed.response.prompt_tokens + repaired.response.prompt_tokens;
                 let combined_completion =
                     parsed.response.completion_tokens + repaired.response.completion_tokens;
                 let combined_cache_read =
@@ -560,9 +657,7 @@ impl ModelTurnDriver for SubprocessCliDriver {
             }
             // After a failed resume the old ID is dead: only the new call's own ID is kept.
             let kept_id = if resumed_ok { resume_id } else { None };
-            if resumes
-                && let Some(sid) = parsed.session_id.or(kept_id)
-            {
+            if resumes && let Some(sid) = parsed.session_id.or(kept_id) {
                 st.resume_session_id = Some(sid);
                 st.system_prompt_hash = sys_hash;
                 st.synced_input_len = messages.len();
@@ -667,7 +762,11 @@ fn compact_params(schema: &Value) -> Vec<String> {
         let mut keys: Vec<&String> = props.keys().collect();
         keys.sort();
         for k in keys {
-            let opt = if required.iter().any(|r| r == k) { "" } else { "?" };
+            let opt = if required.iter().any(|r| r == k) {
+                ""
+            } else {
+                "?"
+            };
             let ty = compact_param_type(&props[k]);
             if ty == "str" {
                 params.push(format!("{k}{opt}"));
@@ -679,6 +778,90 @@ fn compact_params(schema: &Value) -> Vec<String> {
     params
 }
 
+/// A tool's description as the model is shown it: its first sentence, without a parenthesised aside.
+pub(crate) fn short_tool_description(description: &str) -> &str {
+    description
+        .split('.')
+        .next()
+        .unwrap_or(description)
+        .split(" (")
+        .next()
+        .unwrap_or(description)
+        .trim()
+}
+
+/// Environment variables removed from every `claude` CLI process.
+pub(crate) fn claude_env_remove() -> Vec<String> {
+    vec![
+        "ANTHROPIC_API_KEY".to_string(),
+        // Ensure `CLAUDE_CODE_SIMPLE` (which disables OAuth/keychain auth) is never inherited.
+        "CLAUDE_CODE_SIMPLE".to_string(),
+        // Ensure prompt history / session transcripts ARE written so `--resume` works on Turn 2+.
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY".to_string(),
+    ]
+}
+
+/// Environment set for every `claude` CLI process. `safe_mode` adds `CLAUDE_CODE_SAFE_MODE`, the OAuth-safe
+/// equivalent of `--bare`, which also removes the MCP servers the native tool path depends on; everything
+/// else it strips is switched off here one by one, and `--setting-sources ""`, `--strict-mcp-config` and
+/// `--disable-slash-commands` keep user and project settings, servers and commands out.
+pub(crate) fn claude_env_set(safe_mode: bool) -> Vec<(String, String)> {
+    let mut env = vec![
+        (
+            "ENABLE_CLAUDEAI_MCP_SERVERS".to_string(),
+            "false".to_string(),
+        ),
+        (
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY".to_string(),
+            "1".to_string(),
+        ),
+        (
+            "CLAUDE_CODE_DISABLE_CLAUDE_MDS".to_string(),
+            "1".to_string(),
+        ),
+        (
+            "CLAUDE_CODE_ATTRIBUTION_HEADER".to_string(),
+            "0".to_string(),
+        ),
+        (
+            "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS".to_string(),
+            "1".to_string(),
+        ),
+        (
+            "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS".to_string(),
+            "1".to_string(),
+        ),
+        (
+            "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS".to_string(),
+            "1".to_string(),
+        ),
+        ("CLAUDE_CODE_DISABLE_ARTIFACT".to_string(), "1".to_string()),
+        (
+            "CLAUDE_CODE_DISABLE_ADVISOR_TOOL".to_string(),
+            "1".to_string(),
+        ),
+        ("CLAUDE_CODE_DISABLE_CRON".to_string(), "1".to_string()),
+        ("CLAUDE_CODE_DISABLE_WORKFLOWS".to_string(), "1".to_string()),
+        (
+            "CLAUDE_CODE_DISABLE_TERMINAL_TITLE".to_string(),
+            "1".to_string(),
+        ),
+        (
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC".to_string(),
+            "1".to_string(),
+        ),
+        ("CLAUDE_CODE_ENABLE_CFC".to_string(), "0".to_string()),
+        (
+            "CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT".to_string(),
+            "1".to_string(),
+        ),
+    ];
+    if safe_mode {
+        env.push(("CLAUDE_CODE_SAFE_MODE".to_string(), "1".to_string()));
+    }
+    env
+}
+
 /// Renders a compact, deterministic typed-signature tool catalog (~4x smaller than raw JSON Schema).
 pub fn render_compact_tool_catalog(tools: &[ToolDefinition]) -> String {
     if tools.is_empty() {
@@ -688,19 +871,13 @@ pub fn render_compact_tool_catalog(tools: &[ToolDefinition]) -> String {
         "## Workspace Tools\n\
          Do NOT invoke built-in CLI tools, shell, or filesystem commands directly.\n\
          Reply in plain text when no tool is needed.\n\
-         To call tools, include: <tool_calls>[{\"name\":\"<tool>\",\"arguments\":{...}}]</tool_calls>\n",
+         To call tools, include: <tool_calls>[{\"name\":\"<tool>\",\"arguments\":{...}}]</tool_calls>\n\
+         End the reply at </tool_calls>: the results come back in the next message as [TOOL_RESULT] blocks. \
+         Never write a tool's result yourself.\n",
     );
     for tool in tools {
         let params = compact_params(&tool.parameters);
-        let short_desc = tool
-            .description
-            .split('.')
-            .next()
-            .unwrap_or(&tool.description)
-            .split(" (")
-            .next()
-            .unwrap_or(&tool.description)
-            .trim();
+        let short_desc = short_tool_description(&tool.description);
         out.push_str(&format!(
             "- {}({}) — {short_desc}\n",
             tool.name,
@@ -723,8 +900,14 @@ fn append_rendered_message(out: &mut String, idx: usize, msg: &Message, single_d
         Message::User { content } => {
             if !single_delta {
                 // A message that carries tool results is the tools' output, not the user's words.
-                let answers_calls = content.iter().any(|item| matches!(item, UserContent::ToolResult(_)));
-                let who = if answers_calls { "TOOL_RESULTS" } else { "USER" };
+                let answers_calls = content
+                    .iter()
+                    .any(|item| matches!(item, UserContent::ToolResult(_)));
+                let who = if answers_calls {
+                    "TOOL_RESULTS"
+                } else {
+                    "USER"
+                };
                 out.push_str(&format!("\n### Turn {} [{who}]\n", idx + 1));
             }
             for item in content {
@@ -786,7 +969,7 @@ pub fn render_delta_messages(delta: &[Message]) -> String {
     out.trim_end().to_string()
 }
 
-fn render_turn_prompt_with_system(
+pub(crate) fn render_turn_prompt_with_system(
     embedded_system_prompt: Option<&str>,
     messages: &[Message],
 ) -> String {
@@ -811,7 +994,10 @@ fn render_turn_prompt_with_system(
     }
     // The whole conversation reaches the CLI as one message, so the prompt says which turn is the one to
     // answer. The rule for the user's latest message is the response check's (`kernel_response::is_request`).
-    if let Some(at) = messages.iter().rposition(crate::kernel_response::is_request) {
+    if let Some(at) = messages
+        .iter()
+        .rposition(crate::kernel_response::is_request)
+    {
         let request = crate::kernel_response::request_text(&messages[at]);
         out.push_str(&format!(
             "\n## The message to answer\nThe user's latest message is Turn {}:\n\n{}\n\nEvery turn before Turn {} has already been answered. Work on Turn {} and the turns after it, and answer Turn {}.\n",
@@ -842,12 +1028,37 @@ pub fn render_turn_prompt(
     render_turn_prompt_with_system(combined_sys.as_deref(), messages)
 }
 
+/// A model step written as JSON. It must carry an answer or a call: with both fields defaulted, any JSON object
+/// in a reply (an edit's arguments inside `<invoke>` markup, a quoted `{"count": 2}`) read as a step with
+/// neither, and the turn ended with no reply (captured from claude-cli sonnet on 2026-12-13,
+/// `eval-train/results/2026-12-13-panel01.md`, *Separate CLI parser replay*).
 #[derive(Debug, Deserialize)]
+#[serde(try_from = "TurnFields")]
 struct StructuredTurnPayload {
+    text: String,
+    tool_calls: Vec<RawToolCall>,
+}
+
+#[derive(Deserialize)]
+struct TurnFields {
     #[serde(default)]
     text: String,
     #[serde(default)]
     tool_calls: Vec<RawToolCall>,
+}
+
+impl TryFrom<TurnFields> for StructuredTurnPayload {
+    type Error = &'static str;
+
+    fn try_from(fields: TurnFields) -> Result<Self, Self::Error> {
+        if fields.text.trim().is_empty() && fields.tool_calls.is_empty() {
+            return Err("expected an answer or at least one tool call");
+        }
+        Ok(Self {
+            text: fields.text,
+            tool_calls: fields.tool_calls,
+        })
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -944,6 +1155,70 @@ fn normalize_tool_calls(prefix: &str, raw_calls: Vec<RawToolCall>) -> Vec<TraceT
         .collect()
 }
 
+/// Whether a line of `text` outside a code fence opens with an `<invoke` or `<parameter` tag, or closes one:
+/// tool calls written as markup rather than a reply.
+fn has_invoke_markup(text: &str) -> bool {
+    let mut fenced = false;
+    for line in text.lines().map(str::trim_start) {
+        if line.starts_with("```") {
+            fenced = !fenced;
+        } else if !fenced
+            && ["<invoke", "</invoke", "<parameter", "</parameter"]
+                .iter()
+                .any(|tag| line.starts_with(tag))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// `json` with every array and object it leaves open closed, or `None` when nothing was open or the text is
+/// not a run of JSON containers. A closer that meets a different open container first closes the ones opened
+/// after it, so `[{"a":{"b":1}]` becomes `[{"a":{"b":1}}]`. Strings are copied unchanged.
+fn close_open_containers(json: &str) -> Option<String> {
+    let mut open: Vec<char> = Vec::new();
+    let mut out = String::with_capacity(json.len() + 8);
+    let (mut in_string, mut escaped, mut closed_any) = (false, false, false);
+    for c in json.chars() {
+        if in_string {
+            out.push(c);
+            match (escaped, c) {
+                (true, _) => escaped = false,
+                (false, '\\') => escaped = true,
+                (false, '"') => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match c {
+            '"' => in_string = true,
+            '{' => open.push('}'),
+            '[' => open.push(']'),
+            '}' | ']' => {
+                if !open.contains(&c) {
+                    return None;
+                }
+                while let Some(expected) = open.pop() {
+                    if expected == c {
+                        break;
+                    }
+                    out.push(expected);
+                    closed_any = true;
+                }
+            }
+            _ => {}
+        }
+        out.push(c);
+    }
+    if in_string {
+        return None;
+    }
+    closed_any |= !open.is_empty();
+    out.extend(open.into_iter().rev());
+    closed_any.then_some(out)
+}
+
 /// Parses an optimistic 1-turn response supporting:
 /// 1. `<tool_calls>[...]</tool_calls>` blocks alongside optional prose
 /// 2. Legacy `{"text": ..., "tool_calls": [...]}` JSON objects
@@ -980,6 +1255,9 @@ pub fn parse_optimistic_turn(
             None => (after_open, ""),
         };
         let cleaned = strip_markdown_json_fence(inner);
+        // Text after the block was written before any call ran, so it is not kept with the calls: it can only
+        // guess at their results (`invents_results`).
+        let call_text = before.clone();
         let combined_text = match (before.is_empty(), after_close.is_empty()) {
             (true, true) => String::new(),
             (false, true) => before,
@@ -989,7 +1267,7 @@ pub fn parse_optimistic_turn(
 
         if let Ok(calls) = serde_json::from_str::<Vec<RawToolCall>>(cleaned) {
             return Ok(ModelTurnResponse {
-                text: combined_text,
+                text: call_text,
                 tool_calls: normalize_tool_calls(prefix, calls),
                 prompt_tokens,
                 completion_tokens,
@@ -998,8 +1276,22 @@ pub fn parse_optimistic_turn(
         }
         if let Ok(single) = serde_json::from_str::<RawToolCall>(cleaned) {
             return Ok(ModelTurnResponse {
-                text: combined_text,
+                text: call_text,
                 tool_calls: normalize_tool_calls(prefix, vec![single]),
+                prompt_tokens,
+                completion_tokens,
+                ..Default::default()
+            });
+        }
+        // A block a model left unclosed, such as a call object missing its last `}`, is closed here rather
+        // than sent to a repair turn: only some backends have one, and a failed repair left the call text as
+        // the reply (SequenceTree, claude-cli sonnet, 2026-12-10: a `run_tree` call to `answer_check`).
+        if let Some(calls) = close_open_containers(cleaned)
+            .and_then(|closed| serde_json::from_str::<Vec<RawToolCall>>(&closed).ok())
+        {
+            return Ok(ModelTurnResponse {
+                text: call_text,
+                tool_calls: normalize_tool_calls(prefix, calls),
                 prompt_tokens,
                 completion_tokens,
                 ..Default::default()
@@ -1008,8 +1300,10 @@ pub fn parse_optimistic_turn(
         if let Ok(payload) = serde_json::from_str::<StructuredTurnPayload>(cleaned) {
             let text = if !payload.text.is_empty() {
                 payload.text
-            } else {
+            } else if payload.tool_calls.is_empty() {
                 combined_text
+            } else {
+                call_text
             };
             return Ok(ModelTurnResponse {
                 text,
@@ -1060,9 +1354,15 @@ pub fn parse_optimistic_turn(
 
     // A model trained on another tool-call format can write its calls as `<invoke name=...>` markup, which
     // carries no `<tool_calls>` block. Taken as text it would end the turn on a reply that is only calls, so it
-    // goes to the same repair as a malformed block.
-    if raw_text.contains("<invoke name=") && raw_text.contains("</invoke>") {
-        return Err("tool calls written as <invoke> markup instead of a <tool_calls> JSON block".to_string());
+    // goes to the same repair as a malformed block. The markup varies (`<invoke name=...>`, and from claude-cli
+    // haiku on 2026-12-17 an empty `<invoke_placeholder>` pair and a `<parameter_didn't_matter>` pair), so any
+    // line that starts with an `<invoke` or `<parameter` tag outside a code fence counts; prose that names the
+    // markup inline does not.
+    if has_invoke_markup(raw_text) {
+        return Err(
+            "tool calls written as <invoke> markup instead of a <tool_calls> JSON block"
+                .to_string(),
+        );
     }
 
     // Clean plain-text response (zero JSON overhead)
@@ -1191,9 +1491,8 @@ fn parse_claude_envelope_detailed(
     }
 
     let usage = envelope.usage.unwrap_or_default();
-    let prompt_tokens = usage.input_tokens
-        + usage.cache_read_input_tokens
-        + usage.cache_creation_input_tokens;
+    let prompt_tokens =
+        usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens;
     let completion_tokens = usage.output_tokens;
     let session_id = envelope.session_id.filter(|s| !s.trim().is_empty());
 
@@ -1356,39 +1655,8 @@ impl CliBackend for ClaudeCliBackend {
             binary: self.binary.clone(),
             args,
             stdin_payload: Some(rendered_prompt.to_string()),
-            env_remove: vec![
-                "ANTHROPIC_API_KEY".to_string(),
-                // Ensure `CLAUDE_CODE_SIMPLE` (which disables OAuth/keychain auth) is never inherited.
-                "CLAUDE_CODE_SIMPLE".to_string(),
-                // Ensure prompt history / session transcripts ARE written so `--resume` works on Turn 2+.
-                "CLAUDE_CODE_SKIP_PROMPT_HISTORY".to_string(),
-            ],
-            env_set: vec![
-                // OAuth-safe equivalent of `--bare`: strips CLAUDE.md, auto-memory, rules, skills,
-                // hooks, plugins, and MCP servers while preserving Claude Pro/Max OAuth auth.
-                ("CLAUDE_CODE_SAFE_MODE".to_string(), "1".to_string()),
-                ("ENABLE_CLAUDEAI_MCP_SERVERS".to_string(), "false".to_string()),
-                ("CLAUDE_CODE_DISABLE_AUTO_MEMORY".to_string(), "1".to_string()),
-                ("CLAUDE_CODE_DISABLE_CLAUDE_MDS".to_string(), "1".to_string()),
-                ("CLAUDE_CODE_ATTRIBUTION_HEADER".to_string(), "0".to_string()),
-                ("CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS".to_string(), "1".to_string()),
-                ("CLAUDE_CODE_DISABLE_BUNDLED_SKILLS".to_string(), "1".to_string()),
-                (
-                    "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS".to_string(),
-                    "1".to_string(),
-                ),
-                ("CLAUDE_CODE_DISABLE_ARTIFACT".to_string(), "1".to_string()),
-                ("CLAUDE_CODE_DISABLE_ADVISOR_TOOL".to_string(), "1".to_string()),
-                ("CLAUDE_CODE_DISABLE_CRON".to_string(), "1".to_string()),
-                ("CLAUDE_CODE_DISABLE_WORKFLOWS".to_string(), "1".to_string()),
-                ("CLAUDE_CODE_DISABLE_TERMINAL_TITLE".to_string(), "1".to_string()),
-                (
-                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC".to_string(),
-                    "1".to_string(),
-                ),
-                ("CLAUDE_CODE_ENABLE_CFC".to_string(), "0".to_string()),
-                ("CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT".to_string(), "1".to_string()),
-            ],
+            env_remove: claude_env_remove(),
+            env_set: claude_env_set(true),
             output_file: None,
             temp_files: vec![],
         })
@@ -1441,10 +1709,7 @@ fn resolve_agy_binary() -> String {
         }
     }
     if let Ok(home) = std::env::var("HOME") {
-        for rel in [
-            ".antigravity/antigravity/bin/agy",
-            ".local/bin/agy",
-        ] {
+        for rel in [".antigravity/antigravity/bin/agy", ".local/bin/agy"] {
             let cand = PathBuf::from(&home).join(rel);
             if cand.is_file() {
                 return cand.display().to_string();
@@ -1527,10 +1792,7 @@ impl CliBackend for AgyCliBackend {
             args,
             stdin_payload: None,
             // Preserve Google AI Pro OAuth auth instead of falling back to an API key.
-            env_remove: vec![
-                "GEMINI_API_KEY".to_string(),
-                "GOOGLE_API_KEY".to_string(),
-            ],
+            env_remove: vec!["GEMINI_API_KEY".to_string(), "GOOGLE_API_KEY".to_string()],
             env_set: vec![],
             output_file: None,
             temp_files: vec![],
@@ -1544,7 +1806,8 @@ impl CliBackend for AgyCliBackend {
         output_file_content: Option<&str>,
         expect_structured: bool,
     ) -> Result<ModelTurnResponse> {
-        self.parse_output_detailed(stdout, stderr, output_file_content, expect_structured).map(|parsed| parsed.response)
+        self.parse_output_detailed(stdout, stderr, output_file_content, expect_structured)
+            .map(|parsed| parsed.response)
     }
 
     fn parse_output_detailed(
@@ -1586,7 +1849,11 @@ struct AgyUsage {
 }
 
 /// Reads agy's JSON envelope: the reply, the conversation ID that resumes it, and the tokens the step used.
-fn parse_agy_envelope(stdout: &str, stderr: &str, expect_structured: bool) -> Result<ParsedCliOutput> {
+fn parse_agy_envelope(
+    stdout: &str,
+    stderr: &str,
+    expect_structured: bool,
+) -> Result<ParsedCliOutput> {
     let trimmed = stdout.trim();
     if trimmed.is_empty() {
         let detail = stderr.trim();
@@ -1600,10 +1867,16 @@ fn parse_agy_envelope(stdout: &str, stderr: &str, expect_structured: bool) -> Re
         format!("agy CLI did not print the JSON `--output-format json` asks for: `{preview}`")
     })?;
     if envelope.status != "SUCCESS" {
-        let detail = envelope.error.filter(|e| !e.trim().is_empty()).unwrap_or_else(|| format!("status {}", envelope.status));
+        let detail = envelope
+            .error
+            .filter(|e| !e.trim().is_empty())
+            .unwrap_or_else(|| format!("status {}", envelope.status));
         return Err(anyhow!("agy CLI error: {detail}"));
     }
-    if let Some(line) = envelope.response.lines().find(|l| AGY_ERROR_MARKERS.iter().any(|m| l.contains(m)))
+    if let Some(line) = envelope
+        .response
+        .lines()
+        .find(|l| AGY_ERROR_MARKERS.iter().any(|m| l.contains(m)))
         && extract_balanced_turn_payload(&envelope.response).is_none()
     {
         return Err(anyhow!("agy CLI error: {}", line.trim()));
@@ -1698,8 +1971,9 @@ impl CliBackend for GeminiCliBackend {
         "gemini_cli"
     }
 
-    /// Not wired to the Gemini CLI's own session resume yet: every step resends the whole conversation, and the
-    /// status line counts it (`ongoing-issues/gemini-and-codex-cli-resend-whole-history.md`).
+    /// Every step resends the whole conversation, and the status line counts it. Gemini CLI 0.46 has `--resume`,
+    /// but on 2026-12-18 Google refused the owner's account for this client ("no longer supported for Gemini
+    /// Code Assist for individuals"), so resume could not be checked; `agy-cli` is its replacement and resumes.
     fn continuity(&self) -> Continuity {
         Continuity::ResendsHistory
     }
@@ -1723,7 +1997,10 @@ impl CliBackend for GeminiCliBackend {
         _schema_json: Option<&str>,
         model: Option<&str>,
     ) -> Result<CliInvocation> {
+        // The driver runs every CLI in the temporary folder, which Gemini CLI 0.46 will not run in headless
+        // unless told to trust it (exit 55, "not running in a trusted directory"; checked 2026-12-18).
         let mut args = vec![
+            "--skip-trust".to_string(),
             "--approval-mode".to_string(),
             "plan".to_string(),
             "--output-format".to_string(),
@@ -1740,10 +2017,7 @@ impl CliBackend for GeminiCliBackend {
             binary: self.binary.clone(),
             args,
             stdin_payload: None,
-            env_remove: vec![
-                "GEMINI_API_KEY".to_string(),
-                "GOOGLE_API_KEY".to_string(),
-            ],
+            env_remove: vec!["GEMINI_API_KEY".to_string(), "GOOGLE_API_KEY".to_string()],
             env_set: vec![],
             output_file: None,
             temp_files: vec![],
@@ -1811,34 +2085,35 @@ impl CliBackend for CodexCliBackend {
         "codex_cli"
     }
 
-    /// Not wired to the Codex CLI's own session resume yet: every step resends the whole conversation, and the
-    /// status line counts it (`ongoing-issues/gemini-and-codex-cli-resend-whole-history.md`).
+    /// `codex exec --json` prints a `thread.started` event with the thread's ID, and `codex exec resume <id>`
+    /// continues that thread with the same sandbox; an unknown ID fails with `no rollout found for thread id`
+    /// and the driver resends the whole conversation (checked against codex-cli 0.178.0 on 2026-12-18). The
+    /// thread is kept in the Codex CLI's own session folder, so a step is not run `--ephemeral`.
     fn continuity(&self) -> Continuity {
-        Continuity::ResendsHistory
+        Continuity::Resumes
     }
 
-    fn build_invocation_with_resume(
+    fn build_invocation(
         &self,
         system_prompt: &str,
         rendered_prompt: &str,
         schema_json: Option<&str>,
         model: Option<&str>,
-        _resume_session_id: Option<&str>,
     ) -> Result<CliInvocation> {
-        // The driver gives a resume ID only to a backend that resumes, so there is none here.
-        self.build_invocation(system_prompt, rendered_prompt, schema_json, model)
+        self.build_invocation_with_resume(system_prompt, rendered_prompt, schema_json, model, None)
     }
 
     fn supports_json_schema(&self) -> bool {
         true
     }
 
-    fn build_invocation(
+    fn build_invocation_with_resume(
         &self,
         _system_prompt: &str,
         rendered_prompt: &str,
         schema_json: Option<&str>,
         model: Option<&str>,
+        resume_session_id: Option<&str>,
     ) -> Result<CliInvocation> {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1848,18 +2123,32 @@ impl CliBackend for CodexCliBackend {
         let out_file = std::env::temp_dir().join(format!("codebox_codex_out_{pid}_{stamp}.txt"));
         let mut temp_files = vec![out_file.clone()];
 
-        let mut args = vec![
-            "exec".to_string(),
-            "-".to_string(),
-            "--ephemeral".to_string(),
-            "--ignore-user-config".to_string(),
-            "--ignore-rules".to_string(),
-            "--sandbox".to_string(),
-            "read-only".to_string(),
-            "--skip-git-repo-check".to_string(),
-            "--output-last-message".to_string(),
-            out_file.display().to_string(),
-        ];
+        // `exec resume` takes no `--sandbox`: the thread keeps the read-only sandbox its first step set.
+        let mut args = match resume_session_id {
+            Some(id) => vec![
+                "exec".to_string(),
+                "resume".to_string(),
+                id.to_string(),
+                "-".to_string(),
+            ],
+            None => vec![
+                "exec".to_string(),
+                "-".to_string(),
+                "--sandbox".to_string(),
+                "read-only".to_string(),
+            ],
+        };
+        args.extend(
+            [
+                "--ignore-user-config",
+                "--ignore-rules",
+                "--skip-git-repo-check",
+                "--json",
+                "--output-last-message",
+            ]
+            .map(String::from),
+        );
+        args.push(out_file.display().to_string());
 
         if let Some(m) = model {
             args.push("--model".to_string());
@@ -1890,32 +2179,165 @@ impl CliBackend for CodexCliBackend {
     fn parse_output(
         &self,
         stdout: &str,
-        _stderr: &str,
+        stderr: &str,
         output_file_content: Option<&str>,
         expect_structured: bool,
     ) -> Result<ModelTurnResponse> {
+        self.parse_output_detailed(stdout, stderr, output_file_content, expect_structured)
+            .map(|parsed| parsed.response)
+    }
+
+    fn parse_output_detailed(
+        &self,
+        stdout: &str,
+        _stderr: &str,
+        output_file_content: Option<&str>,
+        expect_structured: bool,
+    ) -> Result<ParsedCliOutput> {
+        let events = CodexEvents::read(stdout);
         let text = output_file_content
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or(stdout);
+            .or(events.last_message.as_deref())
+            .unwrap_or("");
         if text.trim().is_empty() {
-            return Err(anyhow!("codex CLI returned empty output"));
+            return Err(match events.error {
+                Some(error) => anyhow!("codex CLI error: {error}"),
+                None => anyhow!("codex CLI returned empty output"),
+            });
         }
-        Ok(extract_structured_turn(
+        let usage = events.usage;
+        let mut response = extract_structured_turn(
             "codex-cli",
             text,
             expect_structured,
-            0,
-            0,
-        ))
+            usage.input_tokens,
+            usage.output_tokens + usage.reasoning_output_tokens,
+        );
+        response.cache_read_tokens = usage.cached_input_tokens;
+        Ok(ParsedCliOutput {
+            response,
+            session_id: events.thread_id,
+            cache_read_tokens: usage.cached_input_tokens,
+            cache_creation_tokens: usage.cache_write_input_tokens,
+            parse_repair_needed: None,
+        })
+    }
+}
+
+/// What a `codex exec --json` step printed: the thread's ID, the last agent message and the step's tokens.
+#[derive(Debug, Default)]
+struct CodexEvents {
+    thread_id: Option<String>,
+    last_message: Option<String>,
+    usage: CodexUsage,
+    error: Option<String>,
+}
+
+#[derive(Debug, Default, Clone, Copy, Deserialize)]
+struct CodexUsage {
+    #[serde(default)]
+    input_tokens: u64,
+    #[serde(default)]
+    cached_input_tokens: u64,
+    #[serde(default)]
+    cache_write_input_tokens: u64,
+    #[serde(default)]
+    output_tokens: u64,
+    #[serde(default)]
+    reasoning_output_tokens: u64,
+}
+
+impl CodexEvents {
+    /// Reads the JSON lines `--json` prints; a line that is not an event is skipped.
+    fn read(stdout: &str) -> Self {
+        let mut events = Self::default();
+        for event in stdout
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line.trim()).ok())
+        {
+            match event.get("type").and_then(Value::as_str) {
+                Some("thread.started") => {
+                    events.thread_id = event
+                        .get("thread_id")
+                        .and_then(Value::as_str)
+                        .filter(|id| !id.trim().is_empty())
+                        .map(str::to_string);
+                }
+                Some("item.completed")
+                    if event.pointer("/item/type").and_then(Value::as_str)
+                        == Some("agent_message") =>
+                {
+                    events.last_message = event
+                        .pointer("/item/text")
+                        .and_then(Value::as_str)
+                        .map(str::to_string);
+                }
+                Some("turn.completed") => {
+                    if let Some(usage) = event
+                        .get("usage")
+                        .and_then(|u| serde_json::from_value(u.clone()).ok())
+                    {
+                        events.usage = usage;
+                    }
+                }
+                Some("turn.failed") | Some("error") => {
+                    events.error = event
+                        .pointer("/error/message")
+                        .or_else(|| event.get("message"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string);
+                }
+                _ => {}
+            }
+        }
+        events
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_tool_call_block_missing_its_last_brace_is_closed_into_the_call() {
+        // The reply that reached the person as text on SequenceTree, 2026-12-10, shortened.
+        let reply = r#"<tool_calls>[{"name":"run_tree","arguments":{"tree_id":"answer_check","state":{"answer":"Keep the custom language; a {braced} \"quote\" and [list] in a string stay."}}]</tool_calls>"#;
+        let turn = super::parse_optimistic_turn("", reply, true, 0, 0)
+            .expect("the block is closed, not sent to repair");
+        assert_eq!(turn.tool_calls.len(), 1, "{turn:?}");
+        assert_eq!(turn.tool_calls[0].name, "run_tree");
+        assert_eq!(
+            turn.tool_calls[0].arguments["state"]["answer"],
+            "Keep the custom language; a {braced} \"quote\" and [list] in a string stay."
+        );
+        assert!(
+            turn.text.is_empty(),
+            "no call text is left as the reply: {:?}",
+            turn.text
+        );
+
+        assert_eq!(
+            super::close_open_containers(r#"[{"a":1}"#).as_deref(),
+            Some(r#"[{"a":1}]"#)
+        );
+        assert_eq!(
+            super::close_open_containers(r#"[{"a":1}]"#),
+            None,
+            "a balanced block is left to the ordinary parse"
+        );
+        assert_eq!(
+            super::close_open_containers(r#"[{"a":"open string}]"#),
+            None
+        );
+        assert_eq!(
+            super::close_open_containers(r#"{"a":1}}"#),
+            None,
+            "a closer with nothing open is not guessed at"
+        );
+    }
+
     use super::*;
-    use crate::kernel_run::run_with_driver;
-    use crate::config::HarnessConfig;
     use crate::TurnPolicyBridge;
+    use crate::config::HarnessConfig;
+    use crate::kernel_run::run_with_driver;
     use codebox_runtime::TurnProfile;
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
@@ -1982,33 +2404,51 @@ mod tests {
         let inv_neon = backend
             .build_invocation("sys", "hello", None, Some("Gemini 4 Neon"))
             .unwrap();
-        assert!(inv_neon
-            .args
-            .windows(2)
-            .any(|w| w == ["--model", "gemini-4-neon"]));
-        assert!(inv_neon
-            .args
-            .iter()
-            .any(|a| a == "--dangerously-skip-permissions"));
-        assert!(inv_neon
-            .args
-            .iter()
-            .any(|a| a == "--disable-slash-commands"));
+        assert!(
+            inv_neon
+                .args
+                .windows(2)
+                .any(|w| w == ["--model", "gemini-4-neon"])
+        );
+        assert!(
+            inv_neon
+                .args
+                .iter()
+                .any(|a| a == "--dangerously-skip-permissions")
+        );
+        assert!(
+            inv_neon
+                .args
+                .iter()
+                .any(|a| a == "--disable-slash-commands")
+        );
 
         let inv_hydro = backend
             .build_invocation("sys", "hello", None, Some("hydrogen"))
             .unwrap();
-        assert!(inv_hydro
-            .args
-            .windows(2)
-            .any(|w| w == ["--model", "gemini-4-hydrogen-high"]));
+        assert!(
+            inv_hydro
+                .args
+                .windows(2)
+                .any(|w| w == ["--model", "gemini-4-hydrogen-high"])
+        );
 
-        assert!(inv_hydro.args.windows(2).any(|w| w == ["--output-format", "json"]));
+        assert!(
+            inv_hydro
+                .args
+                .windows(2)
+                .any(|w| w == ["--output-format", "json"])
+        );
         assert!(!inv_hydro.args.iter().any(|a| a == "--conversation"));
         let resumed = backend
             .build_invocation_with_resume("sys", "next", None, None, Some("conv-1"))
             .unwrap();
-        assert!(resumed.args.windows(2).any(|w| w == ["--conversation", "conv-1"]));
+        assert!(
+            resumed
+                .args
+                .windows(2)
+                .any(|w| w == ["--conversation", "conv-1"])
+        );
 
         let err = backend
             .parse_output(r#"{"conversation_id":"c","status":"SUCCESS","response":"Error: invalid model selection 'bad-model'"}"#, "", None, true)
@@ -2036,7 +2476,11 @@ mod tests {
             .as_nanos();
         let dir = std::env::temp_dir().join(format!("codebox_agy_cli_{stamp}"));
         fs::create_dir_all(dir.join("Source")).unwrap();
-        fs::write(dir.join("Source/Audio.cpp"), "void Audio::processBlock() {}\n").unwrap();
+        fs::write(
+            dir.join("Source/Audio.cpp"),
+            "void Audio::processBlock() {}\n",
+        )
+        .unwrap();
 
         // The fake's own files sit outside the project the model searches, so no result quotes them.
         let logs = std::env::temp_dir().join(format!("codebox_agy_cli_{stamp}_logs"));
@@ -2083,7 +2527,15 @@ fi
         ));
 
         let driver = Arc::new(driver);
-        let res = run_with_driver(driver.clone(), "sess-agy-neon", "find all callers of processBlock", cfg, policy).await.unwrap();
+        let res = run_with_driver(
+            driver.clone(),
+            "sess-agy-neon",
+            "find all callers of processBlock",
+            cfg,
+            policy,
+        )
+        .await
+        .unwrap();
 
         assert_eq!(res.turns_executed, 2);
         assert!(res.response.contains("Source/Audio.cpp:1"));
@@ -2104,11 +2556,165 @@ fi
         let _ = fs::remove_dir_all(&logs);
     }
 
+    /// The events `codex exec --json` printed for a live step (codex-cli 0.178.0, 2026-12-18).
+    #[test]
+    fn codex_events_give_the_thread_the_reply_and_the_tokens() {
+        let stdout = concat!(
+            r#"{"type":"thread.started","thread_id":"01a287f2-11c9-74d1-b835-3ce3d7fbd859"}"#,
+            "\n",
+            r#"{"type":"turn.started"}"#,
+            "\n",
+            r#"{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"OK","phase":"final_answer"}}"#,
+            "\n",
+            r#"{"type":"turn.completed","usage":{"input_tokens":14078,"cached_input_tokens":9472,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}"#,
+            "\n"
+        );
+        let parsed = CodexCliBackend {
+            binary: "codex".into(),
+        }
+        .parse_output_detailed(stdout, "", None, false)
+        .unwrap();
+        assert_eq!(
+            parsed.session_id.as_deref(),
+            Some("01a287f2-11c9-74d1-b835-3ce3d7fbd859")
+        );
+        assert_eq!(parsed.response.text, "OK");
+        assert_eq!(
+            (
+                parsed.response.prompt_tokens,
+                parsed.response.completion_tokens
+            ),
+            (14078, 5)
+        );
+        assert_eq!(parsed.cache_read_tokens, 9472);
+
+        let failed = CodexCliBackend {
+            binary: "codex".into(),
+        }
+        .parse_output_detailed(
+            r#"{"type":"turn.failed","error":{"message":"usage limit reached"}}"#,
+            "",
+            None,
+            false,
+        )
+        .unwrap_err();
+        assert!(
+            failed.to_string().contains("usage limit reached"),
+            "{failed}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn codex_cli_backend_resumes_its_thread_and_sends_only_the_new_messages() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("codebox_codex_cli_{stamp}"));
+        fs::create_dir_all(dir.join("Source")).unwrap();
+        fs::write(
+            dir.join("Source/Audio.cpp"),
+            "void Audio::processBlock() {}\n",
+        )
+        .unwrap();
+
+        let logs = std::env::temp_dir().join(format!("codebox_codex_cli_{stamp}_logs"));
+        fs::create_dir_all(&logs).unwrap();
+        let state_file = logs.join("turn.txt");
+        let fake_codex = logs.join("fake-codex.sh");
+        let script = format!(
+            r#"#!/usr/bin/env bash
+set -euo pipefail
+if [ -n "${{OPENAI_API_KEY:-}}" ]; then
+  echo "API key must be stripped for subscription auth" >&2
+  exit 2
+fi
+COUNT=0
+[ -f "{state}" ] && COUNT=$(cat "{state}")
+COUNT=$((COUNT + 1))
+echo "$COUNT" > "{state}"
+printf '%s\n' "$@" > "{logs}/args_$COUNT.log"
+cat > "{logs}/stdin_$COUNT.log"
+OUT=""
+PREV=""
+for ARG in "$@"; do
+  [ "$PREV" = "--output-last-message" ] && OUT="$ARG"
+  PREV="$ARG"
+done
+echo '{{"type":"thread.started","thread_id":"thread-codex-1"}}'
+if [ "$COUNT" -eq 1 ]; then
+  printf '%s' '{{"text":"Searching workspace.","tool_calls":[{{"name":"search","arguments":{{"pattern":"processBlock"}}}}]}}' > "$OUT"
+else
+  printf '%s' 'Found Audio::processBlock at Source/Audio.cpp:1.' > "$OUT"
+fi
+echo '{{"type":"turn.completed","usage":{{"input_tokens":100,"cached_input_tokens":80,"output_tokens":10,"reasoning_output_tokens":0}}}}'
+"#,
+            state = state_file.display(),
+            logs = logs.display()
+        );
+        fs::write(&fake_codex, script).unwrap();
+        let mut perms = fs::metadata(&fake_codex).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&fake_codex, perms).unwrap();
+
+        let driver = Arc::new(SubprocessCliDriver::new(
+            Box::new(CodexCliBackend {
+                binary: fake_codex.display().to_string(),
+            }),
+            None,
+            30,
+        ));
+        let cfg = HarnessConfig::for_project(&dir);
+        let policy = TurnPolicyBridge::from_profile(TurnProfile::classify_heuristic(
+            "find all callers of processBlock",
+            "cxx",
+        ));
+        let res = run_with_driver(
+            driver.clone(),
+            "sess-codex",
+            "find all callers of processBlock",
+            cfg,
+            policy,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(res.turns_executed, 2);
+        assert!(res.response.contains("Source/Audio.cpp:1"));
+
+        // The first step starts a read-only thread with the whole conversation; the second resumes it and sends
+        // only the tool's result.
+        let first = fs::read_to_string(logs.join("args_1.log")).unwrap();
+        let second = fs::read_to_string(logs.join("args_2.log")).unwrap();
+        assert!(
+            first.starts_with("exec\n-\n--sandbox\nread-only\n"),
+            "{first}"
+        );
+        assert!(
+            second.starts_with("exec\nresume\nthread-codex-1\n-\n"),
+            "{second}"
+        );
+        assert!(!first.contains("--ephemeral") && !second.contains("--sandbox"));
+        let first_prompt = fs::read_to_string(logs.join("stdin_1.log")).unwrap();
+        let second_prompt = fs::read_to_string(logs.join("stdin_2.log")).unwrap();
+        assert!(first_prompt.contains("find all callers of processBlock"));
+        assert!(!second_prompt.contains("find all callers of processBlock"));
+        assert!(second_prompt.contains("[TOOL_RESULT"));
+        let state = driver.session_state();
+        assert_eq!((state.full_history_steps, state.resumed_steps), (1, 1));
+
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&logs);
+    }
+
     /// The failure of 2026-12-07: after a long answered question, the newest message was one more `[USER]`
     /// block at the end of the transcript and the model answered the old question again.
     #[test]
     fn full_history_prompt_names_the_latest_message_and_labels_tool_output() {
-        use rig_core::completion::message::{AssistantMessage, CallId, Text, ToolCall, ToolFunction, ToolName, ToolResult};
+        use rig_core::completion::message::{
+            AssistantMessage, CallId, Text, ToolCall, ToolFunction, ToolName, ToolResult,
+        };
         let call = ToolCall {
             id: CallId::from_wire("c1"),
             function: ToolFunction::new(ToolName::new("read").unwrap(), json!({"path": "a.rs"})),
@@ -2122,15 +2728,22 @@ fi
         });
         let messages = vec![
             Message::user("why did it take you so long to respond"),
-            Message::Assistant(AssistantMessage::new(vec![AssistantContent::ToolCall(call)])),
-            Message::User { content: vec![result] },
+            Message::Assistant(AssistantMessage::new(vec![AssistantContent::ToolCall(
+                call,
+            )])),
+            Message::User {
+                content: vec![result],
+            },
             Message::assistant("Because every step starts a new process."),
             Message::user("make the terminal text easier to read"),
         ];
         let prompt = render_turn_prompt(Some("sys"), &messages, &[]);
         assert!(prompt.contains("### Turn 3 [TOOL_RESULTS]"));
         assert!(!prompt.contains("### Turn 3 [USER]"));
-        let tail = prompt.split("## The message to answer").nth(1).expect("the prompt names the message to answer");
+        let tail = prompt
+            .split("## The message to answer")
+            .nth(1)
+            .expect("the prompt names the message to answer");
         assert!(tail.contains("Turn 5"));
         assert!(tail.contains("make the terminal text easier to read"));
         assert!(!tail.contains("why did it take you so long"));
@@ -2140,7 +2753,10 @@ fi
     fn compact_tool_catalog_shrinks_payload_substantially() {
         let tools = crate::checks::harness_tool_definitions();
         let compact = render_compact_tool_catalog(&tools);
-        let schemas: usize = tools.iter().map(|tool| tool.description.len() + tool.parameters.to_string().len()).sum();
+        let schemas: usize = tools
+            .iter()
+            .map(|tool| tool.description.len() + tool.parameters.to_string().len())
+            .sum();
         assert!(compact.contains("refactor_tool("));
         assert!(compact.contains("<tool_calls>"));
         assert!(
@@ -2148,7 +2764,33 @@ fi
             "nested array items must show their fields: {compact}"
         );
         eprintln!("COMPACT {} SCHEMAS {}", compact.len(), schemas);
-        assert!(compact.len() < schemas, "compact {} against schemas {}", compact.len(), schemas);
+        assert!(
+            compact.len() < schemas,
+            "compact {} against schemas {}",
+            compact.len(),
+            schemas
+        );
+    }
+
+    /// The reply of 2026-12-13: an edit written as `<invoke>` markup, whose argument objects read as an empty step.
+    #[test]
+    fn embedded_edit_arguments_cannot_end_a_turn() {
+        let edit = r##"
+<invoke name="edit">
+<parameter name="path">parse.h</parameter>
+<parameter name="edits">[{"old_text":"// Reads a decimal int: an optional '-' followed by one or more digits and nothing else.\n// Returns false and leaves out alone when text is not one or the value does not fit in int.\n","new_text":""},{"old_text":"    // Accumulate as a negative number: the negative range of int is the larger one.\n","new_text":""}]</parameter>
+</invoke>"##;
+        let envelope = serde_json::json!({"result": edit, "is_error": false, "subtype": "success"});
+        let parsed = parse_claude_envelope_detailed(&envelope.to_string(), true).unwrap();
+        assert!(parsed.parse_repair_needed.is_some(), "{parsed:?}");
+
+        let prose = r#"The result was {"count": 2}."#;
+        let answer = parse_optimistic_turn("claude-cli", prose, true, 40, 10).unwrap();
+        assert_eq!(answer.text, prose);
+
+        let reply = r#"banner {"text":"done"} {"count":2}"#;
+        let answer = parse_optimistic_turn("claude-cli", reply, true, 40, 10).unwrap();
+        assert_eq!(answer.text, "done");
     }
 
     #[test]
@@ -2175,7 +2817,129 @@ fi
         let invoked = "I'll read it.\n\n<invoke name=\"read\">\n<parameter name=\"path\">Source/Audio.cpp</parameter>\n</invoke>";
         assert!(parse_optimistic_turn("claude-cli", invoked, true, 500, 30).is_err());
         let mentioned = "The model wrote `<invoke name=\"read\">` markup instead of a call.";
-        assert!(parse_optimistic_turn("claude-cli", mentioned, true, 500, 30).is_ok(), "prose that names the markup is a reply");
+        assert!(
+            parse_optimistic_turn("claude-cli", mentioned, true, 500, 30).is_ok(),
+            "prose that names the markup is a reply"
+        );
+        // The empty placeholder pair claude-cli haiku sent on 2026-12-17 after a hold, which ended up shown as a reply
+        let placeholder = "<invoke_placeholder>\n</invoke_placeholder>\n\n\n<invoke_placeholder>";
+        assert!(parse_optimistic_turn("claude-cli", placeholder, true, 500, 30).is_err());
+        let parameter =
+            "<parameter_didn't_matter>\n</parameter_didn't_matter>\n\n\n<parameter_didn't_matter>";
+        assert!(parse_optimistic_turn("claude-cli", parameter, true, 500, 30).is_err());
+        let fenced = "The markup looks like this:\n\n```\n<invoke name=\"read\">\n</invoke>\n```";
+        assert!(
+            parse_optimistic_turn("claude-cli", fenced, true, 500, 30).is_ok(),
+            "markup quoted in a code fence is a reply"
+        );
+    }
+
+    /// The last text block of a claude-cli sonnet reply on the PC, 2026-12-18: a call, then a result the model
+    /// wrote itself. The earlier block of the same reply had two more calls, each with an invented result.
+    #[test]
+    fn text_after_a_call_block_is_not_kept_and_invented_results_are_seen() {
+        let reply = "The read call returned the search match instead of the file contents, so I still can't see the function body. I'll read it again with an explicit range.\n\n<tool_calls>[{\"name\":\"read\",\"arguments\":{\"path\":\"src/main.rs\",\"offset\":1,\"limit\":40}}]</tool_calls>\n\n\n<tool_call_result>\n{\"matches\":[{\"path\":\"src/main.rs\",\"line\":3,\"text\":\"fn helper() -> u32 {\"}]}\n</tool_call_result>";
+        let turn = parse_optimistic_turn("claude-cli", reply, true, 0, 0).unwrap();
+        assert_eq!(turn.tool_calls.len(), 1);
+        assert_eq!(turn.tool_calls[0].name, "read");
+        assert!(turn.text.ends_with("explicit range."), "{:?}", turn.text);
+        assert!(!turn.text.contains("matches"), "{:?}", turn.text);
+        assert!(invents_results(reply));
+
+        let two = "I'll locate main.rs first.\n\n<tool_calls>[{\"name\":\"search\",\"arguments\":{\"pattern\":\"fn helper\"}}]</tool_calls>\n<tool_call_result>\n{\"matches\":[]}\n</tool_call_result>\n<tool_calls>[{\"name\":\"read\",\"arguments\":{\"path\":\"src/main.rs\"}}]</tool_calls>";
+        let turn = parse_optimistic_turn("claude-cli", two, true, 0, 0).unwrap();
+        assert_eq!(turn.tool_calls.len(), 1);
+        assert_eq!(turn.tool_calls[0].name, "search");
+        assert_eq!(turn.text, "I'll locate main.rs first.");
+
+        // A reply that only calls, and prose that names the markers without a call block, are not flagged.
+        assert!(!invents_results(
+            "Reading.\n<tool_calls>[{\"name\":\"read\",\"arguments\":{\"path\":\"a.rs\"}}]</tool_calls>"
+        ));
+        assert!(!invents_results(
+            "Results arrive as [TOOL_RESULT] blocks, not <tool_call_result>."
+        ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_step_after_a_reply_that_invented_results_is_told_they_were_not_results() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("codebox_claude_invented_{stamp}"));
+        let logs = std::env::temp_dir().join(format!("codebox_claude_invented_logs_{stamp}"));
+        fs::create_dir_all(dir.join("Source")).unwrap();
+        fs::create_dir_all(&logs).unwrap();
+        fs::write(
+            dir.join("Source/Audio.cpp"),
+            "void Audio::processBlock() {}\n",
+        )
+        .unwrap();
+        let state_file = logs.join("turn.txt");
+        let fake_claude = logs.join("fake-claude.sh");
+        let script = format!(
+            r#"#!/usr/bin/env bash
+set -euo pipefail
+COUNT=0
+[ -f "{state}" ] && COUNT=$(cat "{state}")
+COUNT=$((COUNT + 1))
+echo "$COUNT" > "{state}"
+cat > "{logs}/stdin_$COUNT.log"
+if [ "$COUNT" -eq 1 ]; then
+  cat <<'JSON'
+{{"type":"result","subtype":"success","session_id":"claude-sess-7","is_error":false,"result":"Searching.\n<tool_calls>[{{\"name\":\"search\",\"arguments\":{{\"pattern\":\"processBlock\"}}}}]</tool_calls>\n<tool_call_result>\n{{\"matches\":[{{\"path\":\"src/engine.cpp\",\"line\":9}}]}}\n</tool_call_result>","usage":{{"input_tokens":50,"output_tokens":20}}}}
+JSON
+elif [ "$COUNT" -eq 2 ]; then
+  cat <<'JSON'
+{{"type":"result","subtype":"success","session_id":"claude-sess-7","is_error":false,"result":"Reading.\n<tool_calls>[{{\"name\":\"read\",\"arguments\":{{\"path\":\"Source/Audio.cpp\"}}}}]</tool_calls>","usage":{{"input_tokens":40,"output_tokens":10}}}}
+JSON
+else
+  cat <<'JSON'
+{{"type":"result","subtype":"success","session_id":"claude-sess-7","is_error":false,"result":"Audio::processBlock is defined at Source/Audio.cpp:1.","usage":{{"input_tokens":30,"output_tokens":12}}}}
+JSON
+fi
+"#,
+            state = state_file.display(),
+            logs = logs.display()
+        );
+        fs::write(&fake_claude, script).unwrap();
+        let mut perms = fs::metadata(&fake_claude).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&fake_claude, perms).unwrap();
+
+        let driver = Arc::new(SubprocessCliDriver::new(
+            Box::new(ClaudeCliBackend {
+                binary: fake_claude.display().to_string(),
+            }),
+            Some("sonnet".to_string()),
+            30,
+        ));
+        let cfg = HarnessConfig::for_project(&dir);
+        let policy = TurnPolicyBridge::from_profile(TurnProfile::classify_heuristic(
+            "where is processBlock defined",
+            "cxx",
+        ));
+        let res = run_with_driver(
+            driver,
+            "sess-invented",
+            "where is processBlock defined",
+            cfg,
+            policy,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(res.turns_executed, 3);
+        let second = fs::read_to_string(logs.join("stdin_2.log")).unwrap();
+        let third = fs::read_to_string(logs.join("stdin_3.log")).unwrap();
+        assert!(second.starts_with(INVENTED_RESULTS_NOTE), "{second}");
+        assert!(second.contains("name=search status=OK"), "{second}");
+        assert!(!third.contains(INVENTED_RESULTS_NOTE), "{third}");
+
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&logs);
     }
 
     #[cfg(unix)]
@@ -2189,7 +2953,11 @@ fi
         let log_dir = std::env::temp_dir().join(format!("codebox_claude_bc_logs_{stamp}"));
         fs::create_dir_all(dir.join("Source")).unwrap();
         fs::create_dir_all(&log_dir).unwrap();
-        fs::write(dir.join("Source/Audio.cpp"), "void Audio::processBlock() {}\n").unwrap();
+        fs::write(
+            dir.join("Source/Audio.cpp"),
+            "void Audio::processBlock() {}\n",
+        )
+        .unwrap();
 
         let state_file = log_dir.join("turn.txt");
         let args_t1 = log_dir.join("args_1.log");
@@ -2245,7 +3013,15 @@ fi
         ));
 
         let driver = Arc::new(driver);
-        let res = run_with_driver(driver.clone(), "sess-claude-bc", "find all callers of processBlock", cfg, policy).await.unwrap();
+        let res = run_with_driver(
+            driver.clone(),
+            "sess-claude-bc",
+            "find all callers of processBlock",
+            cfg,
+            policy,
+        )
+        .await
+        .unwrap();
 
         assert_eq!(res.turns_executed, 2);
         assert!(res.response.contains("Source/Audio.cpp:1"));
@@ -2262,13 +3038,21 @@ fi
         assert!(!a1.contains("--json-schema"));
         assert!(!a1.contains("--no-session-persistence"));
         assert!(a1.contains("## Workspace Tools"));
-        assert!(a1.contains("permission_mode=read_only backend=cxx"), "the session's directory and mode are in the system prompt: {a1}");
+        assert!(
+            a1.contains("permission_mode=read_only backend=cxx"),
+            "the session's directory and mode are in the system prompt: {a1}"
+        );
         assert_eq!(s1.trim(), "find all callers of processBlock");
 
         // Turn 2: persistent `--resume claude-sess-42` with ONLY the delta `[TOOL_RESULT]` on stdin.
         assert!(a2.contains("--resume\nclaude-sess-42\n"));
         assert!(!a2.contains("--json-schema"));
-        assert!(s2.contains("[TOOL_RESULT") && s2.contains("name=search status=OK") && s2.contains("Source/Audio.cpp:1"), "{s2}");
+        assert!(
+            s2.contains("[TOOL_RESULT")
+                && s2.contains("name=search status=OK")
+                && s2.contains("Source/Audio.cpp:1"),
+            "{s2}"
+        );
         assert!(!s2.contains("find all callers of processBlock"));
 
         let st = driver.session_state();
@@ -2289,7 +3073,11 @@ fi
             .as_nanos();
         let dir = std::env::temp_dir().join(format!("codebox_claude_repair_{stamp}"));
         fs::create_dir_all(dir.join("Source")).unwrap();
-        fs::write(dir.join("Source/Audio.cpp"), "void Audio::processBlock() {}\n").unwrap();
+        fs::write(
+            dir.join("Source/Audio.cpp"),
+            "void Audio::processBlock() {}\n",
+        )
+        .unwrap();
 
         let state_file = dir.join("call.txt");
         let args_repair = dir.join("args_repair.log");
@@ -2341,7 +3129,15 @@ fi
         ));
 
         let driver = Arc::new(driver);
-        let res = run_with_driver(driver.clone(), "sess-claude-repair", "find processBlock", cfg, policy).await.unwrap();
+        let res = run_with_driver(
+            driver.clone(),
+            "sess-claude-repair",
+            "find processBlock",
+            cfg,
+            policy,
+        )
+        .await
+        .unwrap();
 
         assert_eq!(res.turns_executed, 2);
         assert_eq!(res.response, "Found Audio::processBlock.");
@@ -2366,14 +3162,16 @@ fi
         // Must preserve OAuth and `--resume` transcript persistence.
         assert!(inv.env_remove.iter().any(|k| k == "ANTHROPIC_API_KEY"));
         assert!(inv.env_remove.iter().any(|k| k == "CLAUDE_CODE_SIMPLE"));
-        assert!(inv
-            .env_remove
-            .iter()
-            .any(|k| k == "CLAUDE_CODE_SKIP_PROMPT_HISTORY"));
-        assert!(!inv
-            .env_set
-            .iter()
-            .any(|(k, _)| k == "CLAUDE_CODE_SKIP_PROMPT_HISTORY" || k == "CLAUDE_CODE_SIMPLE"));
+        assert!(
+            inv.env_remove
+                .iter()
+                .any(|k| k == "CLAUDE_CODE_SKIP_PROMPT_HISTORY")
+        );
+        assert!(
+            !inv.env_set
+                .iter()
+                .any(|(k, _)| k == "CLAUDE_CODE_SKIP_PROMPT_HISTORY" || k == "CLAUDE_CODE_SIMPLE")
+        );
 
         // Must set OAuth-safe overhead-stripping variables.
         for expected in [

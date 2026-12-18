@@ -1,0 +1,39 @@
+{
+  "id": "2026-12-18-local-multigen",
+  "date": "2026-12-18",
+  "decision": "local-multigen-stopped-20261218",
+  "sessions": [
+    "claude 4adcb71b"
+  ],
+  "question": "Can the local coder improve its own system prompt across generations?",
+  "kind": "live",
+  "workload": {
+    "name": "Local evolve tasks",
+    "families": 18,
+    "attempts_per_arm": 18,
+    "exposed": true
+  },
+  "solver": "local Qwen coder",
+  "arms": [
+    {
+      "name": "children, best of five generations",
+      "passes": 10,
+      "attempts": 18
+    }
+  ],
+  "comparison": {
+    "test": "child against re-run parent, +2 passes to accept",
+    "effect": "children scored 9, 9, 10, 9 and 7 against an expected 9.7 from stored H0 rates",
+    "p": null,
+    "noise": "Identical H0 runs differed by up to 3 of 18."
+  },
+  "verdict": "stopped",
+  "summary": "Local multi-generation loop stopped by the owner: five generations rejected, the acceptance rule sat inside the noise and the proposer repeated one idea.",
+  "limits": [
+    "One attempt per task on 18 tasks cannot separate a gain of a few tasks from noise."
+  ],
+  "planning": "With one attempt on 18 tasks identical runs differ by up to 3; a test there needs repeated attempts or a stored baseline, not a +2 rule.",
+  "artifacts": [
+    "guide/local-gen.md"
+  ]
+}

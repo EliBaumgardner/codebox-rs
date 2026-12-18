@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_wrap_index",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "wrap in ring/wrap.h returns a negative position when index is negative. Fix it to return the position in the range 0 to size - 1 for every index, so that wrap(-1, 8) is 7. Keep its signature.",
+  "test_command": "c++ -std=c++17 -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

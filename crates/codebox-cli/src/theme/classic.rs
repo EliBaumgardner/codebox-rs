@@ -20,6 +20,8 @@ pub static THEME: Theme = Theme {
     border: Color::Cyan,
     select_bg: Color::Blue,
     select_fg: Color::White,
+    scrollbar_track: Color::DarkGray,
+    scrollbar_thumb: Color::White,
 
     notice_warn: Color::Yellow,
     notice_ok: Color::Green,

@@ -150,24 +150,35 @@ pub fn busy_input_title(tick: usize, line_badge: &str) -> Line<'static> {
 pub fn showcase_input_title(tick: usize, line_badge: &str, mode_label: &str) -> Line<'static> {
     triad_input_title(
         tick,
-        format!(" Input{line_badge} (BAUHAUS {mode_label} — 1-4 acts · Space next · M view · Esc exit) "),
+        format!(
+            " Input{line_badge} (BAUHAUS {mode_label} — 1-4 acts · Space next · M view · Esc exit) "
+        ),
     )
 }
 
 fn triad_input_title(tick: usize, suffix: String) -> Line<'static> {
     let active = (tick / 6) % 3;
     let sq = if active == 0 {
-        Style::default().fg(CREAM).bg(RED).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(CREAM)
+            .bg(RED)
+            .add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(RED).add_modifier(Modifier::BOLD)
     };
     let tri = if active == 1 {
-        Style::default().fg(INK).bg(YELLOW).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(INK)
+            .bg(YELLOW)
+            .add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(YELLOW).add_modifier(Modifier::BOLD)
     };
     let cir = if active == 2 {
-        Style::default().fg(CREAM).bg(BLUE).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(CREAM)
+            .bg(BLUE)
+            .add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(BLUE).add_modifier(Modifier::BOLD)
     };
@@ -203,7 +214,13 @@ pub fn render_bauhaus_stage(
     let mut out = Vec::with_capacity(CANVAS_HEIGHT + 4);
 
     // 1. Bauhaus Poster Masthead Row
-    out.push(render_masthead(tick, verb, act_name, elapsed_secs, stage_width));
+    out.push(render_masthead(
+        tick,
+        verb,
+        act_name,
+        elapsed_secs,
+        stage_width,
+    ));
 
     // 2. Sliding T-square architectural top rule
     out.push(render_bauhaus_rule(tick, stage_width, false));
@@ -256,14 +273,24 @@ pub fn render_bauhaus_exhibition(
         CANVAS_HEIGHT
     };
 
-    let act = act_override.unwrap_or_else(|| (tick / ACT_TICKS) % BAUHAUS_ACT_COUNT) % BAUHAUS_ACT_COUNT;
+    let act = act_override.unwrap_or((tick / ACT_TICKS) % BAUHAUS_ACT_COUNT) % BAUHAUS_ACT_COUNT;
     let act_tick = tick % ACT_TICKS;
     let verb = VERBS[(tick / 28) % VERBS.len()];
-    let mode_tag = if act_override.is_some() { "LOCK" } else { "AUTO" };
+    let mode_tag = if act_override.is_some() {
+        "LOCK"
+    } else {
+        "AUTO"
+    };
     let act_label = format!("{} [{mode_tag}]", ACT_NAMES[act]);
 
     let mut out = Vec::with_capacity(canvas_height + 4);
-    out.push(render_masthead(tick, verb, &act_label, elapsed_secs, stage_width));
+    out.push(render_masthead(
+        tick,
+        verb,
+        &act_label,
+        elapsed_secs,
+        stage_width,
+    ));
     out.push(render_bauhaus_rule(tick, stage_width, false));
 
     let mut canvas = Canvas::new(stage_width, canvas_height);
@@ -305,7 +332,10 @@ fn render_compact_frieze(
             let (g, c) = glyphs[phase];
             wave_spans.push(Span::styled(
                 g,
-                Style::default().fg(c).bg(CHARCOAL).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(c)
+                    .bg(CHARCOAL)
+                    .add_modifier(Modifier::BOLD),
             ));
         } else {
             wave_spans.push(Span::styled("─", Style::default().fg(STEEL).bg(CHARCOAL)));
@@ -314,9 +344,27 @@ fn render_compact_frieze(
     let label: String = busy_label.chars().take(width.saturating_sub(12)).collect();
     vec![
         Line::from(vec![
-            Span::styled(" ■ ", Style::default().fg(CREAM).bg(RED).add_modifier(Modifier::BOLD)),
-            Span::styled(" ▲ ", Style::default().fg(INK).bg(YELLOW).add_modifier(Modifier::BOLD)),
-            Span::styled(" ● ", Style::default().fg(CREAM).bg(BLUE).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                " ■ ",
+                Style::default()
+                    .fg(CREAM)
+                    .bg(RED)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                " ▲ ",
+                Style::default()
+                    .fg(INK)
+                    .bg(YELLOW)
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                " ● ",
+                Style::default()
+                    .fg(CREAM)
+                    .bg(BLUE)
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::styled(
                 format!(" BAUHAUS {elapsed_secs:04.1}s"),
                 Style::default().fg(CREAM).add_modifier(Modifier::BOLD),
@@ -355,17 +403,41 @@ fn render_masthead(
     };
 
     Line::from(vec![
-        Span::styled(b0, Style::default().fg(CREAM).bg(RED).add_modifier(Modifier::BOLD)),
-        Span::styled(b1, Style::default().fg(INK).bg(YELLOW).add_modifier(Modifier::BOLD)),
-        Span::styled(b2, Style::default().fg(CREAM).bg(BLUE).add_modifier(Modifier::BOLD)),
+        Span::styled(
+            b0,
+            Style::default()
+                .fg(CREAM)
+                .bg(RED)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            b1,
+            Style::default()
+                .fg(INK)
+                .bg(YELLOW)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            b2,
+            Style::default()
+                .fg(CREAM)
+                .bg(BLUE)
+                .add_modifier(Modifier::BOLD),
+        ),
         Span::styled(
             left_text,
-            Style::default().fg(CREAM).bg(INK).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(CREAM)
+                .bg(INK)
+                .add_modifier(Modifier::BOLD),
         ),
         Span::styled(" ".repeat(gap), Style::default().bg(INK)),
         Span::styled(
             display_right,
-            Style::default().fg(WARM_GRAY).bg(INK).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(WARM_GRAY)
+                .bg(INK)
+                .add_modifier(Modifier::BOLD),
         ),
     ])
 }
@@ -446,12 +518,18 @@ fn render_footer(tick: usize, busy_label: &str, width: usize) -> Line<'static> {
     Line::from(vec![
         Span::styled(
             left,
-            Style::default().fg(CREAM).bg(INK).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(CREAM)
+                .bg(INK)
+                .add_modifier(Modifier::BOLD),
         ),
         Span::styled(" ".repeat(pad), Style::default().bg(INK)),
         Span::styled(
             format!(" {cadence}"),
-            Style::default().fg(cadence_color).bg(INK).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(cadence_color)
+                .bg(INK)
+                .add_modifier(Modifier::BOLD),
         ),
         Span::styled("  Esc to stop ", Style::default().fg(WARM_GRAY).bg(INK)),
     ])
@@ -510,15 +588,36 @@ fn draw_kandinsky_trinity(canvas: &mut Canvas, tick: usize) {
         let pt = t - step as f64 * 0.24;
         let rx = ((0.5 + 0.38 * (pt * 0.95).sin()) * (w - 6.0) + 3.0).round() as isize;
         let ry = ((0.5 + 0.42 * (pt * 1.9).sin()) * (h - 1.0)).round() as isize;
-        canvas.set(rx, ry, if step == 1 { '▫' } else { '·' }, RED, CHARCOAL, false);
+        canvas.set(
+            rx,
+            ry,
+            if step == 1 { '▫' } else { '·' },
+            RED,
+            CHARCOAL,
+            false,
+        );
 
         let yx = ((0.5 + 0.40 * (pt * 1.15 + 2.1).cos()) * (w - 6.0) + 3.0).round() as isize;
         let yy = ((0.5 + 0.44 * (pt * 0.85 + 0.7).sin()) * (h - 1.0)).round() as isize;
-        canvas.set(yx, yy, if step == 1 { '△' } else { '·' }, YELLOW, CHARCOAL, false);
+        canvas.set(
+            yx,
+            yy,
+            if step == 1 { '△' } else { '·' },
+            YELLOW,
+            CHARCOAL,
+            false,
+        );
 
         let bx = ((0.5 + 0.36 * (pt * 0.75 + 4.2).sin()) * (w - 6.0) + 3.0).round() as isize;
         let by = ((0.5 + 0.42 * (pt * 1.45 + 1.4).cos()) * (h - 1.0)).round() as isize;
-        canvas.set(bx, by, if step == 1 { '○' } else { '·' }, BLUE, CHARCOAL, false);
+        canvas.set(
+            bx,
+            by,
+            if step == 1 { '○' } else { '·' },
+            BLUE,
+            CHARCOAL,
+            false,
+        );
     }
 
     // Primary Body 1: Signal Red Square (monolith scales up in tall gallery view)
@@ -610,7 +709,11 @@ fn draw_light_space_modulator(canvas: &mut Canvas, tick: usize) {
                 let hub_col = if dist1 < 1.15 { RED } else { BLUE };
                 canvas.set(x as isize, y as isize, '◉', CREAM, hub_col, true);
             } else if hits >= 2 {
-                let spark = if (x + y + tick) % 2 == 0 { '✦' } else { '◈' };
+                let spark = if (x + y + tick).is_multiple_of(2) {
+                    '✦'
+                } else {
+                    '◈'
+                };
                 let bg = if r_on && y_on {
                     ORANGE
                 } else if y_on && b_on {
@@ -766,7 +869,11 @@ fn draw_triadic_loom(canvas: &mut Canvas, tick: usize) {
 
         // Where two waves coincide, ignite a Cream Bauhaus diamond node
         if y_red == y_yel || y_yel == y_blu || y_red == y_blu {
-            let iy = if y_red == y_yel || y_red == y_blu { y_red } else { y_yel };
+            let iy = if y_red == y_yel || y_red == y_blu {
+                y_red
+            } else {
+                y_yel
+            };
             canvas.set(x as isize, iy, '◆', CREAM, ORANGE, true);
         }
     }
@@ -813,7 +920,7 @@ mod tests {
     #[test]
     fn all_four_acts_render_and_animate_distinctly() {
         let mut act_renders = Vec::new();
-        for act in 0..4 {
+        for (act, act_name) in ACT_NAMES.iter().enumerate().take(4) {
             let t0 = act * ACT_TICKS + 12;
             let t1 = t0 + 5;
             let lines_a = render_bauhaus_stage(t0, 2.5, "bridge (gemini-4-neon)", 80);
@@ -821,7 +928,7 @@ mod tests {
             assert_eq!(lines_a.len(), CANVAS_HEIGHT + 4);
             let text_a = plain_text(&lines_a);
             let text_b = plain_text(&lines_b);
-            assert!(text_a.contains(ACT_NAMES[act]));
+            assert!(text_a.contains(act_name));
             assert!(text_a.contains("bridge (gemini-4-neon)"));
             assert_ne!(text_a, text_b, "act {act} should animate between ticks");
             act_renders.push(text_a);

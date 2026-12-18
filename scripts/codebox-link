@@ -1,0 +1,505 @@
+#!/usr/bin/env python3
+"""Keep a Mac terminal and desktop bridge attached to a project on the Linux PC."""
+
+import contextlib
+import fcntl
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import signal
+import socket
+import socketserver
+import subprocess as sp
+import sys
+import tempfile
+import threading
+import time
+import uuid
+
+HOME = Path.home()
+ROOT = Path(__file__).resolve().parent.parent
+PC_STATE = HOME / ".local/state/codebox-link"
+SSH = [
+    "ssh",
+    "-oBatchMode=yes",
+    "-oConnectTimeout=8",
+    "-oExitOnForwardFailure=yes",
+    "-oServerAliveInterval=15",
+    "-oServerAliveCountMax=3",
+]
+os.umask(0o077)
+
+
+class NudgeFailed(RuntimeError):
+    """The Mac helper's failure, with the exit code it gave."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def check_name(value):
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,45}", value):
+        raise ValueError("Use a single project folder name")
+    return value
+
+
+def nudge(mode):
+    """Called by the Linux bridge. A disconnected UI can return during a pending turn.
+
+    With `--publish` the Mac only takes the turn's request and prints where Gemini reads it, so
+    the reply tool can hand the turn over; nothing is typed into Gemini.
+    """
+    usage, publish = mode == "--usage", mode == "--publish"
+    folder = Path(os.environ["CODEBOX_BRIDGE_DIR"])
+    event = {"usage": usage}
+    if not usage:
+        event.update(
+            {
+                k: os.environ.get("CODEBOX_BRIDGE_" + k, "")
+                for k in ("TURN_ID", "CHAT_KEY", "URL", "RETRY_REASON", "MODEL")
+            }
+        )
+        # A Mac that does not know `publish` finds no request and refuses, so it types nothing.
+        request = json.loads((folder / "request.json").read_text())
+        if request["turn_id"] != event["TURN_ID"]:
+            raise ValueError("This turn is no longer pending")
+        event["publish" if publish else "request"] = request
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(8 if usage or publish else 140)
+        for attempt in range(121):
+            try:
+                s.connect(str(folder / "mac"))
+                break
+            except (FileNotFoundError, ConnectionRefusedError):
+                if usage or publish or attempt == 120:
+                    raise
+                time.sleep(1)
+                if not (folder / "request.json").exists():
+                    raise ValueError("Turn ended while waiting for the Mac")
+        s.sendall(json.dumps(event).encode() + b"\n")
+        result = json.loads(s.makefile("rb").readline())
+        if "error" in result:
+            # The bridge decides from the Mac helper's exit code whether to nudge again.
+            print(f"codebox: {result['error']}", file=sys.stderr)
+            sys.exit(int(result.get("code", 1)))
+        print(result["message"])
+
+
+def pc(project, key, reverse, kind, encoded):
+    """Start the PC process with the account's regular provider and archive settings."""
+    root = HOME / "src" / check_name(project)
+    if not root.is_dir() or root.resolve() != root:
+        (PC_STATE / check_name(reverse)).unlink(missing_ok=True)
+        raise ValueError(f"No PC checkout at {root}")
+    args = json.loads(bytes.fromhex(encoded))
+    state = PC_STATE / check_name(key)
+    state.mkdir(mode=0o700, exist_ok=True)
+    relay = PC_STATE / check_name(reverse)
+    if not relay.is_socket():
+        raise RuntimeError("The Mac bridge tunnel is unavailable")
+    lock = (state / "owner").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        relay.unlink(missing_ok=True)
+        raise RuntimeError("A terminal already owns this project session")
+    os.chdir(root)
+    tmp = state / reverse
+    tmp.symlink_to(relay)
+    tmp.replace(state / "mac")
+    settings = {
+        "CODEBOX_BRIDGE_NUDGE_CMD": str(HOME / ".local/libexec/codebox-forward"),
+        "CODEBOX_BRIDGE_DIR": str(state),
+        "CODEBOX_BRIDGE_PORT": "0",
+        "CODEBOX_BRIDGE_NUDGE_DELAY_MS": "0",
+        "CODEBOX_BRIDGE_PUBLISH_CMD": str(HOME / ".local/libexec/codebox-forward") + " --publish",
+    }
+    cmd = [str(HOME / ".local/bin/codebox-rig"), *args]
+    try:
+        if kind == "run":
+            return sp.call(cmd, env={**os.environ, **settings})
+        tmux = ["tmux", "-L", "codebox-link"]
+        name = "link-" + key
+        daemon = state / "daemon.sock"
+        saved = state / "launch.json"
+
+        def running():
+            return sp.call([*tmux, "has-session", "-t", "=" + name], stderr=sp.DEVNULL) == 0
+
+        if running():
+            if json.loads(saved.read_text()) != [project, kind, args]:
+                raise RuntimeError(
+                    "Session already live. Reopen with the original options, then /exit to change launch settings."
+                )
+        else:
+            if daemon.exists():
+                with socket.socket(socket.AF_UNIX) as probe:
+                    try:
+                        probe.connect(str(daemon))
+                    except ConnectionRefusedError:
+                        daemon.unlink()
+                    else:
+                        raise RuntimeError("Unexpected live daemon. Leaving it alone.")
+            saved.write_text(json.dumps([project, kind, args]))
+            if kind == "native":
+                cmd += ["--daemon-socket", str(daemon)]
+            sp.run(
+                [
+                    *tmux,
+                    "new-session",
+                    "-d",
+                    "-s",
+                    name,
+                    "-c",
+                    str(root),
+                    "env",
+                    *(k + "=" + v for k, v in settings.items()),
+                    *cmd,
+                ],
+                check=True,
+            )
+        if kind == "terminal":
+            return sp.call([*tmux, "attach-session", "-t", "=" + name])
+        for _ in range(100):
+            if daemon.is_socket():
+                break
+            if not running():
+                raise RuntimeError("PC harness exited during launch. Check the arguments.")
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("PC daemon socket timed out")
+        print("ready", flush=True)
+        sys.stdin.buffer.read(1)
+        return 0
+    finally:
+        relay.unlink(missing_ok=True)
+        if kind == "run":
+            for f in (
+                "owner",
+                "mac",
+                "bridge.log",
+                "session.json",
+                "request.json",
+                "response.json",
+            ):
+                (state / f).unlink(missing_ok=True)
+            with contextlib.suppress(OSError):
+                state.rmdir()
+
+
+class Relay(socketserver.ThreadingUnixStreamServer):
+    daemon_threads = True
+
+    def __init__(self, path, host, control, key):
+        self.host, self.control = host, control
+        self.folder = HOME / "Documents/GitHub/.codebox-pc-bridge" / key
+        self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if self.folder.resolve() != self.folder:
+            raise ValueError("The bridge directory must not be a symlink")
+        self.mapping = None
+        self.last_request = None
+        self.awake = None
+        self.guard = threading.Lock()
+        self.done = threading.Event()
+        super().__init__(str(path), Handler)
+
+    def forward(self, port):
+        if self.mapping and self.mapping.endswith(":" + port):
+            return self.mapping.split(":")[1]
+        ctl = ["ssh", "-S", str(self.control)]
+        if self.mapping:
+            sp.run([*ctl, "-O", "cancel", "-L", self.mapping, self.host], check=True)
+            self.mapping = None
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            local = str(probe.getsockname()[1])
+        mapping = f"127.0.0.1:{local}:127.0.0.1:{port}"
+        sp.run([*ctl, "-O", "forward", "-L", mapping, self.host], check=True)
+        self.mapping = mapping
+        return local
+
+    def process(self, event):
+        helper = ROOT / "scripts/bridge-nudge.sh"
+        if event["usage"]:
+            return sp.check_output(
+                [helper, "--usage"], text=True, timeout=9, stderr=sp.PIPE
+            ).strip()
+        address = re.fullmatch(r"http://127\.0\.0\.1:([0-9]{1,5})", event["URL"])
+        turn = event["TURN_ID"]
+        publish = "publish" in event
+        payload = event.pop("publish" if publish else "request")
+        if not address or not re.fullmatch(r"turn-\d+-\d+", turn) or payload["turn_id"] != turn:
+            raise ValueError("Invalid PC bridge request")
+        local = self.forward(address[1])
+        url = f"http://127.0.0.1:{local}"
+        req, resp = self.folder / "request.json", self.folder / "response.json"
+        payload.update(reply_url=f"{url}/turn/{turn}/reply", reply_file=str(resp))
+        resp.unlink(missing_ok=True)
+        tmp = req.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2))
+        tmp.replace(req)
+        previous = self.last_request
+        self.last_request = turn
+        # Gemini's window cannot be reached while the display is asleep, and a display left asleep
+        # locks the screen. Hold it awake for as long as the PC bridge waits for one reply, which
+        # also covers the tool run before the next turn renews the hold.
+        if self.awake is not None:
+            stop(self.awake)
+        self.awake = sp.Popen(["/usr/bin/caffeinate", "-di", "-t", "600"], stdin=sp.DEVNULL)
+        if publish:
+            threading.Thread(target=self.file_reply, args=(local, turn, resp), daemon=True).start()
+            return str(req)
+        env = dict(os.environ)
+        if previous and previous != turn:
+            env["CODEBOX_BRIDGE_PREVIOUS_TURN"] = previous
+        for key in ("TURN_ID", "CHAT_KEY", "RETRY_REASON", "MODEL"):
+            env["CODEBOX_BRIDGE_" + key] = event[key]
+        env.update(
+            CODEBOX_BRIDGE_URL=url,
+            CODEBOX_BRIDGE_REQUEST_FILE=str(req),
+            CODEBOX_BRIDGE_RESPONSE_FILE=str(resp),
+        )
+        with (ROOT / "bridge.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            result = sp.run([helper], env=env, capture_output=True, text=True, timeout=125)
+        if result.returncode:
+            raise NudgeFailed(result.returncode, result.stderr.strip() or "Gemini nudge failed")
+        threading.Thread(target=self.file_reply, args=(local, turn, resp), daemon=True).start()
+        return result.stdout.strip()
+
+    def file_reply(self, port, turn, path):
+        # Gemini can write a file if its local MCP server is unavailable.
+        while not self.done.wait(0.25):
+            try:
+                current = json.loads((self.folder / "request.json").read_text())
+                if current["turn_id"] != turn:
+                    return
+                data = path.read_bytes()
+                reply = json.loads(data)
+                if not isinstance(reply, dict) or reply.get("turn_id") != turn:
+                    continue
+            except (FileNotFoundError, ValueError):
+                continue
+            conn = http.client.HTTPConnection("127.0.0.1", int(port), timeout=10)
+            try:
+                conn.request(
+                    "POST", f"/turn/{turn}/reply", data, {"Content-Type": "application/json"}
+                )
+                if conn.getresponse().status == 200 and path.read_bytes() == data:
+                    path.unlink(missing_ok=True)
+                return
+            except (OSError, http.client.HTTPException):
+                return
+            finally:
+                conn.close()
+
+
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        try:
+            event = json.loads(self.rfile.readline())
+            with self.server.guard:
+                result = {"message": self.server.process(event)}
+        except Exception as error:
+            result = {"error": str(error), "code": getattr(error, "code", 1)}
+        self.wfile.write(json.dumps(result).encode() + b"\n")
+
+
+def stop(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except sp.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def local(neon, args):
+    if neon:
+        script = ROOT / "scripts/codebox-neon"
+    else:
+        os.environ["CODEBOX_ENGINE"] = "rust"
+        script = ROOT / "scripts/codebox-switch.sh"
+    os.execv(script, [str(script), *args])
+
+
+def mac(args):
+    neon = Path(sys.argv[0]).name == "codebox-neon"
+    if args[:1] == ["--local"]:
+        local(neon, args[1:])
+    folder = HOME / "Documents/GitHub/codebox-rs"
+    cwd = Path.cwd()
+    project = "codebox-rs"
+    terminal = False
+    explicit = False
+    while args and args[0] in ("--pc", "--pc-project", "--pc-terminal"):
+        flag = args.pop(0)
+        explicit = True
+        if flag == "--pc-project":
+            if not args:
+                raise ValueError("Missing PC project")
+            project = check_name(args.pop(0))
+        if flag == "--pc-terminal":
+            terminal = True
+    for n, value in enumerate(args):
+        if value.startswith("--project-dir="):
+            args[n : n + 1] = ["--project-dir", value.split("=", 1)[1]]
+            break
+    if "--project-dir" in args:
+        idx = args.index("--project-dir")
+        if idx + 1 >= len(args):
+            raise ValueError("Missing project directory")
+        if Path(args[idx + 1]).resolve() == folder:
+            explicit = True
+            del args[idx : idx + 2]
+        elif not explicit:
+            local(neon, args)
+        else:
+            raise ValueError("Use --pc-project NAME to select the PC folder")
+    if not explicit and cwd != HOME and cwd != folder and folder not in cwd.parents:
+        local(neon, args)
+    if neon:
+        args = ["--provider", "bridge", "--model", "gemini-4-neon", *args]
+    config = Path(os.environ.get("CODEBOX_REMOTE_CONFIG", HOME / ".config/codebox-remote/config"))
+    values = dict(line.split("=", 1) for line in config.read_text().splitlines() if "=" in line)
+    host = os.environ.get("CODEBOX_REMOTE_HOST", values["HOST"])
+    if not re.fullmatch(r"codebox@[a-zA-Z0-9_.-]+", host):
+        raise ValueError("Expected codebox@host in the remote config")
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    direct = any(
+        x.split("=")[0]
+        in (
+            "-p",
+            "--prompt",
+            "--help",
+            "-h",
+            "--version",
+            "-V",
+            "--plain",
+            "--rig-view",
+            "--session-jsonl",
+            "--attach",
+            "--check-local-model",
+            "--daemon-socket",
+        )
+        for x in args
+    ) or any(x in ("sessions", "workflow", "benchmark", "gates", "attach", "ledger", "engine") for x in args)
+    kind = ("terminal" if terminal else "native") if interactive and not direct else "run"
+    key = (
+        uuid.uuid4().hex[:14]
+        if kind == "run"
+        else hashlib.sha256(project.encode()).hexdigest()[:14]
+    )
+    reverse = "r" + uuid.uuid4().hex[:14]
+    remote = "/home/codebox/.local/state/codebox-link/"
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="cb-") as temp:
+        ctl, macsock, ui = [Path(temp) / n for n in ("ctl", "relay", "ui")]
+        command = [
+            "ssh",
+            *SSH[1:],
+            "-M",
+            "-S",
+            str(ctl),
+            "-tt"
+            if kind == "terminal"
+            or (kind == "run" and interactive and ("--plain" in args or "--rig-view" in args))
+            else "-T",
+            "-R",
+            remote + reverse + ":" + str(macsock),
+        ]
+        if kind == "native":
+            command += ["-L", str(ui) + ":" + remote + key + "/daemon.sock"]
+        data = json.dumps(args).encode().hex()
+        remote_cmd = (
+            f"exec ~/.local/libexec/codebox-link pc {project} {key} {reverse} {kind} {data}"
+        )
+        command.extend([host, "bash -lc " + shlex.quote(remote_cmd)])
+        with Relay(macsock, host, ctl, key) as relay:
+            threading.Thread(target=relay.serve_forever, daemon=True).start()
+            try:
+                if kind != "native":
+                    if kind == "terminal" and os.environ.get("TERM") in ("xterm-ghostty", "dumb"):
+                        os.environ["TERM"] = "xterm-256color"
+                    return sp.call(command)
+                conn = sp.Popen(command, stdin=sp.PIPE, stdout=sp.PIPE)
+                try:
+                    if conn.stdout.readline() != b"ready\n":
+                        raise RuntimeError(
+                            "PC session unavailable. The Mac checkout was left alone."
+                        )
+                    with socket.socket(socket.AF_UNIX) as s:
+                        s.settimeout(12)
+                        s.connect(str(ui))
+                        with s.makefile("rb") as stream:
+                            snap = json.loads(stream.readline())["Snapshot"]
+                    status = snap["status"]
+                    if snap["daemon_fingerprint"] != int((ROOT / "daemon-fingerprint").read_text()):
+                        raise RuntimeError(
+                            "PC daemon protocol changed. Refresh the Mac client before attaching."
+                        )
+                    if status["project_dir"] != "/home/codebox/src/" + project:
+                        print("Resuming in PC directory " + status["project_dir"], file=sys.stderr)
+                    if ("readonly" in args or "--mode=readonly" in args) and status[
+                        "permission_mode"
+                    ] != "read_only":
+                        raise RuntimeError("The existing PC session has write permission")
+                    print(
+                        f"PC {host}  {status['project_dir']}  {status['model']}  {status['permission_mode']}",
+                        flush=True,
+                    )
+                    client = sp.Popen(
+                        [ROOT / "target/release/codebox-rig", "--no-hot-reload", "--attach", ui],
+                        cwd=ROOT,
+                    )
+                    try:
+                        return client.wait()
+                    finally:
+                        stop(client)
+                finally:
+                    conn.stdin.close()
+                    try:
+                        conn.wait(timeout=2)
+                    except sp.TimeoutExpired:
+                        stop(conn)
+            finally:
+                relay.done.set()
+                relay.shutdown()
+                if relay.awake is not None:
+                    stop(relay.awake)
+                if relay.last_request:
+                    for item in ("request.json", "response.json"):
+                        path = relay.folder / item
+                        with contextlib.suppress(OSError, ValueError):
+                            if json.loads(path.read_text()).get("turn_id") == relay.last_request:
+                                path.unlink()
+                    if kind == "run":
+                        (relay.folder / "gemini-chat.json").unlink(missing_ok=True)
+                with contextlib.suppress(OSError):
+                    relay.folder.rmdir()
+
+
+if __name__ == "__main__":
+    try:
+        if sys.platform == "linux":
+            if sys.argv[1] == "nudge":
+                nudge(sys.argv[2] if len(sys.argv) > 2 else "")
+            elif sys.argv[1] == "pc":
+                sys.exit(pc(*sys.argv[2:]))
+            else:
+                sys.exit("Unknown PC operation")
+        else:
+
+            def disconnect(*_):
+                raise SystemExit(1)
+
+            signal.signal(signal.SIGHUP, disconnect)
+            signal.signal(signal.SIGTERM, disconnect)
+            sys.exit(mac(sys.argv[1:]))
+    except (OSError, ValueError, KeyError, RuntimeError, sp.SubprocessError) as exc:
+        sys.exit(f"codebox: {exc}")

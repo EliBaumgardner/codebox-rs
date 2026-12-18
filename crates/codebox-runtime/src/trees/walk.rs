@@ -152,10 +152,12 @@ fn find_deepest_node(graph: &TreeGraph) -> Option<String> {
 fn exit_child(graph: &TreeGraph, encapsulator_id: &str, last_sub_step: &Step) -> Option<String> {
     let key = match &last_sub_step.result {
         StepResult::Noul {
-            selected_branch_key, ..
+            selected_branch_key,
+            ..
         }
         | StepResult::Choice {
-            selected_branch_key, ..
+            selected_branch_key,
+            ..
         } => selected_branch_key.as_str(),
         _ => "out",
     };
@@ -164,7 +166,12 @@ fn exit_child(graph: &TreeGraph, encapsulator_id: &str, last_sub_step: &Step) ->
         .edges
         .values()
         .find(|e| e.source_id == encapsulator_id && e.branch_key == key)
-        .or_else(|| graph.edges.values().find(|e| e.source_id == encapsulator_id))
+        .or_else(|| {
+            graph
+                .edges
+                .values()
+                .find(|e| e.source_id == encapsulator_id)
+        })
         .map(|e| e.target_id.clone())
 }
 
@@ -352,7 +359,13 @@ async fn start_encapsulator_traversal(
         None
     };
 
-    Ok(push_sub_step(state, node.id.clone(), &patch_name, sub_step, next))
+    Ok(push_sub_step(
+        state,
+        node.id.clone(),
+        &patch_name,
+        sub_step,
+        next,
+    ))
 }
 
 async fn step_active_subtraversal(
@@ -444,8 +457,16 @@ pub struct EvaluatorUsage {
 pub fn evaluator_usage(history: &[Step]) -> EvaluatorUsage {
     let mut usage = EvaluatorUsage::default();
     for step in history {
-        let (StepResult::Noul { model: Some(model), usage: reported, .. }
-        | StepResult::Choice { model: Some(model), usage: reported, .. }) = &step.result
+        let (StepResult::Noul {
+            model: Some(model),
+            usage: reported,
+            ..
+        }
+        | StepResult::Choice {
+            model: Some(model),
+            usage: reported,
+            ..
+        }) = &step.result
         else {
             continue;
         };
@@ -621,7 +642,10 @@ impl RunResult {
         {
             let mut shown = effects.clone();
             shown.insert("checks".to_string(), json!(action.checks));
-            report.push_str(&format!("\nEffects: {}", super::js::stringify_state(&shown)));
+            report.push_str(&format!(
+                "\nEffects: {}",
+                super::js::stringify_state(&shown)
+            ));
         }
         report
     }

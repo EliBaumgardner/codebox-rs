@@ -1,7 +1,9 @@
 //! Parity with CodeBox's session-data hub sink. `fixtures/hub/expected.json` was written by CodeBox's own Python
-//! (`tests/fixtures/record_hub.py`, run against `treeval/`) on 2026-12-07: ledger commands run on a project whose
-//! `[session_data]` names a bare, shallow, blobless clone of a local origin, with what each printed, the ledger in the
-//! clone after each write and the commit it made, plus the commit-message and fast-import path cases.
+//! (`tests/fixtures/record_hub.py`, run against `treeval/`) on 2026-12-07, and again on 2026-12-18 at CodeBox 37ee4eb
+//! after the ledger's baseline changed (an alignment's baseline now counts only rows exposed to its mechanism, and this
+//! one names none): ledger commands run on a project whose `[session_data]` names a bare, shallow, blobless clone of a
+//! local origin, with what each printed, the ledger in the clone after each write and the commit it made, plus the
+//! commit-message and fast-import path cases.
 
 use std::fs;
 use std::path::PathBuf;
@@ -17,7 +19,12 @@ fn expected() -> Value {
 }
 
 fn strings(value: &Value) -> Vec<String> {
-    value.as_array().unwrap().iter().map(|word| word.as_str().unwrap().to_string()).collect()
+    value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|word| word.as_str().unwrap().to_string())
+        .collect()
 }
 
 struct Ids {
@@ -33,8 +40,11 @@ impl Ids {
                 continue;
             }
             let word = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
-            let bounded = (start == 0 || !word(bytes[start - 1])) && (end == bytes.len() || !word(bytes[end]));
-            let hex = bytes[start + 1..end].iter().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte));
+            let bounded = (start == 0 || !word(bytes[start - 1]))
+                && (end == bytes.len() || !word(bytes[end]));
+            let hex = bytes[start + 1..end]
+                .iter()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte));
             let found = &text[start..end];
             if bounded && hex && !self.names.iter().any(|(id, _)| id == found) {
                 let name = format!("<id{}>", self.names.len());
@@ -49,7 +59,10 @@ impl Ids {
         let mut rest = text.as_str();
         while let Some(start) = rest.find("\"date\": \"") {
             let value = start + "\"date\": \"".len();
-            let close = rest[value..].find('"').map(|offset| value + offset).unwrap_or(rest.len());
+            let close = rest[value..]
+                .find('"')
+                .map(|offset| value + offset)
+                .unwrap_or(rest.len());
             dated.push_str(&rest[..value]);
             dated.push_str("<date>");
             rest = &rest[close..];
@@ -60,7 +73,12 @@ impl Ids {
 }
 
 fn git_out(clone: &PathBuf, args: &[&str]) -> String {
-    let output = Command::new("git").arg("-C").arg(clone).args(args).output().unwrap();
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(clone)
+        .args(args)
+        .output()
+        .unwrap();
     String::from_utf8(output.stdout).unwrap()
 }
 
@@ -72,7 +90,12 @@ fn ledger_rows_are_read_from_and_filed_into_the_hub_as_the_python_sink_does() {
     fs::create_dir_all(&work).unwrap();
     let work = work.canonicalize().unwrap();
     fs::write(work.join("ledger.seed"), fx["seed"].as_str().unwrap()).unwrap();
-    let built = Command::new("sh").arg("-c").arg(fx["setup"].as_str().unwrap()).current_dir(&work).status().unwrap();
+    let built = Command::new("sh")
+        .arg("-c")
+        .arg(fx["setup"].as_str().unwrap())
+        .current_dir(&work)
+        .status()
+        .unwrap();
     assert!(built.success());
     let project = work.join("project");
     let clone = work.join("clone.git");
@@ -87,7 +110,9 @@ fn ledger_rows_are_read_from_and_filed_into_the_hub_as_the_python_sink_does() {
         let out = run_ledger_command(&strings(&case["argv"]), &project, "<tree-eval>");
         let ledger = git_out(&clone, &["show", "refs/heads/main:P/eval/ledger.jsonl"]);
         let message = git_out(&clone, &["log", "-1", "--format=%B", "refs/heads/main"]);
-        let commits = git_out(&clone, &["rev-list", "--count", "refs/heads/main"]).trim().to_string();
+        let commits = git_out(&clone, &["rev-list", "--count", "refs/heads/main"])
+            .trim()
+            .to_string();
         let files = git_out(&clone, &["ls-tree", "-r", "--name-only", "refs/heads/main"]);
         results.push((case.clone(), out, ledger, message, commits, files));
     }
@@ -95,15 +120,35 @@ fn ledger_rows_are_read_from_and_filed_into_the_hub_as_the_python_sink_does() {
     let mut ids = Ids { names: Vec::new() };
     for (case, out, ledger, message, commits, files) in results {
         let argv = &case["argv"];
-        assert_eq!(out.code as i64, case["code"].as_i64().unwrap(), "{argv}: {}", out.stderr);
-        assert_eq!(ids.normalize(&out.stdout, &place), case["stdout"].as_str().unwrap(), "{argv}");
-        assert_eq!(ids.normalize(&out.stderr, &place), case["stderr"].as_str().unwrap(), "{argv}");
-        assert_eq!(ids.normalize(&ledger, &place), case["ledger"].as_str().unwrap(), "{argv}");
+        assert_eq!(
+            out.code as i64,
+            case["code"].as_i64().unwrap(),
+            "{argv}: {}",
+            out.stderr
+        );
+        assert_eq!(
+            ids.normalize(&out.stdout, &place),
+            case["stdout"].as_str().unwrap(),
+            "{argv}"
+        );
+        assert_eq!(
+            ids.normalize(&out.stderr, &place),
+            case["stderr"].as_str().unwrap(),
+            "{argv}"
+        );
+        assert_eq!(
+            ids.normalize(&ledger, &place),
+            case["ledger"].as_str().unwrap(),
+            "{argv}"
+        );
         assert_eq!(message, case["message"].as_str().unwrap(), "{argv}");
         assert_eq!(commits, case["commits"].as_str().unwrap(), "{argv}");
         assert_eq!(files, case["files"].as_str().unwrap(), "{argv}");
     }
-    assert!(!project.join("data/ledger.jsonl").exists(), "rows went to a local file instead of the hub");
+    assert!(
+        !project.join("data/ledger.jsonl").exists(),
+        "rows went to a local file instead of the hub"
+    );
 }
 
 #[test]
@@ -114,9 +159,18 @@ fn commit_messages_and_fast_import_paths_are_written_as_the_python_sink_writes_t
             .as_array()
             .unwrap()
             .iter()
-            .map(|change| (change[0].as_str().unwrap().chars().next().unwrap(), change[1].as_str().unwrap().to_string()))
+            .map(|change| {
+                (
+                    change[0].as_str().unwrap().chars().next().unwrap(),
+                    change[1].as_str().unwrap().to_string(),
+                )
+            })
             .collect();
-        let text = describe(case["label"].as_str().unwrap(), &changes, case["session"].as_str());
+        let text = describe(
+            case["label"].as_str().unwrap(),
+            &changes,
+            case["session"].as_str(),
+        );
         assert_eq!(text, case["text"].as_str().unwrap());
     }
     for (path, quoted) in fx["fastImportPath"].as_object().unwrap() {

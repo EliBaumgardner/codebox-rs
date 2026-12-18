@@ -14,7 +14,7 @@ import tempfile
 from urllib.parse import urlparse
 
 from . import workers
-from .comparison import compare
+from .comparison import compare, edit_counts
 
 
 def fingerprint(data):
@@ -84,6 +84,15 @@ def load_tasks(root, specs, *, sealed=False):
     for spec in specs:
         folder = (root / spec["folder"]).resolve(strict=True)
         meta = read(folder / "task.json")
+        if "editable" in spec:
+            paths = spec["editable"]
+            if (not isinstance(paths, list) or not paths or len(set(paths)) != len(paths)
+                or any(not re.fullmatch(r"[\w-]+\.(cpp|hpp)", path)
+                       or not (folder / "workspace" / path).is_file()
+                       or path in meta.get("forbidden_modified_paths", []) for path in paths)
+                or meta.get("editable", paths) != paths):
+                raise ValueError("invalid editable paths")
+            meta["editable"] = paths
         name, split = meta["task_id"], meta["split"]
         if not re.fullmatch("[a-zA-Z0-9_-]+", name) or name in names:
             raise ValueError("invalid or duplicate task ID")
@@ -138,7 +147,7 @@ def load_tasks(root, specs, *, sealed=False):
     return tasks
 
 
-def plan_from(path, *, baseline_only=False):
+def plan_from(path, *, baseline_only=False, rrsi_root=False):
     config = read(path)
     root = path.resolve().parent
     allowed = {
@@ -158,27 +167,72 @@ def plan_from(path, *, baseline_only=False):
         "revision",
         "reasoning_effort",
         "max_output_tokens",
+        "reply_reserve",
+        "context_window",
+        "shell_timeout",
+        "transport",
+        "legacy_milestone",
+        "cli",
     }
     if set(config) - allowed:
         raise ValueError(f"unexpected plan fields {set(config) - allowed}")
-    if config.get("reasoning_effort") not in (None, "none", "low", "medium", "high"):
+    if config.get("reasoning_effort") not in (None, "none", "low", "medium", "high", "xhigh"):
         raise ValueError("unsupported reasoning_effort")
-    for key in ("repeats", "timeout", "token_cap", "max_trials"):
+    local = config.get("objective") == "local_accuracy"
+    if local:
+        window = config.get("context_window")
+        reserve = config.get("reply_reserve")
+        if os.getenv("CODEBOX_EVAL_DESKTOP") != "1" or not config.get("image") or config.get("model") != "coder":
+            raise ValueError("local_accuracy requires the isolated desktop coder")
+        if type(window) is not int or type(reserve) is not int or not 0 < reserve < window:
+            raise ValueError("reply_reserve must fit the context_window")
+        if config.get("token_cap") is not None or "max_output_tokens" in config or config.get("retries", 0):
+            raise ValueError("local_accuracy requires uncapped generation and no retries")
+        config["token_cap"] = None
+        if not config.get("reasoning_effort"):
+            config["reasoning_effort"] = "xhigh"
+    elif "reply_reserve" in config:
+        raise ValueError("reply_reserve requires local_accuracy")
+    elif type(config.get("token_cap")) is not int or config["token_cap"] <= 0:
+        raise ValueError("invalid token_cap")
+    for key in ("repeats", "timeout", "max_trials"):
         if type(config[key]) is not int or config[key] <= 0:
             raise ValueError(f"invalid {key}")
+    if "shell_timeout" in config and (
+        type(config["shell_timeout"]) is not int
+        or not 0 < config["shell_timeout"] < config["timeout"]
+    ):
+        raise ValueError("shell_timeout must be positive and shorter than the worker timeout")
     if "max_output_tokens" in config and (
         type(config["max_output_tokens"]) is not int
         or not 0 < config["max_output_tokens"] <= config["token_cap"]
     ):
         raise ValueError("invalid max_output_tokens")
+    if not local and ("context_window" in config or os.getenv("CODEBOX_EVAL_DESKTOP") == "1"):
+        window = config.get("context_window")
+        if type(window) is not int or not 0 < (config.get("max_output_tokens") or 0) < window:
+            raise ValueError("desktop plans require max_output_tokens below context_window")
     config.setdefault("seed", 0)
     config.setdefault("retries", 0)
     if type(config["retries"]) is not int or config["retries"] < 0:
         raise ValueError("invalid retries")
-    if config["objective"] not in ("quality", "tokens") or not 0 < config["alpha"] < 1:
+    if config["objective"] not in ("quality", "tokens", "local_accuracy") or not 0 < config["alpha"] < 1:
         raise ValueError("invalid objective or alpha")
-    url = urlparse(config["endpoint"])
-    if (
+    native = config.get("transport")=="rrsi-cli"
+    if "transport" in config or "cli" in config or "legacy_milestone" in config:
+        if type(config.get("legacy_milestone",False)) is not bool:
+            raise ValueError("invalid milestone setting")
+        if (not native or config["model"]!="gpt-6-luna" or config["reasoning_effort"]!="low"
+                or config["objective"]!="quality" or config["retries"] or not config["image"]
+                or config["token_cap"]>200000 or config["timeout"]>240
+                or config["revision"]!="gpt-6-luna" or not config.get("cli")
+                or set(config["cli"])!={"version","host_sha256","cli_sha256"}
+                or any(set(a)!={"binary"} for a in config["arms"].values())):
+            raise ValueError("invalid native study configuration")
+        if config.get("endpoint"): raise ValueError("CLI uses the frozen broker")
+        config["endpoint"]=None
+    url = urlparse(config["endpoint"] or "")
+    if not native and (
         url.scheme not in {"http", "https"}
         or url.username
         or url.password
@@ -195,7 +249,11 @@ def plan_from(path, *, baseline_only=False):
             ["docker", "image", "inspect", "--format", "{{.Id}}", config["image"]], text=True
         ).strip()
     arms = config["arms"]
-    if baseline_only:
+    if rrsi_root:
+        if (not native or baseline_only or set(arms) not in ({"baseline"}, {"baseline","milestone"})
+                or (config.get("legacy_milestone") and "milestone" not in arms)):
+            raise ValueError("expected a native root and optional separate milestone")
+    elif baseline_only:
         if set(arms) != {"baseline"} or not config["image"] or config["retries"]:
             raise ValueError("baseline requires one isolated incumbent and no retries")
     elif "baseline" not in arms or not arms.keys() - {"baseline", "milestone"}:
@@ -203,6 +261,8 @@ def plan_from(path, *, baseline_only=False):
     if any(not re.fullmatch("[a-zA-Z0-9_-]+", a) for a in arms):
         raise ValueError("invalid arm name")
     config["arms"] = {a: _arm(root, spec) for a, spec in arms.items()}
+    if rrsi_root and len({arm["sha256"] for arm in config["arms"].values()}) != len(arms):
+        raise ValueError("milestone duplicates root")
     config["tasks"] = load_tasks(root, config["tasks"])
     if baseline_only and any(t["split"] == "val" for t in config["tasks"]):
         raise ValueError("baseline diagnostics exclude validation")
@@ -210,6 +270,14 @@ def plan_from(path, *, baseline_only=False):
         raise ValueError("separate session and single-turn campaigns")
     if config["repeats"] * len(config["tasks"]) * len(arms) > config["max_trials"]:
         raise ValueError("budget cannot cover the complete paired design")
+    if native:
+        from rrsi.transport import version
+        config["transport_digest"]=version()
+        config["delivery"] = "state-aware"
+        if rrsi_root:
+            config["scoring"] = "verified-delivery-v1"
+        if any(len(t["prompts"])!=1 or not t.get("editable") for t in config["tasks"]):
+            raise ValueError("CLI needs one explicit repair per task")
     return dict(config, evaluator=identity())
 
 
@@ -254,9 +322,15 @@ def _run(plan, out, *, replay=False):
             write(folder / "valid.json", {"task": task["sha256"]})
     reserved = len(list(out.glob("trials/*/*/reserved.json")))
     rows = []
+    order = {}
     for task, i in jobs:
         arms = sorted(plan["arms"])
         rng.shuffle(arms)
+        if plan.get("transport") == "rrsi-cli":
+            # One independently shuffled order per family. Balance order over repeats.
+            initial = order.setdefault(task["family"], arms)
+            start = i % len(initial)
+            arms = initial[start:] + initial[:start]
         for arm in arms:
             name = task["id"]
             key = _key(arm, name, i)
@@ -291,7 +365,11 @@ def _run(plan, out, *, replay=False):
                         raise ValueError("fixture changed during campaign")
                     write(reservation, expected)
                     reserved += 1
-                    measurement = workers.trial(plan, task, plan["arms"][arm], dest)
+                    if plan.get("transport") == "rrsi-cli":
+                        from rrsi.transport import trial
+                        measurement = trial(plan, task, plan["arms"][arm], dest)
+                    else:
+                        measurement = workers.trial(plan, task, plan["arms"][arm], dest)
                     write(result, dict(measurement, **expected))
                 row = read(result)
                 if not expected.items() <= row.items():
@@ -300,10 +378,19 @@ def _run(plan, out, *, replay=False):
                     if row["tokens"] is not None:
                         row["tokens"] += spent
                     rows.append(row)
+                    if plan.get("stop_on_invalid") and row["status"] not in {"pass", "fail", "missing_edit"}:
+                        raise ValueError(f"unusable planning trial {key}: {row['status']}")
                     break
                 spent += row.get("observed_tokens", row["tokens"]) or 0
     if len(list(out.glob("trials/*/*/result.json"))) != reserved or reserved > plan["max_trials"]:
         raise ValueError("trial budget or reservation mismatch")
+    if plan.get("transport") == "rrsi-cli":
+        from rrsi.transport import audit
+        audit(plan, out, rows)
+        if plan.get("scoring") == "verified-delivery-v1":
+            from rrsi.transport import verified_rows
+
+            return verified_rows(plan, out, rows)
     return rows
 
 
@@ -345,13 +432,16 @@ def select(reports, objective):
             r.get("problems")
             or r["regressions"]
             or r["losses"]
-            or r["tokens_delta"] > 0
-            or r["total_tokens_delta"] > 0
+            or (objective != "local_accuracy" and (r["tokens_delta"] > 0 or r["total_tokens_delta"] > 0))
             for r in results.values()
         ):
             continue
         rank = (-val["delta"], val["tokens_delta"])
-        qualified.append((rank if objective == "quality" else rank[::-1], arm))
+        if objective == "local_accuracy":
+            rank = (-val["delta"],)
+        elif objective == "tokens":
+            rank = rank[::-1]
+        qualified.append((rank, arm))
     return min(qualified)[1] if qualified else None
 
 
@@ -374,6 +464,9 @@ def execute(plan, out, *, replay=False):
     summary = {
         "run": fingerprint(plan),
         "attempts": len(attempts),
+        "edit_outcomes": {
+            arm: edit_counts([r for r in attempts if r["arm"] == arm]) for arm in plan["arms"]
+        },
         "observed_spend": sum(a.get("observed_tokens", a["tokens"]) or 0 for a in attempts),
         "unknown_spend": unknown,
         "comparisons": comparisons,

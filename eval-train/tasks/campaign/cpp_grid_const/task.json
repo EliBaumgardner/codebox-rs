@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_grid_const",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "report.cpp does not compile because Grid (grid.h) cannot be read through a const reference. Change grid.h so rows, columns and at work on a const Grid, with at on a const Grid not allowing the cell to be changed. Writing through at on a non-const Grid must keep working. Leave report.cpp as it is.",
+  "test_command": "c++ -std=c++17 check.cpp report.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

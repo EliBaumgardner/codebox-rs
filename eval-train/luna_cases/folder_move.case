@@ -1,0 +1,110 @@
+api invariant SequenceTree e637b7e RuleFolderTests.cpp, folder moves
+@prompt
+Relocate a folder and its whole subtree in an ordered rule tree. Root id 0 cannot move. Place the folder at index slot in the destination's children, interpreted after removal from its old siblings. Accept insertion at the end. Reject unknown IDs, cycles (including self), or out-of-range slots without side effects. Every existing ID is a key. Input is a valid rooted tree. Preserve unrelated sibling order.
+@review
+The document owns the child lists. Compare walking parents with marking descendants before a staged move. Checking only the destination itself permits moving an ancestor under its grandchild. Inspect failure atomicity and same-parent reordering.
+@common
+#pragma once
+#include <map>
+#include <vector>
+#include <algorithm>
+#include <set>
+using Ids = std::vector<int>;
+using Tree = std::map<int, Ids>;
+@start
+#pragma once
+#include "context.hpp"
+struct Folder {
+    Tree children;
+    bool move(int id, int dest, unsigned slot) {
+        for (auto &[p, v] : children)
+            std::erase(v, id);
+        children[dest].push_back(id);
+        return true;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Folder {
+    Tree children;
+    bool move(int id, int dest, unsigned slot) {
+        if (!id || !children.count(id) || !children.count(dest))
+            return false;
+        std::map<int, int> parent;
+        for (auto &[p, v] : children)
+            for (int x : v)
+                parent[x] = p;
+        for (int x = dest; x; x = parent.at(x))
+            if (x == id)
+                return false;
+        auto &v = children.at(dest);
+        if (slot > v.size() - (parent.at(id) == dest))
+            return false;
+        std::erase(children.at(parent.at(id)), id);
+        v.insert(v.begin() + slot, id);
+        return true;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Folder {
+    Tree children;
+    bool move(int id, int dest, unsigned slot) {
+        if (id == 0 || !children.contains(id) || !children.contains(dest))
+            return false;
+        Ids todo{id};
+        while (!todo.empty()) {
+            int n = todo.back();
+            todo.pop_back();
+            if (n == dest)
+                return false;
+            for (int i : children.at(n))
+                todo.push_back(i);
+        }
+        auto next = children;
+        for (auto &pair : next)
+            std::erase(pair.second, id);
+        auto &into = next.at(dest);
+        if (slot > into.size())
+            return false;
+        into.emplace(into.begin() + slot, id);
+        children.swap(next);
+        return true;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Folder {
+    Tree children;
+    bool move(int id, int dest, unsigned slot) {
+        if (!id || !children.count(id) || !children.count(dest))
+            return false;
+        std::map<int, int> parent;
+        for (auto &[p, v] : children)
+            for (int x : v)
+                parent[x] = p;
+        if (dest == id)
+            return false;
+        auto &v = children.at(dest);
+        if (slot > v.size() - (parent.at(id) == dest))
+            return false;
+        std::erase(children.at(parent.at(id)), id);
+        v.insert(v.begin() + slot, id);
+        return true;
+    }
+};
+@example
+    Folder f{{{0, {1, 2}}, {1, {}}, {2, {}}}};
+    CHECK(f.move(2, 0, 0) && f.children.at(0) == Ids{2, 1});
+@check
+    Folder f{{{0, {1, 4, 5}}, {1, {2}}, {2, {3}}, {3, {}}, {4, {}}, {5, {}}}};
+    auto old = f.children;
+    CHECK(!f.move(1, 3, 0) && !f.move(2, 2, 0) && !f.move(0, 1, 0) &&
+          !f.move(4, 0, 3));
+    CHECK(!f.move(4, 8, 0) && !f.move(8, 0, 0) && f.children == old);
+    CHECK(f.move(2, 0, 1) && f.children.at(0) == Ids{1, 2, 4, 5} &&
+          f.children.at(1).empty() && f.children.at(2) == Ids{3});
+    CHECK(f.move(1, 0, 3) && f.children.at(0) == Ids{2, 4, 5, 1});

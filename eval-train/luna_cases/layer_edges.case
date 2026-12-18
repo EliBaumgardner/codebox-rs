@@ -1,0 +1,111 @@
+build invariant SequenceTree e637b7e cmake/CheckLayers.py and layers.json, translated dependency direction check
+@prompt
+Repair a dependency checker over resolved include edges. Each header has an integer rank. For every public root report all strictly higher-ranked headers reachable by at least one include path, even through unranked third-party headers or a lower layer. Compare with the original root's rank. Only headers in ranks may appear as roots or results. Suppress duplicates, accept cycles, and keep the graph unchanged. Input paths have already been canonicalized.
+@review
+An indirect dependency on an editor header can arrive through a common shim. Exercise two roots sharing a dependency graph and include guards that form cycles. Compare per-root traversal with finite transitive closure.
+@common
+#pragma once
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+using Names = std::set<std::string>;
+using Edges = std::map<std::string, Names>;
+using Ranks = std::map<std::string, int>;
+using Violations = std::set<std::pair<std::string, std::string>>;
+@start
+#pragma once
+#include "context.hpp"
+Violations inspect(const Names &roots, const Ranks &ranks,
+                   const Edges &headers) {
+    return {};
+}
+@fix
+#pragma once
+#include "context.hpp"
+Violations inspect(const Names &roots, const Ranks &ranks,
+                   const Edges &headers) {
+    Violations errors;
+    for (auto &root : roots) {
+        if (!ranks.count(root))
+            continue;
+        Names seen;
+        std::vector<std::string> todo{root};
+        while (!todo.empty()) {
+            auto src = todo.back();
+            todo.pop_back();
+            if (!seen.insert(src).second)
+                continue;
+            if (ranks.count(src) && ranks.at(src) > ranks.at(root))
+                errors.emplace(root, src);
+            if (headers.count(src))
+                for (auto &dst : headers.at(src))
+                    todo.push_back(dst);
+        }
+    }
+    return errors;
+}
+@alt
+#pragma once
+#include "context.hpp"
+Violations inspect(const Names &roots, const Ranks &ranks,
+                   const Edges &headers) {
+    Edges graph = headers;
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        const auto previous = graph;
+        for (auto &[src, links] : previous)
+            for (auto &dst : links)
+                if (previous.contains(dst))
+                    for (auto &n : previous.at(dst))
+                        changed |= graph[src].insert(n).second;
+    }
+    Violations v;
+    for (auto &r : roots)
+        if (ranks.contains(r))
+            for (auto &h : graph[r])
+                if (ranks.contains(h) && ranks.at(h) > ranks.at(r))
+                    v.emplace(r, h);
+    return v;
+}
+@bad
+#pragma once
+#include "context.hpp"
+Violations inspect(const Names &roots, const Ranks &ranks,
+                   const Edges &headers) {
+    Violations errors;
+    for (auto &root : roots) {
+        if (!ranks.count(root))
+            continue;
+        Names seen;
+        std::vector<std::string> todo{root};
+        while (!todo.empty()) {
+            auto src = todo.back();
+            todo.pop_back();
+            if (!seen.insert(src).second)
+                continue;
+            if (ranks.count(src) && ranks.at(src) > ranks.at(root))
+                errors.emplace(root, src);
+            if (headers.count(src))
+                for (auto &dst : headers.at(src))
+                    if (ranks.count(dst))
+                        todo.push_back(dst);
+        }
+    }
+    return errors;
+}
+@example
+    CHECK(inspect({"model"}, {{"model", 0}, {"ui", 3}}, {{"model", {"ui"}}}) ==
+          Violations{{"model", "ui"}});
+@check
+    Edges g = {{"core", {"shim"}},
+               {"mix", {"core", "gui"}},
+               {"shim", {"mix", "gui", "shim"}},
+               {"gui", {"mix"}}};
+    const auto copy = g;
+    Ranks tiers = {{"core", 0}, {"gui", 3}, {"mix", 1}};
+    CHECK(inspect({"shim", "core", "mix", "gui", "missing"}, tiers, g) ==
+          Violations{{"core", "gui"}, {"core", "mix"}, {"mix", "gui"}});
+    CHECK(g == copy);
+    CHECK(inspect({"gui"}, tiers, g).empty());

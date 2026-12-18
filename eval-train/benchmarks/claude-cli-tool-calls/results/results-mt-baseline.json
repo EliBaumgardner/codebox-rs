@@ -1,0 +1,65 @@
+[
+ {
+  "rep": 0,
+  "oks": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "secs": 49,
+  "procs": 15,
+  "msgs": 15,
+  "invented": 0,
+  "after_calls": 0,
+  "resumed": 14,
+  "leak": false,
+  "in": 58,
+  "cw": 5225,
+  "cr": 39918,
+  "out": 2454
+ },
+ {
+  "rep": 1,
+  "oks": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "secs": 29,
+  "procs": 13,
+  "msgs": 13,
+  "invented": 0,
+  "after_calls": 1,
+  "resumed": 12,
+  "leak": false,
+  "in": 50,
+  "cw": 3593,
+  "cr": 28105,
+  "out": 1356
+ },
+ {
+  "rep": 2,
+  "oks": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "secs": 50,
+  "procs": 16,
+  "msgs": 16,
+  "invented": 0,
+  "after_calls": 1,
+  "resumed": 15,
+  "leak": false,
+  "in": 62,
+  "cw": 5878,
+  "cr": 47646,
+  "out": 2898
+ }
+]

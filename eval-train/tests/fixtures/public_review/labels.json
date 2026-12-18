@@ -1,0 +1,8 @@
+{
+ "frame_clock":["A shared subscription retains the same mutable callback state across two frames","Releasing the last lease detaches the display once"],
+ "figure_chain":["Erasing the first step transfers duration and shifts the surviving host index","Choosing the current host again removes it","Invalid indices have no effect","Removing later steps preserves the earlier host and total duration","Removing the final step clears the host"],
+ "analysis_handoff":["Publication waits for all distinct file completions","The first poll after completion publishes the smallest failing index","A batch with any failed file publishes an empty sample buffer","A second poll cannot publish the same batch"],
+ "box_drag":["The preview tracks a captured drag without changing selection","The final inclusive rectangle replaces selection after shift release","Cancel discards the captured drag","A nonselection gesture preserves existing selection"],
+ "span_group":["Reverse ranges include both endpoints and stay within one tree","A click inside the group dissolves it","Dissolving the group cancels the pending start","A new tree starts an independent range","Leaving the tool preserves committed groups"],
+ "onset_delay":["In-place processing across split and zero-size buffers retains the first signed hit per hop with four-sample delay","Reset cancels pending audio"]
+}

@@ -5,17 +5,21 @@
 //! `refactor_tool`).
 
 use crate::config::HarnessConfig;
-use crate::{expand_user_path, is_cxx_source_path, TurnPolicyBridge};
+use crate::{TurnPolicyBridge, expand_user_path, is_cxx_source_path};
 use codebox_cxx::{
-    codebox_refactor_tool_catalog, defined_function_names, GateReport, LanguageBackend,
-    NativeCxxBackend, SubprocessCodeBoxBackend,
+    GateReport, HeaderCheck, HeaderProbe, HeaderResult, LanguageBackend, NativeCxxBackend,
+    SubprocessCodeBoxBackend, check_header_in_isolation, codebox_refactor_tool_catalog,
+    declared_functions, defined_function_names, project_tests_of, referable_functions,
 };
 use codebox_guardrails::{GuardVerdict, OrphanedCallerCheck, RemovedDefinition, TouchedLinesMap};
 use codebox_runtime::flow::{FlowHarness, FlowUnitCheck};
 use codebox_runtime::trees::UnitVerdict;
-use codebox_runtime::{verify_claims_on_disk, ClaimRef, GUARD_FULL_GATES, GUARD_REPLY_PATHS, GUARD_STOP_GATES};
-use rig_core::completion::message::ToolName;
+use codebox_runtime::{
+    ClaimRef, GUARD_FULL_GATES, GUARD_HEADER_LINK, GUARD_REPLY_PATHS, GUARD_STOP_GATES,
+    verify_claims_on_disk,
+};
 use rig_core::completion::ToolDefinition;
+use rig_core::completion::message::ToolName;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashSet;
@@ -257,27 +261,51 @@ impl UnitChecks {
             return None;
         }
         let flow = flow?;
-        let on: Vec<(String, FlowUnitCheck)> = flow.unit_checks().into_iter().filter(|(name, _)| policy.profile.guard_active(name)).collect();
-        (!on.is_empty()).then(|| Self { flow: flow.clone(), on })
+        let on: Vec<(String, FlowUnitCheck)> = flow
+            .unit_checks()
+            .into_iter()
+            .filter(|(name, _)| policy.profile.guard_active(name))
+            .collect();
+        (!on.is_empty()).then(|| Self {
+            flow: flow.clone(),
+            on,
+        })
     }
 }
 
 fn flagged_line(verdict: &UnitVerdict) -> String {
-    format!("- {}", verdict.directive.clone().unwrap_or_else(|| format!("{}: flagged ({})", verdict.id, verdict.action)))
+    format!(
+        "- {}",
+        verdict
+            .directive
+            .clone()
+            .unwrap_or_else(|| format!("{}: flagged ({})", verdict.id, verdict.action))
+    )
 }
 
 /// What the unit checks say about the lines one edit wrote, as notes for that edit's result: the facts the
 /// project's tree flags from what was measured alone, told while the agent is still in the file. A fact the tree
 /// would ask a model about waits for the turn's end, when the code around it is final, and so does word of a
 /// check that could not run.
-pub(crate) async fn edit_unit_findings(checks: &UnitChecks, config: &HarnessConfig, written: &TouchedLinesMap) -> Vec<String> {
+pub(crate) async fn edit_unit_findings(
+    checks: &UnitChecks,
+    config: &HarnessConfig,
+    written: &TouchedLinesMap,
+) -> Vec<String> {
     let mut notes = Vec::new();
     for (name, check) in &checks.on {
-        let Ok(facts) = SubprocessCodeBoxBackend::new(&config.codebox_dir, &config.project_dir).unit_facts(&check.measure, written).await else { continue };
+        let Ok(facts) = SubprocessCodeBoxBackend::new(&config.codebox_dir, &config.project_dir)
+            .unit_facts(&check.measure, written)
+            .await
+        else {
+            continue;
+        };
         if facts.is_empty() {
             continue;
         }
-        let Ok(report) = checks.flow.settle_units(&check.tree, &facts).await else { continue };
+        let Ok(report) = checks.flow.settle_units(&check.tree, &facts).await else {
+            continue;
+        };
         if report.flagged.is_empty() {
             continue;
         }
@@ -302,8 +330,15 @@ async fn unit_check_finding(
     reported: &mut HashSet<String>,
 ) -> Option<String> {
     let mut first_time = |what: &str| reported.insert(format!("{name}: {what}"));
-    let not_run = |why: String| format!("[UNIT_CHECK] {name} did not run on the lines this turn changed: {why}. This is not a fault in the code: say in your reply that the check did not run.");
-    let facts = match SubprocessCodeBoxBackend::new(&config.codebox_dir, &config.project_dir).unit_facts(&check.measure, changed).await {
+    let not_run = |why: String| {
+        format!(
+            "[UNIT_CHECK] {name} did not run on the lines this turn changed: {why}. This is not a fault in the code: say in your reply that the check did not run."
+        )
+    };
+    let facts = match SubprocessCodeBoxBackend::new(&config.codebox_dir, &config.project_dir)
+        .unit_facts(&check.measure, changed)
+        .await
+    {
         Ok(facts) => facts,
         Err(error) => return first_time("not measured").then(|| not_run(error.to_string())),
     };
@@ -339,9 +374,10 @@ async fn unit_check_finding(
 /// What a gate run on the lines a turn changed holds the turn's ending for.
 fn gate_finding(ran: codebox_cxx::Result<GateReport>) -> Option<String> {
     match ran {
-        Ok(report) if !report.passed => {
-            Some(format!("[STOP_GATE] The C++ checks fail on lines this turn changed. Fix them before finishing:\n{}", failing_checks_text(&report)))
-        }
+        Ok(report) if !report.passed => Some(format!(
+            "[STOP_GATE] The C++ checks fail on lines this turn changed. Fix them before finishing:\n{}",
+            failing_checks_text(&report)
+        )),
         Ok(_) => None,
         Err(e) => Some(format!("[STOP_GATE] The C++ checks could not run: {e}")),
     }
@@ -362,20 +398,36 @@ pub(crate) async fn stop_findings(
     let mut findings = Vec::new();
     let profile = &policy.profile;
     let project_dir = config.project_dir.as_path();
-    let changed: TouchedLinesMap = touched.into_iter().filter(|(path, _)| is_cxx_source_path(path)).collect();
+    let changed: TouchedLinesMap = touched
+        .into_iter()
+        .filter(|(path, _)| is_cxx_source_path(path))
+        .collect();
 
     if policy.cxx_backend_enabled && !changed.is_empty() {
         if profile.guard_active(GUARD_STOP_GATES) {
-            findings.extend(gate_finding(NativeCxxBackend::new(project_dir).verify_build_and_gates(project_dir, &changed).await));
+            let scanned = NativeCxxBackend::new(project_dir)
+                .verify_build_and_gates(project_dir, &changed)
+                .await;
+            let keeps_inline = profile.guard_active(GUARD_HEADER_LINK);
+            findings.extend(gate_finding(if keeps_inline {
+                scanned.map(keeping_header_inline)
+            } else {
+                scanned
+            }));
         }
         if profile.guard_active(GUARD_FULL_GATES) {
-            findings.extend(gate_finding(SubprocessCodeBoxBackend::new(&config.codebox_dir, project_dir).verify_build_and_gates(project_dir, &changed).await));
+            findings.extend(gate_finding(
+                SubprocessCodeBoxBackend::new(&config.codebox_dir, project_dir)
+                    .verify_build_and_gates(project_dir, &changed)
+                    .await,
+            ));
         }
     }
 
     if let Some(checks) = unit_checks.filter(|_| !changed.is_empty()) {
         for (name, check) in &checks.on {
-            findings.extend(unit_check_finding(name, check, checks, config, &changed, reported).await);
+            findings
+                .extend(unit_check_finding(name, check, checks, config, &changed, reported).await);
         }
     }
 
@@ -395,7 +447,11 @@ pub(crate) async fn stop_findings(
 }
 
 /// The C++ gates on the lines a turn changed, as the `run_gates` tool reports them.
-pub(crate) async fn run_gates_result(config: &HarnessConfig, backend_choice: &str, touched: &TouchedLinesMap) -> ToolExecutionResult {
+pub(crate) async fn run_gates_result(
+    config: &HarnessConfig,
+    backend_choice: &str,
+    touched: &TouchedLinesMap,
+) -> ToolExecutionResult {
     let report_res = if backend_choice == "subprocess" {
         SubprocessCodeBoxBackend::new(&config.codebox_dir, &config.project_dir)
             .verify_build_and_gates(&config.project_dir, touched)
@@ -443,8 +499,16 @@ pub(crate) fn refactor_write_refusal(cli_binary: &str) -> String {
 }
 
 /// Runs the `refactor.*` command a `refactor_tool` call names, in the project's directory.
-pub(crate) async fn refactor_tool_result(project_dir: &Path, args: &serde_json::Value) -> ToolExecutionResult {
-    let failed = |output: String| ToolExecutionResult { output, is_error: true, guardrail_verdict: None, full_output: None };
+pub(crate) async fn refactor_tool_result(
+    project_dir: &Path,
+    args: &serde_json::Value,
+) -> ToolExecutionResult {
+    let failed = |output: String| ToolExecutionResult {
+        output,
+        is_error: true,
+        guardrail_verdict: None,
+        full_output: None,
+    };
     let Some(tool_name) = args.get("tool").and_then(|v| v.as_str()) else {
         return failed("Missing `tool` name".into());
     };
@@ -491,8 +555,16 @@ pub(crate) async fn refactor_tool_result(project_dir: &Path, args: &serde_json::
 }
 
 /// Checks the `file:line` quotes a `verify_claims` call lists against the files on disk.
-pub(crate) fn verify_claims_result(project_dir: &Path, args: &serde_json::Value) -> ToolExecutionResult {
-    let answered = |output: String, is_error: bool| ToolExecutionResult { output, is_error, guardrail_verdict: None, full_output: None };
+pub(crate) fn verify_claims_result(
+    project_dir: &Path,
+    args: &serde_json::Value,
+) -> ToolExecutionResult {
+    let answered = |output: String, is_error: bool| ToolExecutionResult {
+        output,
+        is_error,
+        guardrail_verdict: None,
+        full_output: None,
+    };
     let Some(raw_claims) = args.get("claims") else {
         return answered("Missing required argument `claims` array".into(), true);
     };
@@ -501,10 +573,16 @@ pub(crate) fn verify_claims_result(project_dir: &Path, args: &serde_json::Value)
         Err(e) => return answered(format!("Invalid `claims` payload: {e}"), true),
     };
     match verify_claims_on_disk(project_dir, &claims) {
-        Ok(()) => answered(format!("Verified {} claim(s) on disk.", claims.len()), false),
+        Ok(()) => answered(
+            format!("Verified {} claim(s) on disk.", claims.len()),
+            false,
+        ),
         Err(errs) => {
             let lines: Vec<String> = errs.iter().map(ToString::to_string).collect();
-            answered(format!("Claim verification failed:\n{}", lines.join("\n")), true)
+            answered(
+                format!("Claim verification failed:\n{}", lines.join("\n")),
+                true,
+            )
         }
     }
 }
@@ -527,11 +605,17 @@ pub(crate) fn guardrail_rejection_text(verdict: &GuardVerdict) -> String {
 
 /// OrphanedCallerCheck on the C++ definitions an edit of `rel` removes, with their remaining
 /// callers found in the syntax tree (the edited file read as the edit leaves it).
-pub(crate) fn orphaned_caller_verdict(project_dir: &Path, rel: &Path, pre: &str, post: &str) -> GuardVerdict {
+pub(crate) fn orphaned_caller_verdict(
+    project_dir: &Path,
+    rel: &Path,
+    pre: &str,
+    post: &str,
+) -> GuardVerdict {
     if !is_cxx_source_path(rel) {
         return GuardVerdict::Allow;
     }
-    let (Ok(before), Ok(after)) = (defined_function_names(pre), defined_function_names(post)) else {
+    let (Ok(before), Ok(after)) = (defined_function_names(pre), defined_function_names(post))
+    else {
         return GuardVerdict::Allow;
     };
     let backend = NativeCxxBackend::new(project_dir);
@@ -543,9 +627,10 @@ pub(crate) fn orphaned_caller_verdict(project_dir: &Path, rel: &Path, pre: &str,
             if callers.is_empty() {
                 return None;
             }
-            let is_virtual = backend.declarations_of(bare).iter().any(|d| {
-                d.scope_name.contains("virtual ") || d.scope_name.contains(" override")
-            });
+            let is_virtual = backend
+                .declarations_of(bare)
+                .iter()
+                .any(|d| d.scope_name.contains("virtual ") || d.scope_name.contains(" override"));
             let caller_sites: Vec<String> = callers
                 .iter()
                 .take(8)
@@ -562,15 +647,168 @@ pub(crate) fn orphaned_caller_verdict(project_dir: &Path, rel: &Path, pre: &str,
     OrphanedCallerCheck::new().check(&removed_defs)
 }
 
+/// Whether `path` names a C++ header.
+pub(crate) fn is_cxx_header_path(path: &Path) -> bool {
+    matches!(
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .as_deref(),
+        Some("h" | "hh" | "hpp" | "hxx")
+    )
+}
+
+/// The isolated check of the header `rel` with the text `source`, its own includes looked for in its folder
+/// and in the project's. With `tests`, the project's tests that include the header are run against it too.
+pub(crate) fn header_check(
+    project_dir: &Path,
+    rel: &Path,
+    source: &str,
+    references: &[String],
+    boundary: Option<&str>,
+    tests: bool,
+) -> HeaderCheck {
+    let name = rel
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let folder = project_dir
+        .join(rel)
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| project_dir.to_path_buf());
+    let include_dirs = [folder, project_dir.to_path_buf()];
+    let tests = if tests {
+        project_tests_of(project_dir, rel)
+    } else {
+        Vec::new()
+    };
+    check_header_in_isolation(&HeaderProbe {
+        name: &name,
+        source,
+        include_dirs: &include_dirs,
+        references,
+        boundary,
+        rel,
+        tests: &tests,
+    })
+}
+
+/// The functions of the header's interface the isolated check of `post` references: the free functions `pre`
+/// defines that a source file can name and that `post` still declares or defines. A function `post` no
+/// longer names at all, such as one the edit renamed, is not part of what `post` offers.
+pub(crate) fn header_references(pre: &str, post: &str) -> Vec<String> {
+    let kept = declared_functions(post).unwrap_or_default();
+    referable_functions(pre)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|name| kept.contains(name))
+        .collect()
+}
+
+/// The check on an edit of the header `rel` before it reaches the disk: the header as it stands and as the
+/// edit would leave it are each built on their own, two source files that include the header and reference
+/// its functions, linked into one program. An edit that makes a header that linked stop linking is refused,
+/// whatever the linker's reason: a definition both files now hold, as a function that lost `inline` is, or a
+/// function the header still declares and no longer defines. A header that does not link on its own before
+/// the edit is not this check's to judge, and an edit that does not compile is a syntax failure, which the
+/// checks after the edit report.
+pub(crate) fn header_link_verdict(
+    project_dir: &Path,
+    rel: &Path,
+    pre: &str,
+    post: &str,
+) -> GuardVerdict {
+    if !is_cxx_header_path(rel) || pre == post {
+        return GuardVerdict::Allow;
+    }
+    let links = |references: &[String]| {
+        header_check(project_dir, rel, pre, references, None, false)
+            .linkage
+            .passed()
+    };
+    let defined = referable_functions(pre).unwrap_or_default();
+    // A name that cannot be referenced after all leaves the check to the two source files that only include.
+    let interface = if !defined.is_empty() && links(&defined) {
+        header_references(pre, post)
+    } else if links(&[]) {
+        Vec::new()
+    } else {
+        return GuardVerdict::Allow;
+    };
+    let after = header_check(project_dir, rel, post, &interface, None, false);
+    let HeaderResult::Failed(said) = &after.linkage else {
+        return GuardVerdict::Allow;
+    };
+    let shown = rel.display();
+    let cause = if after.repeats_a_definition {
+        format!(
+            "Both source files now hold the same definition, and one source file alone still links. A function defined in a header needs `inline` (or `constexpr`, or to be a template or a member defined inside its class) so that every source file that includes the header may hold its definition. Make your change again with one `edit` call that keeps the words `inline`, `constexpr`, `static` and `template` and the include guard exactly as `{shown}` has them now."
+        )
+    } else {
+        format!(
+            "The linker's message names what the program lacks. A function `{shown}` declares and a source file calls has to be defined in `{shown}`, as it is now. Make your change again with one `edit` call that keeps a definition for every function `{shown}` declares."
+        )
+    };
+    GuardVerdict::Block {
+        rule: "header_link".into(),
+        reason: format!(
+            "The edit was not applied and `{shown}` is unchanged. Before the edit, a program in which two source files include `{shown}` and reference its functions linked. With the edit, each source file still compiles and the program does not link. The linker said:\n{said}\n{cause}"
+        ),
+    }
+}
+
+/// A gate report of the harness's own scan without its findings against `inline` on a function a header
+/// defines. On a turn whose policy names `header_link`, the edit that finding asks for is one that check
+/// refuses, so the scan does not ask for it.
+pub(crate) fn keeping_header_inline(mut report: GateReport) -> GateReport {
+    const FINDING: &str = "[VIOLATION] Never use inline functions: ";
+    let in_header = |line: &str| {
+        line.strip_prefix(FINDING)
+            .and_then(|at| at.rsplit_once(':'))
+            .is_some_and(|(path, _)| is_cxx_header_path(Path::new(path)))
+    };
+    for check in report
+        .checks
+        .iter_mut()
+        .filter(|check| check.name == "native-design-rules")
+    {
+        let kept: Vec<&str> = check
+            .stdout
+            .lines()
+            .filter(|line| !in_header(line))
+            .collect();
+        if kept.len() != check.stdout.lines().count() {
+            check.stdout = kept.join("\n");
+            check.passed = check.stdout.trim().is_empty() && check.stderr.trim().is_empty();
+            check.exit_code = if check.passed { 0 } else { 1 };
+        }
+    }
+    report.passed = report.checks.iter().all(|check| check.passed);
+    report
+}
+
 /// The native checks on `lines` of the C++ file `rel`, which this turn changed, as the note a
-/// tool result carries; `shown` is the path as the agent wrote it.
-pub(crate) async fn post_edit_findings(project_dir: &Path, rel: &Path, lines: Vec<usize>, shown: &str) -> Option<String> {
+/// tool result carries; `shown` is the path as the agent wrote it. With `keeps_inline` (the turn's policy
+/// names `header_link`), without the scan's findings against `inline` in a header.
+pub(crate) async fn post_edit_findings(
+    project_dir: &Path,
+    rel: &Path,
+    lines: Vec<usize>,
+    shown: &str,
+    keeps_inline: bool,
+) -> Option<String> {
     let mut single = TouchedLinesMap::new();
     single.insert(rel.to_path_buf(), lines);
     let report = NativeCxxBackend::new(project_dir)
         .verify_build_and_gates(project_dir, &single)
         .await
         .ok()?;
+    let report = if keeps_inline {
+        keeping_header_inline(report)
+    } else {
+        report
+    };
     if report.passed {
         return None;
     }

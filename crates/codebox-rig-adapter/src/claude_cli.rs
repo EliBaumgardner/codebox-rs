@@ -13,17 +13,15 @@
 //!   `CLAUDE.md`, `.mcp.json`, and repo hooks do not contaminate `codebox-rig` turns.
 //! - Pipes the rendered prompt over `stdin` to avoid OS `ARG_MAX` limits on multi-turn histories.
 
-use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
-use crate::config::ModelProviderConfig;
 use crate::TraceToolCall;
-use anyhow::{anyhow, Context, Result};
+use crate::config::ModelProviderConfig;
+use crate::model_driver::{ModelTurnDriver, ModelTurnResponse};
+use anyhow::{Context, Result, anyhow};
 use async_trait::async_trait;
-use rig_core::completion::message::{
-    AssistantContent, Message, ToolResultContent, UserContent,
-};
 use rig_core::completion::ToolDefinition;
+use rig_core::completion::message::{AssistantContent, Message, ToolResultContent, UserContent};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
@@ -76,11 +74,7 @@ impl ClaudeCliDriver {
         Self::new(ClaudeCliConfig::from_provider(cfg))
     }
 
-    fn build_args(
-        &self,
-        system_prompt: &str,
-        schema_json: Option<&str>,
-    ) -> Vec<String> {
+    fn build_args(&self, system_prompt: &str, schema_json: Option<&str>) -> Vec<String> {
         // `--json-schema` uses Claude Code's internal `StructuredOutput` tool round-trip,
         // which can take 2-3 internal turns when validating larger payloads. Since `--tools ""`
         // removes all workspace tools, allowing 4 internal turns only permits schema validation.
@@ -370,9 +364,8 @@ pub fn parse_claude_envelope(
     }
 
     let usage = envelope.usage.unwrap_or_default();
-    let prompt_tokens = usage.input_tokens
-        + usage.cache_read_input_tokens
-        + usage.cache_creation_input_tokens;
+    let prompt_tokens =
+        usage.input_tokens + usage.cache_read_input_tokens + usage.cache_creation_input_tokens;
     let completion_tokens = usage.output_tokens;
 
     if !expect_structured_turn {
@@ -485,12 +478,7 @@ impl ModelTurnDriver for ClaudeCliDriver {
             child.wait_with_output(),
         )
         .await
-        .map_err(|_| {
-            anyhow!(
-                "claude CLI turn timed out after {}s",
-                self.cfg.timeout_secs
-            )
-        })??;
+        .map_err(|_| anyhow!("claude CLI turn timed out after {}s", self.cfg.timeout_secs))??;
 
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
         let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -520,14 +508,14 @@ impl ModelTurnDriver for ClaudeCliDriver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kernel_run::run_with_driver;
-    use std::sync::Arc;
-    use crate::config::HarnessConfig;
     use crate::TurnPolicyBridge;
+    use crate::config::HarnessConfig;
+    use crate::kernel_run::run_with_driver;
     use codebox_runtime::TurnProfile;
     use std::fs;
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
+    use std::sync::Arc;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
@@ -663,14 +651,24 @@ fi
         ));
 
         let driver = Arc::new(driver);
-        let res = run_with_driver(driver.clone(), "sess-claude-cli", "implement commit_safe in Source/Engine.cpp", cfg, policy).await.unwrap();
+        let res = run_with_driver(
+            driver.clone(),
+            "sess-claude-cli",
+            "implement commit_safe in Source/Engine.cpp",
+            cfg,
+            policy,
+        )
+        .await
+        .unwrap();
 
         assert_eq!(res.turns_executed, 3);
         assert_eq!(res.response, "Edited Engine.cpp safely.");
         assert_eq!(res.touched_files, vec!["Source/Engine.cpp"]);
-        assert!(fs::read_to_string(&src_file)
-            .unwrap()
-            .contains("commit_safe();"));
+        assert!(
+            fs::read_to_string(&src_file)
+                .unwrap()
+                .contains("commit_safe();")
+        );
 
         let logged_args = fs::read_to_string(&args_log).unwrap();
         assert!(logged_args.contains("--tools"));

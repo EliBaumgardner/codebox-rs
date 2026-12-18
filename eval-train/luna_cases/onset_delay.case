@@ -1,0 +1,126 @@
+audio invariant Kit-Cat 2e1b94d LiveMatchingTests.cpp, onset across blocks
+@prompt
+The live analyser emits the first nonzero input in each consecutive hop of four samples. Deliver its signed amplitude exactly four samples after that input, zero elsewhere. Keep alignment across arbitrary process call sizes (including zero), also for in-place processing. reset starts a fresh hop and cancels pending sound. Use fixed storage and no dynamic allocation.
+@review
+An analyser and dry delay line share a sample clock. Compare a circular delay with a shifted register. Resetting the hop counter at each block boundary loses the stream phase. Replay impulses under unequal partitions and in-place I/O.
+@common
+#pragma once
+#include <array>
+@start
+#pragma once
+#include "context.hpp"
+class Matcher {
+  public:
+    void process(const int *in, int *out, int n) {
+        for (int i = 0; i < n; ++i)
+            out[i] = in[i];
+    }
+    void reset() {}
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Matcher {
+    int ring[4]{}, pos = 0;
+    bool found = false;
+
+  public:
+    void process(const int *in, int *out, int n) {
+        for (int i = 0; i < n; ++i) {
+            int sample = in[i];
+            out[i] = ring[pos];
+            if (pos == 0)
+                found = false;
+            ring[pos] = found ? 0 : sample;
+            found |= sample != 0;
+            pos = (pos + 1) % 4;
+        }
+    }
+    void reset() { *this = Matcher{}; }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Matcher {
+    std::array<int, 4> delay{};
+    int left = 0;
+    bool open = true;
+
+  public:
+    void process(const int *in, int *out, int n) {
+        while (n--) {
+            if (!left) {
+                open = true;
+                left = 4;
+            }
+            int v = *in++;
+            *out++ = delay[0];
+            for (int j = 1; j <= 3; ++j)
+                delay[j - 1] = delay[j];
+            delay[3] = open ? v : 0;
+            if (v)
+                open = false;
+            --left;
+        }
+    }
+    void reset() {
+        left = 0;
+        delay.fill(0);
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Matcher {
+    int ring[4]{}, pos = 0;
+    bool found = false;
+
+  public:
+    void process(const int *in, int *out, int n) {
+        for (int i = 0; i < n; ++i) {
+            int sample = in[i];
+            out[i] = ring[pos];
+            if (i % 4 == 0)
+                found = false;
+            ring[pos] = found ? 0 : sample;
+            found |= sample != 0;
+            pos = (pos + 1) % 4;
+        }
+    }
+    void reset() { *this = Matcher{}; }
+};
+@example
+    Matcher m;
+    int x[] = {3, 0, 1, 0, 0, 0, 0, 0}, y[8];
+    m.process(x, y, 8);
+    CHECK(y[0] == 0 && y[4] == 3 && y[6] == 0);
+@check
+    for (int onset = 0; onset <= 5; ++onset)
+        for (int chunk = 1; chunk <= 11; ++chunk) {
+            Matcher m;
+            int x[16]{};
+            x[onset] = -7;
+            x[onset + 1] = 6;
+            x[onset + 4] = 11;
+            for (int i = 0; i < 16; i += chunk) {
+                m.process(x, x, 0);
+                m.process(x + i, x + i, chunk < 16 - i ? chunk : 16 - i);
+            }
+            for (int i = 0; i < 16; ++i) {
+                int want = i == onset + 4   ? -7
+                           : onset % 4 == 3 ? (i == onset + 5 ? 6 : 0)
+                                            : (i == onset + 8 ? 11 : 0);
+                CHECK(x[i] == want);
+            }
+            m.process(x + onset + 4, x, 1);
+            m.reset();
+            int blank[8]{};
+            m.process(blank, blank, 8);
+            for (int v : blank)
+                CHECK(v == 0);
+        }
+@hidden
+#include <new>
+#include <cstdlib>
+void *operator new(std::size_t) { std::abort(); }
+void *operator new[](std::size_t) { std::abort(); }

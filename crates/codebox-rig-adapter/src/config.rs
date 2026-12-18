@@ -2,6 +2,9 @@
 
 use anyhow::{Context, Result};
 use codebox_guardrails::AgentRole;
+use codebox_runtime::flow::plugins::{
+    installed_plugins_path, plugin_env_name, resolve_plugin_path,
+};
 use codebox_runtime::{PermissionMode, SubagentRoute, TurnMode, TurnProfile};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -15,6 +18,18 @@ pub struct TurnProfileOverride {
     /// Experimental navigation and implementation prompt, opt in per run.
     #[serde(default)]
     pub source_first: bool,
+    /// Only replace whole, byte-identical reads in an outgoing request.
+    #[serde(default)]
+    pub deduplicate_reads: bool,
+    /// Local coder experiment. Leave this many reply tokens for a first edit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edit_reserve_tokens: Option<std::num::NonZeroU32>,
+    /// Require a changed source file before a local repair can complete.
+    #[serde(default)]
+    pub require_edit: bool,
+    /// Retain revalidated read exchanges after a local length cutoff.
+    #[serde(default)]
+    pub retain_restart_reads: bool,
     #[serde(default)]
     pub mode: Option<TurnMode>,
     #[serde(default)]
@@ -34,6 +49,10 @@ impl Default for TurnProfileOverride {
         Self {
             max_turns: default_max_turns(),
             source_first: false,
+            deduplicate_reads: false,
+            edit_reserve_tokens: None,
+            require_edit: false,
+            retain_restart_reads: false,
             mode: None,
             permission_mode: None,
             subagent_route: None,
@@ -58,6 +77,18 @@ impl TurnProfileOverride {
             let val = v.trim();
             let unquote = |s: &str| s.trim_matches('"').trim_matches('\'').to_string();
             match key {
+                "deduplicate_reads" => {
+                    cfg.deduplicate_reads = val.parse().context("invalid deduplicate_reads")?
+                }
+                "require_edit" => cfg.require_edit = val.parse().context("invalid require_edit")?,
+                "retain_restart_reads" => {
+                    cfg.retain_restart_reads =
+                        val.parse().context("invalid retain_restart_reads")?;
+                }
+                "edit_reserve_tokens" => {
+                    cfg.edit_reserve_tokens =
+                        Some(val.parse().context("invalid edit_reserve_tokens")?);
+                }
                 "source_first" => cfg.source_first = val.parse().context("invalid source_first")?,
                 "max_turns" => {
                     cfg.max_turns = val
@@ -97,7 +128,7 @@ impl TurnProfileOverride {
                 }
                 unknown => {
                     anyhow::bail!(
-                        "unknown turn-profile key `{unknown}` at line {}; known keys: max_turns, source_first, mode, permission_mode, subagent_route, active_guardrails",
+                        "unknown turn-profile key `{unknown}` at line {}; known keys: max_turns, source_first, deduplicate_reads, edit_reserve_tokens, require_edit, retain_restart_reads, mode, permission_mode, subagent_route, active_guardrails",
                         idx + 1
                     );
                 }
@@ -203,9 +234,10 @@ impl ModelProviderConfig {
                     .to_lowercase();
                 match slug.as_str() {
                     "neon" | "gemini-4-neon" => "gemini-4-neon".to_string(),
-                    "hydrogen" | "hydrogen-high" | "gemini-4-hydrogen" | "gemini-4-hydrogen-high" => {
-                        "gemini-4-hydrogen-high".to_string()
-                    }
+                    "hydrogen"
+                    | "hydrogen-high"
+                    | "gemini-4-hydrogen"
+                    | "gemini-4-hydrogen-high" => "gemini-4-hydrogen-high".to_string(),
                     "hydrogen-low" | "gemini-4-hydrogen-low" => "gemini-4-hydrogen-low".to_string(),
                     "hydrogen-medium" | "gemini-4-hydrogen-medium" => {
                         "gemini-4-hydrogen-medium".to_string()
@@ -256,7 +288,10 @@ impl ModelProviderConfig {
     }
 
     pub fn is_live_configured(&self) -> bool {
-        self.is_cli_driver() || self.is_bridge() || self.api_key.is_some() || self.base_url.is_some()
+        self.is_cli_driver()
+            || self.is_bridge()
+            || self.api_key.is_some()
+            || self.base_url.is_some()
     }
 }
 
@@ -265,7 +300,9 @@ impl ModelProviderConfig {
 /// conversation and a second opinion is really blind.
 #[derive(Clone)]
 pub struct SubagentFactory(
-    pub std::sync::Arc<dyn Fn() -> Option<Box<dyn crate::model_driver::ModelTurnDriver>> + Send + Sync>,
+    pub  std::sync::Arc<
+        dyn Fn() -> Option<Box<dyn crate::model_driver::ModelTurnDriver>> + Send + Sync,
+    >,
 );
 
 impl std::fmt::Debug for SubagentFactory {
@@ -339,11 +376,43 @@ pub struct HarnessConfig {
     pub turn_classifier: TurnClassifierChoice,
 }
 
+/// Where CodeBox is when no `--codebox-dir` names it: the folder `TREEJEV_PLUGIN_CODEBOX` gives, then
+/// a `Documents/GitHub/CodeBox` checkout under the home folder when one exists, then the folder Claude
+/// Code's plugin registry gives for `codebox` in this project, and that checkout's path otherwise.
+pub fn default_codebox_dir(project_dir: &Path) -> PathBuf {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    codebox_dir_from(
+        std::env::var_os(plugin_env_name("codebox")).map(PathBuf::from),
+        &home,
+        project_dir,
+        &installed_plugins_path(&home),
+    )
+}
+
+fn codebox_dir_from(
+    named: Option<PathBuf>,
+    home: &Path,
+    project_dir: &Path,
+    registry_file: &Path,
+) -> PathBuf {
+    if let Some(dir) = named.filter(|dir| !dir.as_os_str().is_empty()) {
+        return dir;
+    }
+    let checkout = home.join("Documents").join("GitHub").join("CodeBox");
+    if checkout.is_dir() {
+        return checkout;
+    }
+    resolve_plugin_path("codebox", project_dir, registry_file).unwrap_or(checkout)
+}
+
 impl HarnessConfig {
     pub fn for_project(project_dir: impl Into<PathBuf>) -> Self {
+        let project_dir = project_dir.into();
         Self {
-            project_dir: project_dir.into(),
-            codebox_dir: PathBuf::from("/Users/dev/Documents/GitHub/CodeBox"),
+            project_dir: project_dir.clone(),
+            codebox_dir: default_codebox_dir(&project_dir),
             turn_profile_override: TurnProfileOverride::default(),
             inquiry_prompt: None,
             analyst_prompt: None,
@@ -379,5 +448,57 @@ impl HarnessConfig {
             );
         }
         Ok(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("codebox-dir-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn codebox_dir_takes_the_named_folder_then_the_home_checkout_then_the_registry() {
+        let home = scratch("home");
+        let project = scratch("project");
+        let installed = home.join("installed");
+        fs::create_dir_all(&installed).unwrap();
+        let registry = home.join("installed_plugins.json");
+        fs::write(
+            &registry,
+            serde_json::json!({"plugins": {"codebox@codebox": [{"scope": "user", "installPath": installed}]}}).to_string(),
+        )
+        .unwrap();
+        let checkout = home.join("Documents").join("GitHub").join("CodeBox");
+
+        assert_eq!(
+            codebox_dir_from(None, &home, &project, &registry),
+            installed
+        );
+        assert_eq!(
+            codebox_dir_from(None, &home, &project, &home.join("absent.json")),
+            checkout
+        );
+
+        fs::create_dir_all(&checkout).unwrap();
+        assert_eq!(codebox_dir_from(None, &home, &project, &registry), checkout);
+        assert_eq!(
+            codebox_dir_from(Some(PathBuf::new()), &home, &project, &registry),
+            checkout
+        );
+
+        let named = PathBuf::from("/named/CodeBox");
+        assert_eq!(
+            codebox_dir_from(Some(named.clone()), &home, &project, &registry),
+            named
+        );
+
+        let _ = fs::remove_dir_all(&home);
+        let _ = fs::remove_dir_all(&project);
     }
 }

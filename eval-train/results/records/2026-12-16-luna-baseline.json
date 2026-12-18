@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-16-luna-baseline",
+  "date": "2026-12-16",
+  "decision": "luna-cli2-development-inventory",
+  "sessions": [
+    "codex 01a27da4"
+  ],
+  "question": "How does unchanged CodeBox perform on fresh C++ work, and how noisy is it?",
+  "kind": "live",
+  "workload": {
+    "name": "Luna Low 48-family C++ panel",
+    "families": 48,
+    "attempts_per_arm": 144,
+    "exposed": false
+  },
+  "solver": "GPT-6 Luna Low",
+  "arms": [
+    {
+      "name": "CodeBox (two identical copies)",
+      "passes": 206,
+      "attempts": 288
+    },
+    {
+      "name": "plain Codex CLI",
+      "passes": 118,
+      "attempts": 144
+    }
+  ],
+  "comparison": {
+    "test": "432 assignments, two identical CodeBox copies and plain CLI",
+    "effect": "CodeBox 71.5%, plain CLI 81.9%",
+    "p": null,
+    "noise": "On 45 complete families the identical copies differed on 45 of 135 pairs (25 wins, 20 losses); 95% range of plus or minus 9.6 points between two three-attempt scores."
+  },
+  "verdict": "no_gain",
+  "summary": "Unsaturated baseline: CodeBox 206/288, plain CLI 118/144; identical copies disagree on a third of pairs.",
+  "limits": [
+    "Purposive sample; SequenceTree supplies 34 of 48 cases.",
+    "Under the old per-task rule even a perfect candidate could not pass (best tail 0.412)."
+  ],
+  "planning": "A gain must clear identical-copy noise of about plus or minus 9.6 points per family score; compare per family with the paired test, not per task.",
+  "artifacts": [
+    "guide/luna-cli2.md"
+  ]
+}

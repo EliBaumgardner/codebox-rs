@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_parse_int",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "parse_int in parse.h accepts text with no digits (\"\" and \"-\") and gives wrong results for numbers outside the int range. Fix it: the text must be an optional '-' followed by one or more decimal digits and nothing else (leading zeros are allowed), the value must fit in int (INT_MIN and INT_MAX included), and on any failure it must return false and leave out unchanged. Keep its signature.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

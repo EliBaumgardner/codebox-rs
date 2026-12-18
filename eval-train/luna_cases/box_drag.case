@@ -1,0 +1,159 @@
+ui invariant SequenceTree e637b7e SelectionGestureTests.cpp, shift-drag in arrow mode
+@prompt
+In arrow mode start a selection drag only on shift-down over empty canvas. Capture that decision until up, ignoring later Shift changes. Update the preview on move, committing on up with the final point. Select every node center inside the inclusive rectangle regardless of drag direction, replacing the selection. Preserve the previous selection while dragging, on cancel or on a nonselection gesture. Up without a captured drag has no effect.
+@review
+The canvas tracks transient and committed selection. Compare recomputing the preview on release with direct hit testing on commit. Rechecking Shift at up abandons valid gestures. Inspect preview and cancellation separately from commit.
+@common
+#pragma once
+#include <map>
+#include <set>
+#include <algorithm>
+#include <optional>
+struct Point {
+    int x, y;
+};
+using Ids = std::set<int>;
+@start
+#pragma once
+#include "context.hpp"
+struct Canvas {
+    std::map<int, Point> nodes;
+    Ids selection, preview;
+    void down(Point, bool, bool) {}
+    void move(Point, bool) {}
+    void up(Point p, bool shift) {
+        if (shift)
+            for (auto [i, v] : nodes)
+                if (v.x <= p.x && v.y <= p.y)
+                    selection.insert(i);
+    }
+    void cancel() {}
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Canvas {
+    std::map<int, Point> nodes;
+    Ids selection, preview;
+    std::optional<Point> start;
+    void down(Point p, bool shift, bool empty) {
+        cancel();
+        if (shift && empty)
+            start = p;
+    }
+    void move(Point p, bool) {
+        if (!start)
+            return;
+        preview.clear();
+        auto [l, r] = std::minmax(start->x, p.x);
+        auto [t, b] = std::minmax(start->y, p.y);
+        for (auto [id, v] : nodes)
+            if (v.x >= l && v.x <= r && v.y >= t && v.y <= b)
+                preview.insert(id);
+    }
+    void up(Point p, bool shift) {
+        if (start) {
+            move(p, shift);
+            selection = preview;
+        }
+        cancel();
+    }
+    void cancel() {
+        start.reset();
+        preview.clear();
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Canvas {
+    std::map<int, Point> nodes;
+    Ids selection, preview;
+    bool active = false;
+    Point a{};
+    void down(Point p, bool shift, bool empty) {
+        a = p;
+        active = shift && empty;
+        preview.clear();
+    }
+    Ids hit(Point p) {
+        Ids result;
+        auto inside = [](int b, int x, int y) {
+            return b == std::clamp(b, std::min(x, y), std::max(x, y));
+        };
+        for (auto [id, v] : nodes)
+            if (inside(v.x, a.x, p.x) && inside(v.y, a.y, p.y))
+                result.insert(id);
+        return result;
+    }
+    void move(Point p, bool) {
+        if (active)
+            preview = hit(p);
+    }
+    void up(Point p, bool) {
+        if (active)
+            selection = hit(p);
+        cancel();
+    }
+    void cancel() {
+        active = false;
+        preview.clear();
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Canvas {
+    std::map<int, Point> nodes;
+    Ids selection, preview;
+    std::optional<Point> start;
+    void down(Point p, bool shift, bool empty) {
+        cancel();
+        if (shift && empty)
+            start = p;
+    }
+    void move(Point p, bool) {
+        if (!start)
+            return;
+        preview.clear();
+        auto [l, r] = std::minmax(start->x, p.x);
+        auto [t, b] = std::minmax(start->y, p.y);
+        for (auto [id, v] : nodes)
+            if (v.x >= l && v.x <= r && v.y >= t && v.y <= b)
+                preview.insert(id);
+    }
+    void up(Point p, bool shift) {
+        if (start && shift) {
+            move(p, shift);
+            selection = preview;
+        }
+        cancel();
+    }
+    void cancel() {
+        start.reset();
+        preview.clear();
+    }
+};
+@example
+    Canvas c{{{1, {1, 1}}, {2, {5, 5}}}};
+    c.down({6, 6}, true, true);
+    c.up({2, 2}, true);
+    CHECK(c.selection == Ids{2});
+@check
+    Canvas c{{{1, {1, 1}}, {2, {5, 5}}}, {9}};
+    c.down({5, 5}, true, true);
+    c.move({1, 1}, false);
+    CHECK(c.selection == Ids{9} && c.preview == Ids{1, 2});
+    c.up({5, 5}, false);
+    CHECK(c.selection == Ids{2} && c.preview.empty());
+    c.down({0, 0}, true, true);
+    c.move({6, 6}, true);
+    c.cancel();
+    c.up({6, 6}, true);
+    CHECK(c.selection == Ids{2} && c.preview.empty());
+    c.down({0, 0}, true, false);
+    c.up({6, 6}, true);
+    CHECK(c.selection == Ids{2});
+    c.down({0, 0}, false, true);
+    c.up({6, 6}, true);
+    CHECK(c.selection == Ids{2});

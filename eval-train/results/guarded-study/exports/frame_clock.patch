@@ -1,0 +1,128 @@
+--- a/frame_clock.hpp
++++ b/frame_clock.hpp
+@@ -1,16 +1,117 @@
+ #pragma once
+ #include "context.hpp"
++
++#include <cstdint>
++#include <memory>
++#include <vector>
++
+ struct FrameClock {
++private:
++    struct State {
++        struct Entry {
++            std::uint64_t order;
++            bool active;
++            Action callback;
++        };
++
++        Display *display;
++        std::vector<std::shared_ptr<Entry>> entries;
++        std::uint64_t next_order = 0;
++        bool attached = false;
++
++        explicit State(Display &source) : display(&source) {}
++
++        void deactivate(const std::shared_ptr<Entry> &entry) {
++            if (!entry->active) {
++                return;
++            }
++            entry->active = false;
++            if (entries.size() > 32) {
++                compact();
++            }
++            if (active_count() == 0 && attached) {
++                display->detach();
++                attached = false;
++            }
++        }
++
++        std::size_t active_count() const {
++            std::size_t count = 0;
++            for (const auto &entry : entries) {
++                if (entry->active) {
++                    ++count;
++                }
++            }
++            return count;
++        }
++
++        void compact() {
++            std::vector<std::shared_ptr<Entry>> live;
++            live.reserve(entries.size());
++            for (const auto &entry : entries) {
++                if (entry->active) {
++                    live.push_back(entry);
++                }
++            }
++            entries.swap(live);
++        }
++    };
++
++    std::shared_ptr<State> state;
++
++public:
+     Display &display;
+-    explicit FrameClock(Display &d) : display(d) {}
+-    std::vector<Action> items;
+-    Lease subscribe(Action f) {
+-        display.attach();
+-        items.push_back(f);
+-        return std::make_shared<int>(1);
++
++    explicit FrameClock(Display &d) : state(std::make_shared<State>(d)), display(d) {}
++
++    FrameClock(const FrameClock &) = delete;
++    FrameClock &operator=(const FrameClock &) = delete;
++
++    ~FrameClock() {
++        if (state) {
++            if (state->attached) {
++                state->display->detach();
++                state->attached = false;
++            }
++            for (const auto &entry : state->entries) {
++                entry->active = false;
++            }
++            state.reset();
++        }
+     }
++
++    Lease subscribe(Action callback) {
++        auto entry = std::make_shared<State::Entry>();
++        entry->order = state->next_order++;
++        entry->active = true;
++        entry->callback = std::move(callback);
++        if (!state->attached) {
++            display.attach();
++            state->attached = true;
++        }
++        state->entries.push_back(entry);
++        std::weak_ptr<State> weak_state = state;
++        return std::shared_ptr<void>(new int(0), [weak_state, entry](void *value) {
++            delete static_cast<int *>(value);
++            if (auto locked = weak_state.lock()) {
++                locked->deactivate(entry);
++            }
++        });
++    }
++
+     void advance() {
+-        for (auto &f : items)
+-            f();
++        const std::uint64_t frame_limit = state->next_order;
++        std::vector<std::shared_ptr<State::Entry>> frame;
++        frame.reserve(state->entries.size());
++        for (const auto &entry : state->entries) {
++            if (entry->order < frame_limit) {
++                frame.push_back(entry);
++            }
++        }
++        for (const auto &entry : frame) {
++            if (entry->active) {
++                entry->callback();
++            }
++        }
+     }
+ };

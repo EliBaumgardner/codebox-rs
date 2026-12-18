@@ -129,7 +129,10 @@ pub fn to_hook_output(event: &str, outcome: &LaneOutcome, stop_hook_active: bool
                 "permissionDecision".to_string(),
                 Value::String("deny".to_string()),
             );
-            specific.insert("permissionDecisionReason".to_string(), Value::String(reason));
+            specific.insert(
+                "permissionDecisionReason".to_string(),
+                Value::String(reason),
+            );
         }
         if !context.is_empty() {
             specific.insert("additionalContext".to_string(), Value::String(context));
@@ -144,7 +147,10 @@ pub fn to_hook_output(event: &str, outcome: &LaneOutcome, stop_hook_active: bool
         }
         if !context.is_empty() && event != "Stop" {
             let mut specific = Map::new();
-            specific.insert("hookEventName".to_string(), Value::String(event.to_string()));
+            specific.insert(
+                "hookEventName".to_string(),
+                Value::String(event.to_string()),
+            );
             specific.insert("additionalContext".to_string(), Value::String(context));
             output.insert("hookSpecificOutput".to_string(), Value::Object(specific));
         }
@@ -258,7 +264,10 @@ mod tests {
 
     #[test]
     fn key_order_matches_ts() {
-        let mut outcome = LaneOutcome { stop_reason: Some("halt".to_string()), ..LaneOutcome::default() };
+        let mut outcome = LaneOutcome {
+            stop_reason: Some("halt".to_string()),
+            ..LaneOutcome::default()
+        };
         outcome.blocks.push("why".to_string());
         outcome.context.push("ctx".to_string());
         outcome.reports.push("msg".to_string());

@@ -49,7 +49,9 @@ fn pipe_wait(timed_out: bool, deadline: Instant) -> Duration {
     if timed_out {
         return Duration::from_millis(50);
     }
-    deadline.saturating_duration_since(Instant::now()).max(Duration::from_millis(50))
+    deadline
+        .saturating_duration_since(Instant::now())
+        .max(Duration::from_millis(50))
 }
 
 pub fn run_flow_command(
@@ -150,7 +152,13 @@ mod tests {
         let mut env = IndexMap::new();
         env.insert("TREEJEV_TEST_VAR".to_string(), "ok_val".to_string());
 
-        let res = run_flow_command("echo \"$TREEJEV_TEST_VAR\"; echo err >&2; exit 7", &cwd, &env, "", 5000);
+        let res = run_flow_command(
+            "echo \"$TREEJEV_TEST_VAR\"; echo err >&2; exit 7",
+            &cwd,
+            &env,
+            "",
+            5000,
+        );
         assert_eq!(res.code, 7);
         assert_eq!(res.stdout, "ok_val\n");
         assert_eq!(res.stderr, "err\n");

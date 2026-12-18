@@ -1,0 +1,131 @@
+Study,Problem,Base,TreeJev,CodeBox
+Sol pilot,charge,pass,pass,unchanged starter
+Sol pilot,glyph,pass,pass,unchanged starter
+Sol pilot,dials,pass,pass,pass
+Sol repair,arc234_d,pass,pass,pass
+Sol repair,arc233_c,pass,pass,pass
+Sol repair,arc232_d,pass,pass,wrong
+Sol repair,agc079_b,pass,pass,pass
+Sol repair,abc486_g,pass,pass,pass
+Luna 50,range_reverse_range_sum,pass,pass,pass
+Luna 50,min_of_mod_of_linear,wrong,wrong,unavailable
+Luna 50,subset_convolution,wrong,time,wrong
+Luna 50,convolution_mod_2_64,wrong,wrong,wrong
+Luna 50,dynamic_tree_subtree_add_subtree_sum,time,wrong,wrong
+Luna 50,rectangle_sum,wrong,pass,pass
+Luna 50,prefix_substring_lcs,pass,pass,wrong
+Luna 50,dynamic_tree_vertex_set_path_composite,wrong,pass,wrong
+Luna 50,range_set_range_composite,pass,pass,pass
+Luna 50,double_ended_priority_queue,pass,pass,pass
+Luna 50,static_range_count_distinct,wrong,pass,unavailable
+Luna 50,sum_of_exponential_times_polynomial,wrong,pass,wrong
+Luna 50,range_kth_smallest,wrong,wrong,pass
+Luna 50,dynamic_graph_vertex_add_component_sum,wrong,wrong,time
+Luna 50,range_affine_range_sum,wrong,wrong,pass
+Luna 50,prefix_sum_of_polynomial,pass,pass,unavailable
+Luna 50,matrix_det_arbitrary_mod,pass,pass,wrong
+Luna 50,point_set_tree_path_composite_sum,wrong,pass,unavailable
+Luna 50,range_chmin_chmax_add_range_sum,pass,pass,wrong
+Luna 50,vertex_add_range_contour_sum_on_tree,crash,crash,crash
+Luna 50,majority_voting,crash,memory,pass
+Luna 50,count_points_in_triangle,pass,pass,unavailable
+Luna 50,range_linear_add_range_min,wrong,compile,wrong
+Luna 50,exp_of_set_power_series,wrong,wrong,unavailable
+Luna 50,static_range_inversions_query,wrong,crash,crash
+Luna 50,min_plus_convolution_concave_arbitrary,wrong,wrong,wrong
+Luna 50,static_range_lis_query,wrong,pass,unavailable
+Luna 50,deque_operate_all_composite,crash,pass,pass
+Luna 50,exp_of_formal_power_series_sparse,pass,time,compile
+Luna 50,dynamic_tree_vertex_add_path_sum,crash,crash,unavailable
+Luna 50,pow_of_formal_power_series_sparse,pass,pass,wrong
+Luna 50,vertex_add_path_sum,unavailable,pass,pass
+Luna 50,composition_of_formal_power_series,pass,time,unavailable
+Luna 50,counting_c4,wrong,wrong,wrong
+Luna 50,ordered_set,pass,pass,pass
+Luna 50,sum_of_multiplicative_function,wrong,wrong,unavailable
+Luna 50,static_rectangle_add_rectangle_sum,pass,pass,wrong
+Luna 50,dynamic_sequence_range_affine_range_sum,pass,pass,pass
+Luna 50,enumerate_triangles,pass,pass,pass
+Luna 50,line_add_get_min,pass,pass,pass
+Luna 50,convolution_mod_1000000007,pass,pass,wrong
+Luna 50,enumerate_cliques,pass,wrong,wrong
+Luna 50,segment_add_get_min,pass,pass,pass
+Luna 50,binomial_coefficient,pass,pass,pass
+Luna 50,convex_layers,wrong,wrong,time
+Luna 50,rectangle_add_point_get,pass,wrong,time
+Luna 50,characteristic_polynomial,pass,wrong,pass
+Luna 50,point_set_range_sort_range_composite,crash,pass,pass
+Luna 50,kth_term_of_linearly_recurrent_sequence,wrong,pass,pass
+Luna 50,hafnian_of_matrix,unavailable,wrong,crash
+Luna 72 extra tests,lyndon_factorization,pass,pass,compile
+Luna 72 extra tests,rooted_tree_topological_order_with_minimum_inversions,wrong,wrong,wrong
+Luna 72 extra tests,persistent_unionfind,wrong,wrong,wrong
+Luna 72 extra tests,mul_modp_convolution,wrong,crash,compile
+Luna 72 extra tests,polynomial_interpolation_on_geometric_sequence,crash,wrong,unavailable
+Luna 72 extra tests,incremental_scc,time,wrong,unavailable
+Luna 72 extra tests,general_matching,time,wrong,wrong
+Luna 72 extra tests,dirichlet_inverse_and_prefix_sums,wrong,time,compile
+Luna 72 extra tests,closest_pair,unavailable,pass,pass
+Luna 72 extra tests,two_sat,pass,pass,pass
+Luna 72 extra tests,point_add_rectangle_sum,wrong,pass,pass
+Luna 72 extra tests,point_set_range_frequency,pass,pass,wrong
+Luna 72 extra tests,eulerian_trail_directed,crash,pass,unavailable
+Luna 72 extra tests,minimum_spanning_tree,pass,pass,pass
+Luna 72 extra tests,dominatortree,wrong,pass,unavailable
+Luna 72 extra tests,vertex_set_path_composite,wrong,wrong,unavailable
+Luna 72 extra tests,dynamic_tree_vertex_add_subtree_sum,crash,compile,crash
+Luna 72 extra tests,shift_of_sampling_points_of_polynomial,pass,pass,compile
+Luna 72 extra tests,chromatic_polynomial,pass,pass,unavailable
+Luna 72 extra tests,static_convex_hull,pass,pass,pass
+Luna 72 extra tests,queue_operate_all_composite,pass,pass,wrong
+Luna 72 extra tests,counting_spanning_tree_directed,pass,pass,pass
+Luna 72 extra tests,stern_brocot_tree,pass,pass,pass
+Luna 72 extra tests,persistent_range_affine_range_sum,compile,pass,unavailable
+Luna 72 extra tests,polynomial_taylor_shift,pass,pass,wrong
+Luna 72 extra tests,dynamic_point_set_rectangle_affine_rectangle_sum,compile,wrong,wrong
+Luna 72 extra tests,matrix_det,pass,pass,pass
+Luna 72 extra tests,multivariate_convolution,compile,wrong,compile
+Luna 72 extra tests,eertree,pass,pass,pass
+Luna 72 extra tests,adjugate_matrix,wrong,pass,pass
+Luna 72 extra tests,assignment,pass,pass,pass
+Luna 72 extra tests,number_of_substrings,crash,wrong,wrong
+Luna 72 extra tests,st_numbering,crash,crash,unavailable
+Luna 72 extra tests,min_plus_convolution_convex_arbitrary,time,wrong,pass
+Luna 72 extra tests,sqrt_of_formal_power_series_sparse,wrong,compile,wrong
+Luna 72 extra tests,manhattanmst,pass,wrong,unavailable
+Luna 72 extra tests,cycle_detection_undirected,pass,pass,pass
+Luna 72 extra tests,compositional_inverse_of_formal_power_series_large,crash,wrong,wrong
+Luna 72 extra tests,counting_eulerian_circuits,pass,crash,wrong
+Luna 72 extra tests,area_of_union_of_rectangles,pass,pass,pass
+Luna 72 extra tests,consecutive_terms_of_linear_recurrent_sequence,wrong,wrong,unavailable
+Luna 72 extra tests,multivariate_convolution_cyclic,failed extra tests,pass,compile
+Luna 72 extra tests,directedmst,time,wrong,wrong
+Luna 72 extra tests,system_of_linear_equations,pass,pass,pass
+Luna 72 extra tests,sharp_p_subset_sum,crash,crash,wrong
+Luna 72 extra tests,inverse_matrix,pass,pass,pass
+Luna 72 extra tests,dirichlet_convolution_and_prefix_sums,compile,wrong,compile
+Luna 72 extra tests,k_shortest_walk,wrong,wrong,wrong
+Luna 72 extra tests,polynomial_interpolation,wrong,repeated failure,unavailable
+Luna 72 extra tests,bitwise_xor_convolution,pass,pass,pass
+Luna 72 extra tests,find_linear_recurrence,pass,pass,pass
+Luna 72 extra tests,point_set_range_composite,pass,pass,wrong
+Luna 72 extra tests,vertex_add_subtree_sum,pass,pass,unavailable
+Luna 72 extra tests,composition_of_formal_power_series_large,wrong,time,unavailable
+Luna 72 extra tests,enumerate_primes,pass,pass,wrong
+Luna 72 extra tests,bipartitematching,pass,pass,pass
+Luna 72 extra tests,maximum_independent_set,wrong,wrong,pass
+Luna 72 extra tests,tree_path_composite_sum,unavailable,wrong,compile
+Luna 72 extra tests,sum_of_floor_of_linear,pass,pass,pass
+Luna 72 extra tests,rational_approximation,compile,pass,unavailable
+Luna 72 extra tests,connected_components_of_complement_graph,wrong,pass,pass
+Luna 72 extra tests,compositional_inverse_of_formal_power_series,pass,compile,unavailable
+Luna 72 extra tests,point_set_tree_path_composite_sum_fixed_root,wrong,time,wrong
+Luna 72 extra tests,sparse_matrix_det,wrong,failed extra tests,wrong
+Luna 72 extra tests,frequency_table_of_tree_distance,wrong,pass,compile
+Luna 72 extra tests,two_square_sum,compile,crash,crash
+Luna 72 extra tests,runenumerate,wrong,wrong,wrong
+Luna 72 extra tests,pow_of_formal_power_series,compile,wrong,wrong
+Luna 72 extra tests,mul_mod2n_convolution,wrong,time,compile
+Luna 72 extra tests,static_range_mode_query,wrong,compile,wrong
+Luna 72 extra tests,rooted_tree_isomorphism_classification,pass,pass,wrong
+Luna 72 extra tests,factorial,compile,compile,unavailable

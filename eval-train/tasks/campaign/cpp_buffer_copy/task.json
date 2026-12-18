@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_buffer_copy",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "Copying a Buffer (buffer.h) shares one allocation between the copies, so writing to one changes the other and both free the same memory. Make copy construction and copy assignment give each Buffer its own elements, including when a Buffer is assigned to itself or to one of a different size. Keep the existing public members.",
+  "test_command": "c++ -std=c++17 check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

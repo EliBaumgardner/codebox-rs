@@ -1,0 +1,1919 @@
+{
+  "H0": "28e46594856b46ea5716a9fbf1417c71547b02d571b337773c241932a0a55c9d",
+  "archive": {
+    "history": "7350dbfa32be2659e21822447930a5e09dcd7efb1a66a7472c6b36ecc081ccb7",
+    "inventory": "b5273057c4e6ed881084cb8a876b1922d731b7214a065b468d6c612433327ae6",
+    "ledger": "49dc57a4d7cf99d2a163d1a51b02d42de70c78c72a4e858f4162baf0da8bcf04",
+    "paired": "5b9311261f850714e74cd065b5a954f892356048ebcf329506090941145262fe",
+    "protocol": "cb50712e97804db293b4c07331b98e867f3c15d4c19c67f1dba478357632f01a"
+  },
+  "completed_per_policy": 209456,
+  "controls": {
+    "duplicate": {
+      "grade": "missing_edit",
+      "savings": {
+        "bytes_removed": 237,
+        "references": 1
+      }
+    },
+    "malformed": {
+      "grade": "fail",
+      "savings": {
+        "bytes_removed": 0,
+        "references": 0
+      }
+    },
+    "missing": {
+      "grade": "missing_edit",
+      "savings": {
+        "bytes_removed": 0,
+        "references": 0
+      }
+    },
+    "saved": {
+      "grade": "pass",
+      "savings": {
+        "bytes_removed": 0,
+        "references": 0
+      }
+    }
+  },
+  "decision": "retain",
+  "design": {
+    "alpha": 0.05,
+    "common": 11,
+    "fresh": 12,
+    "horizons": [
+      3,
+      10,
+      25,
+      50,
+      100
+    ],
+    "lanes": 4,
+    "noninferiority": 0.02,
+    "pilot_searches": 10000,
+    "protected": 1,
+    "saving": 0.1,
+    "searches": 256,
+    "stage": "development",
+    "tolerance": 0.096,
+    "useful": 0.05
+  },
+  "hashes": {
+    "protocol.json": "e9c86a0fba135a1822c8724f05f62958ae32ae30e08ff0819d924693dd952165",
+    "qualification.json": "54672f3d7f1b06c5f210f8114f291b3542c6c9119b2349bb180e2e4558f5a923",
+    "selector-report.json": "aeee2183e24e388757d232f60ac8cd57baf80b6a23a6f19cbb802982d9b3ec2c"
+  },
+  "model_calls": 0,
+  "old_replay": "b0b23bb483e5896bbdf5abf0bea9cd76b1000f169b6edbbaa31b173bac6f4b67",
+  "operator": "3c775cd88bfb8f5eb2be68a36d8d522647092774acd3617a5632754615a66968",
+  "pricing": {
+    "conditional_null_variance": 0.0962962962962963,
+    "curves": {
+      "alternative": [
+        {
+          "after_common": 0.003,
+          "bounds": [
+            0,
+            0.08095761460929467
+          ],
+          "common": 11,
+          "fresh": 12,
+          "selector_only": 0.006,
+          "solver_maximum": 2592
+        },
+        {
+          "after_common": 0.034,
+          "bounds": [
+            0,
+            0.11195761460929467
+          ],
+          "common": 47,
+          "fresh": 48,
+          "selector_only": 0.044,
+          "solver_maximum": 10368
+        },
+        {
+          "after_common": 0.187,
+          "bounds": [
+            0.10904238539070533,
+            0.2649576146092947
+          ],
+          "common": 143,
+          "fresh": 144,
+          "selector_only": 0.197,
+          "solver_maximum": 31104
+        },
+        {
+          "after_common": 0.72,
+          "bounds": [
+            0.6420423853907054,
+            0.7979576146092946
+          ],
+          "common": 144,
+          "fresh": 480,
+          "selector_only": 0.772,
+          "solver_maximum": 55440
+        },
+        {
+          "after_common": 0.862,
+          "bounds": [
+            0.7840423853907054,
+            0.9399576146092946
+          ],
+          "common": 144,
+          "fresh": 720,
+          "selector_only": 0.925,
+          "solver_maximum": 72720
+        }
+      ],
+      "target": [
+        {
+          "after_common": 0.002,
+          "bounds": [
+            0,
+            0.07995761460929467
+          ],
+          "common": 11,
+          "fresh": 12,
+          "selector_only": 0.003,
+          "solver_maximum": 2592
+        },
+        {
+          "after_common": 0.028,
+          "bounds": [
+            0,
+            0.10595761460929466
+          ],
+          "common": 47,
+          "fresh": 48,
+          "selector_only": 0.035,
+          "solver_maximum": 10368
+        },
+        {
+          "after_common": 0.17,
+          "bounds": [
+            0.09204238539070535,
+            0.24795761460929466
+          ],
+          "common": 143,
+          "fresh": 144,
+          "selector_only": 0.18,
+          "solver_maximum": 31104
+        },
+        {
+          "after_common": 0.779,
+          "bounds": [
+            0.7010423853907054,
+            0.8569576146092946
+          ],
+          "common": 144,
+          "fresh": 480,
+          "selector_only": 0.806,
+          "solver_maximum": 55440
+        },
+        {
+          "after_common": 0.911,
+          "bounds": [
+            0.8330423853907054,
+            0.9889576146092947
+          ],
+          "common": 144,
+          "fresh": 720,
+          "selector_only": 0.941,
+          "solver_maximum": 72720
+        }
+      ]
+    },
+    "normal_approximation": 466.44209632515754,
+    "runs": 1000,
+    "scope": "Development only. First recursive proposal, stable anchors, equal spend, no repetitions of search.",
+    "seed": 377020000
+  },
+  "scope": "development only",
+  "seeds": {
+    "10/alternative": {
+      "count": 256,
+      "first": 427180000
+    },
+    "10/clustered": {
+      "count": 256,
+      "first": 427090000
+    },
+    "10/concentrated": {
+      "count": 256,
+      "first": 427120000
+    },
+    "10/cost_creep": {
+      "count": 256,
+      "first": 427100000
+    },
+    "10/drift": {
+      "count": 256,
+      "first": 427130000
+    },
+    "10/enabling": {
+      "count": 256,
+      "first": 427170000
+    },
+    "10/expensive": {
+      "count": 256,
+      "first": 427070000
+    },
+    "10/harm": {
+      "count": 256,
+      "first": 427000000
+    },
+    "10/invalid": {
+      "count": 256,
+      "first": 427140000
+    },
+    "10/large": {
+      "count": 256,
+      "first": 427060000
+    },
+    "10/losses": {
+      "count": 256,
+      "first": 427010000
+    },
+    "10/mixed": {
+      "count": 256,
+      "first": 427150000
+    },
+    "10/null": {
+      "count": 256,
+      "first": 427020000
+    },
+    "10/overfit": {
+      "count": 256,
+      "first": 427160000
+    },
+    "10/protected": {
+      "count": 256,
+      "first": 427080000
+    },
+    "10/selective_missing": {
+      "count": 256,
+      "first": 427110000
+    },
+    "10/small": {
+      "count": 256,
+      "first": 427030000
+    },
+    "10/target": {
+      "count": 256,
+      "first": 427050000
+    },
+    "10/threshold": {
+      "count": 256,
+      "first": 427040000
+    },
+    "100/alternative": {
+      "count": 256,
+      "first": 517180000
+    },
+    "100/clustered": {
+      "count": 256,
+      "first": 517090000
+    },
+    "100/concentrated": {
+      "count": 256,
+      "first": 517120000
+    },
+    "100/cost_creep": {
+      "count": 256,
+      "first": 517100000
+    },
+    "100/drift": {
+      "count": 256,
+      "first": 517130000
+    },
+    "100/enabling": {
+      "count": 256,
+      "first": 517170000
+    },
+    "100/expensive": {
+      "count": 256,
+      "first": 517070000
+    },
+    "100/harm": {
+      "count": 256,
+      "first": 517000000
+    },
+    "100/invalid": {
+      "count": 256,
+      "first": 517140000
+    },
+    "100/large": {
+      "count": 256,
+      "first": 517060000
+    },
+    "100/losses": {
+      "count": 256,
+      "first": 517010000
+    },
+    "100/mixed": {
+      "count": 256,
+      "first": 517150000
+    },
+    "100/null": {
+      "count": 256,
+      "first": 517020000
+    },
+    "100/overfit": {
+      "count": 256,
+      "first": 517160000
+    },
+    "100/protected": {
+      "count": 256,
+      "first": 517080000
+    },
+    "100/selective_missing": {
+      "count": 256,
+      "first": 517110000
+    },
+    "100/small": {
+      "count": 256,
+      "first": 517030000
+    },
+    "100/target": {
+      "count": 256,
+      "first": 517050000
+    },
+    "100/threshold": {
+      "count": 256,
+      "first": 517040000
+    },
+    "25/alternative": {
+      "count": 256,
+      "first": 442180000
+    },
+    "25/clustered": {
+      "count": 256,
+      "first": 442090000
+    },
+    "25/concentrated": {
+      "count": 256,
+      "first": 442120000
+    },
+    "25/cost_creep": {
+      "count": 256,
+      "first": 442100000
+    },
+    "25/drift": {
+      "count": 256,
+      "first": 442130000
+    },
+    "25/enabling": {
+      "count": 256,
+      "first": 442170000
+    },
+    "25/expensive": {
+      "count": 256,
+      "first": 442070000
+    },
+    "25/harm": {
+      "count": 256,
+      "first": 442000000
+    },
+    "25/invalid": {
+      "count": 256,
+      "first": 442140000
+    },
+    "25/large": {
+      "count": 256,
+      "first": 442060000
+    },
+    "25/losses": {
+      "count": 256,
+      "first": 442010000
+    },
+    "25/mixed": {
+      "count": 256,
+      "first": 442150000
+    },
+    "25/null": {
+      "count": 256,
+      "first": 442020000
+    },
+    "25/overfit": {
+      "count": 256,
+      "first": 442160000
+    },
+    "25/protected": {
+      "count": 256,
+      "first": 442080000
+    },
+    "25/selective_missing": {
+      "count": 256,
+      "first": 442110000
+    },
+    "25/small": {
+      "count": 256,
+      "first": 442030000
+    },
+    "25/target": {
+      "count": 256,
+      "first": 442050000
+    },
+    "25/threshold": {
+      "count": 256,
+      "first": 442040000
+    },
+    "3/alternative": {
+      "count": 10000,
+      "first": 420180000
+    },
+    "3/clustered": {
+      "count": 10000,
+      "first": 420090000
+    },
+    "3/concentrated": {
+      "count": 10000,
+      "first": 420120000
+    },
+    "3/cost_creep": {
+      "count": 10000,
+      "first": 420100000
+    },
+    "3/drift": {
+      "count": 10000,
+      "first": 420130000
+    },
+    "3/enabling": {
+      "count": 10000,
+      "first": 420170000
+    },
+    "3/expensive": {
+      "count": 10000,
+      "first": 420070000
+    },
+    "3/harm": {
+      "count": 10000,
+      "first": 420000000
+    },
+    "3/invalid": {
+      "count": 10000,
+      "first": 420140000
+    },
+    "3/large": {
+      "count": 10000,
+      "first": 420060000
+    },
+    "3/losses": {
+      "count": 10000,
+      "first": 420010000
+    },
+    "3/mixed": {
+      "count": 10000,
+      "first": 420150000
+    },
+    "3/null": {
+      "count": 10000,
+      "first": 420020000
+    },
+    "3/overfit": {
+      "count": 10000,
+      "first": 420160000
+    },
+    "3/protected": {
+      "count": 10000,
+      "first": 420080000
+    },
+    "3/selective_missing": {
+      "count": 10000,
+      "first": 420110000
+    },
+    "3/small": {
+      "count": 10000,
+      "first": 420030000
+    },
+    "3/target": {
+      "count": 10000,
+      "first": 420050000
+    },
+    "3/threshold": {
+      "count": 10000,
+      "first": 420040000
+    },
+    "50/alternative": {
+      "count": 256,
+      "first": 467180000
+    },
+    "50/clustered": {
+      "count": 256,
+      "first": 467090000
+    },
+    "50/concentrated": {
+      "count": 256,
+      "first": 467120000
+    },
+    "50/cost_creep": {
+      "count": 256,
+      "first": 467100000
+    },
+    "50/drift": {
+      "count": 256,
+      "first": 467130000
+    },
+    "50/enabling": {
+      "count": 256,
+      "first": 467170000
+    },
+    "50/expensive": {
+      "count": 256,
+      "first": 467070000
+    },
+    "50/harm": {
+      "count": 256,
+      "first": 467000000
+    },
+    "50/invalid": {
+      "count": 256,
+      "first": 467140000
+    },
+    "50/large": {
+      "count": 256,
+      "first": 467060000
+    },
+    "50/losses": {
+      "count": 256,
+      "first": 467010000
+    },
+    "50/mixed": {
+      "count": 256,
+      "first": 467150000
+    },
+    "50/null": {
+      "count": 256,
+      "first": 467020000
+    },
+    "50/overfit": {
+      "count": 256,
+      "first": 467160000
+    },
+    "50/protected": {
+      "count": 256,
+      "first": 467080000
+    },
+    "50/selective_missing": {
+      "count": 256,
+      "first": 467110000
+    },
+    "50/small": {
+      "count": 256,
+      "first": 467030000
+    },
+    "50/target": {
+      "count": 256,
+      "first": 467050000
+    },
+    "50/threshold": {
+      "count": 256,
+      "first": 467040000
+    }
+  },
+  "selected": [],
+  "selection": {
+    "alternative": {
+      "bayes": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.02555236231189886
+          ],
+          "first_survives": [
+            0.5119476376881011,
+            0.5612523623118988
+          ],
+          "risk_upper": 0.049304724623797716,
+          "selector_only": [
+            0,
+            0.025952362311898857
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0041,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1095.4368,
+          "common_vetoes": 2.7856,
+          "discovery": 0.0041,
+          "explorations": 0.0,
+          "false_harm": 0.0,
+          "final_quality": 0.6969253968253125,
+          "first": 0.0009,
+          "first_survives": 0.5366,
+          "fixed_quality": 0.6969303968253125,
+          "inconclusive": 3.2103,
+          "interruptions": 0.0,
+          "looks": 3.2144,
+          "proposals": 6.0,
+          "realized": 0.05142222222222148,
+          "regret": 0.04997500000000794,
+          "selector_only": 0.0013,
+          "study_false": 0.0,
+          "token_units": 1095.4368,
+          "unknown_spend": 0.0,
+          "zero": 0.9959
+        },
+        "paired_difference": -0.000310000000000673,
+        "paired_interval": [
+          -0.04961472462379839,
+          0.048994724623797045
+        ],
+        "saving": 0.0,
+        "saving_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ]
+      },
+      "explore": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.028052362311898858
+          ],
+          "first_survives": [
+            0.5119476376881011,
+            0.5612523623118988
+          ],
+          "risk_upper": 0.049304724623797716,
+          "selector_only": [
+            0,
+            0.02975236231189886
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0173,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1104.624,
+          "common_vetoes": 2.658,
+          "discovery": 0.0173,
+          "explorations": 0.8279,
+          "false_harm": 0.0006,
+          "final_quality": 0.6978003968253135,
+          "first": 0.0034,
+          "first_survives": 0.5366,
+          "fixed_quality": 0.6970153968253128,
+          "inconclusive": 1.2634,
+          "interruptions": 0.0,
+          "looks": 3.342,
+          "proposals": 6.0,
+          "realized": 0.05142222222222148,
+          "regret": 0.07803000000000349,
+          "selector_only": 0.0051,
+          "study_false": 0.0,
+          "token_units": 1104.624,
+          "unknown_spend": 0.0,
+          "zero": 0.9827
+        },
+        "paired_difference": 0.0005650000000003274,
+        "paired_interval": [
+          -0.04873972462379739,
+          0.049869724623798045
+        ],
+        "saving": -0.0070888888888888885,
+        "saving_interval": [
+          -0.056393613512686604,
+          0.04221583573490883
+        ]
+      },
+      "hybrid": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.025252362311898858
+          ],
+          "first_survives": [
+            0.5119476376881011,
+            0.5612523623118988
+          ],
+          "risk_upper": 0.049304724623797716,
+          "selector_only": [
+            0,
+            0.02565236231189886
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0017,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1066.6872,
+          "common_vetoes": 2.785,
+          "discovery": 0.0017,
+          "explorations": 0.0,
+          "false_harm": 0.0001,
+          "final_quality": 0.6968903968253124,
+          "first": 0.0006,
+          "first_survives": 0.5366,
+          "fixed_quality": 0.6968453968253123,
+          "inconclusive": 2.68,
+          "interruptions": 0.0,
+          "looks": 5.8968,
+          "proposals": 6.0,
+          "realized": 0.05142222222222148,
+          "regret": 0.049980000000007935,
+          "selector_only": 0.001,
+          "study_false": 0.0,
+          "token_units": 1066.6872,
+          "unknown_spend": 0.0,
+          "zero": 0.9983
+        },
+        "paired_difference": -0.00034500000000080034,
+        "paired_interval": [
+          -0.04964972462379852,
+          0.04895972462379691
+        ],
+        "saving": 0.022183333333333333,
+        "saving_interval": [
+          -0.027121391290464383,
+          0.07148805795713105
+        ]
+      },
+      "paired": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.028052362311898858
+          ],
+          "first_survives": [
+            0.5119476376881011,
+            0.5612523623118988
+          ],
+          "risk_upper": 0.024652362311898858,
+          "selector_only": [
+            0,
+            0.02975236231189886
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0125,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1095.4368,
+          "common_vetoes": 2.7856,
+          "discovery": 0.0125,
+          "explorations": 0.0,
+          "false_harm": 0.0007,
+          "final_quality": 0.6972353968253132,
+          "first": 0.0034,
+          "first_survives": 0.5366,
+          "fixed_quality": 0.6970153968253128,
+          "inconclusive": 3.2012,
+          "interruptions": 0.0,
+          "looks": 3.2144,
+          "proposals": 6.0,
+          "realized": 0.05142222222222148,
+          "regret": 0.04991000000000792,
+          "selector_only": 0.0051,
+          "study_false": 0.0,
+          "token_units": 1095.4368,
+          "unknown_spend": 0.0,
+          "zero": 0.9875
+        },
+        "paired_difference": 0.0,
+        "paired_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ],
+        "saving": 0.0,
+        "saving_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ]
+      },
+      "sequential": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.025852362311898858
+          ],
+          "first_survives": [
+            0.5119476376881011,
+            0.5612523623118988
+          ],
+          "risk_upper": 0.049304724623797716,
+          "selector_only": [
+            0,
+            0.02625236231189886
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0037,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1044.5652,
+          "common_vetoes": 2.7855,
+          "discovery": 0.0037,
+          "explorations": 0.0,
+          "false_harm": 0.0,
+          "final_quality": 0.6969503968253125,
+          "first": 0.0012,
+          "first_survives": 0.5366,
+          "fixed_quality": 0.6968753968253123,
+          "inconclusive": 1.7975,
+          "interruptions": 0.0,
+          "looks": 5.0157,
+          "proposals": 6.0,
+          "realized": 0.05142222222222148,
+          "regret": 0.049980000000007935,
+          "selector_only": 0.0016,
+          "study_false": 0.0,
+          "token_units": 1044.5652,
+          "unknown_spend": 0.0,
+          "zero": 0.9963
+        },
+        "paired_difference": -0.000285000000000673,
+        "paired_interval": [
+          -0.04958972462379839,
+          0.04901972462379704
+        ],
+        "saving": 0.039252777777777775,
+        "saving_interval": [
+          -0.01005194684601994,
+          0.08855750240157549
+        ]
+      }
+    },
+    "mixed": {
+      "bayes": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.02555236231189886
+          ],
+          "first_survives": [
+            0.3851476376881011,
+            0.4344523623118989
+          ],
+          "risk_upper": 0.049504724623797715,
+          "selector_only": [
+            0,
+            0.02555236231189886
+          ],
+          "study_false": [
+            0,
+            0.024852362311898857
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0089,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1041.9984,
+          "common_vetoes": 3.5278,
+          "discovery": 0.0089,
+          "explorations": 0.0,
+          "false_harm": 0.0,
+          "final_quality": 0.7299706296297218,
+          "first": 0.0009,
+          "first_survives": 0.4098,
+          "fixed_quality": 0.7300796296297215,
+          "inconclusive": 2.4632,
+          "interruptions": 0.0,
+          "looks": 2.4722,
+          "proposals": 6.0,
+          "realized": 0.007511111111111157,
+          "regret": 0.05744700000000387,
+          "selector_only": 0.0009,
+          "study_false": 0.0002,
+          "token_units": 1041.9984,
+          "unknown_spend": 0.0,
+          "zero": 0.9911
+        },
+        "paired_difference": -0.00017699999999967985,
+        "paired_interval": [
+          -0.04948172462379739,
+          0.04912772462379804
+        ],
+        "saving": 0.0,
+        "saving_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ]
+      },
+      "explore": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024852362311898857
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.026452362311898858
+          ],
+          "first_survives": [
+            0.3851476376881011,
+            0.4344523623118989
+          ],
+          "risk_upper": 0.049704724623797714,
+          "selector_only": [
+            0,
+            0.027152362311898857
+          ],
+          "study_false": [
+            0,
+            0.024852362311898857
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.015,
+          "any_false": 0.0002,
+          "any_harm": 0.0,
+          "assignments": 1046.7792,
+          "common_vetoes": 3.4614,
+          "discovery": 0.0147,
+          "explorations": 0.6568,
+          "false_harm": 0.0012,
+          "final_quality": 0.7307266296297211,
+          "first": 0.0018,
+          "first_survives": 0.4098,
+          "fixed_quality": 0.7300956296297213,
+          "inconclusive": 0.9786,
+          "interruptions": 0.0,
+          "looks": 2.5386,
+          "proposals": 6.0,
+          "realized": 0.007511111111111157,
+          "regret": 0.06189303703703898,
+          "selector_only": 0.0025,
+          "study_false": 0.0002,
+          "token_units": 1046.7792,
+          "unknown_spend": 0.0,
+          "zero": 0.9851
+        },
+        "paired_difference": 0.0005789999999997235,
+        "paired_interval": [
+          -0.04872572462379799,
+          0.04988372462379744
+        ],
+        "saving": -0.0036888888888888887,
+        "saving_interval": [
+          -0.0529936135126866,
+          0.04561583573490883
+        ]
+      },
+      "hybrid": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024752362311898857
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.02505236231189886
+          ],
+          "first_survives": [
+            0.3851476376881011,
+            0.4344523623118989
+          ],
+          "risk_upper": 0.04960472462379771,
+          "selector_only": [
+            0,
+            0.02505236231189886
+          ],
+          "study_false": [
+            0,
+            0.02495236231189886
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0014,
+          "any_false": 0.0001,
+          "any_harm": 0.0,
+          "assignments": 1022.337,
+          "common_vetoes": 3.5275,
+          "discovery": 0.0013,
+          "explorations": 0.0,
+          "false_harm": 0.0001,
+          "final_quality": 0.7296846296297222,
+          "first": 0.0004,
+          "first_survives": 0.4098,
+          "fixed_quality": 0.7296896296297223,
+          "inconclusive": 2.1064,
+          "interruptions": 0.0,
+          "looks": 4.5805,
+          "proposals": 6.0,
+          "realized": 0.007511111111111157,
+          "regret": 0.057680000000003874,
+          "selector_only": 0.0004,
+          "study_false": 0.0003,
+          "token_units": 1022.337,
+          "unknown_spend": 0.0,
+          "zero": 0.9986
+        },
+        "paired_difference": -0.00046299999999919236,
+        "paired_interval": [
+          -0.04976772462379691,
+          0.04884172462379852
+        ],
+        "saving": 0.015170833333333333,
+        "saving_interval": [
+          -0.03413389129046438,
+          0.06447555795713104
+        ]
+      },
+      "paired": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024852362311898857
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.026452362311898858
+          ],
+          "first_survives": [
+            0.3851476376881011,
+            0.4344523623118989
+          ],
+          "risk_upper": 0.024852362311898857,
+          "selector_only": [
+            0,
+            0.027152362311898857
+          ],
+          "study_false": [
+            0,
+            0.024852362311898857
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0115,
+          "any_false": 0.0002,
+          "any_harm": 0.0,
+          "assignments": 1041.9984,
+          "common_vetoes": 3.5278,
+          "discovery": 0.0113,
+          "explorations": 0.0,
+          "false_harm": 0.0012,
+          "final_quality": 0.7301476296297215,
+          "first": 0.0018,
+          "first_survives": 0.4098,
+          "fixed_quality": 0.7300956296297213,
+          "inconclusive": 2.4584,
+          "interruptions": 0.0,
+          "looks": 2.4722,
+          "proposals": 6.0,
+          "realized": 0.007511111111111157,
+          "regret": 0.05732000000000385,
+          "selector_only": 0.0025,
+          "study_false": 0.0002,
+          "token_units": 1041.9984,
+          "unknown_spend": 0.0,
+          "zero": 0.9885
+        },
+        "paired_difference": 0.0,
+        "paired_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ],
+        "saving": 0.0,
+        "saving_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ]
+      },
+      "sequential": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024752362311898857
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.02495236231189886
+          ],
+          "first_survives": [
+            0.3851476376881011,
+            0.4344523623118989
+          ],
+          "risk_upper": 0.04960472462379771,
+          "selector_only": [
+            0,
+            0.02495236231189886
+          ],
+          "study_false": [
+            0,
+            0.024852362311898857
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0033,
+          "any_false": 0.0001,
+          "any_harm": 0.0,
+          "assignments": 1002.0996,
+          "common_vetoes": 3.5275,
+          "discovery": 0.0032,
+          "explorations": 0.0,
+          "false_harm": 0.0,
+          "final_quality": 0.7297696296297222,
+          "first": 0.0003,
+          "first_survives": 0.4098,
+          "fixed_quality": 0.7297656296297221,
+          "inconclusive": 1.3603,
+          "interruptions": 0.0,
+          "looks": 3.8361,
+          "proposals": 6.0,
+          "realized": 0.007511111111111157,
+          "regret": 0.057604000000003895,
+          "selector_only": 0.0003,
+          "study_false": 0.0002,
+          "token_units": 1002.0996,
+          "unknown_spend": 0.0,
+          "zero": 0.9967
+        },
+        "paired_difference": -0.000377999999999156,
+        "paired_interval": [
+          -0.04968272462379687,
+          0.04892672462379856
+        ],
+        "saving": 0.03078611111111111,
+        "saving_interval": [
+          -0.018518613512686605,
+          0.08009083573490883
+        ]
+      }
+    },
+    "null": {
+      "bayes": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.025252362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.024652362311898858
+          ],
+          "first_survives": [
+            0.3132476376881011,
+            0.36255236231189886
+          ],
+          "risk_upper": 0.05180472462379772,
+          "selector_only": [
+            0,
+            0.024752362311898857
+          ],
+          "study_false": [
+            0,
+            0.026952362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0007,
+          "any_false": 0.0006,
+          "any_harm": 0.0,
+          "assignments": 1009.7424,
+          "common_vetoes": 3.9758,
+          "discovery": 0.0,
+          "explorations": 0.0,
+          "false_harm": 0.0,
+          "final_quality": 0.7296296296297224,
+          "first": 0.0,
+          "first_survives": 0.3379,
+          "fixed_quality": 0.7296296296297224,
+          "inconclusive": 2.0235,
+          "interruptions": 0.0,
+          "looks": 2.0242,
+          "proposals": 6.0,
+          "realized": 0.0013527777777777787,
+          "regret": 0.0,
+          "selector_only": 0.0001,
+          "study_false": 0.0023,
+          "token_units": 1009.7424,
+          "unknown_spend": 0.0,
+          "zero": 0.9994
+        },
+        "paired_difference": 0.0,
+        "paired_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ],
+        "saving": 0.0,
+        "saving_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ]
+      },
+      "explore": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.026552362311898857
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.024752362311898857
+          ],
+          "first_survives": [
+            0.3132476376881011,
+            0.36255236231189886
+          ],
+          "risk_upper": 0.053104724623797714,
+          "selector_only": [
+            0,
+            0.025352362311898857
+          ],
+          "study_false": [
+            0,
+            0.026552362311898857
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.002,
+          "any_false": 0.0019,
+          "any_harm": 0.0,
+          "assignments": 1009.7424,
+          "common_vetoes": 3.9758,
+          "discovery": 0.0,
+          "explorations": 0.6256,
+          "false_harm": 0.0016,
+          "final_quality": 0.7296296296297224,
+          "first": 0.0001,
+          "first_survives": 0.3379,
+          "fixed_quality": 0.7296296296297224,
+          "inconclusive": 0.5574,
+          "interruptions": 0.0,
+          "looks": 2.0242,
+          "proposals": 6.0,
+          "realized": 0.0013527777777777787,
+          "regret": 0.0,
+          "selector_only": 0.0007,
+          "study_false": 0.0019,
+          "token_units": 1009.7424,
+          "unknown_spend": 0.0,
+          "zero": 0.9981
+        },
+        "paired_difference": 0.0,
+        "paired_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ],
+        "saving": 0.0,
+        "saving_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ]
+      },
+      "hybrid": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024752362311898857
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.024652362311898858
+          ],
+          "first_survives": [
+            0.3132476376881011,
+            0.36255236231189886
+          ],
+          "risk_upper": 0.05130472462379772,
+          "selector_only": [
+            0,
+            0.024852362311898857
+          ],
+          "study_false": [
+            0,
+            0.02665236231189886
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0001,
+          "any_false": 0.0001,
+          "any_harm": 0.0,
+          "assignments": 985.113,
+          "common_vetoes": 3.9758,
+          "discovery": 0.0,
+          "explorations": 0.0,
+          "false_harm": 0.0001,
+          "final_quality": 0.7296296296297224,
+          "first": 0.0,
+          "first_survives": 0.3379,
+          "fixed_quality": 0.7296296296297224,
+          "inconclusive": 1.5679,
+          "interruptions": 0.0,
+          "looks": 3.5923,
+          "proposals": 6.0,
+          "realized": 0.0013527777777777787,
+          "regret": 0.0,
+          "selector_only": 0.0002,
+          "study_false": 0.002,
+          "token_units": 985.113,
+          "unknown_spend": 0.0,
+          "zero": 0.9999
+        },
+        "paired_difference": 0.0,
+        "paired_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ],
+        "saving": 0.019004166666666666,
+        "saving_interval": [
+          -0.03030055795713105,
+          0.06830889129046439
+        ]
+      },
+      "paired": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.026552362311898857
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.024752362311898857
+          ],
+          "first_survives": [
+            0.3132476376881011,
+            0.36255236231189886
+          ],
+          "risk_upper": 0.026552362311898857,
+          "selector_only": [
+            0,
+            0.025352362311898857
+          ],
+          "study_false": [
+            0,
+            0.026552362311898857
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.002,
+          "any_false": 0.0019,
+          "any_harm": 0.0,
+          "assignments": 1009.7424,
+          "common_vetoes": 3.9758,
+          "discovery": 0.0,
+          "explorations": 0.0,
+          "false_harm": 0.0016,
+          "final_quality": 0.7296296296297224,
+          "first": 0.0001,
+          "first_survives": 0.3379,
+          "fixed_quality": 0.7296296296297224,
+          "inconclusive": 2.0206,
+          "interruptions": 0.0,
+          "looks": 2.0242,
+          "proposals": 6.0,
+          "realized": 0.0013527777777777787,
+          "regret": 0.0,
+          "selector_only": 0.0007,
+          "study_false": 0.0019,
+          "token_units": 1009.7424,
+          "unknown_spend": 0.0,
+          "zero": 0.9981
+        },
+        "paired_difference": 0.0,
+        "paired_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ],
+        "saving": 0.0,
+        "saving_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ]
+      },
+      "sequential": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024852362311898857
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.024652362311898858
+          ],
+          "first_survives": [
+            0.3132476376881011,
+            0.36255236231189886
+          ],
+          "risk_upper": 0.051404724623797714,
+          "selector_only": [
+            0,
+            0.024652362311898858
+          ],
+          "study_false": [
+            0,
+            0.026552362311898857
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0002,
+          "any_false": 0.0002,
+          "any_harm": 0.0,
+          "assignments": 967.2912,
+          "common_vetoes": 3.9758,
+          "discovery": 0.0,
+          "explorations": 0.0,
+          "false_harm": 0.0,
+          "final_quality": 0.7296296296297224,
+          "first": 0.0,
+          "first_survives": 0.3379,
+          "fixed_quality": 0.7296296296297224,
+          "inconclusive": 0.8448,
+          "interruptions": 0.0,
+          "looks": 2.8692,
+          "proposals": 6.0,
+          "realized": 0.0013527777777777787,
+          "regret": 0.0,
+          "selector_only": 0.0,
+          "study_false": 0.0019,
+          "token_units": 967.2912,
+          "unknown_spend": 0.0,
+          "zero": 0.9998
+        },
+        "paired_difference": 0.0,
+        "paired_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ],
+        "saving": 0.03275555555555556,
+        "saving_interval": [
+          -0.016549169068242157,
+          0.08206028017935327
+        ]
+      }
+    },
+    "target": {
+      "bayes": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.025352362311898857
+          ],
+          "first_survives": [
+            0.6154476376881012,
+            0.6647523623118988
+          ],
+          "risk_upper": 0.049304724623797716,
+          "selector_only": [
+            0,
+            0.025952362311898857
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0059,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1137.7656,
+          "common_vetoes": 2.1977,
+          "discovery": 0.0059,
+          "explorations": 0.0,
+          "false_harm": 0.0,
+          "final_quality": 0.7297646296297212,
+          "first": 0.0007,
+          "first_survives": 0.6401,
+          "fixed_quality": 0.7297546296297214,
+          "inconclusive": 3.7964,
+          "interruptions": 0.0,
+          "looks": 3.8023,
+          "proposals": 6.0,
+          "realized": 0.05056388888888808,
+          "regret": 0.04995500000000793,
+          "selector_only": 0.0013,
+          "study_false": 0.0,
+          "token_units": 1137.7656,
+          "unknown_spend": 0.0,
+          "zero": 0.9941
+        },
+        "paired_difference": -0.00015499999999992725,
+        "paired_interval": [
+          -0.04945972462379764,
+          0.04914972462379779
+        ],
+        "saving": -8.888888888888889e-05,
+        "saving_interval": [
+          -0.049393613512686604,
+          0.04921583573490883
+        ]
+      },
+      "explore": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.02685236231189886
+          ],
+          "first_survives": [
+            0.6154476376881012,
+            0.6647523623118988
+          ],
+          "risk_upper": 0.049304724623797716,
+          "selector_only": [
+            0,
+            0.027652362311898857
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0175,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1147.8456,
+          "common_vetoes": 2.0577,
+          "discovery": 0.0174,
+          "explorations": 0.9724,
+          "false_harm": 0.0004,
+          "final_quality": 0.7304596296297209,
+          "first": 0.0022,
+          "first_survives": 0.6401,
+          "fixed_quality": 0.7298946296297205,
+          "inconclusive": 1.4291,
+          "interruptions": 0.0,
+          "looks": 3.9423,
+          "proposals": 6.0,
+          "realized": 0.05056388888888808,
+          "regret": 0.08208500000000506,
+          "selector_only": 0.003,
+          "study_false": 0.0,
+          "token_units": 1147.8456,
+          "unknown_spend": 0.0,
+          "zero": 0.9826
+        },
+        "paired_difference": 0.0005399999999997818,
+        "paired_interval": [
+          -0.04876472462379793,
+          0.0498447246237975
+        ],
+        "saving": -0.007866666666666666,
+        "saving_interval": [
+          -0.057171391290464384,
+          0.04143805795713105
+        ]
+      },
+      "hybrid": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.02495236231189886
+          ],
+          "first_survives": [
+            0.6154476376881012,
+            0.6647523623118988
+          ],
+          "risk_upper": 0.049304724623797716,
+          "selector_only": [
+            0,
+            0.02505236231189886
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0017,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1110.7584,
+          "common_vetoes": 2.1978,
+          "discovery": 0.0017,
+          "explorations": 0.0,
+          "false_harm": 0.0001,
+          "final_quality": 0.7296746296297224,
+          "first": 0.0003,
+          "first_survives": 0.6401,
+          "fixed_quality": 0.7296596296297221,
+          "inconclusive": 3.3004,
+          "interruptions": 0.0,
+          "looks": 7.1044,
+          "proposals": 6.0,
+          "realized": 0.05056388888888808,
+          "regret": 0.04999000000000794,
+          "selector_only": 0.0004,
+          "study_false": 0.0,
+          "token_units": 1110.7584,
+          "unknown_spend": 0.0,
+          "zero": 0.9983
+        },
+        "paired_difference": -0.0002449999999987085,
+        "paired_interval": [
+          -0.04954972462379643,
+          0.049059724623799005
+        ],
+        "saving": 0.02075,
+        "saving_interval": [
+          -0.028554724623797715,
+          0.07005472462379772
+        ]
+      },
+      "paired": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.02685236231189886
+          ],
+          "first_survives": [
+            0.6154476376881012,
+            0.6647523623118988
+          ],
+          "risk_upper": 0.024652362311898858,
+          "selector_only": [
+            0,
+            0.027652362311898857
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0126,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1137.6504,
+          "common_vetoes": 2.1993,
+          "discovery": 0.0125,
+          "explorations": 0.0,
+          "false_harm": 0.0004,
+          "final_quality": 0.7299196296297211,
+          "first": 0.0022,
+          "first_survives": 0.6401,
+          "fixed_quality": 0.7298946296297205,
+          "inconclusive": 3.7877,
+          "interruptions": 0.0,
+          "looks": 3.8007,
+          "proposals": 6.0,
+          "realized": 0.05056388888888808,
+          "regret": 0.04994000000000793,
+          "selector_only": 0.003,
+          "study_false": 0.0,
+          "token_units": 1137.6504,
+          "unknown_spend": 0.0,
+          "zero": 0.9875
+        },
+        "paired_difference": 0.0,
+        "paired_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ],
+        "saving": 0.0,
+        "saving_interval": [
+          -0.049304724623797716,
+          0.049304724623797716
+        ]
+      },
+      "sequential": {
+        "bounds": {
+          "any_false": [
+            0,
+            0.024652362311898858
+          ],
+          "any_harm": [
+            0,
+            0.024652362311898858
+          ],
+          "first": [
+            0,
+            0.02515236231189886
+          ],
+          "first_survives": [
+            0.6154476376881012,
+            0.6647523623118988
+          ],
+          "risk_upper": 0.049304724623797716,
+          "selector_only": [
+            0,
+            0.025452362311898857
+          ],
+          "study_false": [
+            0,
+            0.024652362311898858
+          ]
+        },
+        "completed": 10000,
+        "means": {
+          "accepted": 0.0041,
+          "any_false": 0.0,
+          "any_harm": 0.0,
+          "assignments": 1078.254,
+          "common_vetoes": 2.1981,
+          "discovery": 0.0041,
+          "explorations": 0.0,
+          "false_harm": 0.0,
+          "final_quality": 0.729714629629722,
+          "first": 0.0005,
+          "first_survives": 0.6401,
+          "fixed_quality": 0.7297096296297219,
+          "inconclusive": 2.1455,
+          "interruptions": 0.0,
+          "looks": 5.9515,
+          "proposals": 6.0,
+          "realized": 0.05056388888888808,
+          "regret": 0.04999500000000794,
+          "selector_only": 0.0008,
+          "study_false": 0.0,
+          "token_units": 1078.254,
+          "unknown_spend": 0.0,
+          "zero": 0.9959
+        },
+        "paired_difference": -0.0002049999999991087,
+        "paired_interval": [
+          -0.049509724623796825,
+          0.04909972462379861
+        ],
+        "saving": 0.045830555555555555,
+        "saving_interval": [
+          -0.003474169068242161,
+          0.09513528017935327
+        ]
+      }
+    }
+  },
+  "selector_version": "415b38f2541c56261ece7dceea1b6207cf2a3548213b69885809d7af8deb1301",
+  "snapshot": {
+    "builds": {
+      "H0": {
+        "log": "d3dfbd46b31459bf182310c33ad89045714ee03c65a027715be9cc1401b69e04",
+        "seconds": 480.5223567719804,
+        "sha256": "28e46594856b46ea5716a9fbf1417c71547b02d571b337773c241932a0a55c9d",
+        "source": "743956807a3a3b17fc53aff25cdd8bfb487338ec8b7559514a2d7ab8f3f72170"
+      },
+      "rebuild": {
+        "log": "a51f92480bb22d289c459a33ecff11ad636189b1bc9b1552d3ebb00d65f9ab14",
+        "seconds": 107.18769092200091,
+        "sha256": "28e46594856b46ea5716a9fbf1417c71547b02d571b337773c241932a0a55c9d",
+        "source": "743956807a3a3b17fc53aff25cdd8bfb487338ec8b7559514a2d7ab8f3f72170"
+      }
+    },
+    "deduplicate_reads": true,
+    "installed": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+    "patch": null,
+    "restart_reads": false,
+    "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5\n",
+    "version": 2
+  },
+  "tests": {
+    "boundaries": true,
+    "clippy": "passed with warnings",
+    "evaluator": 299,
+    "focused": 94,
+    "rust": 391
+  },
+  "version": 2
+}

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 import time
 import urllib.error
@@ -71,6 +72,13 @@ class WireTokenAllocation:
     active_tool_count: int
     message_count: int
     usage_observed: bool = False
+    counted_prompt_tokens: int | None = None
+    reserved_output_tokens: int | None = None
+    requested_output_tokens: int | None = None
+    reasoning_effort: str | None = None
+    original_prompt_tokens: int | None = None
+    omitted_messages: int = 0
+    reasoning_budget_tokens: int | None = None
 
 
 def decompose_openai_chat_request(
@@ -185,6 +193,48 @@ def _stream_usage(resp_bytes: bytes) -> dict[str, Any] | None:
     return {"usage": usage}
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _open_upstream(req, timeout, desktop_key):
+    if desktop_key is None:
+        return urllib.request.urlopen(req, timeout=timeout)
+    if req.full_url != "http://127.0.0.1:8080/v1/chat/completions" or req.get_method() != "POST":
+        raise ValueError("unexpected desktop inference endpoint")
+    req.remove_header("Authorization")
+    req.add_unredirected_header("Authorization", "Bearer " + desktop_key)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+    return opener.open(req, timeout=timeout)
+
+
+def _desktop_metadata(path, key, timeout, payload=None):
+    if path not in ("/props", "/apply-template", "/tokenize"):
+        raise ValueError("unexpected counting endpoint")
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode()
+    request = urllib.request.Request(
+        "http://127.0.0.1:8080" + path, data=data,
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+    )
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+    with client.open(request, timeout=timeout) as response:
+        return json.load(response)
+
+
+def _count_prompt(body, key, timeout):
+    rendered = _desktop_metadata("/apply-template", key, timeout, body)["prompt"]
+    if not isinstance(rendered, str) or not rendered:
+        raise ValueError("missing rendered chat prompt")
+    payload = dict(content=rendered, add_special=True, parse_special=True)
+    tokens = _desktop_metadata("/tokenize", key, timeout, payload)["tokens"]
+    if not isinstance(tokens, list) or not tokens or any(type(t) is not int for t in tokens):
+        raise ValueError("invalid desktop token count")
+    return len(tokens)
+
+
 class TokenAllocationProxy:
     """Thread-backed local HTTP reverse proxy logging OpenAI-compatible wire token allocation."""
 
@@ -200,8 +250,34 @@ class TokenAllocationProxy:
         token_limit: int | None = None,
         reasoning_effort: str | None = None,
         max_output_tokens: int | None = None,
+        context_window: int | None = None,
+        reply_reserve: int | None = None,
     ) -> None:
         self.upstream_base_url = upstream_base_url.rstrip("/")
+        self._desktop_key = None
+        # Only the controller can opt in. The worker sees its usual placeholder.
+        if expected_model is not None and os.environ.get("CODEBOX_EVAL_DESKTOP") == "1":
+            if (host, self.upstream_base_url, expected_model) != (
+                "127.0.0.1", "http://127.0.0.1:8080/v1", "coder"
+            ):
+                raise ValueError("desktop evaluation requires the local coder endpoint")
+            self._desktop_key = Path("/etc/codebox-model/evaluator.key").read_text().strip()
+            if not self._desktop_key or not self._desktop_key.isalnum():
+                raise ValueError("invalid desktop evaluator configuration")
+            if token_limit is not None and context_window is None:
+                raise ValueError("pin context_window for desktop trials")
+        self.context_window = context_window
+        self.full_window = context_window is not None and token_limit is None and max_output_tokens is None
+        self.reply_reserve = reply_reserve
+        if reply_reserve is not None and (not self.full_window or type(reply_reserve) is not int
+                                          or not 0 < reply_reserve < context_window):
+            raise ValueError("invalid local reply reserve")
+        if context_window is not None:
+            if self._desktop_key is None or (not self.full_window and (not max_output_tokens or not token_limit)):
+                raise ValueError("context_window needs desktop metering and both limits")
+            props = _desktop_metadata("/props", self._desktop_key, timeout_secs)
+            if props["default_generation_settings"]["n_ctx"] != context_window:
+                raise ValueError("desktop context window changed")
         self.log_path = log_path
         self.timeout_secs = timeout_secs
         self.expected_model = expected_model
@@ -247,13 +323,19 @@ class TokenAllocationProxy:
         with self._lock:
             return list(self.records)
 
+    def _observe_reply(self, response: bytes) -> None:
+        """Optional in-memory response measurements before the worker resumes."""
+
     def _record(self, alloc: WireTokenAllocation) -> None:
         with self._lock:
             self.records.append(alloc)
             if self.log_path is not None:
                 self.log_path.parent.mkdir(parents=True, exist_ok=True)
                 with self.log_path.open("a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(asdict(alloc)) + "\n")
+                    record = asdict(alloc)
+                    if alloc.reasoning_budget_tokens is None:
+                        record.pop("reasoning_budget_tokens")
+                    fh.write(json.dumps(record) + "\n")
 
     def _upstream_url(self, path: str) -> str:
         base = self.upstream_base_url
@@ -264,6 +346,100 @@ class TokenAllocationProxy:
         if not path.startswith("/"):
             return f"{base}/{path}"
         return f"{base}{path}"
+
+    def _generation(self, body):
+        if self.full_window:
+            limits = [self.context_window]
+            for field in ("max_tokens", "max_completion_tokens", "n_predict"):
+                if field in body:
+                    value = body.pop(field)
+                    if type(value) is not int or value < 1:
+                        self.blocked = "unexpected request"
+                        return None
+                    limits.append(value)
+            body["max_tokens"] = min(limits)
+            effort = body.pop("reasoning", None)
+            if isinstance(effort, dict):
+                effort = effort.get("effort")
+            effort = body.get("reasoning_effort", effort)
+            if effort is None:
+                effort = self.reasoning_effort
+            if effort not in (self.reasoning_effort, "none"):
+                self.blocked = "unexpected request"
+                return None
+            if effort is not None:
+                body["reasoning_effort"] = effort
+        else:
+            if self.reasoning_effort is not None:
+                body.pop("reasoning", None)
+                body["reasoning_effort"] = self.reasoning_effort
+            if self.max_output_tokens is not None:
+                body.pop("max_completion_tokens", None)
+                body["max_tokens"] = self.max_output_tokens
+        return body.get("max_tokens")
+
+    def _fit_history(self, body, count):
+        if self.reply_reserve is None:
+            return count, 0
+        budget = self.context_window - min(body["max_tokens"], self.reply_reserve)
+        if count <= budget:
+            return count, 0
+        messages = body["messages"]
+        exchanges = []
+        for index, message in enumerate(messages):
+            if message["role"] == "assistant":
+                end = index + 1
+                while end < len(messages) and messages[end]["role"] in ("tool", "function"):
+                    end += 1
+                exchanges.append((index, end))
+        if len(exchanges) < 2:
+            return count, 0
+        low, high = 1, len(exchanges) - 1
+        best = messages
+        while low <= high:
+            middle = (low + high) // 2
+            omitted = {i for start, end in exchanges[:middle] for i in range(start, end)}
+            retained = [m for i, m in enumerate(messages) if i not in omitted]
+            body["messages"] = retained
+            measured = _count_prompt(body, self._desktop_key, self.timeout_secs)
+            if measured <= budget or (count > budget and measured < count):
+                best, count = retained, measured
+            if measured <= budget:
+                high = middle - 1
+            else:
+                low = middle + 1
+        body["messages"] = best
+        return count, len(messages) - len(best)
+
+    def _reserve(self, body, spend):
+        if body.get("n", 1) != 1 or body.get("best_of", 1) != 1:
+            self.blocked = "unexpected request"
+            return None
+        body.pop("n_predict", None)
+        try:
+            original = _count_prompt(body, self._desktop_key, self.timeout_secs)
+            count, omitted = self._fit_history(body, original)
+        except (OSError, ValueError, KeyError, TypeError):
+            self.blocked = "token count unavailable"
+            return None
+        capacity = self.context_window
+        if self.token_limit is not None:
+            capacity = min(capacity, self.token_limit - spend)
+        remaining = capacity - count
+        if remaining <= 0:
+            self.blocked = "limit"
+            return None
+        # A local first-edit request leaves max_tokens - reasoning_budget_tokens
+        # for visible output. Exact context fitting can shrink that same reply.
+        requested = body["max_tokens"]
+        body["max_tokens"] = min(requested, remaining)
+        if self.full_window and "reasoning_budget_tokens" in body:
+            budget = body["reasoning_budget_tokens"]
+            if type(budget) is not int or not 0 <= budget <= requested:
+                self.blocked = "unexpected request"
+                return None
+            body["reasoning_budget_tokens"] = max(0, budget - (requested - body["max_tokens"]))
+        return count, original, omitted
 
     def _make_handler(self) -> type[BaseHTTPRequestHandler]:
         proxy = self
@@ -282,6 +458,7 @@ class TokenAllocationProxy:
             def _relay(self, method: str) -> None:
                 length = int(self.headers.get("Content-Length", "0") or "0")
                 raw_body = self.rfile.read(length) if length > 0 else b""
+                counted = None
                 if method == "POST" and "chat/completions" in self.path:
                     raw_body = _ask_for_stream_usage(raw_body)
                 if proxy.expected_model is not None:
@@ -301,13 +478,17 @@ class TokenAllocationProxy:
                     if proxy.blocked:
                         self.send_error(403, proxy.blocked)
                         return
-                    if proxy.reasoning_effort is not None:
-                        body.pop("reasoning", None)
-                        body["reasoning_effort"] = proxy.reasoning_effort
-                    if proxy.max_output_tokens is not None:
-                        body.pop("max_completion_tokens", None)
-                        body["max_tokens"] = proxy.max_output_tokens
-                    if proxy.max_output_tokens is not None or proxy.reasoning_effort is not None:
+                    requested = proxy._generation(body)
+                    if proxy.blocked:
+                        self.send_error(403, proxy.blocked)
+                        return
+                    if proxy.context_window is not None:
+                        reservation = proxy._reserve(body, spend)
+                        if proxy.blocked:
+                            self.send_error(403, proxy.blocked)
+                            return
+                        counted, original, omitted = reservation
+                    if proxy.context_window is not None or proxy.max_output_tokens is not None or proxy.reasoning_effort is not None:
                         raw_body = json.dumps(body).encode()
                 target = proxy._upstream_url(self.path)
                 fwd_headers = {
@@ -327,7 +508,7 @@ class TokenAllocationProxy:
                 resp_bytes = b""
                 resp_headers: dict[str, str] = {"Content-Type": "application/json"}
                 try:
-                    with urllib.request.urlopen(req, timeout=proxy.timeout_secs) as resp:
+                    with _open_upstream(req, proxy.timeout_secs, proxy._desktop_key) as resp:
                         status = resp.status
                         resp_bytes = resp.read()
                         resp_headers = {
@@ -365,6 +546,19 @@ class TokenAllocationProxy:
                             status_code=status,
                             latency_ms=latency_ms,
                         )
+                        if counted is not None:
+                            alloc.counted_prompt_tokens = counted
+                            alloc.original_prompt_tokens = original
+                            alloc.omitted_messages = omitted
+                            alloc.reserved_output_tokens = req_json["max_tokens"]
+                            alloc.requested_output_tokens = requested
+                            alloc.reasoning_effort = req_json.get("reasoning_effort")
+                            if proxy.full_window:
+                                alloc.reasoning_budget_tokens = req_json.get("reasoning_budget_tokens")
+                            if (not alloc.usage_observed or alloc.provider_prompt_tokens != counted
+                                    or alloc.provider_completion_tokens > alloc.reserved_output_tokens):
+                                proxy.blocked = "usage mismatch"
+                        proxy._observe_reply(resp_bytes)
                         proxy._record(alloc)
 
                 self.send_response(status)

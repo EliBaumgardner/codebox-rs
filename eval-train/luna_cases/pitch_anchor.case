@@ -1,0 +1,91 @@
+api invariant SequenceTree e637b7e NodeGeometryTests.cpp, typed pitch
+@prompt
+Pitch-bound nodes transpose relative to the row and pitch of the last manual entry. A move up one row (decreasing row number) adds the active semitone scale. Clamp displayed pitch to 0..127, preserving the underlying anchor through clipping. Changing scale recomputes immediately. Typing resets the anchor to that row and note. Initial row zero, note 60, scale one. Manual notes are valid, all arithmetic fits int.
+@review
+The note inspector shares pitch state with drag operations. Compare retaining the anchor with an accumulated signed row displacement. Walking back from clipping must recover the original pitch. Check changes to scale mid-drag.
+@common
+#pragma once
+#include <algorithm>
+@start
+#pragma once
+#include "context.hpp"
+class Note {
+    int y = 0, p = 60, s = 1;
+
+  public:
+    void move(int row) {
+        p = std::clamp(p + (y - row) * s, 0, 127);
+        y = row;
+    }
+    void type(int n) { p = n; }
+    void scale(int n) { s = n; }
+    int pitch() const { return p; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Note {
+    int y = 0, base = 0, p = 60, s = 1;
+
+  public:
+    void move(int row) { y = row; }
+    void type(int n) {
+        p = n;
+        base = y;
+    }
+    void scale(int n) { s = n; }
+    int pitch() const { return std::clamp(p + (base - y) * s, 0, 127); }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Note {
+    int row = 0, delta = 0, note = 60, ratio = 1;
+
+  public:
+    void move(int r) {
+        delta += row - r;
+        row = r;
+    }
+    void type(int n) {
+        delta = 0;
+        note = n;
+    }
+    void scale(int s) { ratio = s; }
+    int pitch() const { return std::clamp(note + delta * ratio, 0, 127); }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Note {
+    int y = 0, base = 0, p = 60, s = 1;
+
+  public:
+    void move(int row) { y = row; }
+    void type(int n) { p = n; }
+    void scale(int n) { s = n; }
+    int pitch() const { return std::clamp(p + (base - y) * s, 0, 127); }
+};
+@example
+    Note p;
+    p.move(-2);
+    p.scale(3);
+    CHECK(p.pitch() == 66);
+@check
+    Note n;
+    n.move(7);
+    n.type(125);
+    CHECK(n.pitch() == 125);
+    n.move(-2);
+    CHECK(n.pitch() == 127);
+    n.move(7);
+    CHECK(n.pitch() == 125);
+    n.move(105);
+    n.scale(4);
+    CHECK(n.pitch() == 0);
+    n.move(9);
+    CHECK(n.pitch() == 117);
+    n.type(44);
+    n.scale(0);
+    n.move(7);
+    CHECK(n.pitch() == 44);

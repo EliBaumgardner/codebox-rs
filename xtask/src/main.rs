@@ -14,7 +14,10 @@ const FORBIDDEN_DIRECT_DEPS: &[&str] = &[
 ];
 
 #[derive(Parser)]
-#[command(name = "xtask", about = "Workspace maintenance and boundary verification tasks")]
+#[command(
+    name = "xtask",
+    about = "Workspace maintenance and boundary verification tasks"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,

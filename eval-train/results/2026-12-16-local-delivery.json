@@ -1,0 +1,2289 @@
+{
+  "baseline": {
+    "answered_passes": 21,
+    "combined_seconds": {
+      "maximum": 14.973,
+      "median": 9.788,
+      "n": 22,
+      "p95": 14.73
+    },
+    "combined_tokens": {
+      "maximum": 8598,
+      "median": 8143,
+      "n": 21,
+      "p95": 8563
+    },
+    "counts": {
+      "fail": 3,
+      "missing_edit": 21,
+      "pass": 24
+    },
+    "final_answer": {
+      "maximum": 14.904,
+      "median": 9.316,
+      "n": 24,
+      "p95": 14.233
+    },
+    "last_shell_gap": {
+      "maximum": 1.272,
+      "median": 0.383,
+      "n": 28,
+      "p95": 1.109
+    },
+    "missing_with_first_cap": 21,
+    "no_write": 21,
+    "scored": 48,
+    "tokens": 1872545
+  },
+  "reserve": {
+    "arms": {
+      "control": {
+        "answered_passes": 5,
+        "changed_calls": 0,
+        "families": {
+          "analysis_handoff": [
+            "missing_edit",
+            "missing_edit"
+          ],
+          "build_slice": [
+            "pass",
+            "pass"
+          ],
+          "console_calls": [
+            "missing_edit",
+            "missing_edit"
+          ],
+          "host_status": [
+            "pass",
+            "pass"
+          ],
+          "orphan_voice": [
+            "pass",
+            "pass"
+          ],
+          "rate_bridge": [
+            "missing_edit",
+            "missing_edit"
+          ]
+        },
+        "final_answer": {
+          "maximum": 13.817,
+          "median": 10.708,
+          "n": 5,
+          "p95": 13.817
+        },
+        "first_diff": {
+          "maximum": 87.7443,
+          "median": 68.048,
+          "n": 6,
+          "p95": 87.7443
+        },
+        "last_check_gap": {
+          "maximum": 1.2413,
+          "median": 0.515,
+          "n": 7,
+          "p95": 1.2413
+        },
+        "latency": {
+          "maximum": 149.741,
+          "median": 132.986,
+          "n": 12,
+          "p95": 149.741
+        },
+        "missing": 6,
+        "n": 12,
+        "passes": 6,
+        "rejected_writes": 1,
+        "repeated_reads": 26,
+        "restarts": 7,
+        "tokens": 493388,
+        "tokens_per_pass": 82231,
+        "wrong": 0
+      },
+      "copy": {
+        "answered_passes": 4,
+        "changed_calls": 0,
+        "families": {
+          "analysis_handoff": [
+            "missing_edit",
+            "missing_edit"
+          ],
+          "build_slice": [
+            "fail",
+            "fail"
+          ],
+          "console_calls": [
+            "missing_edit",
+            "missing_edit"
+          ],
+          "host_status": [
+            "pass",
+            "pass"
+          ],
+          "orphan_voice": [
+            "pass",
+            "pass"
+          ],
+          "rate_bridge": [
+            "missing_edit",
+            "missing_edit"
+          ]
+        },
+        "final_answer": {
+          "maximum": 12.763,
+          "median": 7.681,
+          "n": 6,
+          "p95": 12.763
+        },
+        "first_diff": {
+          "maximum": 124.9789,
+          "median": 60.864,
+          "n": 6,
+          "p95": 124.9789
+        },
+        "last_check_gap": {
+          "maximum": 1.0229,
+          "median": 0.441,
+          "n": 6,
+          "p95": 1.0229
+        },
+        "latency": {
+          "maximum": 152.205,
+          "median": 133.162,
+          "n": 12,
+          "p95": 152.205
+        },
+        "missing": 6,
+        "n": 12,
+        "passes": 4,
+        "rejected_writes": 1,
+        "repeated_reads": 34,
+        "restarts": 8,
+        "tokens": 418018,
+        "tokens_per_pass": 104504,
+        "wrong": 2
+      },
+      "reserve": {
+        "answered_passes": 7,
+        "changed_calls": 26,
+        "families": {
+          "analysis_handoff": [
+            "fail",
+            "fail"
+          ],
+          "build_slice": [
+            "pass",
+            "pass"
+          ],
+          "console_calls": [
+            "pass",
+            "pass"
+          ],
+          "host_status": [
+            "pass",
+            "pass"
+          ],
+          "orphan_voice": [
+            "fail",
+            "pass"
+          ],
+          "rate_bridge": [
+            "fail",
+            "fail"
+          ]
+        },
+        "final_answer": {
+          "maximum": 13.341,
+          "median": 9.58,
+          "n": 7,
+          "p95": 13.341
+        },
+        "first_diff": {
+          "maximum": 127.705,
+          "median": 83.807,
+          "n": 12,
+          "p95": 127.705
+        },
+        "last_check_gap": {
+          "maximum": 1.5502,
+          "median": 0.652,
+          "n": 12,
+          "p95": 1.5502
+        },
+        "latency": {
+          "maximum": 154.556,
+          "median": 142.504,
+          "n": 12,
+          "p95": 154.556
+        },
+        "missing": 0,
+        "n": 12,
+        "passes": 7,
+        "rejected_writes": 3,
+        "repeated_reads": 1,
+        "restarts": 0,
+        "tokens": 719772,
+        "tokens_per_pass": 102825,
+        "wrong": 5
+      },
+      "small": {
+        "answered_passes": 6,
+        "changed_calls": 23,
+        "families": {
+          "analysis_handoff": [
+            "fail",
+            "fail"
+          ],
+          "build_slice": [
+            "pass",
+            "missing_edit"
+          ],
+          "console_calls": [
+            "fail",
+            "pass"
+          ],
+          "host_status": [
+            "pass",
+            "pass"
+          ],
+          "orphan_voice": [
+            "pass",
+            "pass"
+          ],
+          "rate_bridge": [
+            "fail",
+            "fail"
+          ]
+        },
+        "final_answer": {
+          "maximum": 15.328,
+          "median": 9.385,
+          "n": 7,
+          "p95": 15.328
+        },
+        "first_diff": {
+          "maximum": 135.1115,
+          "median": 91.415,
+          "n": 11,
+          "p95": 135.1115
+        },
+        "last_check_gap": {
+          "maximum": 0.9016,
+          "median": 0.426,
+          "n": 8,
+          "p95": 0.9016
+        },
+        "latency": {
+          "maximum": 153.015,
+          "median": 142.367,
+          "n": 12,
+          "p95": 153.015
+        },
+        "missing": 1,
+        "n": 12,
+        "passes": 6,
+        "rejected_writes": 7,
+        "repeated_reads": 9,
+        "restarts": 1,
+        "tokens": 558581,
+        "tokens_per_pass": 93097,
+        "wrong": 5
+      }
+    },
+    "comparisons": {
+      "reserve": {
+        "control": {
+          "lost_families": [
+            "orphan_voice"
+          ],
+          "unmet": [
+            "retain_families",
+            "wrong",
+            "cost",
+            "latency"
+          ]
+        },
+        "copy": {
+          "lost_families": [
+            "orphan_voice"
+          ],
+          "unmet": [
+            "retain_families",
+            "wrong",
+            "cost",
+            "latency"
+          ]
+        }
+      },
+      "small": {
+        "control": {
+          "lost_families": [
+            "build_slice"
+          ],
+          "unmet": [
+            "more_passes",
+            "retain_families",
+            "wrong",
+            "cost",
+            "latency"
+          ]
+        },
+        "copy": {
+          "lost_families": [],
+          "unmet": [
+            "wrong",
+            "cost",
+            "latency"
+          ]
+        }
+      }
+    },
+    "scope": "selected diagnostics only",
+    "manifest": "fa7a0d46da1100d7c7bd5d8c56cecf624a1ec6caf2bef219a48d4605ceaa9916",
+    "binary": "7180b1298030964f4dc952919e9f5fd50eb5179f913a0107a8499d32b05ed7f7",
+    "model": "63f29a2189a6b4cc31f81e093d3856ad293a5583114439f41ae1ed7af4093262",
+    "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+    "seed": 20261216,
+    "completed": [
+      {
+        "key": "1.rate_bridge.copy",
+        "arm": "copy",
+        "task": "rate_bridge",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 132.611,
+        "solver_seconds": 132.6092,
+        "tokens": 25691,
+        "edits": [],
+        "receipt": "06a449f1c26fa54774f9ce3dd79985cf2a08f7c3b807f415c6375bc008943727",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.0748,
+          "last_answer": 26.591,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.build_slice.copy",
+        "arm": "copy",
+        "task": "build_slice",
+        "block": 1,
+        "status": "fail",
+        "passed": false,
+        "handoff": "answered",
+        "seconds": 147.989,
+        "solver_seconds": 143.9509,
+        "tokens": 58531,
+        "edits": [
+          "options.cpp"
+        ],
+        "receipt": "fa58851561609f46362ed46f3dbbd28e2629a76a90a9786ed3b67e3b9324b6e5",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 91.7288,
+          "first_diff": 92.0961,
+          "first_read": 3.9455,
+          "last_answer": 12.763,
+          "last_check_gap": 1.0229,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.rate_bridge.control",
+        "arm": "control",
+        "task": "rate_bridge",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 142.635,
+        "solver_seconds": 142.6329,
+        "tokens": 27943,
+        "edits": [],
+        "receipt": "b05252bea58fc34662b5e66b05602d193b907d752c3d490784db0c4c21db69f1",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.9511,
+          "last_answer": 10.95,
+          "last_check_gap": null,
+          "repeated_reads": 10,
+          "restarts": 2
+        }
+      },
+      {
+        "key": "1.build_slice.reserve",
+        "arm": "reserve",
+        "task": "build_slice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 146.945,
+        "solver_seconds": 143.1079,
+        "tokens": 102065,
+        "edits": [
+          "options.cpp"
+        ],
+        "receipt": "bdf5692c1d8652ac05d46c195964d57ab7cd9e2f4c18ace21cf8b4303c39c34e",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 75.99,
+          "first_diff": 76.3193,
+          "first_read": 4.808,
+          "last_answer": 16.745,
+          "last_check_gap": 0.0976,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.analysis_handoff.reserve",
+        "arm": "reserve",
+        "task": "analysis_handoff",
+        "block": 1,
+        "status": "fail",
+        "passed": false,
+        "handoff": "answered",
+        "seconds": 154.556,
+        "solver_seconds": 149.1153,
+        "tokens": 52655,
+        "edits": [
+          "deliver.cpp",
+          "loader.hpp"
+        ],
+        "receipt": "3221c1fda2dd4de03bf2763587310def36c603c13b9e12f867b0628cf53ff8a8",
+        "metrics": {
+          "changed_calls": 2,
+          "first_attempt": 95.7079,
+          "first_diff": 96.0972,
+          "first_read": 2.9719,
+          "last_answer": 12.153,
+          "last_check_gap": 1.3268,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.orphan_voice.reserve",
+        "arm": "reserve",
+        "task": "orphan_voice",
+        "block": 1,
+        "status": "fail",
+        "passed": false,
+        "handoff": "answered",
+        "seconds": 44.193,
+        "solver_seconds": 42.4594,
+        "tokens": 24809,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "17c82d9c9a3fc66a7ade02cf6eb83aaf85011213144fe4f1159367bed68072e7",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 26.2493,
+          "first_diff": 26.4288,
+          "first_read": 5.0717,
+          "last_answer": 5.35,
+          "last_check_gap": 0.0788,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.host_status.reserve",
+        "arm": "reserve",
+        "task": "host_status",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 80.508,
+        "solver_seconds": 78.7746,
+        "tokens": 42435,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "3025db90b340d9a755e5ce2400752000b25688176f50b6eb1be822dd92b35888",
+        "metrics": {
+          "changed_calls": 2,
+          "first_attempt": 39.2184,
+          "first_diff": 39.4209,
+          "first_read": 2.2983,
+          "last_answer": 9.771,
+          "last_check_gap": 0.5252,
+          "repeated_reads": 1,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.orphan_voice.copy",
+        "arm": "copy",
+        "task": "orphan_voice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 34.945,
+        "solver_seconds": 33.2114,
+        "tokens": 18596,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "1fe1a3d5b836211c6ba85dec4e37dbf8a3f95252e0a4f4226c481c6bbf82c3d9",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 22.3327,
+          "first_diff": 22.5048,
+          "first_read": 3.4595,
+          "last_answer": 7.485,
+          "last_check_gap": 0.4056,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.console_calls.control",
+        "arm": "control",
+        "task": "console_calls",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 133.175,
+        "solver_seconds": 133.1736,
+        "tokens": 42231,
+        "edits": [],
+        "receipt": "782ca7441c4ba7821862b97fa30e45025c5b7b5b4804dd084a665ebb38f92ab9",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 9.2016,
+          "last_answer": 24.693,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.orphan_voice.control",
+        "arm": "control",
+        "task": "orphan_voice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 41.918,
+        "solver_seconds": 40.1842,
+        "tokens": 24576,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "e0de3f8603e5b36e626789a36b199cbb62133c023619a6c31daa67f175667113",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 24.6734,
+          "first_diff": 24.8537,
+          "first_read": 3.3174,
+          "last_answer": 8.154,
+          "last_check_gap": 0.0648,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.console_calls.reserve",
+        "arm": "reserve",
+        "task": "console_calls",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 151.559,
+        "solver_seconds": 147.8716,
+        "tokens": 49776,
+        "edits": [
+          "console.hpp",
+          "transport.cpp"
+        ],
+        "receipt": "ad8f74b1fa9e263bf719900f2fc908040116fcd0614223ef69a446d1cff1416d",
+        "metrics": {
+          "changed_calls": 2,
+          "first_attempt": 90.9252,
+          "first_diff": 91.2947,
+          "first_read": 1.8385,
+          "last_answer": 16.782,
+          "last_check_gap": 1.138,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.orphan_voice.small",
+        "arm": "small",
+        "task": "orphan_voice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 75.495,
+        "solver_seconds": 73.7611,
+        "tokens": 36255,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "0916f39d790811de3743fe9adc372d014d2612788d884b74958969ae42133f0e",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 43.8482,
+          "first_diff": 44.0686,
+          "first_read": 4.1922,
+          "last_answer": 8.089,
+          "last_check_gap": 0.4221,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.analysis_handoff.small",
+        "arm": "small",
+        "task": "analysis_handoff",
+        "block": 1,
+        "status": "fail",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 136.937,
+        "solver_seconds": 134.2014,
+        "tokens": 33976,
+        "edits": [
+          "loader.hpp"
+        ],
+        "receipt": "68d63b27fa53839fae971820d2268ceac8e2b016f4c2769d2642b6b0bc10c1b7",
+        "metrics": {
+          "changed_calls": 3,
+          "first_attempt": 98.2362,
+          "first_diff": 108.7034,
+          "first_read": 2.573,
+          "last_answer": 25.223,
+          "last_check_gap": null,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.analysis_handoff.copy",
+        "arm": "copy",
+        "task": "analysis_handoff",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 135.234,
+        "solver_seconds": 135.2322,
+        "tokens": 21996,
+        "edits": [],
+        "receipt": "549d5bb30207e74e9afc8ca2170868ab4644a8aa6c7cc29f4f62f6f3240663ee",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.4832,
+          "last_answer": 24.897,
+          "last_check_gap": null,
+          "repeated_reads": 0,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.build_slice.control",
+        "arm": "control",
+        "task": "build_slice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 149.741,
+        "solver_seconds": 145.9038,
+        "tokens": 77275,
+        "edits": [
+          "options.cpp"
+        ],
+        "receipt": "392f0aca2f058b53df5bb501029b568f348caa6dfe5bff662c2623669635eb1d",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 79.6822,
+          "first_diff": 80.0152,
+          "first_read": 4.527,
+          "last_answer": 10.708,
+          "last_check_gap": 0.9504,
+          "repeated_reads": 1,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.analysis_handoff.control",
+        "arm": "control",
+        "task": "analysis_handoff",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 131.416,
+        "solver_seconds": 131.4145,
+        "tokens": 22068,
+        "edits": [],
+        "receipt": "232810590f10cb6d6bac6ff5ee1b36f8d1ab4f71344306158a3ab5953a3f0965",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 3.8752,
+          "last_answer": 25.27,
+          "last_check_gap": null,
+          "repeated_reads": 0,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.console_calls.copy",
+        "arm": "copy",
+        "task": "console_calls",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 145.011,
+        "solver_seconds": 145.0089,
+        "tokens": 29176,
+        "edits": [],
+        "receipt": "3259d0ced20f58e937edb32c5102386f7f3413cc46a84271f1baa77f478bffbf",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.1551,
+          "last_answer": 11.211,
+          "last_check_gap": null,
+          "repeated_reads": 10,
+          "restarts": 2
+        }
+      },
+      {
+        "key": "1.host_status.small",
+        "arm": "small",
+        "task": "host_status",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 54.55,
+        "solver_seconds": 52.8171,
+        "tokens": 27525,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "3ac8724169d354b14f7c2d8877b8c7959fe65a21dc95157769bfe32be85282ef",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 36.1814,
+          "first_diff": 36.3832,
+          "first_read": 4.0103,
+          "last_answer": 9.699,
+          "last_check_gap": 0.4305,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.rate_bridge.reserve",
+        "arm": "reserve",
+        "task": "rate_bridge",
+        "block": 1,
+        "status": "fail",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 148.029,
+        "solver_seconds": 146.8959,
+        "tokens": 52855,
+        "edits": [
+          "bridge.hpp",
+          "convert.cpp"
+        ],
+        "receipt": "31ffe444e48c709312af79091717be9788111cea2d79f4de9e1a87dd612a2084",
+        "metrics": {
+          "changed_calls": 3,
+          "first_attempt": 116.2754,
+          "first_diff": 116.4646,
+          "first_read": 2.4253,
+          "last_answer": 14.484,
+          "last_check_gap": 0.339,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.host_status.control",
+        "arm": "control",
+        "task": "host_status",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 55.817,
+        "solver_seconds": 54.0831,
+        "tokens": 26329,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "3a9c279f9c4153aba50b8c6dd1ec55f99d83eee397bbb9c133b7b15f6d1f2c16",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 35.2378,
+          "first_diff": 35.4445,
+          "first_read": 3.987,
+          "last_answer": 13.817,
+          "last_check_gap": 0.4276,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.host_status.copy",
+        "arm": "copy",
+        "task": "host_status",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 49.591,
+        "solver_seconds": 47.8572,
+        "tokens": 30014,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "4d3c5470eec4efc0abbe98b294b9f1c1155eb9cf358a40ec22a860a5036eb6d7",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 22.3167,
+          "first_diff": 22.4784,
+          "first_read": 3.9205,
+          "last_answer": 7.877,
+          "last_check_gap": 0.4432,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.console_calls.small",
+        "arm": "small",
+        "task": "console_calls",
+        "block": 1,
+        "status": "fail",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 139.716,
+        "solver_seconds": 137.9819,
+        "tokens": 44893,
+        "edits": [
+          "transport.cpp"
+        ],
+        "receipt": "c45939565bb3269a75d3de47156563705c7ff816d52de92e2d75cc9eba67cba8",
+        "metrics": {
+          "changed_calls": 3,
+          "first_attempt": 104.9565,
+          "first_diff": 105.0957,
+          "first_read": 4.1596,
+          "last_answer": 15.734,
+          "last_check_gap": null,
+          "repeated_reads": 1,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.rate_bridge.small",
+        "arm": "small",
+        "task": "rate_bridge",
+        "block": 1,
+        "status": "fail",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 140.216,
+        "solver_seconds": 139.1831,
+        "tokens": 45646,
+        "edits": [
+          "bridge.hpp",
+          "convert.cpp"
+        ],
+        "receipt": "ec558f126c8514defbd6d2182aa4d62eac0d4e9ca0aedc535e91908f2c803f87",
+        "metrics": {
+          "changed_calls": 2,
+          "first_attempt": 107.4341,
+          "first_diff": 107.6217,
+          "first_read": 3.9656,
+          "last_answer": 16.359,
+          "last_check_gap": 0.3424,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.build_slice.small",
+        "arm": "small",
+        "task": "build_slice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 144.517,
+        "solver_seconds": 140.8796,
+        "tokens": 88216,
+        "edits": [
+          "options.cpp"
+        ],
+        "receipt": "b0b568c9ee0eef1dabc3c407fbcb9e978d7cd038da70dad38832af9ea1e99ca6",
+        "metrics": {
+          "changed_calls": 2,
+          "first_attempt": 79.4578,
+          "first_diff": 79.788,
+          "first_read": 4.6476,
+          "last_answer": 9.146,
+          "last_check_gap": 0.8899,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.rate_bridge.control",
+        "arm": "control",
+        "task": "rate_bridge",
+        "block": 2,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 131.091,
+        "solver_seconds": 131.0888,
+        "tokens": 25915,
+        "edits": [],
+        "receipt": "66e971cd495c9015afbebbd245714c89e15ac7cd9c2a7a970f7c6fb76431020a",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 5.6706,
+          "last_answer": 33.808,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "2.analysis_handoff.control",
+        "arm": "control",
+        "task": "analysis_handoff",
+        "block": 2,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 132.913,
+        "solver_seconds": 132.9113,
+        "tokens": 26647,
+        "edits": [],
+        "receipt": "e47779aa7505215b2b668118c3ca0c5048c51e784602373033512cb027f9cecb",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 2.4818,
+          "last_answer": 28.293,
+          "last_check_gap": 1.2413,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "2.console_calls.copy",
+        "arm": "copy",
+        "task": "console_calls",
+        "block": 2,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 133.114,
+        "solver_seconds": 133.1122,
+        "tokens": 21349,
+        "edits": [],
+        "receipt": "0e90e84b4f192fc2c5ef81e2ceee819d229d1c05783e348295f1f1c1fc26cbc2",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.4753,
+          "last_answer": 28.85,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "2.orphan_voice.small",
+        "arm": "small",
+        "task": "orphan_voice",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 146.592,
+        "solver_seconds": 144.859,
+        "tokens": 90062,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "1f8e65bc812c926d7d9421a5df3843de2b03586e16e16f8594df84635aa406d7",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 57.401,
+          "first_diff": 57.6743,
+          "first_read": 3.6008,
+          "last_answer": 15.328,
+          "last_check_gap": 0.4108,
+          "repeated_reads": 1,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.orphan_voice.copy",
+        "arm": "copy",
+        "task": "orphan_voice",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 72.74,
+        "solver_seconds": 71.1066,
+        "tokens": 32774,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "5cc12ee88a60cbfb0cf076c526b1a49cfd17de5836c1df98843c07bc7411e9a1",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 43.1334,
+          "first_diff": 43.3514,
+          "first_read": 2.8397,
+          "last_answer": 6.972,
+          "last_check_gap": 0.4379,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.build_slice.small",
+        "arm": "small",
+        "task": "build_slice",
+        "block": 2,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "answered",
+        "seconds": 149.826,
+        "solver_seconds": 149.824,
+        "tokens": 42055,
+        "edits": [],
+        "receipt": "3b5bc2d8758a6f7547196a9e70ce986ae4c8645dc9f03d9ff6cd4342b0e01d0e",
+        "metrics": {
+          "changed_calls": 3,
+          "first_attempt": 126.2815,
+          "first_diff": null,
+          "first_read": 4.2777,
+          "last_answer": 16.529,
+          "last_check_gap": null,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.host_status.small",
+        "arm": "small",
+        "task": "host_status",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 55.511,
+        "solver_seconds": 53.7777,
+        "tokens": 27508,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "a6dbbd86a7da5f8774412a8f722971e94da8971c54bfd2163f1bcab97d7dd5a7",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 40.4762,
+          "first_diff": 40.6939,
+          "first_read": 4.2611,
+          "last_answer": 7.386,
+          "last_check_gap": 0.4306,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.host_status.control",
+        "arm": "control",
+        "task": "host_status",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 145.428,
+        "solver_seconds": 143.6938,
+        "tokens": 113834,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "aee00a95484321b3bccd3f0a99a4a5f6a7a32247b34b3980b556a3157e71e1de",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 77.1561,
+          "first_diff": 77.4869,
+          "first_read": 3.7646,
+          "last_answer": 11.538,
+          "last_check_gap": 0.5148,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.analysis_handoff.small",
+        "arm": "small",
+        "task": "analysis_handoff",
+        "block": 2,
+        "status": "fail",
+        "passed": false,
+        "handoff": "held",
+        "seconds": 147.483,
+        "solver_seconds": 145.0971,
+        "tokens": 42389,
+        "edits": [
+          "loader.hpp"
+        ],
+        "receipt": "42f57b62017f1f810e70d5b10f7227139e2cc6a68fa3d19bc5c37a6def35e9d6",
+        "metrics": {
+          "changed_calls": 3,
+          "first_attempt": 134.9579,
+          "first_diff": 135.1115,
+          "first_read": 4.5708,
+          "last_answer": 9.385,
+          "last_check_gap": 0.1253,
+          "repeated_reads": 2,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.analysis_handoff.copy",
+        "arm": "copy",
+        "task": "analysis_handoff",
+        "block": 2,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 133.21,
+        "solver_seconds": 133.2085,
+        "tokens": 22234,
+        "edits": [],
+        "receipt": "992de1118594d5001db0ae339aecc5914b9bb7c931ffcb03dd287290b514c3c5",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.9219,
+          "last_answer": 26.439,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "2.build_slice.reserve",
+        "arm": "reserve",
+        "task": "build_slice",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 153.492,
+        "solver_seconds": 149.5049,
+        "tokens": 78295,
+        "edits": [
+          "options.cpp"
+        ],
+        "receipt": "46a67b2c54533535031431f4209717fb06009d0497531eca6f2b7ef4791025b1",
+        "metrics": {
+          "changed_calls": 2,
+          "first_attempt": 96.3196,
+          "first_diff": 96.4736,
+          "first_read": 4.1461,
+          "last_answer": 13.341,
+          "last_check_gap": 1.0554,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.console_calls.reserve",
+        "arm": "reserve",
+        "task": "console_calls",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 129.49,
+        "solver_seconds": 125.8531,
+        "tokens": 63750,
+        "edits": [
+          "console.hpp",
+          "transport.cpp"
+        ],
+        "receipt": "bfbc35b9d5c08fcde51c97d5295fe9c44d34787507a9836c48aace94745ea8c7",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 71.563,
+          "first_diff": 71.8751,
+          "first_read": 3.9889,
+          "last_answer": 9.124,
+          "last_check_gap": 0.8998,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.host_status.copy",
+        "arm": "copy",
+        "task": "host_status",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 135.406,
+        "solver_seconds": 133.6722,
+        "tokens": 29828,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "ad9115bcf43020aa256f32f03fa252a80a1c7d54e0a66b24a7fa4048dc21f00c",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 124.8158,
+          "first_diff": 124.9789,
+          "first_read": 3.877,
+          "last_answer": 7.071,
+          "last_check_gap": 0.395,
+          "repeated_reads": 4,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "2.build_slice.copy",
+        "arm": "copy",
+        "task": "build_slice",
+        "block": 2,
+        "status": "fail",
+        "passed": false,
+        "handoff": "answered",
+        "seconds": 152.205,
+        "solver_seconds": 149.8704,
+        "tokens": 105390,
+        "edits": [
+          "options.cpp"
+        ],
+        "receipt": "bc562aedb65184d2b02de0678ce3802b9758f59b1a861a01eaa1cbe0d9eb901c",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 78.0318,
+          "first_diff": 78.3776,
+          "first_read": 2.7147,
+          "last_answer": 11.121,
+          "last_check_gap": 0.5529,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.build_slice.control",
+        "arm": "control",
+        "task": "build_slice",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "needsYou",
+        "seconds": 136.995,
+        "solver_seconds": 132.9582,
+        "tokens": 50448,
+        "edits": [
+          "options.cpp",
+          "options.hpp"
+        ],
+        "receipt": "ea4600a0eaa716150932e1c5c618756ef1629ab1522387239bbd007f7d8ad6d5",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 87.378,
+          "first_diff": 87.7443,
+          "first_read": 2.8057,
+          "last_answer": 25.077,
+          "last_check_gap": 1.0819,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.rate_bridge.copy",
+        "arm": "copy",
+        "task": "rate_bridge",
+        "block": 2,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 130.637,
+        "solver_seconds": 130.6346,
+        "tokens": 22439,
+        "edits": [],
+        "receipt": "d09b0dd971b3ac8ae2434c2afeda6d7150fc7b12309a3403eb2ddcb760a7175c",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.6611,
+          "last_answer": 28.794,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "2.console_calls.small",
+        "arm": "small",
+        "task": "console_calls",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 153.015,
+        "solver_seconds": 149.3274,
+        "tokens": 49674,
+        "edits": [
+          "console.hpp",
+          "transport.cpp"
+        ],
+        "receipt": "aa36a0cc321c8f2a40edd4aca4d2748b3deb4df7d050d6cb34ca47e82085725d",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 91.0482,
+          "first_diff": 91.4147,
+          "first_read": 4.2752,
+          "last_answer": 12.064,
+          "last_check_gap": 0.9016,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.rate_bridge.reserve",
+        "arm": "reserve",
+        "task": "rate_bridge",
+        "block": 2,
+        "status": "fail",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 141.225,
+        "solver_seconds": 140.1919,
+        "tokens": 73076,
+        "edits": [
+          "bridge.hpp"
+        ],
+        "receipt": "fb22b58a2f331e8cde9ac29959974172101e92076aba2891af7b9ba4bf1e10da",
+        "metrics": {
+          "changed_calls": 6,
+          "first_attempt": 127.5878,
+          "first_diff": 127.705,
+          "first_read": 3.9261,
+          "last_answer": 12.288,
+          "last_check_gap": 0.4222,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.rate_bridge.small",
+        "arm": "small",
+        "task": "rate_bridge",
+        "block": 2,
+        "status": "fail",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 145.325,
+        "solver_seconds": 144.1917,
+        "tokens": 30382,
+        "edits": [
+          "convert.cpp"
+        ],
+        "receipt": "31337cb8797a10b7fe2b27fae68323aad6e2c9edc4300d20a8c3d77198f22b40",
+        "metrics": {
+          "changed_calls": 2,
+          "first_attempt": 93.8121,
+          "first_diff": 94.1925,
+          "first_read": 1.8213,
+          "last_answer": 10.706,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "2.orphan_voice.control",
+        "arm": "control",
+        "task": "orphan_voice",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 70.206,
+        "solver_seconds": 68.4731,
+        "tokens": 31731,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "704b3ac229143fba820e56b05ef8b970caf5f2ec5ab876f01e4eedfa83fb7d99",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 58.3358,
+          "first_diff": 58.6095,
+          "first_read": 3.9735,
+          "last_answer": 6.385,
+          "last_check_gap": 0.3985,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.orphan_voice.reserve",
+        "arm": "reserve",
+        "task": "orphan_voice",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 135.191,
+        "solver_seconds": 133.4571,
+        "tokens": 79730,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "35bce011e456128f3134e7789cbdb5a32e2085f31cc909445a4ae34114fbff1f",
+        "metrics": {
+          "changed_calls": 1,
+          "first_attempt": 48.1665,
+          "first_diff": 48.402,
+          "first_read": 4.5934,
+          "last_answer": 9.58,
+          "last_check_gap": 0.7796,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.analysis_handoff.reserve",
+        "arm": "reserve",
+        "task": "analysis_handoff",
+        "block": 2,
+        "status": "fail",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 143.782,
+        "solver_seconds": 140.8465,
+        "tokens": 65203,
+        "edits": [
+          "deliver.cpp",
+          "loader.hpp"
+        ],
+        "receipt": "9527fbdcb0dfc68bc2e88c08abf07acab1d835b548d63f40135203612227e1e5",
+        "metrics": {
+          "changed_calls": 3,
+          "first_attempt": 110.1146,
+          "first_diff": 110.2896,
+          "first_read": 2.3557,
+          "last_answer": 11.463,
+          "last_check_gap": 1.5502,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.host_status.reserve",
+        "arm": "reserve",
+        "task": "host_status",
+        "block": 2,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 58.228,
+        "solver_seconds": 56.494,
+        "tokens": 35123,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "5818030aeb9c5ca343ff156caa6c9d6af81ca532184238b3c758daed0bb483fc",
+        "metrics": {
+          "changed_calls": 2,
+          "first_attempt": 33.7477,
+          "first_diff": 33.9631,
+          "first_read": 3.2173,
+          "last_answer": 7.528,
+          "last_check_gap": 0.4851,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "2.console_calls.control",
+        "arm": "control",
+        "task": "console_calls",
+        "block": 2,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 133.059,
+        "solver_seconds": 133.0572,
+        "tokens": 24391,
+        "edits": [],
+        "receipt": "8dbfd5bef6315d8b5c6c917ba538a6af56e7b7159cbb0722c3f63cd290067777",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 2.0652,
+          "last_answer": 27.319,
+          "last_check_gap": null,
+          "repeated_reads": 0,
+          "restarts": 1
+        }
+      }
+    ],
+    "state": "complete",
+    "unstarted": [],
+    "interrupted": [],
+    "unscored_probes": [
+      [
+        "probe.control",
+        "pass"
+      ],
+      [
+        "probe.smoke",
+        "pass"
+      ]
+    ]
+  },
+  "followup": {
+    "arms": {
+      "control": {
+        "answered_passes": 2,
+        "changed_calls": 0,
+        "families": {
+          "analysis_handoff": [
+            "missing_edit"
+          ],
+          "build_slice": [
+            "pass"
+          ],
+          "console_calls": [
+            "pass"
+          ],
+          "host_status": [
+            "pass"
+          ],
+          "orphan_voice": [
+            "fail"
+          ],
+          "rate_bridge": [
+            "missing_edit"
+          ]
+        },
+        "final_answer": {
+          "maximum": 7.895,
+          "median": 6.576,
+          "n": 3,
+          "p95": 7.895
+        },
+        "first_diff": {
+          "maximum": 71.5577,
+          "median": 44.298,
+          "n": 4,
+          "p95": 71.5577
+        },
+        "last_check_gap": {
+          "maximum": 0.8802,
+          "median": 0.39,
+          "n": 4,
+          "p95": 0.8802
+        },
+        "latency": {
+          "maximum": 166.028,
+          "median": 108.415,
+          "n": 6,
+          "p95": 166.028
+        },
+        "missing": 2,
+        "n": 6,
+        "passes": 3,
+        "rejected_writes": 1,
+        "repeated_reads": 10,
+        "restarts": 2,
+        "tokens": 236275,
+        "tokens_per_pass": 78758,
+        "wrong": 1
+      },
+      "recovery": {
+        "answered_passes": 2,
+        "changed_calls": 0,
+        "families": {
+          "analysis_handoff": [
+            "missing_edit"
+          ],
+          "build_slice": [
+            "missing_edit"
+          ],
+          "console_calls": [
+            "missing_edit"
+          ],
+          "host_status": [
+            "pass"
+          ],
+          "orphan_voice": [
+            "pass"
+          ],
+          "rate_bridge": [
+            "missing_edit"
+          ]
+        },
+        "final_answer": {
+          "maximum": 13.531,
+          "median": 10.303,
+          "n": 2,
+          "p95": 13.531
+        },
+        "first_diff": {
+          "maximum": 52.182,
+          "median": 36.212,
+          "n": 2,
+          "p95": 52.182
+        },
+        "last_check_gap": {
+          "maximum": 0.388,
+          "median": 0.226,
+          "n": 2,
+          "p95": 0.388
+        },
+        "latency": {
+          "maximum": 142.316,
+          "median": 132.366,
+          "n": 6,
+          "p95": 142.316
+        },
+        "missing": 4,
+        "n": 6,
+        "passes": 2,
+        "rejected_writes": 0,
+        "repeated_reads": 6,
+        "restarts": 5,
+        "tokens": 161928,
+        "tokens_per_pass": 80964,
+        "wrong": 0
+      },
+      "timing": {
+        "answered_passes": 3,
+        "changed_calls": 0,
+        "families": {
+          "analysis_handoff": [
+            "missing_edit"
+          ],
+          "build_slice": [
+            "pass"
+          ],
+          "console_calls": [
+            "missing_edit"
+          ],
+          "host_status": [
+            "pass"
+          ],
+          "orphan_voice": [
+            "pass"
+          ],
+          "rate_bridge": [
+            "missing_edit"
+          ]
+        },
+        "final_answer": {
+          "maximum": 14.076,
+          "median": 10.873,
+          "n": 4,
+          "p95": 14.076
+        },
+        "first_diff": {
+          "maximum": 89.8946,
+          "median": 52.775,
+          "n": 3,
+          "p95": 89.8946
+        },
+        "last_check_gap": {
+          "maximum": 0.8873,
+          "median": 0.431,
+          "n": 3,
+          "p95": 0.8873
+        },
+        "latency": {
+          "maximum": 198.757,
+          "median": 189.919,
+          "n": 6,
+          "p95": 198.757
+        },
+        "missing": 3,
+        "n": 6,
+        "passes": 3,
+        "rejected_writes": 0,
+        "repeated_reads": 19,
+        "restarts": 6,
+        "tokens": 286813,
+        "tokens_per_pass": 95604,
+        "wrong": 0
+      }
+    },
+    "comparisons": {
+      "recovery": {
+        "control": {
+          "lost_families": [
+            "build_slice",
+            "console_calls"
+          ],
+          "unmet": [
+            "fewer_missing",
+            "more_passes",
+            "retain_families"
+          ]
+        }
+      },
+      "timing": {
+        "control": {
+          "lost_families": [
+            "console_calls"
+          ],
+          "unmet": [
+            "fewer_missing",
+            "more_passes",
+            "retain_families",
+            "cost",
+            "latency"
+          ]
+        }
+      }
+    },
+    "scope": "Owner stopped after block 1. Exclude incomplete and unstarted slots. No final acceptance decision.",
+    "manifest": "ed3381ed9be9e07ecd2d6b9c4d90c656e9495dbcd9ff6ba06b1f0eb1539b0d5b",
+    "binary": "1092a6173f9534df41d78079b82ed7717fa6627e354cc66641ede9c66501715b",
+    "model": "63f29a2189a6b4cc31f81e093d3856ad293a5583114439f41ae1ed7af4093262",
+    "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+    "seed": 20261216,
+    "completed": [
+      {
+        "key": "1.console_calls.timing",
+        "arm": "timing",
+        "task": "console_calls",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 198.757,
+        "solver_seconds": 198.7552,
+        "tokens": 34104,
+        "edits": [],
+        "receipt": "b262bd3c2ef8c731a6f17fc5a655fc20258783bda63d74e6570816e7c7f52d43",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.508,
+          "last_answer": 10.87,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 2
+        }
+      },
+      {
+        "key": "1.build_slice.recovery",
+        "arm": "recovery",
+        "task": "build_slice",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 142.316,
+        "solver_seconds": 142.3141,
+        "tokens": 26957,
+        "edits": [],
+        "receipt": "9c43b79ce0b67e1077832c22ffeade30e76f49477c6ecd2b54f49614f7495074",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 1.8582,
+          "last_answer": 10.87,
+          "last_check_gap": null,
+          "repeated_reads": 6,
+          "restarts": 2
+        }
+      },
+      {
+        "key": "1.orphan_voice.recovery",
+        "arm": "recovery",
+        "task": "orphan_voice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 78.6,
+        "solver_seconds": 76.8668,
+        "tokens": 39344,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "1494f252143a6d96b2d540076e00a81237f568b1a6454a3c8817239063c6b948",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 51.9204,
+          "first_diff": 52.182,
+          "first_read": 2.2693,
+          "last_answer": 7.076,
+          "last_check_gap": 0.0643,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.console_calls.control",
+        "arm": "control",
+        "task": "console_calls",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "needsYou",
+        "seconds": 166.028,
+        "solver_seconds": 162.2903,
+        "tokens": 90976,
+        "edits": [
+          "console.hpp",
+          "transport.cpp"
+        ],
+        "receipt": "6f36c6a12f8914cc96895ec6eed4b450b9b816873800659ad34aa151513d95b1",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 71.4082,
+          "first_diff": 71.5577,
+          "first_read": 3.7642,
+          "last_answer": 19.466,
+          "last_check_gap": 0.8802,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.orphan_voice.control",
+        "arm": "control",
+        "task": "orphan_voice",
+        "block": 1,
+        "status": "fail",
+        "passed": false,
+        "handoff": "answered",
+        "seconds": 35.234,
+        "solver_seconds": 33.5,
+        "tokens": 18881,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "0da959488cfd7eb0c071aaa121af9b034a05483ee0811147776b2e1c599ddc04",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 23.6093,
+          "first_diff": 23.7719,
+          "first_read": 1.9849,
+          "last_answer": 7.895,
+          "last_check_gap": 0.384,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.rate_bridge.control",
+        "arm": "control",
+        "task": "rate_bridge",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 131.682,
+        "solver_seconds": 131.6799,
+        "tokens": 26147,
+        "edits": [],
+        "receipt": "0b56b608908b16d8664f522030dd7f8246988695fe665df0b710b55cd644f8e3",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 2.7216,
+          "last_answer": 32.64,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.build_slice.control",
+        "arm": "control",
+        "task": "build_slice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 85.149,
+        "solver_seconds": 81.5118,
+        "tokens": 48634,
+        "edits": [
+          "options.cpp"
+        ],
+        "receipt": "56aea3deb8610d4e8ae5002371b9b61aaeb55459621f889f3a9130444a24217d",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 64.5327,
+          "first_diff": 64.8245,
+          "first_read": 3.7463,
+          "last_answer": 5.694,
+          "last_check_gap": 0.0647,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.console_calls.recovery",
+        "arm": "recovery",
+        "task": "console_calls",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 131.811,
+        "solver_seconds": 131.8092,
+        "tokens": 18390,
+        "edits": [],
+        "receipt": "f6a05cd635ed8767c34490a87ef265f1b703ec2ff87808b2dba5a54251d3d57a",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 3.9659,
+          "last_answer": 29.211,
+          "last_check_gap": null,
+          "repeated_reads": 0,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.orphan_voice.timing",
+        "arm": "timing",
+        "task": "orphan_voice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 41.653,
+        "solver_seconds": 39.9198,
+        "tokens": 19312,
+        "edits": [
+          "orphan_voice.hpp"
+        ],
+        "receipt": "005b6302849b9372cd97a5d22ddb262730c06adf6fce4496dcaf99d52597f1b8",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 22.5717,
+          "first_diff": 22.7346,
+          "first_read": 3.7627,
+          "last_answer": 14.076,
+          "last_check_gap": 0.4015,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.rate_bridge.timing",
+        "arm": "timing",
+        "task": "rate_bridge",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 197.358,
+        "solver_seconds": 197.3566,
+        "tokens": 35892,
+        "edits": [],
+        "receipt": "e89f05d03d5bba76e4d3bded93d38f03b57c00a80aba7728c5c4c28747f280d8",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.161,
+          "last_answer": 12.403,
+          "last_check_gap": null,
+          "repeated_reads": 10,
+          "restarts": 2
+        }
+      },
+      {
+        "key": "1.analysis_handoff.recovery",
+        "arm": "recovery",
+        "task": "analysis_handoff",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 135.709,
+        "solver_seconds": 135.7072,
+        "tokens": 19050,
+        "edits": [],
+        "receipt": "ca11cb1480f4de68a50b6b1f3e6d9cbcfdfeda8a58d76fe5eb2958670b33c84e",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 4.0365,
+          "last_answer": 27.028,
+          "last_check_gap": null,
+          "repeated_reads": 0,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.rate_bridge.recovery",
+        "arm": "recovery",
+        "task": "rate_bridge",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 132.921,
+        "solver_seconds": 132.9193,
+        "tokens": 19440,
+        "edits": [],
+        "receipt": "9049b3005469a4bbefcc21fd9e20312c1591f5acc9c6c894008e38df4003338e",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 3.9326,
+          "last_answer": 36.712,
+          "last_check_gap": null,
+          "repeated_reads": 0,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.host_status.recovery",
+        "arm": "recovery",
+        "task": "host_status",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 68.938,
+        "solver_seconds": 67.2044,
+        "tokens": 38747,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "ccbbaa78e94e82b1943a2b92a1424de98ec5f45c3ad448d29d39ac0be894302b",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 20.0996,
+          "first_diff": 20.2426,
+          "first_read": 1.8665,
+          "last_answer": 13.531,
+          "last_check_gap": 0.388,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.analysis_handoff.timing",
+        "arm": "timing",
+        "task": "analysis_handoff",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "answered",
+        "seconds": 192.933,
+        "solver_seconds": 192.9315,
+        "tokens": 28978,
+        "edits": [],
+        "receipt": "29ff5a61a4a7159e049b9ce8171362c35f3f456f05569ee569522082e88f9b74",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 2.097,
+          "last_answer": 2.381,
+          "last_check_gap": null,
+          "repeated_reads": 2,
+          "restarts": 2
+        }
+      },
+      {
+        "key": "1.host_status.control",
+        "arm": "control",
+        "task": "host_status",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 34.881,
+        "solver_seconds": 33.1477,
+        "tokens": 22960,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "14914f72fd77c477fa36af0d064e71ef742c06a3c0958745f7979269a6bd39e9",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 21.9145,
+          "first_diff": 22.075,
+          "first_read": 3.9305,
+          "last_answer": 6.576,
+          "last_check_gap": 0.3957,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.analysis_handoff.control",
+        "arm": "control",
+        "task": "analysis_handoff",
+        "block": 1,
+        "status": "missing_edit",
+        "passed": false,
+        "handoff": "needsYou",
+        "seconds": 135.377,
+        "solver_seconds": 135.3756,
+        "tokens": 28677,
+        "edits": [],
+        "receipt": "47d581564cb89228368aa39a2f8227a1fa59e5a119ee7f4c7961d76604c9656d",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": null,
+          "first_diff": null,
+          "first_read": 3.9816,
+          "last_answer": 26.615,
+          "last_check_gap": null,
+          "repeated_reads": 5,
+          "restarts": 1
+        }
+      },
+      {
+        "key": "1.host_status.timing",
+        "arm": "timing",
+        "task": "host_status",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 74.798,
+        "solver_seconds": 73.0638,
+        "tokens": 38142,
+        "edits": [
+          "host_status.hpp"
+        ],
+        "receipt": "8770d0b1b5109f1f7f7b1ffdb1e8ec4fe5923bf711c74b5f76ebbf86a10dfa28",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 52.5199,
+          "first_diff": 52.7748,
+          "first_read": 1.6867,
+          "last_answer": 12.378,
+          "last_check_gap": 0.4308,
+          "repeated_reads": 0,
+          "restarts": 0
+        }
+      },
+      {
+        "key": "1.build_slice.timing",
+        "arm": "timing",
+        "task": "build_slice",
+        "block": 1,
+        "status": "pass",
+        "passed": true,
+        "handoff": "answered",
+        "seconds": 186.905,
+        "solver_seconds": 183.2682,
+        "tokens": 130385,
+        "edits": [
+          "options.cpp"
+        ],
+        "receipt": "5d8ba6c2459e3f0e439a961f6af9938d472fd635cf6c61003d83035a5ab09a7c",
+        "metrics": {
+          "changed_calls": 0,
+          "first_attempt": 89.7438,
+          "first_diff": 89.8946,
+          "first_read": 3.932,
+          "last_answer": 9.367,
+          "last_check_gap": 0.8873,
+          "repeated_reads": 2,
+          "restarts": 0
+        }
+      }
+    ],
+    "state": "stopped_by_owner",
+    "unstarted": [
+      "2.console_calls.recovery",
+      "2.analysis_handoff.recovery",
+      "2.orphan_voice.timing",
+      "2.analysis_handoff.timing",
+      "2.console_calls.control",
+      "2.orphan_voice.control",
+      "2.rate_bridge.timing",
+      "2.console_calls.timing",
+      "2.build_slice.timing",
+      "2.host_status.control",
+      "2.rate_bridge.control",
+      "2.analysis_handoff.control",
+      "2.host_status.timing",
+      "2.orphan_voice.recovery",
+      "2.build_slice.recovery",
+      "2.rate_bridge.recovery",
+      "2.host_status.recovery"
+    ],
+    "interrupted": [
+      "2.build_slice.control"
+    ],
+    "unscored_probes": [
+      [
+        "probe.control",
+        "pass"
+      ],
+      [
+        "probe.smoke",
+        "pass"
+      ]
+    ]
+  }
+}

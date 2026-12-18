@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-17-recheck-profile",
+  "date": "2026-12-17",
+  "decision": "luna-production-recheck-20261217",
+  "sessions": [
+    "codex 01a284d5",
+    "codex 01a284d6"
+  ],
+  "question": "Should the recheck profile become the production Luna repair default?",
+  "kind": "live",
+  "workload": {
+    "name": "Three earlier repairs twice, two fresh tasks",
+    "families": 5,
+    "attempts_per_arm": 8,
+    "exposed": true
+  },
+  "solver": "GPT-6 Luna Low",
+  "arms": [
+    {
+      "name": "control profile, earlier repairs",
+      "passes": 6,
+      "attempts": 6,
+      "tokens": 365308
+    },
+    {
+      "name": "recheck profile, earlier repairs",
+      "passes": 6,
+      "attempts": 6,
+      "tokens": 313980
+    }
+  ],
+  "comparison": {
+    "test": "matched repairs, operator review",
+    "effect": "14% fewer tokens with deliveries unchanged; on two fresh tasks usage fell 7.58% and estimated cost rose 4.45%",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "adopted",
+  "summary": "Owner approved the recheck profile as the production Luna repair default; an operator decision, not a statistical one.",
+  "limits": [
+    "Recheck missed two of three altered requirements.",
+    "The FIFO comparison was interrupted."
+  ],
+  "artifacts": [
+    "guide/luna-production.md"
+  ]
+}

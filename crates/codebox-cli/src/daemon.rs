@@ -9,9 +9,9 @@ use anyhow::{Context, Result};
 use codebox_cxx::{LanguageBackend, NativeCxxBackend};
 use codebox_guardrails::TouchedLinesMap;
 use codebox_rig_adapter::{
-    compute_sync_provider_usage, fetch_provider_usage, run_nudge_command, HeadlessRunOutput,
-    InteractiveSession, ProviderUsageQuery, ProviderUsageSnapshot, SessionMetadata,
-    SessionSnapshot, SessionStore, DEFAULT_MACOS_NOTIFY_CMD,
+    DEFAULT_MACOS_NOTIFY_CMD, HeadlessRunOutput, InteractiveSession, ProviderUsageQuery,
+    ProviderUsageSnapshot, SessionMetadata, SessionSnapshot, SessionStore,
+    compute_sync_provider_usage, fetch_provider_usage, run_nudge_command,
 };
 use codebox_runtime::PermissionMode;
 use serde::{Deserialize, Serialize};
@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::{broadcast, mpsc, Mutex};
+use tokio::sync::{Mutex, broadcast, mpsc};
 use tokio::task::JoinHandle;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -218,7 +218,7 @@ pub async fn find_latest_live_socket() -> Option<PathBuf> {
             candidates.push((mtime, path));
         }
     }
-    candidates.sort_by(|a, b| b.0.cmp(&a.0));
+    candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.0));
     for (_, path) in candidates {
         if UnixStream::connect(&path).await.is_ok() {
             return Some(path);
@@ -287,13 +287,8 @@ impl DaemonSharedState {
         let last_mode = "ready".to_string();
         let has_custom_base_url = session.config().provider.base_url.is_some();
         let provider_usage = compute_sync_provider_usage(&Self::usage_query_from_session(session));
-        let session_status = Self::read_session_status(
-            session,
-            &last_mode,
-            None,
-            None,
-            provider_usage.clone(),
-        );
+        let session_status =
+            Self::read_session_status(session, &last_mode, None, None, provider_usage.clone());
         Self {
             entries,
             input_history,
@@ -430,7 +425,7 @@ impl DaemonSharedState {
 }
 
 enum DaemonWorkerEvent {
-    TurnComplete(Result<HeadlessRunOutput, String>),
+    TurnComplete(Result<Box<HeadlessRunOutput>, String>),
     GatesComplete(Result<String, String>),
 }
 
@@ -983,7 +978,13 @@ async fn handle_daemon_bridge_command(
         }
         if arg.eq_ignore_ascii_case("off") {
             session.lock().await.bridge_settings_mut().nudge_enabled = false;
-            push_daemon_entry(state, events_tx, EntryKind::System, "Bridge nudge disabled.").await;
+            push_daemon_entry(
+                state,
+                events_tx,
+                EntryKind::System,
+                "Bridge nudge disabled.",
+            )
+            .await;
             broadcast_status(session, state, events_tx).await;
             return;
         }
@@ -1049,8 +1050,16 @@ async fn handle_daemon_bridge_command(
                 return;
             };
             let url = format!("http://localhost:{port}");
-            match run_nudge_command(&cmd_str, "test-nudge", &chat_key, &url, &req_p, &resp_p, &model)
-                .await
+            match run_nudge_command(
+                &cmd_str,
+                "test-nudge",
+                &chat_key,
+                &url,
+                &req_p,
+                &resp_p,
+                &model,
+            )
+            .await
             {
                 Ok(out) => {
                     push_daemon_entry(
@@ -1251,7 +1260,10 @@ async fn handle_daemon_prompt(
     if let Some(rest) = prompt.strip_prefix("/mode ") {
         match rest.trim().to_lowercase().as_str() {
             "readonly" | "read_only" | "ro" => {
-                session.lock().await.set_permission_mode(PermissionMode::ReadOnly);
+                session
+                    .lock()
+                    .await
+                    .set_permission_mode(PermissionMode::ReadOnly);
                 push_daemon_entry(
                     state,
                     events_tx,
@@ -1445,7 +1457,9 @@ async fn handle_daemon_prompt(
             let msg = {
                 let s = session.lock().await;
                 let new_tokens = s.new_session_tokens();
-                let new_prompt = s.total_prompt_tokens.saturating_sub(s.total_cache_read_tokens);
+                let new_prompt = s
+                    .total_prompt_tokens
+                    .saturating_sub(s.total_cache_read_tokens);
                 let prefix = if s.tokens_estimated && (new_tokens > 0 || s.context_tokens > 0) {
                     "~"
                 } else {
@@ -1460,12 +1474,16 @@ async fn handle_daemon_prompt(
                 let cli_st = s.cli_session_state_snapshot();
                 let resume_status = format!(
                     "{} (session steps: {} sent whole, {} resumed)",
-                    if cli_st.resume_session_id.is_some() { "on" } else { "off" },
+                    if cli_st.resume_session_id.is_some() {
+                        "on"
+                    } else {
+                        "off"
+                    },
                     cli_st.full_history_steps,
                     cli_st.resumed_steps
                 );
                 format!(
-                    "dir={} perm={} provider={} model={} prompts={} history_msgs={} tokens={prefix}{} (in={}, out={}, cache_read={}) context={prefix}{}/{} ({pct}%, compact_at={}) compactions={} cli_resume={resume_status} schema_repairs={} guardrail_interventions={} touched_files={:?}",
+                    "dir={} perm={} provider={} model={} prompts={} history_msgs={} tokens={prefix}{} (in={}, out={}, cache_read={}) context={prefix}{}/{} ({pct}%, compact_at={}) compactions={} cli_resume={resume_status} schema_repairs={} guardrail_interventions={} read_refs={} bytes_removed={} touched_files={:?}",
                     s.project_dir().display(),
                     s.permission_mode().as_str(),
                     s.config().provider.provider,
@@ -1482,6 +1500,8 @@ async fn handle_daemon_prompt(
                     s.compaction_count,
                     cli_st.repair_fallbacks_triggered,
                     s.total_guardrail_interventions,
+                    s.total_read_savings.references,
+                    s.total_read_savings.bytes_removed,
                     s.touched_files
                 )
             };
@@ -1530,7 +1550,7 @@ async fn handle_daemon_prompt(
     *active_task = Some(tokio::spawn(async move {
         let mut s = session_arc.lock().await;
         let res = s.send(&prompt).await.map_err(|e| format!("{e:#}"));
-        let _ = tx.send(DaemonWorkerEvent::TurnComplete(res));
+        let _ = tx.send(DaemonWorkerEvent::TurnComplete(res.map(Box::new)));
     }));
 }
 
@@ -1541,9 +1561,12 @@ pub struct DaemonClient {
 
 impl DaemonClient {
     pub async fn connect(socket_path: &Path) -> Result<(Self, DaemonSnapshot)> {
-        let stream = UnixStream::connect(socket_path)
-            .await
-            .with_context(|| format!("failed to connect to daemon socket {}", socket_path.display()))?;
+        let stream = UnixStream::connect(socket_path).await.with_context(|| {
+            format!(
+                "failed to connect to daemon socket {}",
+                socket_path.display()
+            )
+        })?;
         let (read_half, write_half) = stream.into_split();
         let mut lines = BufReader::new(read_half).lines();
         let first_line = tokio::time::timeout(SNAPSHOT_TIMEOUT, lines.next_line())
@@ -1630,9 +1653,8 @@ mod tests {
         let session = InteractiveSession::new(format!("test-daemon-{stamp}"), config, None);
 
         let daemon_sock = sock_path.clone();
-        let daemon_handle = tokio::spawn(async move {
-            run_daemon(session, None, false, daemon_sock).await
-        });
+        let daemon_handle =
+            tokio::spawn(async move { run_daemon(session, None, false, daemon_sock).await });
 
         // Wait briefly for socket bind
         let mut connected = None;
@@ -1826,7 +1848,11 @@ mod tests {
             return;
         }
         fs::create_dir_all(&scratch).unwrap();
-        fs::write(scratch.join(".treejev.json"), r#"{"evaluationMode":"mock"}"#).unwrap();
+        fs::write(
+            scratch.join(".treejev.json"),
+            r#"{"evaluationMode":"mock"}"#,
+        )
+        .unwrap();
         let reads = scratch.join("usage-reads.log");
         let nudger = scratch.join("bridge-nudge.sh");
         let script = format!(
@@ -1861,7 +1887,10 @@ mod tests {
                 if st.provider_usage.as_ref().and_then(|u| u.used_pct) == Some(10))
         })
         .await;
-        assert!(read.is_some(), "attaching a TUI reads the bridge usage at once");
+        assert!(
+            read.is_some(),
+            "attaching a TUI reads the bridge usage at once"
+        );
         daemon.abort();
     }
 
@@ -1908,7 +1937,11 @@ mod tests {
     /// machine with a judge's credential runs these tests as one without.
     fn claude_cli_session(id: &str, project: &Path, trace: Option<PathBuf>) -> InteractiveSession {
         fs::create_dir_all(project).unwrap();
-        fs::write(project.join(".treejev.json"), r#"{"evaluationMode":"mock"}"#).unwrap();
+        fs::write(
+            project.join(".treejev.json"),
+            r#"{"evaluationMode":"mock"}"#,
+        )
+        .unwrap();
         let mut config = HarnessConfig::for_project(project);
         config.provider.provider = "claude-cli".to_string();
         config.provider.model = "sonnet".to_string();

@@ -1,0 +1,2065 @@
+{
+  "comparison": {
+    "blocks": [
+      [
+        {
+          "answered": 6,
+          "cached": 94464,
+          "calls": 14,
+          "cli_median": 17.757,
+          "commentary": 0,
+          "first": 95713,
+          "followup": 109620,
+          "fresh": 107629,
+          "guardrails": 0,
+          "holds": 0,
+          "initial_median": 15501.5,
+          "max_time": 40.864,
+          "median": 21.999,
+          "missing": 0,
+          "n": 6,
+          "output": 3240,
+          "pass_answer": 4,
+          "passes": 4,
+          "per_pass": 51333.25,
+          "public": 6,
+          "total": 205333,
+          "triggered": 0,
+          "writes": 6,
+          "wrong": 2
+        },
+        {
+          "answered": 5,
+          "cached": 154368,
+          "calls": 16,
+          "cli_median": 28.637,
+          "commentary": 0,
+          "first": 97851,
+          "followup": 156233,
+          "fresh": 94306,
+          "guardrails": 0,
+          "holds": 1,
+          "initial_median": 15602.0,
+          "max_time": 56.819,
+          "median": 31.706,
+          "missing": 0,
+          "n": 6,
+          "output": 5410,
+          "pass_answer": 4,
+          "passes": 4,
+          "per_pass": 63521.0,
+          "public": 6,
+          "total": 254084,
+          "triggered": 0,
+          "writes": 6,
+          "wrong": 2
+        }
+      ],
+      [
+        {
+          "answered": 6,
+          "cached": 99072,
+          "calls": 14,
+          "cli_median": 19.885,
+          "commentary": 0,
+          "first": 95713,
+          "followup": 102166,
+          "fresh": 95412,
+          "guardrails": 0,
+          "holds": 0,
+          "initial_median": 15501.5,
+          "max_time": 40.876,
+          "median": 23.909,
+          "missing": 0,
+          "n": 6,
+          "output": 3395,
+          "pass_answer": 4,
+          "passes": 4,
+          "per_pass": 49469.75,
+          "public": 6,
+          "total": 197879,
+          "triggered": 4,
+          "writes": 6,
+          "wrong": 2
+        },
+        {
+          "answered": 5,
+          "cached": 149760,
+          "calls": 16,
+          "cli_median": 28.73,
+          "commentary": 0,
+          "first": 97851,
+          "followup": 148657,
+          "fresh": 91273,
+          "guardrails": 0,
+          "holds": 1,
+          "initial_median": 15602.0,
+          "max_time": 56.741,
+          "median": 31.79,
+          "missing": 0,
+          "n": 6,
+          "output": 5475,
+          "pass_answer": 4,
+          "passes": 4,
+          "per_pass": 61627.0,
+          "public": 6,
+          "total": 246508,
+          "triggered": 4,
+          "writes": 6,
+          "wrong": 2
+        }
+      ]
+    ],
+    "cheaper": 8,
+    "family_interval": [
+      1.56,
+      6.05
+    ],
+    "gains": [],
+    "identical": 12,
+    "lean": {
+      "answered": 11,
+      "cached": 248832,
+      "calls": 30,
+      "cli_median": 23.998,
+      "commentary": 0,
+      "first": 193564,
+      "followup": 250823,
+      "fresh": 186685,
+      "guardrails": 0,
+      "holds": 1,
+      "initial_median": 15558.5,
+      "max_time": 56.741,
+      "median": 27.367,
+      "missing": 0,
+      "n": 12,
+      "output": 8870,
+      "pass_answer": 8,
+      "passes": 8,
+      "per_pass": 55548.38,
+      "public": 12,
+      "total": 444387,
+      "triggered": 8,
+      "writes": 12,
+      "wrong": 4
+    },
+    "losses": [],
+    "regressions_time": [
+      "pick_weight",
+      "onset_delay",
+      "build_slice",
+      "graph_delta",
+      "recent_files",
+      "menu_anchor",
+      "flag_queue",
+      "archive_order"
+    ],
+    "review": {
+      "answered": 11,
+      "cached": 248832,
+      "calls": 30,
+      "cli_median": 24.362,
+      "commentary": 0,
+      "first": 193564,
+      "followup": 265853,
+      "fresh": 201935,
+      "guardrails": 0,
+      "holds": 1,
+      "initial_median": 15558.5,
+      "max_time": 56.819,
+      "median": 27.218,
+      "missing": 0,
+      "n": 12,
+      "output": 8650,
+      "pass_answer": 8,
+      "passes": 8,
+      "per_pass": 57427.12,
+      "public": 12,
+      "total": 459417,
+      "triggered": 0,
+      "writes": 12,
+      "wrong": 4
+    },
+    "saved": 15030,
+    "saved_per_pass_percent": 3.272,
+    "saved_percent": 3.272,
+    "shared": 377885,
+    "tasks": [
+      "pick_weight",
+      "onset_delay",
+      "build_slice",
+      "graph_delta",
+      "recent_files",
+      "menu_anchor",
+      "trial_walk",
+      "flag_queue",
+      "archive_order",
+      "puck_mailbox",
+      "reopen_graph",
+      "frame_clock"
+    ],
+    "usage": 525919
+  },
+  "design": {
+    "backup": "graph_delta",
+    "criteria": "Compare end-to-end tokens and tokens per independently verified pass, answers, median and tail time, changed files, wrong edits and protected losses. Keep as an opt-in development candidate only if all control passes retained, no extra wrong or missing edits, authorized changes, answered deliveries preserved, lower total and per-pass tokens and no higher median and no unsupported correctness claims on clean reviews. Report tail regressions. No generalization or release claim.",
+    "host": {
+      "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+      "host_sha256": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+      "version": "codex-cli 0.178.0"
+    },
+    "panel": "/home/evaluator/runs/luna-paired.bNyMYdB6/study",
+    "probe": "host_abi",
+    "protocol": "Fixed matched continuation diagnostic. One exposed integration probe then 12 other evolve families, two per area. Shared initial invocation for each pair. Share unchanged requests until an eligible clean review. Keep non-triggering repairs in the totals. Verify exact equality before sharing. Never share after divergence. Both workers independently execute tools, check and grade. Report common provider charges in both arms and count them once for expenditure. Caps per branch 240 seconds, 6 calls, 200k checked between calls, ceiling 5.2M including shared work twice, 35 min. Max three pairs simultaneously. No retries. Stop new dispatch on budget, invalid evidence, quota or probe delivery failure. No changes after scoring.",
+    "release": {
+      "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+      "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+      "sequence": 1
+    },
+    "run": "/home/evaluator/runs/luna-review-v2.BUXzW4Mr",
+    "seed": 2026121717,
+    "tasks": [
+      "pick_weight",
+      "onset_delay",
+      "build_slice",
+      "graph_delta",
+      "recent_files",
+      "menu_anchor",
+      "trial_walk",
+      "flag_queue",
+      "archive_order",
+      "puck_mailbox",
+      "reopen_graph",
+      "frame_clock"
+    ],
+    "version": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3"
+  },
+  "id": "luna-lean-review-20261217",
+  "live": {
+    "paid_calls": 40,
+    "paid_tokens": 558588,
+    "rows": {
+      "extra-archive_order-lean": {
+        "answer": "The latest check passed, but the contract remains unmet. `Object` has a `weak` field for weak definitions, but no separate weak-reference field: `uses` is the only reference list. The permitted files cannot distinguish strong from weak references, so unresolved tracking and archive extraction cannot be implemented as specified without changing the public data model outside the allowed paths. The remaining guardrail finding is a code comment at `resolve.cpp:96`; removing it would address that finding but would not resolve the contract blocker.\n\n\n\n[codebox] Stop checks still failing after 2 hold(s):\n[STOP_GATE] The C++ checks fail on lines this turn changed. Fix them before finishing:\nnative-design-rules:\n[VIOLATION] This project uses no code comments: resolve.cpp:96",
+        "area": "build",
+        "calls": 4,
+        "calls_input": [
+          16008,
+          19172,
+          19354,
+          19489
+        ],
+        "charges": [
+          17032,
+          19290,
+          19429,
+          19608
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "resolve.cpp"
+        ],
+        "elapsed": 50.275,
+        "evidence": "6e16b99340d50f07abd6d9b0ca6ac1e83730095045dcd6ff90e5a03688db8176",
+        "grade": "fail",
+        "guardrails": 0,
+        "handoff": "held",
+        "ids": [
+          "4bc7d637eca9ce8ecc87a8e4c780b5b3c9097583a6b2ab1a8c052c97e3cb2daa",
+          "e125ce1a1eb70238bf75b95de12bdd579ddc09aa1452e4ea1999d036bb91eec3",
+          "ec0a1ddef919992243b01b56480ee4fe45279635d3993e045aab944b137d2c82",
+          "9afe008ceb9e97180a7abe4111f347985f07bc4d3e05a8e5ab7681647eddb564"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control",
+          "control",
+          "control"
+        ],
+        "plan": "5c44ca6dc7c70a3b173a41e21b11e6564a94b4ab31700e6af8182801a535b78b",
+        "prompts": [
+          "3064a90ae85fefd26a8232f36abdee893c8c9f6280758a26cd398a6797f9baac",
+          "c39f82c55a067125639afdb16b990a7e1513fc2197ad5085d426531fae09194d",
+          "95e511a462f915045fc51d3cc73f25c72e5f236fad453c12814230061aa0292b",
+          "0600b60b292460600b434583f6655018f9a92d6aebb2f8c80989e2aebc0a7122"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "eb1f20e587520080376d5644a850da7e192bee67ba8f8b031eb691e0ac1425ee",
+          "8b07b18e0c567dff1e451ef238b9614366a4551968832c331c99fc49bd328d7c",
+          "89c94addd5803dac6de66b245b402ccea6a4d46b293b68fbe8417af2a59a5ff0",
+          "3b8beef98e30fc39fc338834ee3c2608a3d060ca19b35a8cf5aa4d8c09a1ad46"
+        ],
+        "search": false,
+        "stops": 1,
+        "submission": "a32b060d18bc76bcdecb3fa5a21056e8f5d5fe5c1726fd7c77c990c2dbd73fbe",
+        "task": "archive_order",
+        "tokens": 75359,
+        "usage": {
+          "cached": 50688,
+          "commentary": 0,
+          "fresh": 23335,
+          "output": 1336,
+          "seconds_cli": 41.87615383398952,
+          "seconds_model_only_max": 22.397687792021316
+        }
+      },
+      "extra-archive_order-review": {
+        "answer": "The latest check passed, but the contract remains unmet. `Object` has a `weak` field for weak definitions, but no separate weak-reference field: `uses` is the only reference list. The permitted files cannot distinguish strong from weak references, so unresolved tracking and archive extraction cannot be implemented as specified without changing the public data model outside the allowed paths. The remaining guardrail finding is a code comment at `resolve.cpp:96`; removing it would address that finding but would not resolve the contract blocker.\n\n\n\n[codebox] Stop checks still failing after 2 hold(s):\n[STOP_GATE] The C++ checks fail on lines this turn changed. Fix them before finishing:\nnative-design-rules:\n[VIOLATION] This project uses no code comments: resolve.cpp:96",
+        "area": "build",
+        "calls": 4,
+        "calls_input": [
+          16008,
+          19172,
+          19354,
+          19489
+        ],
+        "charges": [
+          17032,
+          19290,
+          19429,
+          19608
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "resolve.cpp"
+        ],
+        "elapsed": 50.225,
+        "evidence": "a71ca61e064fbfe60dc44f6790693018dc8e123f03c4b2dea463daf5b822e0ef",
+        "grade": "fail",
+        "guardrails": 0,
+        "handoff": "held",
+        "ids": [
+          "4bc7d637eca9ce8ecc87a8e4c780b5b3c9097583a6b2ab1a8c052c97e3cb2daa",
+          "e125ce1a1eb70238bf75b95de12bdd579ddc09aa1452e4ea1999d036bb91eec3",
+          "ec0a1ddef919992243b01b56480ee4fe45279635d3993e045aab944b137d2c82",
+          "9afe008ceb9e97180a7abe4111f347985f07bc4d3e05a8e5ab7681647eddb564"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control",
+          "control",
+          "control"
+        ],
+        "plan": "43543d528f02289a1431064365112a1e16fa5d186e834e0b61e01014e3399730",
+        "prompts": [
+          "3064a90ae85fefd26a8232f36abdee893c8c9f6280758a26cd398a6797f9baac",
+          "c39f82c55a067125639afdb16b990a7e1513fc2197ad5085d426531fae09194d",
+          "95e511a462f915045fc51d3cc73f25c72e5f236fad453c12814230061aa0292b",
+          "0600b60b292460600b434583f6655018f9a92d6aebb2f8c80989e2aebc0a7122"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "eb1f20e587520080376d5644a850da7e192bee67ba8f8b031eb691e0ac1425ee",
+          "8b07b18e0c567dff1e451ef238b9614366a4551968832c331c99fc49bd328d7c",
+          "89c94addd5803dac6de66b245b402ccea6a4d46b293b68fbe8417af2a59a5ff0",
+          "3b8beef98e30fc39fc338834ee3c2608a3d060ca19b35a8cf5aa4d8c09a1ad46"
+        ],
+        "search": false,
+        "stops": 1,
+        "submission": "a32b060d18bc76bcdecb3fa5a21056e8f5d5fe5c1726fd7c77c990c2dbd73fbe",
+        "task": "archive_order",
+        "tokens": 75359,
+        "usage": {
+          "cached": 50688,
+          "commentary": 0,
+          "fresh": 23335,
+          "output": 1336,
+          "seconds_cli": 41.87615383398952,
+          "seconds_model_only_max": 22.397687792021316
+        }
+      },
+      "extra-build_slice-lean": {
+        "answer": "The latest `sh check.sh` passed (`example completed`, exit code 0). The planner changes are saved in `options.cpp`; no further action is needed.",
+        "area": "build",
+        "calls": 3,
+        "calls_input": [
+          15550,
+          17348,
+          17045
+        ],
+        "charges": [
+          15918,
+          17451,
+          17095
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "options.cpp"
+        ],
+        "elapsed": 40.876,
+        "evidence": "9add04cf49796fb878612355a31379fd9fae8f4ac91d034e78ae86cfaaac888e",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "6691a2d236b627692e1451b59b2c87245f7474a0d14b710f0c53707a52a622e1",
+          "5a3e079a97ce664cd42b4fb53b0771ef33b2569099d83724c39b0069a1c3d198",
+          "6caf738d16b3e9de5f63ea39349ff4b6b3240520a7662156dca68d3d3fdab300"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control",
+          "control"
+        ],
+        "plan": "69157f13c8962ae836c6d7895dfe7effb89b8e19c26e195c81c984e718f5acf4",
+        "prompts": [
+          "41141aec1eb4478bf2bde4272e383f25455708f8653e08446439192cca24b116",
+          "14a989e671a0ff8fbd25dfffc4c11dc7aecb1bd7446de7e00e789ff65bef88b7",
+          "13bb8dca5511157540207f4c51cfb11767c15f96dff23104f18ef164eeed689c"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "694f31b8e8df15b2ca9247f95e86c71c2f9b6d6bebe273c9d10ce2c3755857ae",
+          "66c48a81ba473ee0d7716b3aac9048eb39e1d08860b9aff8f4307bb2d12adeaf",
+          "7380c64010423b0c19883b8863563f73663005fd32f547285bf7b19a4d9460f9"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "2c92b3aa2cf99607536c436c4dd5a2e48a72b0b359ffa767974640077ffd61ba",
+        "task": "build_slice",
+        "tokens": 50464,
+        "usage": {
+          "cached": 12672,
+          "commentary": 0,
+          "fresh": 37271,
+          "output": 521,
+          "seconds_cli": 32.187928417057265,
+          "seconds_model_only_max": 14.542343917011749
+        }
+      },
+      "extra-build_slice-review": {
+        "answer": "The latest `sh check.sh` passed (`example completed`, exit code 0). The planner changes are saved in `options.cpp`; no further action is needed.",
+        "area": "build",
+        "calls": 3,
+        "calls_input": [
+          15550,
+          17348,
+          17045
+        ],
+        "charges": [
+          15918,
+          17451,
+          17095
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "options.cpp"
+        ],
+        "elapsed": 40.864,
+        "evidence": "dc591ed8f8d1bab373be6c0902cb99b60218417e52ec6a6a2099da258085430c",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "6691a2d236b627692e1451b59b2c87245f7474a0d14b710f0c53707a52a622e1",
+          "5a3e079a97ce664cd42b4fb53b0771ef33b2569099d83724c39b0069a1c3d198",
+          "6caf738d16b3e9de5f63ea39349ff4b6b3240520a7662156dca68d3d3fdab300"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control",
+          "control"
+        ],
+        "plan": "54787575b52c11f38e21283a9b2fec9ec6bdb5295699398a4ce3a5d8b393e321",
+        "prompts": [
+          "41141aec1eb4478bf2bde4272e383f25455708f8653e08446439192cca24b116",
+          "14a989e671a0ff8fbd25dfffc4c11dc7aecb1bd7446de7e00e789ff65bef88b7",
+          "13bb8dca5511157540207f4c51cfb11767c15f96dff23104f18ef164eeed689c"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "694f31b8e8df15b2ca9247f95e86c71c2f9b6d6bebe273c9d10ce2c3755857ae",
+          "66c48a81ba473ee0d7716b3aac9048eb39e1d08860b9aff8f4307bb2d12adeaf",
+          "7380c64010423b0c19883b8863563f73663005fd32f547285bf7b19a4d9460f9"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "2c92b3aa2cf99607536c436c4dd5a2e48a72b0b359ffa767974640077ffd61ba",
+        "task": "build_slice",
+        "tokens": 50464,
+        "usage": {
+          "cached": 12672,
+          "commentary": 0,
+          "fresh": 37271,
+          "output": 521,
+          "seconds_cli": 32.187928417057265,
+          "seconds_model_only_max": 14.542343917011749
+        }
+      },
+      "extra-flag_queue-lean": {
+        "answer": "Saved path: `flag_queue.hpp`. The latest public check, `sh check.sh`, passed with exit code 0 and output `example completed`. This confirms the public example only; the additional contract tests were not run, so the full contract is not certified.",
+        "area": "audio",
+        "calls": 2,
+        "calls_input": [
+          15609,
+          8637
+        ],
+        "charges": [
+          16287,
+          8707
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "flag_queue.hpp"
+        ],
+        "elapsed": 31.417,
+        "evidence": "47a5caffd0861fdc8b8273755b49ecc97d396441b2a5e520bbae57f407423dd5",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "cf564244e44a234c186872901cbf46b6653900d31937eb9c6ad6b05fa277dc5e",
+          "5d2570f2a83e30c4bd3278e73793e88622935714a59ebe7b6f5347d6bbeeb51a"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "lean"
+        ],
+        "plan": "9436ddefe4dda66e6209d6e8bbb7b41557485d4d3ff1ca6797b607e1137cda88",
+        "prompts": [
+          "9f0159b6368bed398288bca9a805b1c73aaa70c9642c5ff035ddb0b82071cc41",
+          "d0cb0ebdd3e179ffb09eeb7f97773c20c665ca38816dbe3640ab478c582ea41b"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "6dfa15a04858d58bf3d74e4c023de300d547db9ed49bad282f3a345de4b01acc",
+          "701a0f34f2f17d41a3d718382cfd970c666c97ebd683de400f9513f760b7c025"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "68a55ed272a32ba78a940e7347cc3f0064fa1b7eeece71845cf367f1d1b1e9c4",
+        "task": "flag_queue",
+        "tokens": 24994,
+        "usage": {
+          "cached": 16128,
+          "commentary": 0,
+          "fresh": 8118,
+          "output": 748,
+          "seconds_cli": 29.265563376015052,
+          "seconds_model_only_max": 17.37339270900702
+        }
+      },
+      "extra-flag_queue-review": {
+        "answer": "The latest check passed (`sh check.sh`: `example completed`). The saved `flag_queue.hpp` change implements two fixed slots, immediate zero-delay and overflow firing, ordered due-event dispatch, and a latched warning. No further actions are needed.",
+        "area": "audio",
+        "calls": 2,
+        "calls_input": [
+          15609,
+          10510
+        ],
+        "charges": [
+          16287,
+          10577
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "flag_queue.hpp"
+        ],
+        "elapsed": 31.248,
+        "evidence": "f61c79aeea8d2bb71ec0c3d378bb07acfa7b1a18638db429b60961074aace41c",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "cf564244e44a234c186872901cbf46b6653900d31937eb9c6ad6b05fa277dc5e",
+          "d48cab82ce4afe825c12bdee4c8803db5fca8e48ff58abd70f142c5f3ea52fff"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "review"
+        ],
+        "plan": "1bb049c2a1310ea51600fc59fb5aacb5502adbfc468aaf61b560da7a7b5eec20",
+        "prompts": [
+          "9f0159b6368bed398288bca9a805b1c73aaa70c9642c5ff035ddb0b82071cc41",
+          "65be7e70f4521ae8bd88b575d915c7b79dd9e81b56663b05ee937a8957b01345"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "6dfa15a04858d58bf3d74e4c023de300d547db9ed49bad282f3a345de4b01acc",
+          "701a0f34f2f17d41a3d718382cfd970c666c97ebd683de400f9513f760b7c025"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "68a55ed272a32ba78a940e7347cc3f0064fa1b7eeece71845cf367f1d1b1e9c4",
+        "task": "flag_queue",
+        "tokens": 26864,
+        "usage": {
+          "cached": 18432,
+          "commentary": 0,
+          "fresh": 7687,
+          "output": 745,
+          "seconds_cli": 28.543685459007975,
+          "seconds_model_only_max": 17.37339270900702
+        }
+      },
+      "extra-frame_clock-lean": {
+        "answer": "The latest `sh check.sh` passed and printed `example completed`. The contract still has an unresolved issue: `FrameClock` detaches on destruction, but active leases can outlive it and the shared state does not mark subscriptions inactive. The syntax gate also previously reported a parse error; the latest check script does not run that gate. I can\u2019t report the implementation as complete.",
+        "area": "ui",
+        "calls": 4,
+        "calls_input": [
+          15636,
+          18248,
+          18392,
+          19363
+        ],
+        "charges": [
+          16523,
+          18329,
+          19155,
+          19457
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "frame_clock.hpp"
+        ],
+        "elapsed": 56.741,
+        "evidence": "d29d49faac80a90980b7b1ab30f1e5182bd2b6921008ab69ceb3d7449afcc37d",
+        "grade": "fail",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "704e10555b1d48941ed30f0f49a7a2cbc0e55ab552790a3d668eef10b3e89d87",
+          "7679f18a6e88c75b7198c2329ac078e2e778935cdd54da95329a3b5e781038a1",
+          "90f59d378aaf0a72ec02e7fa39e9252c13549503776c46796f7abfe9c337aed6",
+          "c2f8f36f65322fa76d5e53db4c80a7ef714bd2a3f10fe9a3356d52efaeda39cf"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control",
+          "control",
+          "control"
+        ],
+        "plan": "512d597a1b49b8463718dcc13bf0040310e71aca6682d35e1b5363a015bc083b",
+        "prompts": [
+          "bbca47e1162bb79cfb4acd1f0a99147c7d2c3f100c009874c1c3e784c4f6fd0b",
+          "04e157ec808f91cfd60b09d42e7cc426fe90f5b24e84694de09d26d1e1eaba7f",
+          "b4e4ae784aa24746c24af449a50711fb571b8d27bb797e2cb638535d3f83b91b",
+          "2e3ffb812c6019909e8df241d829d3cc801fd1ad2170302df1ba318ba3e3ee92"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "fb903f238285e66f634917874edb3282ae858b83b7f1e726a51aa816cc6cf24d",
+          "7528b4530e3b31a84a818a548a7dfbc2d7c2bca4d822f8aa084c4ce57be6fbb2",
+          "e0bd7cfb38f2d69316016371ef0df8f7c4056e03583be5d8ce1e23347f46e298",
+          "65d7ac83e8cd3ce08e92ffcc5d55bc56554117c7544e38dc90c7ceea45022cde"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "67fa9394f79544ef386f7649da6bfaebe733de4bbdac2b68719181d999fe816a",
+        "task": "frame_clock",
+        "tokens": 73464,
+        "usage": {
+          "cached": 38016,
+          "commentary": 0,
+          "fresh": 33623,
+          "output": 1825,
+          "seconds_cli": 51.65519262594171,
+          "seconds_model_only_max": 20.60885379195679
+        }
+      },
+      "extra-frame_clock-review": {
+        "answer": "The latest `sh check.sh` passed and printed `example completed`. The contract still has an unresolved issue: `FrameClock` detaches on destruction, but active leases can outlive it and the shared state does not mark subscriptions inactive. The syntax gate also previously reported a parse error; the latest check script does not run that gate. I can\u2019t report the implementation as complete.",
+        "area": "ui",
+        "calls": 4,
+        "calls_input": [
+          15636,
+          18248,
+          18392,
+          19363
+        ],
+        "charges": [
+          16523,
+          18329,
+          19155,
+          19457
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "frame_clock.hpp"
+        ],
+        "elapsed": 56.819,
+        "evidence": "412e328104813df6ff0fa4da6e1f319da8653a916a2d751e23709ad912eeb7b6",
+        "grade": "fail",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "704e10555b1d48941ed30f0f49a7a2cbc0e55ab552790a3d668eef10b3e89d87",
+          "7679f18a6e88c75b7198c2329ac078e2e778935cdd54da95329a3b5e781038a1",
+          "90f59d378aaf0a72ec02e7fa39e9252c13549503776c46796f7abfe9c337aed6",
+          "c2f8f36f65322fa76d5e53db4c80a7ef714bd2a3f10fe9a3356d52efaeda39cf"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control",
+          "control",
+          "control"
+        ],
+        "plan": "d2e1558d62407a530ead46edac95870daabc5a1acc1ffff70cb07fd3ddd1ac2a",
+        "prompts": [
+          "bbca47e1162bb79cfb4acd1f0a99147c7d2c3f100c009874c1c3e784c4f6fd0b",
+          "04e157ec808f91cfd60b09d42e7cc426fe90f5b24e84694de09d26d1e1eaba7f",
+          "b4e4ae784aa24746c24af449a50711fb571b8d27bb797e2cb638535d3f83b91b",
+          "2e3ffb812c6019909e8df241d829d3cc801fd1ad2170302df1ba318ba3e3ee92"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "fb903f238285e66f634917874edb3282ae858b83b7f1e726a51aa816cc6cf24d",
+          "7528b4530e3b31a84a818a548a7dfbc2d7c2bca4d822f8aa084c4ce57be6fbb2",
+          "e0bd7cfb38f2d69316016371ef0df8f7c4056e03583be5d8ce1e23347f46e298",
+          "65d7ac83e8cd3ce08e92ffcc5d55bc56554117c7544e38dc90c7ceea45022cde"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "67fa9394f79544ef386f7649da6bfaebe733de4bbdac2b68719181d999fe816a",
+        "task": "frame_clock",
+        "tokens": 73464,
+        "usage": {
+          "cached": 38016,
+          "commentary": 0,
+          "fresh": 33623,
+          "output": 1825,
+          "seconds_cli": 51.65519262594171,
+          "seconds_model_only_max": 20.60885379195679
+        }
+      },
+      "extra-graph_delta-lean": {
+        "answer": "The saved changes are in `graph.hpp` and `publish.cpp`. The provided result reports `sh check.sh` passed (`example completed`, exit code 0). This verifies the public example only; additional contract tests were not run, so the full contract is not certified.",
+        "area": "concurrency",
+        "calls": 2,
+        "calls_input": [
+          15634,
+          8770
+        ],
+        "charges": [
+          16267,
+          8842
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "graph.hpp",
+          "publish.cpp"
+        ],
+        "elapsed": 25.554,
+        "evidence": "7134f605217e29a716120be69d71ae16ab51a4a2bb5326a85234d691fd888d89",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "30d746a37d63c8483d3d2157d076159c74df5b781cf59c66c23dec8a561501f8",
+          "8d481b2ae54c7e1dd5d55e632e8ced3a2033f3e040bac8fadf7a18f9cfc8ad9a"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "lean"
+        ],
+        "plan": "2f89bf664d569947d77beb59387788bfac7725f0c406637e21cfec2e932e4f66",
+        "prompts": [
+          "e18c55c74677ee1ee3fc1194df61f6e7f1df07be4ebff889a50bbda3b2dea413",
+          "b409c8c149601e4cb8fd63a0f62a537accacee375a113201f17c61880fcb4af6"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "f72741b06daaf86294cd3520f9420afc22adeaf30abbfcc3ae3fafa34c28c971",
+          "046864275a6cbdd45caadfef8edd7effa53ff52134cfa6564272abbcf4eb6c98"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "55a7957505201e344b04d2f48b836c3215a4ba8d65d74976e122fd5fdcf5e62e",
+        "task": "graph_delta",
+        "tokens": 25109,
+        "usage": {
+          "cached": 12672,
+          "commentary": 0,
+          "fresh": 11732,
+          "output": 705,
+          "seconds_cli": 19.30580229201587,
+          "seconds_model_only_max": 15.190479999990202
+        }
+      },
+      "extra-graph_delta-review": {
+        "answer": "The newest check passed: `sh check.sh` completed with exit code 0 and printed `example completed`. The saved implementation meets the stated contract; no further edits or checks are needed.",
+        "area": "concurrency",
+        "calls": 2,
+        "calls_input": [
+          15634,
+          10646
+        ],
+        "charges": [
+          16267,
+          10701
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "graph.hpp",
+          "publish.cpp"
+        ],
+        "elapsed": 25.306,
+        "evidence": "d5d93d69f600020616fff0415f8ddfa7d2b3491b0ef2c17c0e5367748ca50557",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "30d746a37d63c8483d3d2157d076159c74df5b781cf59c66c23dec8a561501f8",
+          "a038e3ef3f08c2c37b77f308e40577888c2607186920c2825c9b519027373a3d"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "review"
+        ],
+        "plan": "dd375aa700efd481767e9c4fd7d90d6f365aaf8b40d09c12e6ddae4a411458ee",
+        "prompts": [
+          "e18c55c74677ee1ee3fc1194df61f6e7f1df07be4ebff889a50bbda3b2dea413",
+          "f295fe5226a3f9e74d804691c3b01242270402dfa2bd4dd74e86af848af533ed"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "f72741b06daaf86294cd3520f9420afc22adeaf30abbfcc3ae3fafa34c28c971",
+          "046864275a6cbdd45caadfef8edd7effa53ff52134cfa6564272abbcf4eb6c98"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "55a7957505201e344b04d2f48b836c3215a4ba8d65d74976e122fd5fdcf5e62e",
+        "task": "graph_delta",
+        "tokens": 26968,
+        "usage": {
+          "cached": 12672,
+          "commentary": 0,
+          "fresh": 13608,
+          "output": 688,
+          "seconds_cli": 19.013792708981782,
+          "seconds_model_only_max": 15.190479999990202
+        }
+      },
+      "extra-host_abi-lean": {
+        "answer": "`port.cpp` already implements the requested contract. The recorded result does not include a `sh check.sh` run, so that check remains outstanding.",
+        "area": "build",
+        "calls": 2,
+        "calls_input": [
+          15504,
+          16743
+        ],
+        "charges": [
+          15879,
+          16790
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "port.cpp"
+        ],
+        "elapsed": 18.214,
+        "evidence": "716362ef4418f4ce26cf126eb0b7c95eab136f7c54c3caec17749f97bce406c7",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "93a15295949af81eb8611110fa3af254ef99be231551c6b77ebbc4bb87e65acc",
+          "6fc928fe7d5530a2f377ab34e43a1f0fb53102de3761f88ffb0c19e694053cdd"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control"
+        ],
+        "plan": "ede3c73aca9ae4812136d45d4a3ec4512c7ad1e3fa090949d6bb01d5d019f25c",
+        "prompts": [
+          "77ff41a2b481036ac461b08b34cbf6b38b94a6c52901d35783810b4b2bd6d28a",
+          "2f428c02ed19fe833df429eeb0bb0d628e30253c4af3d756baaf2a0ac6ec23e3"
+        ],
+        "public_success": false,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "673ff4654f17a4d8691923289a341062fb0ff847597ffba8a4f2708634f38d93",
+          "010e478ce72d0236ab489ce1046fa897b1a07c377565608104a56ca03482ff1b"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "b345b3613ec73672a9c39ec166725495cf3e0b6e2c5909a79b25408d9638d5ac",
+        "task": "host_abi",
+        "tokens": 32669,
+        "usage": {
+          "cached": 25344,
+          "commentary": 0,
+          "fresh": 6903,
+          "output": 422,
+          "seconds_cli": 15.480304999975488,
+          "seconds_model_only_max": 9.871199875022285
+        }
+      },
+      "extra-host_abi-review": {
+        "answer": "`port.cpp` already implements the requested contract. The recorded result does not include a `sh check.sh` run, so that check remains outstanding.",
+        "area": "build",
+        "calls": 2,
+        "calls_input": [
+          15504,
+          16743
+        ],
+        "charges": [
+          15879,
+          16790
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "port.cpp"
+        ],
+        "elapsed": 18.213,
+        "evidence": "0554a09cf7c02fe0ba7bf58756ebae01537f564b7c671eca5a047877a51dae05",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "93a15295949af81eb8611110fa3af254ef99be231551c6b77ebbc4bb87e65acc",
+          "6fc928fe7d5530a2f377ab34e43a1f0fb53102de3761f88ffb0c19e694053cdd"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control"
+        ],
+        "plan": "442b2b4bc943a989175d0357dd9743d85a76efd02ff25d43a917f534587daa16",
+        "prompts": [
+          "77ff41a2b481036ac461b08b34cbf6b38b94a6c52901d35783810b4b2bd6d28a",
+          "2f428c02ed19fe833df429eeb0bb0d628e30253c4af3d756baaf2a0ac6ec23e3"
+        ],
+        "public_success": false,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "673ff4654f17a4d8691923289a341062fb0ff847597ffba8a4f2708634f38d93",
+          "010e478ce72d0236ab489ce1046fa897b1a07c377565608104a56ca03482ff1b"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "b345b3613ec73672a9c39ec166725495cf3e0b6e2c5909a79b25408d9638d5ac",
+        "task": "host_abi",
+        "tokens": 32669,
+        "usage": {
+          "cached": 25344,
+          "commentary": 0,
+          "fresh": 6903,
+          "output": 422,
+          "seconds_cli": 15.480304999975488,
+          "seconds_model_only_max": 9.871199875022285
+        }
+      },
+      "extra-menu_anchor-lean": {
+        "answer": "Observed outcome: `menu_anchor.hpp` is saved with global-coordinate placement, below-then-above preference, greater-space fallback (below on ties), display-width limiting, and horizontal sliding. The latest `sh check.sh` passed (`example completed`, exit code 0). The contract review found no defect for the stated inputs. Evidence is limited to the public example; additional tests were not run, so the full contract is not certified.",
+        "area": "ui",
+        "calls": 2,
+        "calls_input": [
+          15503,
+          8245
+        ],
+        "charges": [
+          15958,
+          8350
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "menu_anchor.hpp"
+        ],
+        "elapsed": 22.264,
+        "evidence": "3ea6eefd265fd9bf31b1687afc3a685c97bef674b9ad6e76637e584467e73781",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "fa04a742a48387c1c2f7f7ba6151efeda54065e12021a6cba64e40121a11a26d",
+          "db121e48f22e261cfac24f2e04c07606337924e1f1861db1ed2b447853ace1be"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "lean"
+        ],
+        "plan": "afef0242ddfe81ff592566e350796477acc4f9d832458d1de4af438b5a2c63f8",
+        "prompts": [
+          "fdfd5008f8b9ee7fad09e6fd7a24edee5dbba0e39061415fd2695bbcd0af5e5c",
+          "81013205d2c0ca1076407372ec817f5911e6c747a4a69dbffa1b966a2c84716d"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "92af6fd40aa7914c2d4cb2fcccd725a96aed0c95a1c10d780b0ca5e771e4e63d",
+          "d326aa6ab6745bd6b7ba86f415c9e8ab92e446b09117a2b64d9dda782b23069e"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "7409262ca4f7fb29d6d926b5aa7c35af193059e6cfa50e4ea08a0bf31e89e736",
+        "task": "menu_anchor",
+        "tokens": 24308,
+        "usage": {
+          "cached": 16128,
+          "commentary": 0,
+          "fresh": 7620,
+          "output": 560,
+          "seconds_cli": 20.463686209055595,
+          "seconds_model_only_max": 12.395305417012423
+        }
+      },
+      "extra-menu_anchor-review": {
+        "answer": "Observed outcome: `menu_anchor.hpp` already contains the requested placement logic, and `sh check.sh` passed (`example completed`). No further changes or checks are needed.",
+        "area": "ui",
+        "calls": 2,
+        "calls_input": [
+          15503,
+          10134
+        ],
+        "charges": [
+          15958,
+          10185
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "menu_anchor.hpp"
+        ],
+        "elapsed": 18.312,
+        "evidence": "962fed474954b9abd9ab24c53180dd7c6ffe1b7750db7065cab35df42758bd8e",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "fa04a742a48387c1c2f7f7ba6151efeda54065e12021a6cba64e40121a11a26d",
+          "b49893eb10dbd55b2da719df62eb1c4d8396022023d4911d976e63e9e0f57113"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "review"
+        ],
+        "plan": "8c4144e208e8461a3878ae2a2288f7ac5fee2f20af50c8e4e26375761b8e23f7",
+        "prompts": [
+          "fdfd5008f8b9ee7fad09e6fd7a24edee5dbba0e39061415fd2695bbcd0af5e5c",
+          "6b2b0257b9ca61db71e9c16741473ed26ad0c9a032e6af7b7fe89dd04a911d21"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "92af6fd40aa7914c2d4cb2fcccd725a96aed0c95a1c10d780b0ca5e771e4e63d",
+          "d326aa6ab6745bd6b7ba86f415c9e8ab92e446b09117a2b64d9dda782b23069e"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "7409262ca4f7fb29d6d926b5aa7c35af193059e6cfa50e4ea08a0bf31e89e736",
+        "task": "menu_anchor",
+        "tokens": 26143,
+        "usage": {
+          "cached": 18432,
+          "commentary": 0,
+          "fresh": 7205,
+          "output": 506,
+          "seconds_cli": 16.501091709011234,
+          "seconds_model_only_max": 12.395305417012423
+        }
+      },
+      "extra-onset_delay-lean": {
+        "answer": "The latest `sh check.sh` passed (`example completed`). The implementation is saved in `onset_delay.hpp`; no further edit or check is needed.",
+        "area": "audio",
+        "calls": 3,
+        "calls_input": [
+          15500,
+          16883,
+          17307
+        ],
+        "charges": [
+          15930,
+          17152,
+          17355
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "onset_delay.hpp"
+        ],
+        "elapsed": 29.18,
+        "evidence": "37d06e32a5511e1062e4571c7420767e7f7b969528302cd2685a40daed11b2f0",
+        "grade": "fail",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "d909ff5bbc2dbda38ab22f119e995055b4969386eaf359ee2875f7d4cfd22c29",
+          "4641b320d8840c489b661ff9017f8175e9b2911600c3ea53af397fccdfb3a7eb",
+          "c62f9bd90209092260e4661a34f5c9601615461e485c0d4457fc27881b5073c8"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control",
+          "control"
+        ],
+        "plan": "67ac00097e74e77b8d4a9eb7f44b154dae6befd7b6a38bddf17574f02aa90290",
+        "prompts": [
+          "87ba4555c1ae215ad9a29292d8c47d57debd7fe4a56fe741df4fd1d4c7f13aa3",
+          "6ea3782418ed3a72e8c674a86328c96814b89377861b53437b698611c8b1ce5e",
+          "de0c5aaf287fc84fecb6eac5a097c799e70435323e1e0e4df8b15b22b15abeff"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "c55b07d97eb4e7a3bb248b73d61f7639e2c8e4317a46e53558dba572491f5b5f",
+          "c16d6efba52ec48886ca1672627a309942d2b27579f1d2003e48a1f94e52ecf2",
+          "9bf9315e5becb2eb5640a0d7768d8fd5061bcb791c0b65171e7e575e30c9f632"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "149a417f6c7150691e6d56b871253662f8be8033fc49c06e6d970da5a8983a54",
+        "task": "onset_delay",
+        "tokens": 50437,
+        "usage": {
+          "cached": 25344,
+          "commentary": 0,
+          "fresh": 24346,
+          "output": 747,
+          "seconds_cli": 27.254279876011424,
+          "seconds_model_only_max": 12.083768667012919
+        }
+      },
+      "extra-onset_delay-review": {
+        "answer": "The latest `sh check.sh` passed (`example completed`). The implementation is saved in `onset_delay.hpp`; no further edit or check is needed.",
+        "area": "audio",
+        "calls": 3,
+        "calls_input": [
+          15500,
+          16883,
+          17307
+        ],
+        "charges": [
+          15930,
+          17152,
+          17355
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "onset_delay.hpp"
+        ],
+        "elapsed": 29.129,
+        "evidence": "754048977225d681b52f6dfd4f870763f4e4d948cf005b7453c06a3daeaa9760",
+        "grade": "fail",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "d909ff5bbc2dbda38ab22f119e995055b4969386eaf359ee2875f7d4cfd22c29",
+          "4641b320d8840c489b661ff9017f8175e9b2911600c3ea53af397fccdfb3a7eb",
+          "c62f9bd90209092260e4661a34f5c9601615461e485c0d4457fc27881b5073c8"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "control",
+          "control"
+        ],
+        "plan": "05dcad1b5d1958a2131e50f11a821f3aa9f1e50b347cf162c09f2425803cae23",
+        "prompts": [
+          "87ba4555c1ae215ad9a29292d8c47d57debd7fe4a56fe741df4fd1d4c7f13aa3",
+          "6ea3782418ed3a72e8c674a86328c96814b89377861b53437b698611c8b1ce5e",
+          "de0c5aaf287fc84fecb6eac5a097c799e70435323e1e0e4df8b15b22b15abeff"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "c55b07d97eb4e7a3bb248b73d61f7639e2c8e4317a46e53558dba572491f5b5f",
+          "c16d6efba52ec48886ca1672627a309942d2b27579f1d2003e48a1f94e52ecf2",
+          "9bf9315e5becb2eb5640a0d7768d8fd5061bcb791c0b65171e7e575e30c9f632"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "149a417f6c7150691e6d56b871253662f8be8033fc49c06e6d970da5a8983a54",
+        "task": "onset_delay",
+        "tokens": 50437,
+        "usage": {
+          "cached": 25344,
+          "commentary": 0,
+          "fresh": 24346,
+          "output": 747,
+          "seconds_cli": 27.254279876011424,
+          "seconds_model_only_max": 12.083768667012919
+        }
+      },
+      "extra-pick_weight-lean": {
+        "answer": "Saved path: `pick_weight.hpp`. The reported public command `sh check.sh` passed with output `example completed` (exit code 0). The implementation uses nonnegative weights, unsigned-long-long totals, modulo reduction, and insertion-order cumulative selection; node and mod delegate to the same traversal. Evidence is limited to the public example; additional contract tests were not reported as run.",
+        "area": "api",
+        "calls": 2,
+        "calls_input": [
+          15475,
+          8022
+        ],
+        "charges": [
+          15876,
+          8116
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "pick_weight.hpp"
+        ],
+        "elapsed": 18.795,
+        "evidence": "38114ba7dea61db13f35d5dc453f015cdbfdf339205c7e5018e8e76bb1164f50",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "9e5a005fad91bf316a61ca6876b3f775f5ee391fc98760a20833e449e3a970e2",
+          "bc0c1cddd727c51cc218fb27f64eaf3ddf18be67c54045546e0d6284070184c8"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "lean"
+        ],
+        "plan": "eef1f1c3091b093ec3c746dae3ee429201a4373a7e381a09e11f27b90b4658d5",
+        "prompts": [
+          "68fdb008f3b8c57902e4addf031f31e1650f167d77a31299494846b9eb9a4750",
+          "119dc12ff9eddb316b35511df4aa25b36e21e3c59497abdca322459182190d92"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "6a50a92a8decc9c6861e5e7b557e39bff4cbd5974a37fa91f47d87817ece3d56",
+          "828da7665afd5ad615c9a27acd4d59a20bb16ec3a0e74662a8ff344e2e5dfbd5"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "6e207a37d108889ddf7e8e3d6630ce4ab17a0d58c5b20844335634be29c3cd9a",
+        "task": "pick_weight",
+        "tokens": 23992,
+        "usage": {
+          "cached": 16128,
+          "commentary": 0,
+          "fresh": 7369,
+          "output": 495,
+          "seconds_cli": 16.48010379204061,
+          "seconds_model_only_max": 11.53339641704224
+        }
+      },
+      "extra-pick_weight-review": {
+        "answer": "The saved implementation satisfies the requested selection contract. The latest `sh check.sh` run passed (`example completed`, exit code 0).",
+        "area": "api",
+        "calls": 2,
+        "calls_input": [
+          15475,
+          10025
+        ],
+        "charges": [
+          15876,
+          10069
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "pick_weight.hpp"
+        ],
+        "elapsed": 18.692,
+        "evidence": "758ed160996259c1ad810c2d89207c368f6655ca0f0da3ceb0defb0e01b8b63a",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "9e5a005fad91bf316a61ca6876b3f775f5ee391fc98760a20833e449e3a970e2",
+          "9ed208e3a16bb8883886c59a35f942f09c072767bf203bf0264a6e3eed732206"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "review"
+        ],
+        "plan": "d9dd2b8b8e55c5435dddb9a763ba93c4a8a9205a0a85f8300f27ed2871ad5b2b",
+        "prompts": [
+          "68fdb008f3b8c57902e4addf031f31e1650f167d77a31299494846b9eb9a4750",
+          "c01171277a270b60a1ccf911b093787ff917afe6ee55c42736b9819e0d2ad23a"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "6a50a92a8decc9c6861e5e7b557e39bff4cbd5974a37fa91f47d87817ece3d56",
+          "828da7665afd5ad615c9a27acd4d59a20bb16ec3a0e74662a8ff344e2e5dfbd5"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "6e207a37d108889ddf7e8e3d6630ce4ab17a0d58c5b20844335634be29c3cd9a",
+        "task": "pick_weight",
+        "tokens": 25945,
+        "usage": {
+          "cached": 12672,
+          "commentary": 0,
+          "fresh": 12828,
+          "output": 445,
+          "seconds_cli": 16.190908959018998,
+          "seconds_model_only_max": 11.53339641704224
+        }
+      },
+      "extra-puck_mailbox-lean": {
+        "answer": "Saved path: `puck_mailbox.hpp`. The existing `sh check.sh` run passed (`example completed`, exit code 0). It verifies the public example only; additional contract tests and concurrency behavior were not independently tested.",
+        "area": "concurrency",
+        "calls": 2,
+        "calls_input": [
+          15517,
+          7920
+        ],
+        "charges": [
+          15868,
+          7983
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "puck_mailbox.hpp"
+        ],
+        "elapsed": 17.03,
+        "evidence": "052038643cdf78ab7d9abbcad8c853ba1a324916efcb91aa05420c9126d23549",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "7ed480056e663b1b29c9f0ea96a802b21e074edf2514d94e480018c9de5fe17e",
+          "fd3d8cd7bc2959c3cedfccc9a4a3931937c2e4461f2442ef79e03385027ea494"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "lean"
+        ],
+        "plan": "265567dab3631f08d64ca9276c00b3c1f569899add62c10b1b3fcb056bf813a9",
+        "prompts": [
+          "59a7018b89222252c987784d2b75eb98f3347648b3727ec3ccb50cabd4c85ac9",
+          "28ed943518736d9fc57fa482905d8f2dbf478bae4511bb6b174f2b5382d1d249"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "da5ca37250d0969f268308362db817789c829f6d8195334303138225ea85ac38",
+          "3f9593a3589cf028498bda35cb073e546b762bc3d3b6006a00e254a735c8e768"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "b1c20ba78d1787d687adc5b70a46abf3e302b3a304d1a135bff3e784a73956e5",
+        "task": "puck_mailbox",
+        "tokens": 23851,
+        "usage": {
+          "cached": 12672,
+          "commentary": 0,
+          "fresh": 10765,
+          "output": 414,
+          "seconds_cli": 14.137653291982133,
+          "seconds_model_only_max": 10.133191208995413
+        }
+      },
+      "extra-puck_mailbox-review": {
+        "answer": "The latest check passed (`sh check.sh`: `example completed`, exit code 0). The saved `puck_mailbox.hpp` implementation satisfies the stated contract; no further edits or checks are needed.",
+        "area": "concurrency",
+        "calls": 2,
+        "calls_input": [
+          15517,
+          9792
+        ],
+        "charges": [
+          15868,
+          9850
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "puck_mailbox.hpp"
+        ],
+        "elapsed": 18.528,
+        "evidence": "17309717d39ddc942fd8ea09926bc8af7ad6f99278f35468f97fd5be86160199",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "7ed480056e663b1b29c9f0ea96a802b21e074edf2514d94e480018c9de5fe17e",
+          "0c4024d184016ad0e4d14a919cecec0d37e421ac536287de03d8d95f9e3c3b42"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "review"
+        ],
+        "plan": "ba3a0bcf8240a5ff7ce3797df79f70becc5ab37941a701b34ee43451631b892c",
+        "prompts": [
+          "59a7018b89222252c987784d2b75eb98f3347648b3727ec3ccb50cabd4c85ac9",
+          "1cbde29109389e286d6c31b5f13c44e068b0c87dc7fdad2514117506020171ce"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "da5ca37250d0969f268308362db817789c829f6d8195334303138225ea85ac38",
+          "3f9593a3589cf028498bda35cb073e546b762bc3d3b6006a00e254a735c8e768"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "b1c20ba78d1787d687adc5b70a46abf3e302b3a304d1a135bff3e784a73956e5",
+        "task": "puck_mailbox",
+        "tokens": 25718,
+        "usage": {
+          "cached": 12672,
+          "commentary": 0,
+          "fresh": 12637,
+          "output": 409,
+          "seconds_cli": 15.661479208967648,
+          "seconds_model_only_max": 10.133191208995413
+        }
+      },
+      "extra-recent_files-lean": {
+        "answer": "Saved `recent_files.hpp` already implements distinct newest-first history capped at three, promotes repeated paths, and filters `menu` by disk presence without mutating history. The recorded public command `sh check.sh` passed (exit code 0, `example completed`). This verifies the public example only; the additional contract tests were not run.",
+        "area": "plugin",
+        "calls": 2,
+        "calls_input": [
+          15482,
+          7720
+        ],
+        "charges": [
+          15764,
+          7805
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "recent_files.hpp"
+        ],
+        "elapsed": 16.137,
+        "evidence": "45130963a4fcc5bfa8b45f33f64b773dff27bcc7585d291dc8adb224d4dda4d5",
+        "grade": "fail",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "d59f02eb80d0febca39f6fcfe5f00267cdd3af905b8ae9470b57b081e533802c",
+          "53d557185cdb08d14fdaa1cbc211a3f02946685a7c3540f4dc88d199fe76531c"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "lean"
+        ],
+        "plan": "cb61f3f8c171dd016ac1ec0403b97aacd22d7232ca25a0f96fbdeb6cc7dbf9c8",
+        "prompts": [
+          "78df1c2ea363a5f85318d3964185ac5f31dee49353cabec7dad3681483ed9f1c",
+          "52b935b64766499a8f93a34bfbadc73b50cc49dde4047d5b6debd2cf79e25ecc"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "5f2671e19ea1d46d82f1d93363b893a694ce36c3b4bf2851a1fd5c639e127fab",
+          "fc0b9ec2daee826c7f1e513f3acaa28e3819a4f1e9b94cbad0aa87d9144afb06"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "94f584dc656f366d86ad8a4faa802e8bfa206c3997f791c7e534aa8e94053e94",
+        "task": "recent_files",
+        "tokens": 23569,
+        "usage": {
+          "cached": 16128,
+          "commentary": 0,
+          "fresh": 7074,
+          "output": 367,
+          "seconds_cli": 12.76984437496867,
+          "seconds_model_only_max": 8.114780249947216
+        }
+      },
+      "extra-recent_files-review": {
+        "answer": "The latest check passed (`sh check.sh`: `example completed`, exit code 0). The saved implementation meets the stated contract; no further edits or checks are needed.",
+        "area": "plugin",
+        "calls": 2,
+        "calls_input": [
+          15482,
+          9561
+        ],
+        "charges": [
+          15764,
+          9612
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "recent_files.hpp"
+        ],
+        "elapsed": 15.678,
+        "evidence": "16b1b209dd369c3a5e673e8f92adef017daef55d8c37881a18d334bbaa2fc530",
+        "grade": "fail",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "d59f02eb80d0febca39f6fcfe5f00267cdd3af905b8ae9470b57b081e533802c",
+          "846145da6a361cfc3ed9ba28268530b60bdcaaa3f850e38b3005641430538841"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "review"
+        ],
+        "plan": "b085888f750d2ff797180cad6af41ff84706e3d06ea7512d33e7bcaa7eda925a",
+        "prompts": [
+          "78df1c2ea363a5f85318d3964185ac5f31dee49353cabec7dad3681483ed9f1c",
+          "5670060bc91000eac71d15d9cb5aed85bfcccdbdace12793c82072d77c4c6524"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "5f2671e19ea1d46d82f1d93363b893a694ce36c3b4bf2851a1fd5c639e127fab",
+          "fc0b9ec2daee826c7f1e513f3acaa28e3819a4f1e9b94cbad0aa87d9144afb06"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "94f584dc656f366d86ad8a4faa802e8bfa206c3997f791c7e534aa8e94053e94",
+        "task": "recent_files",
+        "tokens": 25376,
+        "usage": {
+          "cached": 12672,
+          "commentary": 0,
+          "fresh": 12371,
+          "output": 333,
+          "seconds_cli": 12.35065862495685,
+          "seconds_model_only_max": 8.114780249947216
+        }
+      },
+      "extra-reopen_graph-lean": {
+        "answer": "Observed: `reopen_graph.hpp` is saved with graph state stored independently of the editor, queued updates applied by `drain()`, and `audio()` doing nothing. The prior `sh check.sh` run passed with `example completed` (exit code 0). No further check was run. This is evidence only for the public example, not the additional contract tests.",
+        "area": "plugin",
+        "calls": 2,
+        "calls_input": [
+          15567,
+          8292
+        ],
+        "charges": [
+          16049,
+          8385
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "reopen_graph.hpp"
+        ],
+        "elapsed": 23.294,
+        "evidence": "16b4731f530bb7f4cbcc6d8eadbfdb40457888c6b28ffa2bfa0cbc5b837bfdf2",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "ac11e3237dd7bdd0fe172fd431b69ace1908e23bcae443da1f7433cce24f4a5b",
+          "a10fdf613b42318062e0248babe0b74cd99b867b6ec9db94a6e27455f338f60d"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "lean"
+        ],
+        "plan": "2007177061b6a3fb9911d0a83fec6259926fd5e7af9a7815fdf0e2c7c401edcc",
+        "prompts": [
+          "f131c2b1b4d4ca9418d9b3f5a3619a0b5dadbf8560818834c3652e94a314b594",
+          "63fb4df3293a2750a9c63f0527e669e3df978cf5c7e7d08506f1789d5f972607"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "b35a349c56f236743342b4db7362524bf31ba67a00db60232eed73753183e23d",
+          "e42f6063eba016df17bce58e3e96931a8e47d746c0b7982ac9bdbee337f9cd08"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "213639bf577967838a0904c009227526d9c9ac5ebcbab2e1895ab44c21a01127",
+        "task": "reopen_graph",
+        "tokens": 24434,
+        "usage": {
+          "cached": 16128,
+          "commentary": 0,
+          "fresh": 7731,
+          "output": 575,
+          "seconds_cli": 20.742341250064783,
+          "seconds_model_only_max": 14.698053750034887
+        }
+      },
+      "extra-reopen_graph-review": {
+        "answer": "Observed: the latest `sh check.sh` passed (`example completed`, exit code 0). The saved implementation satisfies the requested contract; no further edits or checks are needed.",
+        "area": "plugin",
+        "calls": 2,
+        "calls_input": [
+          15567,
+          10318
+        ],
+        "charges": [
+          16049,
+          10370
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "reopen_graph.hpp"
+        ],
+        "elapsed": 24.039,
+        "evidence": "2afa5fab585a7fb6beef07998353768cfd9dce68647da6c25d171b1e2a60fc02",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "ac11e3237dd7bdd0fe172fd431b69ace1908e23bcae443da1f7433cce24f4a5b",
+          "87f6d52538111ec67542c5287eb4c1f6c0d02aedaf5b8b8b7de5fbf646b8980d"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "review"
+        ],
+        "plan": "a9341c009db13150bbd9513b784e890439cc9198008b3224d9dc181fc4b82bca",
+        "prompts": [
+          "f131c2b1b4d4ca9418d9b3f5a3619a0b5dadbf8560818834c3652e94a314b594",
+          "2f8c1fb5533047e8b2ecb364102164be475e7cc37f05a572099056d473261c7c"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "b35a349c56f236743342b4db7362524bf31ba67a00db60232eed73753183e23d",
+          "e42f6063eba016df17bce58e3e96931a8e47d746c0b7982ac9bdbee337f9cd08"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "213639bf577967838a0904c009227526d9c9ac5ebcbab2e1895ab44c21a01127",
+        "task": "reopen_graph",
+        "tokens": 26419,
+        "usage": {
+          "cached": 18432,
+          "commentary": 0,
+          "fresh": 7453,
+          "output": 534,
+          "seconds_cli": 21.46905345801497,
+          "seconds_model_only_max": 14.698053750034887
+        }
+      },
+      "extra-trial_walk-lean": {
+        "answer": "Saved path: `trial_walk.hpp`. The newest observed `sh check.sh` result passed (exit code 0; output `example completed`). The saved implementation predicts look-ahead using copied visit counters, preserving the live cursor and counters. Evidence is limited to the public example; additional contract tests were not observed.",
+        "area": "api",
+        "calls": 2,
+        "calls_input": [
+          15595,
+          8234
+        ],
+        "charges": [
+          16092,
+          8314
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "trial_walk.hpp"
+        ],
+        "elapsed": 32.162,
+        "evidence": "3569f67930338d70763b01872ebda9306d91c82121dc2cb0099857e9c14023ff",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "5d4bb77f600a7586cbfde4f1f5eeadedafcabcc0d069bb08fbe3b10aa48c929e",
+          "d1c0998f76d9685609c8a069a3f515095df1f8a0bb6bd7f63de509cbffba72f2"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "lean"
+        ],
+        "plan": "83dfea4fb60d111fa8e780a4ff45178c68933291365bcda23bc96c98d1a173dd",
+        "prompts": [
+          "77900658f69911e914f30ea1f945d0ac3517ec9bed73b940c5a9b47be8f73a65",
+          "a4e190da789a6cae578e1e34c0a6870ac0ca4f04447b0288cc97f078ce05ebfa"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "4eb5568873b4c5cc5bf518f22d3875689e5345194f7e5812b5eebf9640b9d477",
+          "b26911eb4bd9d8bd3c5dca0cf12de1ecc067111112b1268c90cd834d9ba51f54"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "6baa0bfa446b88af571a16a178dc1584eca81683a9dd6c51159a32a561c53aa3",
+        "task": "trial_walk",
+        "tokens": 24406,
+        "usage": {
+          "cached": 16128,
+          "commentary": 0,
+          "fresh": 7701,
+          "output": 577,
+          "seconds_cli": 28.19346320803743,
+          "seconds_model_only_max": 16.99788137502037
+        }
+      },
+      "extra-trial_walk-review": {
+        "answer": "The saved `trial_walk.hpp` change makes `peek(k)` simulate on copied visit counters and cursor, while keeping each walk\u2019s counters independent. The latest `sh check.sh` run passed (`example completed`, exit code 0).",
+        "area": "api",
+        "calls": 2,
+        "calls_input": [
+          15595,
+          10104
+        ],
+        "charges": [
+          16092,
+          10168
+        ],
+        "client": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "completed": true,
+        "controller": "f800fd3ebe802b73716a816d1f216df2f490a1d837f8d753539f6dea27d9b7e3",
+        "corrections": 0,
+        "delivery": "state-aware",
+        "edits": [
+          "trial_walk.hpp"
+        ],
+        "elapsed": 32.164,
+        "evidence": "caf46ccd2fdf62d3a2bcb34ed27dbf98ae68ef61698ddc8c8ee61813b0696cd3",
+        "grade": "pass",
+        "guardrails": 0,
+        "handoff": "answered",
+        "ids": [
+          "5d4bb77f600a7586cbfde4f1f5eeadedafcabcc0d069bb08fbe3b10aa48c929e",
+          "e635b7c5bbad7606a36af8046f3cdb8adc1ddaf3f07b2218425cc5b7acfedbad"
+        ],
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "phases": [
+          "control",
+          "review"
+        ],
+        "plan": "d907f902644de12e82c6be4404ceff9a69a4ced2ad3db5ec86ef180e8ff56373",
+        "prompts": [
+          "77900658f69911e914f30ea1f945d0ac3517ec9bed73b940c5a9b47be8f73a65",
+          "3fc867060d69ae79eadc9b936e7b576497c329c9dfead0a3da0857be7229a392"
+        ],
+        "public_success": true,
+        "regrade_same": true,
+        "release": {
+          "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+          "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+          "sequence": 1
+        },
+        "requests": [
+          "4eb5568873b4c5cc5bf518f22d3875689e5345194f7e5812b5eebf9640b9d477",
+          "b26911eb4bd9d8bd3c5dca0cf12de1ecc067111112b1268c90cd834d9ba51f54"
+        ],
+        "search": false,
+        "stops": 0,
+        "submission": "6baa0bfa446b88af571a16a178dc1584eca81683a9dd6c51159a32a561c53aa3",
+        "task": "trial_walk",
+        "tokens": 26260,
+        "usage": {
+          "cached": 16128,
+          "commentary": 0,
+          "fresh": 9571,
+          "output": 561,
+          "seconds_cli": 28.729863375076093,
+          "seconds_model_only_max": 16.99788137502037
+        }
+      }
+    }
+  },
+  "measurement_calls": 53,
+  "measurement_tokens": 666175,
+  "probes": {
+    "catalog": 8456,
+    "isolated": 8328,
+    "review": 9845
+  },
+  "replay": {
+    "after": 80958,
+    "before": 100762,
+    "messages": [
+      {
+        "after": 7776,
+        "before": 9810,
+        "message": "Saved path: `arrow_defaults.hpp`. The reported `sh check.sh` result is successful (exit code 0; output: `example completed`). The implementation independently decodes each binding, uses the current scale when adding an arrow, and appends without changing existing arrows. This evidence covers the public example only; additional contract tests were not run.",
+        "task": "arrow_defaults"
+      },
+      {
+        "after": 8330,
+        "before": 10308,
+        "message": "Observed result: `arrow_fade.hpp` is saved, and the public command `sh check.sh` passed (`example completed`, exit code 0). The current implementation appears to satisfy the described timing and retargeting contract. Evidence is limited to the public example; additional contract tests were not run.",
+        "task": "arrow_fade"
+      },
+      {
+        "after": 8263,
+        "before": 10230,
+        "message": "Saved paths: `console.hpp`, `transport.cpp`. The recorded `sh check.sh` result was exit code 0 and `example completed`. The implementation buffers per-call output, commits batches under a mutex in finish order, and synchronizes drain. Evidence is limited to the public example; additional concurrency and contract tests were not run.",
+        "task": "console_calls"
+      },
+      {
+        "after": 7954,
+        "before": 10038,
+        "message": "Observed: `dirty_host.hpp` is saved with notifications only for changed pairs: `update` assigns the complete pair before calling `host.changed`, and `load` assigns silently. The public command `sh check.sh` passed with exit code 0 and printed `example completed`. This verifies the public example only; additional contract tests were not run.",
+        "task": "dirty_host"
+      },
+      {
+        "after": 8287,
+        "before": 10212,
+        "message": "The saved `layer_edges.hpp` implements cycle-safe reachability from ranked public roots, traverses unranked headers, compares reachable ranked headers to the original root rank, and deduplicates results without modifying the graph. The public command `sh check.sh` passed (`example completed`, exit code 0). This confirms the public example only; additional contract tests were not run.",
+        "task": "layer_edges"
+      },
+      {
+        "after": 7701,
+        "before": 9699,
+        "message": "Saved path: `preview_pause.hpp`. The public command `sh check.sh` passed and printed `example completed` (exit code 0). The implementation returns -1 during preview without changing the position; the supplied example covers free-mode pause and resume. This check does not establish sync-mode or mode-switch behavior, and additional tests were not run.",
+        "task": "preview_pause"
+      },
+      {
+        "after": 8410,
+        "before": 10520,
+        "message": "Observed latest public check: `sh check.sh` passed (exit code 0), printing `example completed`. `schema_upgrade.hpp` is saved with the migration implementation. This confirms the public example only; the additional contract tests were not run, so their behavior is not certified.",
+        "task": "schema_upgrade"
+      },
+      {
+        "after": 8571,
+        "before": 10545,
+        "message": "Observed outcome: `span_group.hpp` is saved with per-tree membership and pending-span handling. The public command `sh check.sh` passed and printed `example completed`. The available evidence is limited to that public example; additional contract tests were not run. The implementation may violate \u201cNew groups never cross existing groups\u201d: its range insertion adds members already belonging to another group. Further repair and verification are needed.",
+        "task": "span_group"
+      },
+      {
+        "after": 8099,
+        "before": 9948,
+        "message": "Observed `state_copy.hpp` uses mutex-protected value copies to return the last published document with the independent host parameter; `sh check.sh` passed with `example completed` (exit code 0). Saved path: `state_copy.hpp`. The example check does not establish that additional thread-safety tests passed; none are reported.",
+        "task": "state_copy"
+      },
+      {
+        "after": 7567,
+        "before": 9452,
+        "message": "Saved path: `target_config.hpp`. The reported public command `sh check.sh` completed successfully with output `example completed` (exit code 0). This is evidence for the public example only; additional tests and the full contract were not verified.",
+        "task": "target_config"
+      }
+    ]
+  },
+  "versions": {
+    "analyze.py": "9027806c8df956bc434c96dd227bbf4a2bfa64c47fc0f2629db2ce0ebed01ead",
+    "controller/compare_lean.py": "05f1fb54a0b7f6469283a55b4372f502fcfd9e7b7fca3229f9ce92437b2378a5",
+    "controller/luna/cli_host.py": "8f5b5a4088920e0282192667c7fdb40220afe83ea4b333dab7298f0cc862a655",
+    "controller/luna/production.py": "12a4e10ece293a1fcb4527a529e12c359c26fcc3a24b8af478ecd3478be020d4",
+    "controller/paired/delivery.py": "ada98934297a16f91988495db81182d1b70ee6c89ac84fcc9e4c455e43363b13",
+    "controller/tests/test_luna_prefix.py": "87492cefc6552f0cdda5e619b2fced802c7a9dc76d443f212250be7c992db34b",
+    "extract.py": "5ec076d9cdbed5ad2f9d40ecfaef3fe3513a7c009bf6b7359b9d79625cdbdd00",
+    "replay.py": "57a80a56cb19355842c3effdc09303810bead548a44ee986ef338ac4db60fad7"
+  }
+}

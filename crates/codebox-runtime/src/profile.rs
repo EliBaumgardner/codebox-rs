@@ -63,9 +63,29 @@ pub const GUARD_DECLARATION_GROUPS: &str = "declaration_groups";
 /// lines the turn changed, where `stop_gates` runs the harness's own quick scan of five rules. No profile
 /// has it by default: a `--turn-profile` file or a project's flow switches it on.
 pub const GUARD_FULL_GATES: &str = "full_gates";
+/// Before an edit of a C++ header reaches the disk, compiles two source files that include the header as
+/// the edit would leave it and links them, and refuses an edit that makes a header that linked stop
+/// linking. After each edit of a header it adds the isolated check's results to the edit's result (syntax,
+/// linkage, and behavior from the project's tests that include the header), and the harness's own scan
+/// does not warn against `inline` in a header. No profile has it by default: a `--turn-profile` file or a
+/// project's flow switches it on.
+pub const GUARD_HEADER_LINK: &str = "header_link";
+/// When a model's reply is cut off at the output limit with no text and no tool call, on a turn that may
+/// write, read one file and changed none, asks the model once for one `edit` call on that file in place of
+/// failing the turn. No profile has it by default: a `--turn-profile` file or a project's flow switches
+/// it on.
+pub const GUARD_CUT_OFF_RECOVERY: &str = "cut_off_recovery";
+/// After the first edit of a C++ header in a turn that may write, asks the model once, in a call of its
+/// own that is shown the user's request and the header's declarations and no function body, for boundary
+/// cases: calls of the header's functions with the values the request requires them to return. The harness
+/// compiles the cases against the header as the edit left it and runs each, and adds the ones that do not
+/// hold to the edit's result, with what the call returned. Every later edit of that header in the turn runs
+/// the same cases again, and the model call that follows cases that do not hold asks for no reasoning, twice
+/// a turn at most. No profile has it by default: a `--turn-profile` file or a project's flow switches it on.
+pub const GUARD_BOUNDARY_CASES: &str = "boundary_cases";
 
 /// Every check name a profile, a `--turn-profile` file or a project's flow may switch on.
-pub const GUARD_NAMES: [&str; 9] = [
+pub const GUARD_NAMES: [&str; 12] = [
     GUARD_MOVED_BLOCK,
     GUARD_ORPHANED_CALLER,
     GUARD_TESTS_DELEGATION,
@@ -75,6 +95,9 @@ pub const GUARD_NAMES: [&str; 9] = [
     GUARD_REPLY_PATHS,
     GUARD_DECLARATION_GROUPS,
     GUARD_FULL_GATES,
+    GUARD_HEADER_LINK,
+    GUARD_CUT_OFF_RECOVERY,
+    GUARD_BOUNDARY_CASES,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -319,8 +342,10 @@ mod tests {
 
     #[test]
     fn audit_routes_readonly_and_substrings_do_not_escalate_to_write() {
-        let audit =
-            TurnProfile::classify_heuristic("audit crates/codebox-runtime/src/profile.rs", "general");
+        let audit = TurnProfile::classify_heuristic(
+            "audit crates/codebox-runtime/src/profile.rs",
+            "general",
+        );
         assert_eq!(audit.mode, TurnMode::Analysis);
         assert_eq!(audit.permission_mode, PermissionMode::ReadOnly);
         assert_eq!(audit.subagent_route, SubagentRoute::IndependentAnalyst);
@@ -341,8 +366,14 @@ mod tests {
 
         let audit_and_fix =
             TurnProfile::classify_heuristic("audit and fix the bug in Engine.cpp", "cxx");
-        assert_eq!(audit_and_fix.permission_mode, PermissionMode::WorkspaceWrite);
-        assert_eq!(audit_and_fix.subagent_route, SubagentRoute::IndependentAnalyst);
+        assert_eq!(
+            audit_and_fix.permission_mode,
+            PermissionMode::WorkspaceWrite
+        );
+        assert_eq!(
+            audit_and_fix.subagent_route,
+            SubagentRoute::IndependentAnalyst
+        );
 
         let refactor = TurnProfile::classify_heuristic("refactor TraversalDispatcher", "cxx");
         assert_eq!(refactor.mode, TurnMode::Deep);

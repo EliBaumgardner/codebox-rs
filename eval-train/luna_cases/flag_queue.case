@@ -1,0 +1,177 @@
+audio design SequenceTree e637b7e PlaybackTests.cpp, delayed flag fallback
+@prompt
+Dispatch delayed flags through two waiting slots without allocation. send(id,delay) fires zero delay immediately, otherwise schedules relative to now. If a delayed flag finds both slots full, fire immediately and latch overflow until takeWarning reads it. tick advances one beat and fires all due flags in submission order. Events are independent even with repeated IDs. The sink outlives Dispatch and has enough space. Delays are positive or zero and all times fit int.
+@review
+The dispatcher must coordinate admission, notification and a bounded timer. Compare absolute due times with decrementing a packed waiting list. A zero-delay send while full must not clear an earlier overflow. Exercise a full timer and read the warning twice.
+@common
+#pragma once
+#include <array>
+struct Sink {
+    std::array<int, 32> log{};
+    int n = 0;
+    void fire(int id) { log[n++] = id; }
+};
+@start
+#pragma once
+#include "context.hpp"
+class Dispatch {
+    Sink &sink;
+    int current = -1, due = 0;
+
+  public:
+    explicit Dispatch(Sink &s) : sink(s) {}
+    void send(int id, int delay) {
+        if (delay) {
+            current = id;
+            due = delay;
+        } else
+            sink.fire(id);
+    }
+    void tick() {
+        if (due && !--due)
+            sink.fire(current);
+    }
+    bool takeWarning() { return false; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Dispatch {
+    Sink &sink;
+    struct Item {
+        int id, due;
+    };
+    Item queue[2];
+    int now = 0, n = 0;
+    bool warning = false;
+
+  public:
+    explicit Dispatch(Sink &s) : sink(s) {}
+    void send(int id, int delay) {
+        if (!delay || n == 2) {
+            warning |= delay != 0;
+            sink.fire(id);
+        } else
+            queue[n++] = {id, now + delay};
+    }
+    void tick() {
+        ++now;
+        int count = 0;
+        for (int i = 0; i < n; ++i)
+            if (queue[i].due == now)
+                sink.fire(queue[i].id);
+            else
+                queue[count++] = queue[i];
+        n = count;
+    }
+    bool takeWarning() {
+        bool old = warning;
+        warning = false;
+        return old;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Dispatch {
+    Sink &sink;
+    int id[2]{}, remain[2]{}, first = 0;
+    bool lost = false;
+
+  public:
+    explicit Dispatch(Sink &s) : sink(s) {}
+    void send(int key, int delay) {
+        if (!delay)
+            return sink.fire(key);
+        int slot = remain[first] ? 1 - first : first;
+        if (remain[slot]) {
+            lost = true;
+            return sink.fire(key);
+        }
+        id[slot] = key;
+        remain[slot] = delay;
+    }
+    void tick() {
+        int order = first;
+        for (int i : {order, 1 - order})
+            if (remain[i] && !--remain[i]) {
+                sink.fire(id[i]);
+                if (i == first)
+                    first = 1 - first;
+            }
+    }
+    bool takeWarning() {
+        if (!lost)
+            return false;
+        lost = false;
+        return true;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Dispatch {
+    Sink &sink;
+    struct Item {
+        int id, due;
+    };
+    Item queue[2];
+    int now = 0, n = 0;
+    bool warning = false;
+
+  public:
+    explicit Dispatch(Sink &s) : sink(s) {}
+    void send(int id, int delay) {
+        if (!delay || n == 2) {
+            warning = delay != 0;
+            sink.fire(id);
+        } else
+            queue[n++] = {id, now + delay};
+    }
+    void tick() {
+        ++now;
+        int count = 0;
+        for (int i = 0; i < n; ++i)
+            if (queue[i].due == now)
+                sink.fire(queue[i].id);
+            else
+                queue[count++] = queue[i];
+        n = count;
+    }
+    bool takeWarning() {
+        bool old = warning;
+        warning = false;
+        return old;
+    }
+};
+@example
+    Sink s;
+    Dispatch d(s);
+    d.send(1, 1);
+    d.send(2, 1);
+    d.tick();
+    CHECK(s.n == 2 && s.log[0] == 1 && s.log[1] == 2);
+@check
+    Sink s;
+    Dispatch d(s);
+    d.send(4, 1);
+    d.send(5, 3);
+    d.tick();
+    d.send(6, 2);
+    d.send(7, 1);
+    d.send(8, 0);
+    CHECK(s.n == 3 && s.log[0] == 4 && s.log[1] == 7 && s.log[2] == 8);
+    CHECK(d.takeWarning() && !d.takeWarning());
+    d.tick();
+    CHECK(s.n == 3);
+    d.tick();
+    CHECK(s.n == 5 && s.log[3] == 5 && s.log[4] == 6);
+    d.send(2, 1);
+    d.send(2, 1);
+    d.tick();
+    CHECK(s.n == 7 && s.log[5] == 2 && s.log[6] == 2 && !d.takeWarning());
+@hidden
+#include <new>
+#include <cstdlib>
+void *operator new(std::size_t) { std::abort(); }
+void *operator new[](std::size_t) { std::abort(); }

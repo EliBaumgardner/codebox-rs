@@ -1,0 +1,7 @@
+[
+ {"id":"multihop","prompt":"What value does helper() in src/main.rs return? Work it out from the code.","check":"answer_has","any":["22"]},
+ {"id":"locate","prompt":"Which file defines the maximum number of retries, and what is the value?","check":"answer_has_all","all":["retry.rs","5"]},
+ {"id":"absent","prompt":"Does this project define a function named shutdown? Answer yes or no and say where you looked.","check":"answer_starts_no"},
+ {"id":"backoff","prompt":"How many milliseconds does backoff_ms wait before the third retry (attempt 2)?","check":"answer_has","any":["400"]},
+ {"id":"edit","prompt":"In src/math.rs add a public function triple(x: u32) -> u32 that returns x * 3. Change nothing else.","check":"edit_triple"}
+]

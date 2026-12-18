@@ -1,0 +1,58 @@
+--- a/unit.hpp
++++ b/unit.hpp
+@@ -1,4 +1,54 @@
+ #pragma once
+ #include "api.hpp"
+ using Ranges=std::vector<std::pair<int,int>>;
+-inline Ranges toggle(Ranges in,int lo,int hi){ return in; }
++namespace toggle_detail {
++inline void append(Ranges& out, long long lo, long long hi){
++    if(lo>=hi) return;
++    if(!out.empty() && static_cast<long long>(out.back().second)==lo){
++        out.back().second=static_cast<int>(hi);
++        return;
++    }
++    out.emplace_back(static_cast<int>(lo),static_cast<int>(hi));
++}
++inline Ranges normalize(const Ranges& in){
++    Ranges out;
++    for(const auto& span:in){
++        if(span.first>=span.second) continue;
++        if(!out.empty() && static_cast<long long>(span.first)<=static_cast<long long>(out.back().second)){
++            if(span.second>out.back().second) out.back().second=span.second;
++            continue;
++        }
++        out.push_back(span);
++    }
++    return out;
++}
++inline bool selected_at(const Ranges& ranges, std::size_t& index, long long point){
++    while(index<ranges.size() && static_cast<long long>(ranges[index].second)<=point) ++index;
++    if(index==ranges.size()) return false;
++    return static_cast<long long>(ranges[index].first)<=point;
++}
++}
++inline Ranges toggle(Ranges in,int lo,int hi){
++    Ranges normalized=toggle_detail::normalize(in);
++    if(lo>=hi) return normalized;
++    std::vector<long long> boundaries;
++    boundaries.reserve(normalized.size()*2+2);
++    boundaries.push_back(lo);
++    boundaries.push_back(hi);
++    for(const auto& span:normalized){
++        boundaries.push_back(span.first);
++        boundaries.push_back(span.second);
++    }
++    std::sort(boundaries.begin(),boundaries.end());
++    boundaries.erase(std::unique(boundaries.begin(),boundaries.end()),boundaries.end());
++    Ranges out;
++    std::size_t index=0;
++    for(std::size_t i=0;i+1<boundaries.size();++i){
++        long long left=boundaries[i];
++        long long right=boundaries[i+1];
++        bool selected=toggle_detail::selected_at(normalized,index,left);
++        bool toggled=static_cast<long long>(lo)<=left && left<static_cast<long long>(hi);
++        if(selected!=toggled) toggle_detail::append(out,left,right);
++    }
++    return out;
++}

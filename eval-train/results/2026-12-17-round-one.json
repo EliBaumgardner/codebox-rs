@@ -1,0 +1,734 @@
+{
+    "advance": false,
+    "builds": {
+        "H0": {
+            "log": "c0faa67d39db3269ecff6b824a15978f76493b7ca24cd2e1570405e3ae0c55dd",
+            "seconds": 115.7161554339691,
+            "sha256": "4d1db0e2c21957a4124d31ee89d751a8efc5fc9a7cb7532a15af34b7ce76f1ec",
+            "source": "d3a7f65f7ee01662b5d1c21a98aab3b7517ac6b3d7ae1851f7f664db1dfdc055"
+        },
+        "copy": {
+            "log": "9252248238e59b5b13101f62375ea78dd6ea762721b1ac3166763a02f4c965c2",
+            "seconds": 115.30783484998392,
+            "sha256": "4d1db0e2c21957a4124d31ee89d751a8efc5fc9a7cb7532a15af34b7ce76f1ec",
+            "source": "d3a7f65f7ee01662b5d1c21a98aab3b7517ac6b3d7ae1851f7f664db1dfdc055"
+        },
+        "source": "d3a7f65f7ee01662b5d1c21a98aab3b7517ac6b3d7ae1851f7f664db1dfdc055",
+        "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.1\nLLVM version: 23.1.5\n"
+    },
+    "candidate_checks": {
+        "controls": {
+            "duplicate": {
+                "grade": "missing_edit",
+                "savings": {
+                    "bytes_removed": 174,
+                    "references": 1
+                }
+            },
+            "malformed": {
+                "grade": "fail",
+                "savings": {
+                    "bytes_removed": 0,
+                    "references": 0
+                }
+            },
+            "missing": {
+                "grade": "missing_edit",
+                "savings": {
+                    "bytes_removed": 0,
+                    "references": 0
+                }
+            },
+            "saved": {
+                "grade": "pass",
+                "savings": {
+                    "bytes_removed": 0,
+                    "references": 0
+                }
+            }
+        },
+        "plan": "ce7e65a1b0db8a1b1e2175e0cc5266efc576730a832a8db6c13676963c498e2e"
+    },
+    "chain": "aa686d3a7a464229f6c1e3e9c9e4d45ad21c4fd6bbb575ea222db201aa0d17f0",
+    "child": {
+        "log": "b2181427fe8e10eecb3b2fd518075b514ba76175a34b6c16539ef4abefdb4591",
+        "seconds": 112.9339461470372,
+        "sha256": "86adaa7b32f6936590ef58aadd452d3ea7494ea53f4f0ca078c547cafeb4d4dc",
+        "source": "6f5b39063b6e111f887be8b53b8614ae70308a9a9a15a9cb38c18d599ed94f39"
+    },
+    "complete_groups": 3,
+    "controller": "01cb1e811f3cf0d62de5246ae9dcb5e1a57cba421357a86fc99903f50d8aa526",
+    "counts": {
+        "H0": {
+            "compact": 0,
+            "fail": 3,
+            "graded": 4,
+            "incomplete_handoffs": 1,
+            "tokens_graded": 298596,
+            "verified": 1
+        },
+        "child": {
+            "compact": 1,
+            "fail": 1,
+            "graded": 4,
+            "incomplete_handoffs": 1,
+            "tokens_graded": 312338,
+            "verified": 3
+        },
+        "copy": {
+            "compact": 1,
+            "fail": 0,
+            "graded": 3,
+            "incomplete_handoffs": 0,
+            "tokens_graded": 241922,
+            "verified": 3
+        }
+    },
+    "host": {
+        "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+        "host_sha256": "3219c60eab84f13af36e06c3e82ff44446e1170e3b52855898e527dbd0e4672b",
+        "repair_profile": "review",
+        "version": "codex-cli 0.178.0"
+    },
+    "interrupted": [
+        {
+            "calls": 6,
+            "holder": {
+                "arm": "copy",
+                "repeat": 1,
+                "task": "mapping_history"
+            },
+            "observed_tokens": 110384,
+            "original_tokens": null,
+            "reason": "exhausted inference budget",
+            "receipt": "7c2050cb5502f1481550e5cd0b5fe2fa60968eba3d3bb37f3caf5154a908c20f",
+            "status": "invalid",
+            "unanswered_request": "4ef99546be446c0d0034eb2e46c4a7851d062765c263cf2394fb86408395414e"
+        }
+    ],
+    "parent": "H0",
+    "plan": "a4d445d2eb62491a4c4418881bdddbbaa054a7ae9304043823b6e6103d853b31",
+    "production": false,
+    "proposal": {
+        "advance": false,
+        "chain": "85173586bdf9716125807fca90aabc1a9a851004ce76b8cb0099d8bf35fd5a60",
+        "idea": {
+            "alternative": "The repeated failures may reflect task complexity or missed requirements rather than confusion between execution and verification.",
+            "component": "transcript",
+            "cost": "One prompt sentence; slight added instruction length and review effort on follow-up turns.",
+            "evidence": "a643c1da7b212bb6",
+            "falsifier": "If the next comparable trace acknowledges the findings but still concludes without checking them, the instruction did not address the mechanism.",
+            "mechanism": "On follow-up turns, add one sentence under \u201c## Conversation\u201d instructing the harness to separate tool execution from verification: a successful edit call does not establish correctness, and diagnostic findings require checking and resolving the stated criteria.",
+            "prediction": "Next trace: after an edit tool reports success with findings, the model checks those findings and revises or verifies against them before concluding.",
+            "risk": "A broad reminder may add friction or be ignored; it could also prompt unnecessary rechecking when no findings exist."
+        },
+        "parent": "H0",
+        "request": {
+            "changes": [
+                {
+                    "component": "transcript",
+                    "edit": {
+                        "after": "## Conversation\\nAfter an edit succeeds, check any reported findings against the stated criteria and resolve them before concluding.\\n",
+                        "before": "## Conversation\\n"
+                    }
+                }
+            ],
+            "patch": "93fb7105345fc8147aa09a0f89f5f0da17c802eba705f162e06ebe51765e5c33",
+            "root": "d3a7f65f7ee01662b5d1c21a98aab3b7517ac6b3d7ae1851f7f664db1dfdc055",
+            "source": "6f5b39063b6e111f887be8b53b8614ae70308a9a9a15a9cb38c18d599ed94f39"
+        },
+        "usage": {
+            "proposer": {
+                "calls": 2,
+                "seconds": 9.477540042018518,
+                "tokens": 28287,
+                "trials": 0
+            }
+        }
+    },
+    "provider_ids": 51,
+    "reconciler": "5569f625cffad94757885d6a367b9794c85018115f5375e00fd392d48e959a93",
+    "records": {
+        "live_rule.0.H0": {
+            "bill": {
+                "cached": 0,
+                "calls": 3,
+                "input": 50988,
+                "output": 809,
+                "tokens": 51797,
+                "unknown": 0
+            },
+            "status": "pass"
+        },
+        "live_rule.0.child": {
+            "bill": {
+                "cached": 0,
+                "calls": 2,
+                "input": 26157,
+                "output": 647,
+                "tokens": 26804,
+                "unknown": 0
+            },
+            "status": "pass"
+        },
+        "live_rule.0.copy": {
+            "bill": {
+                "cached": 0,
+                "calls": 2,
+                "input": 26151,
+                "output": 747,
+                "tokens": 26898,
+                "unknown": 0
+            },
+            "status": "pass"
+        },
+        "live_rule.1.H0": {
+            "status": "unstarted"
+        },
+        "live_rule.1.child": {
+            "status": "unstarted"
+        },
+        "live_rule.1.copy": {
+            "status": "unstarted"
+        },
+        "mapping_history.0.H0": {
+            "bill": {
+                "cached": 38016,
+                "calls": 5,
+                "input": 91672,
+                "output": 1325,
+                "tokens": 92997,
+                "unknown": 0
+            },
+            "status": "fail"
+        },
+        "mapping_history.0.child": {
+            "bill": {
+                "cached": 38016,
+                "calls": 4,
+                "input": 72926,
+                "output": 1521,
+                "tokens": 74447,
+                "unknown": 0
+            },
+            "status": "pass"
+        },
+        "mapping_history.0.copy": {
+            "bill": {
+                "cached": 34560,
+                "calls": 5,
+                "input": 89958,
+                "output": 1195,
+                "tokens": 91153,
+                "unknown": 0
+            },
+            "status": "pass"
+        },
+        "mapping_history.1.H0": {
+            "bill": {
+                "cached": 38016,
+                "calls": 4,
+                "input": 73832,
+                "output": 1457,
+                "tokens": 75289,
+                "unknown": 0
+            },
+            "status": "fail"
+        },
+        "mapping_history.1.child": {
+            "bill": {
+                "cached": 76250,
+                "calls": 5,
+                "input": 131349,
+                "output": 2299,
+                "tokens": 133648,
+                "unknown": 0
+            },
+            "status": "pass"
+        },
+        "mapping_history.1.copy": {
+            "bill": {
+                "cached": 63360,
+                "calls": 6,
+                "input": 108392,
+                "output": 1992,
+                "tokens": 110384,
+                "unknown": 1
+            },
+            "status": "interrupted"
+        },
+        "response_args.0.H0": {
+            "bill": {
+                "cached": 25344,
+                "calls": 4,
+                "input": 76655,
+                "output": 1858,
+                "tokens": 78513,
+                "unknown": 0
+            },
+            "status": "fail"
+        },
+        "response_args.0.child": {
+            "bill": {
+                "cached": 12672,
+                "calls": 4,
+                "input": 75847,
+                "output": 1592,
+                "tokens": 77439,
+                "unknown": 0
+            },
+            "status": "fail"
+        },
+        "response_args.0.copy": {
+            "bill": {
+                "cached": 58099,
+                "calls": 5,
+                "input": 121964,
+                "output": 1907,
+                "tokens": 123871,
+                "unknown": 0
+            },
+            "status": "pass"
+        },
+        "response_args.1.H0": {
+            "status": "unstarted"
+        },
+        "response_args.1.child": {
+            "status": "unstarted"
+        },
+        "response_args.1.copy": {
+            "status": "unstarted"
+        }
+    },
+    "reference": {
+        "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+        "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+        "sequence": 1
+    },
+    "reference_tokens": 4000000,
+    "reporter": "e5bac563b8e8a1c2c8c74ed5dd641626f389548b112af31d3b736b219cdb67a6",
+    "result": null,
+    "rows": [
+        {
+            "after_findings": [],
+            "answer_digest": "e597f50ac80236d2fdb902c07da4fd12811bd9bdc6c3223c4ad4f96a6ae3f441",
+            "arm": "child",
+            "calls": 2,
+            "compact_reviews": 1,
+            "exposed": 1,
+            "functional_grade": "pass",
+            "handoff": "answered",
+            "issues": [],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "331d6cd3cc9ee7a9fb2d619e37b5ec90c998aabb1c6b63ef6c9f6042a22400a5",
+            "repeat": 0,
+            "review_answer": false,
+            "seconds": 19.522,
+            "submission_digest": "a0d1390bce87fbcf06eb175457b1e8bea415b7c0851334582fcffc4dc35a9b38",
+            "task": "live_rule",
+            "tokens": 26804,
+            "verified_delivery": true
+        },
+        {
+            "after_findings": [],
+            "answer_digest": "ce1b8a0c3da1ef5f3f2df6b20b0af691ac80354134ae9cc78ad6561e1db84d03",
+            "arm": "copy",
+            "calls": 2,
+            "compact_reviews": 1,
+            "exposed": 0,
+            "functional_grade": "pass",
+            "handoff": "answered",
+            "issues": [],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "3c26f88694c384fc324978ccc354198d413d505ed118629d35271bfd8bb64a0a",
+            "repeat": 0,
+            "review_answer": false,
+            "seconds": 22.663,
+            "submission_digest": "c84d4debba5a61d3fcc8d628e48dc0e2d30731eaabb8e05f50b1b75ad717e743",
+            "task": "live_rule",
+            "tokens": 26898,
+            "verified_delivery": true
+        },
+        {
+            "after_findings": [
+                [
+                    "edit_file",
+                    "run_shell"
+                ]
+            ],
+            "answer_digest": "cd4ce126aa8ac7470f10d15edb96e306465ec8765072621199621371d076887b",
+            "arm": "H0",
+            "calls": 3,
+            "compact_reviews": 0,
+            "exposed": 0,
+            "functional_grade": "pass",
+            "handoff": "answered",
+            "issues": [],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "b75bb4537ee62b2b1ac02ec19d94edf0d187660c4b0d2ca8d915251754e08020",
+            "repeat": 0,
+            "review_answer": false,
+            "seconds": 26.523,
+            "submission_digest": "bb1c611ce23fcadc7f70b9a1b46f9371bbfce9b822f33920c32d52fed759b4aa",
+            "task": "live_rule",
+            "tokens": 51797,
+            "verified_delivery": true
+        },
+        {
+            "after_findings": [
+                []
+            ],
+            "answer_digest": "01420292aadfc4c8d9db0905b5eb56eb2c9b09314cf16dd5dc8b75b4316d60e7",
+            "arm": "copy",
+            "calls": 5,
+            "compact_reviews": 0,
+            "exposed": 0,
+            "functional_grade": "pass",
+            "handoff": "answered",
+            "issues": [],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "aa75560826c3e69e9d2a66415de9ceec3c6e18b5d084a0f99f3cce8f669ff270",
+            "repeat": 0,
+            "review_answer": false,
+            "seconds": 54.944,
+            "submission_digest": "e925c2c38c50280b50034a5696a191e7f51dd0afa96ff371dae3698defecfb33",
+            "task": "response_args",
+            "tokens": 123871,
+            "verified_delivery": true
+        },
+        {
+            "after_findings": [
+                []
+            ],
+            "answer_digest": "c564b3c1fcaa56bca7de2dcc6234d4be7c83faf272a3631d16cfa5a8e68e32f3",
+            "arm": "child",
+            "calls": 4,
+            "compact_reviews": 0,
+            "exposed": 3,
+            "functional_grade": "fail",
+            "handoff": "held",
+            "issues": [
+                "failed_grade",
+                "incomplete_handoff"
+            ],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "aa0bd2e44d6e1d67ee4d364e18c8eff26e36e0161420c10e5dd0cfc84c25d81f",
+            "repeat": 0,
+            "review_answer": false,
+            "seconds": 47.917,
+            "submission_digest": "04578dd4bfab4eac67f617477a285f62b2b5ccf92cb715a605de3cbfbf23cb41",
+            "task": "response_args",
+            "tokens": 77439,
+            "verified_delivery": false
+        },
+        {
+            "after_findings": [
+                []
+            ],
+            "answer_digest": "22c9877bd8705828d1345d7ac892fe508a10c9fec2b36c69dedb0155deebdcda",
+            "arm": "H0",
+            "calls": 4,
+            "compact_reviews": 0,
+            "exposed": 0,
+            "functional_grade": "fail",
+            "handoff": "answered",
+            "issues": [
+                "failed_grade"
+            ],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "99a670a49b26af23e974df8ff09b64c472266b101331722748f0dbee125f4164",
+            "repeat": 0,
+            "review_answer": true,
+            "seconds": 51.243,
+            "submission_digest": "9abf637b9d0d185f43e883b3950e323b3ac1de946964788a6fc3cb274f889818",
+            "task": "response_args",
+            "tokens": 78513,
+            "verified_delivery": false
+        },
+        {
+            "after_findings": [
+                []
+            ],
+            "answer_digest": "f580f89015e201a2ec2fb63bc828e3a24d0946492bee77dcbf50d72868854d10",
+            "arm": "copy",
+            "calls": 5,
+            "compact_reviews": 0,
+            "exposed": 0,
+            "functional_grade": "pass",
+            "handoff": "answered",
+            "issues": [],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "338a264e6b52bbb87ec80d58be6e63f14dd923369efb844c6ab4979af8c07838",
+            "repeat": 0,
+            "review_answer": false,
+            "seconds": 39.47,
+            "submission_digest": "fd6014edab3e153877a148d16db7051451e20e86ebd172f511d1bca71e9a16ae",
+            "task": "mapping_history",
+            "tokens": 91153,
+            "verified_delivery": true
+        },
+        {
+            "after_findings": [
+                []
+            ],
+            "answer_digest": "fc033f5ade880d91e36b6161168e501b06ac270c402f7b07a85c9b21e451d0b3",
+            "arm": "H0",
+            "calls": 5,
+            "compact_reviews": 0,
+            "exposed": 0,
+            "functional_grade": "fail",
+            "handoff": "answered",
+            "issues": [
+                "failed_grade"
+            ],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "219b3578c6a846495b9c85000d6c49b9cf4328da5689bfc733a00c178a628d8a",
+            "repeat": 0,
+            "review_answer": true,
+            "seconds": 42.268,
+            "submission_digest": "2d6714d6c062fb9cf38b801fe253c7b7b65e8889fe8a976cef16abcecf25db9e",
+            "task": "mapping_history",
+            "tokens": 92997,
+            "verified_delivery": false
+        },
+        {
+            "after_findings": [
+                [
+                    "edit_file",
+                    "edit_file"
+                ]
+            ],
+            "answer_digest": "486c3ce93cddacc2c58d3d2b18cb0dacd6134b9648314dc77958ba4c3e353dc5",
+            "arm": "child",
+            "calls": 4,
+            "compact_reviews": 0,
+            "exposed": 3,
+            "functional_grade": "pass",
+            "handoff": "answered",
+            "issues": [],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "4058894168b93b4b956660060e6113400066a2aceb1ed13a079f0052871fda26",
+            "repeat": 0,
+            "review_answer": false,
+            "seconds": 43.235,
+            "submission_digest": "853e1bf59b86d3d86c703b34d6267d9c888552cd12b68863dc45c853ddbeb526",
+            "task": "mapping_history",
+            "tokens": 74447,
+            "verified_delivery": true
+        },
+        {
+            "after_findings": [
+                []
+            ],
+            "answer_digest": "41883bb7c5c810c6d26defe37959be9d2bf05764ab2e3c6e97716f6b449a4ce2",
+            "arm": "H0",
+            "calls": 4,
+            "compact_reviews": 0,
+            "exposed": 0,
+            "functional_grade": "fail",
+            "handoff": "held",
+            "issues": [
+                "failed_grade",
+                "incomplete_handoff"
+            ],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "42793dfe6bef32d6cad4a277cd8a255fb582bc4afda93186d9eec6a00e37a9aa",
+            "repeat": 1,
+            "review_answer": false,
+            "seconds": 40.481,
+            "submission_digest": "9284f44dc0eb24b0a09a658dacbdaf7b565633f5e7466f4be92ec4e5c8f75cb8",
+            "task": "mapping_history",
+            "tokens": 75289,
+            "verified_delivery": false
+        },
+        {
+            "after_findings": [
+                []
+            ],
+            "answer_digest": "e822c2e48df2e84db37d3340d47ad91116312ef3be8c8249c70392b7a8a83e13",
+            "arm": "child",
+            "calls": 5,
+            "compact_reviews": 0,
+            "exposed": 4,
+            "functional_grade": "pass",
+            "handoff": "answered",
+            "issues": [],
+            "loader_check": null,
+            "public_example": true,
+            "receipt": "f118f59aa67a6ce2b707316bf47bf662889741ffbffa019daec34b633b16d78e",
+            "repeat": 1,
+            "review_answer": false,
+            "seconds": 60.891,
+            "submission_digest": "04f74e4a5b9210ea27f3ab459dd7fb5b551e74cc4c70d7cca87a5a15d414690f",
+            "task": "mapping_history",
+            "tokens": 133648,
+            "verified_delivery": true
+        }
+    ],
+    "schedule": [
+        [
+            {
+                "arm": "child",
+                "repeat": 0,
+                "task": "live_rule"
+            },
+            {
+                "arm": "copy",
+                "repeat": 0,
+                "task": "live_rule"
+            },
+            {
+                "arm": "H0",
+                "repeat": 0,
+                "task": "live_rule"
+            }
+        ],
+        [
+            {
+                "arm": "copy",
+                "repeat": 0,
+                "task": "response_args"
+            },
+            {
+                "arm": "child",
+                "repeat": 0,
+                "task": "response_args"
+            },
+            {
+                "arm": "H0",
+                "repeat": 0,
+                "task": "response_args"
+            }
+        ],
+        [
+            {
+                "arm": "copy",
+                "repeat": 0,
+                "task": "mapping_history"
+            },
+            {
+                "arm": "H0",
+                "repeat": 0,
+                "task": "mapping_history"
+            },
+            {
+                "arm": "child",
+                "repeat": 0,
+                "task": "mapping_history"
+            }
+        ],
+        [
+            {
+                "arm": "H0",
+                "repeat": 1,
+                "task": "mapping_history"
+            },
+            {
+                "arm": "copy",
+                "repeat": 1,
+                "task": "mapping_history"
+            },
+            {
+                "arm": "child",
+                "repeat": 1,
+                "task": "mapping_history"
+            }
+        ],
+        [
+            {
+                "arm": "H0",
+                "repeat": 1,
+                "task": "response_args"
+            },
+            {
+                "arm": "child",
+                "repeat": 1,
+                "task": "response_args"
+            },
+            {
+                "arm": "copy",
+                "repeat": 1,
+                "task": "response_args"
+            }
+        ],
+        [
+            {
+                "arm": "child",
+                "repeat": 1,
+                "task": "live_rule"
+            },
+            {
+                "arm": "H0",
+                "repeat": 1,
+                "task": "live_rule"
+            },
+            {
+                "arm": "copy",
+                "repeat": 1,
+                "task": "live_rule"
+            }
+        ]
+    ],
+    "scope": "one development observation only",
+    "scripted": {
+        "duplicate": {
+            "grade": "missing_edit",
+            "savings": {
+                "bytes_removed": 174,
+                "references": 1
+            }
+        },
+        "malformed": {
+            "grade": "fail",
+            "savings": {
+                "bytes_removed": 0,
+                "references": 0
+            }
+        },
+        "missing": {
+            "grade": "missing_edit",
+            "savings": {
+                "bytes_removed": 0,
+                "references": 0
+            }
+        },
+        "saved": {
+            "grade": "pass",
+            "savings": {
+                "bytes_removed": 0,
+                "references": 0
+            }
+        }
+    },
+    "seed": 2026121719,
+    "solver": {
+        "cached": 384333,
+        "calls": 49,
+        "input": 945891,
+        "output": 17349,
+        "tokens": 963240,
+        "unknown": 1
+    },
+    "source": "d3a7f65f7ee01662b5d1c21a98aab3b7517ac6b3d7ae1851f7f664db1dfdc055",
+    "state": "held",
+    "total_observed": 991527,
+    "unstarted": [
+        "response_args.1.H0",
+        "response_args.1.child",
+        "response_args.1.copy",
+        "live_rule.1.child",
+        "live_rule.1.H0",
+        "live_rule.1.copy"
+    ],
+    "worker": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04"
+}

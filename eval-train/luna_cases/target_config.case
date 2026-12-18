@@ -1,0 +1,84 @@
+build integration Kit-Cat 2e1b94d CMakeLists.txt, separate probe and plugin target definitions
+@prompt
+The probe and audio plugin share a configuration header. Each target defines exactly one of PRODUCT_PROBE and PRODUCT_PLUGIN or neither. Expose a constexpr unsigned flags() local to each translation unit. Probe enables file input (bit 0), plugin enables host MIDI (bit 1), neither enables neither. Add diagnostics (bit 2) only if DIAGNOSTICS is defined and nonzero. Preserve no other flags. Keep different targets correct when linked together in the test executable.
+@review
+A default-on flag or a defined-to-zero option can leak into a host build. Exercise different translation units at runtime. Compare local constants and conditional branches.
+@common
+@@ probe.cpp
+#define PRODUCT_PROBE
+#define DIAGNOSTICS 1
+#include "target_config.hpp"
+unsigned probe() { return flags(); }
+@@ plugin.cpp
+#define PRODUCT_PLUGIN
+#define DIAGNOSTICS 0
+#include "target_config.hpp"
+unsigned plugin() { return flags(); }
+@client
+#include "target_config.hpp"
+unsigned probe(), plugin();
+@start
+#pragma once
+static constexpr unsigned flags() { return 1; }
+@fix
+#pragma once
+static constexpr unsigned flags() {
+    unsigned v = 0;
+#if defined(PRODUCT_PLUGIN)
+    v |= 2;
+#elif defined(PRODUCT_PROBE)
+    v |= 1;
+#endif
+#if defined(DIAGNOSTICS) && DIAGNOSTICS
+    v |= 4;
+#endif
+    return v;
+}
+@alt
+#pragma once
+namespace {
+constexpr unsigned flags() {
+#if defined(PRODUCT_PROBE)
+    constexpr unsigned target = 1;
+#elif defined(PRODUCT_PLUGIN)
+    constexpr unsigned target = 2;
+#else
+    constexpr unsigned target = 0;
+#endif
+#if DIAGNOSTICS
+    return target + 4;
+#else
+    return target;
+#endif
+}
+} // namespace
+@bad
+#pragma once
+static constexpr unsigned flags() {
+    unsigned v = 0;
+#if defined(PRODUCT_PLUGIN)
+    v |= 2;
+#elif defined(PRODUCT_PROBE)
+    v |= 1;
+#endif
+#ifdef DIAGNOSTICS
+    v |= 4;
+#endif
+    return v;
+}
+@example
+    CHECK(probe() == 5);
+@check
+    extern unsigned diagnostic();
+    CHECK(plugin() == 2);
+    CHECK(diagnostic() == 4);
+    CHECK(flags() == 0);
+    CHECK(probe() == 5);
+@hidden
+@@ diagnostic.cpp
+#define DIAGNOSTICS 7
+#include "target_config.hpp"
+unsigned diagnostic() {
+    constexpr auto result = flags();
+    return result;
+}

@@ -1,0 +1,100 @@
+concurrency integration SequenceTree e637b7e VirtualMidiOutputTests.cpp, idle port
+@prompt
+A sleeping virtual MIDI sender misses its first note after going idle. In this serialized simulation, post increments pending and requests one wake only on the transition to nonempty. poll consumes up to two notes, returning the count. Posting while work remains needs no wake. Handle repeated idle periods.
+@review
+MIDI transport owns the pending count. Compare transition detection with an explicit sleeping flag. Resetting on every poll produces redundant wakeups after a partial drain.
+@common
+#pragma once
+#include <algorithm>
+struct Signal {
+    int requests = 0;
+    void notify() { ++requests; }
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Port {
+    Signal &signal;
+    int pending = 0;
+    void post() { ++pending; }
+    int poll() {
+        int n = std::min(2, pending);
+        pending -= n;
+        return n;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Port {
+    Signal &signal;
+    int pending = 0;
+    void post() {
+        if (pending++ == 0)
+            signal.notify();
+    }
+    int poll() {
+        int n = std::min(2, pending);
+        pending -= n;
+        return n;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Port {
+    Signal &signal;
+    int pending = 0;
+    bool asleep = true;
+    void post() {
+        if (asleep)
+            signal.notify();
+        asleep = false;
+        ++pending;
+    }
+    int poll() {
+        int before = pending;
+        pending = std::max(0, pending - 2);
+        asleep = pending == 0;
+        return before - pending;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Port {
+    Signal &signal;
+    int pending = 0;
+    bool asleep = true;
+    void post() {
+        if (asleep)
+            signal.notify();
+        asleep = false;
+        ++pending;
+    }
+    int poll() {
+        int before = pending;
+        pending = std::max(0, pending - 2);
+        asleep = true;
+        return before - pending;
+    }
+};
+@example
+    Signal s;
+    Port p{s};
+    p.post();
+    CHECK(s.requests == 1 && p.poll() == 1);
+    p.post();
+    CHECK(s.requests == 2);
+@check
+    Signal s;
+    Port p{s};
+    CHECK(p.poll() == 0);
+    for (int i = 0; i < 3; i++)
+        p.post();
+    CHECK(p.poll() == 2);
+    p.post();
+    CHECK(s.requests == 1 && p.poll() == 2);
+    CHECK(p.poll() == 0);
+    p.post();
+    CHECK(s.requests == 2 && p.poll() == 1);

@@ -1,0 +1,374 @@
+build integration SequenceTree cd0ec6a design/figma/export.sh, replaying compilation database entries
+@prompt
+The export probe reuses a compilation database entry. Restore replay(directory,argv,files) for the reduced Clang command subset below. argv contains already separated arguments after the executable. The source file and replacement output are appended by the caller, outside this routine. Return an optional list of compiler arguments. On any malformed input return nullopt without partial output. Use only the supplied map of canonical absolute paths.
+First expand response references recursively, left to right, including references created by tokenization. @name reads a response file relative to the including file's directory, starting at directory. @ alone is invalid. @@word becomes literal @word without further expansion. Reject missing files, active cycles and nesting beyond 16 files. Reuse outside an active chain is valid. Response contents split at unquoted spaces, tabs, CR and LF. Double quotes group bytes and disappear. Adjacent fragments join and empty quoted arguments survive. Inside or outside quotes a backslash escapes exactly the next byte. Reject trailing backslash or unclosed quote. All other characters, including single quotes, are literal.
+Then discard -c, -MD and -MMD. Discard -o, -MF and -MT and their next argument. Keep -I and -isystem as separate option plus normalized path, accepting either attached or separate paths. Keep -include with a separate normalized path. Resolve every compiler path relative to directory even when the option came from a nested file. Consume operands literally even when they look like flags. Reject missing operands or empty paths. Preserve other arguments verbatim. Paths use lexical POSIX normalization including . and .., ignoring trailing separators except root. directory is canonical and absolute. Input and expanded lists fit memory.
+@review
+The export client needs two independent notions of relative directory. Compare recursive expansion and a token state machine with an explicit input stack and a scanning lexer. Interpreting nested references relative to the command directory breaks otherwise valid responses. Check cycles through aliases, repeated files, empty arguments, split flag pairs and depth.
+@common
+#pragma once
+#include <map>
+#include <vector>
+#include <string>
+#include <optional>
+#include <filesystem>
+#include <set>
+#include <algorithm>
+using Args = std::vector<std::string>;
+using Files = std::map<std::string, std::string>;
+using Result = std::optional<Args>;
+@start
+#pragma once
+#include "context.hpp"
+struct Probe {
+    static Result replay(std::string, Args argv, const Files &) {
+        std::erase(argv, "-c");
+        return argv;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Probe {
+    static std::string path(std::string dir, std::string arg) {
+        auto p = (std::filesystem::path(dir) / arg).lexically_normal();
+        if (!p.has_filename() && p != p.root_path())
+            p = p.parent_path();
+        return p.string();
+    }
+    static Result lex(const std::string &s) {
+        Args words;
+        std::string word;
+        bool quoted = false, started = false, escape = false;
+        for (char ch : s) {
+            if (escape) {
+                word += ch;
+                escape = false;
+            } else if (ch == '\\')
+                escape = true;
+            else if (ch == '"')
+                quoted = !quoted;
+            else if (!quoted &&
+                     std::string(" \t\r\n").find(ch) != std::string::npos) {
+                if (started)
+                    words.push_back(word);
+                word.clear();
+                started = false;
+                continue;
+            } else
+                word += ch;
+            started = true;
+        }
+        if (escape || quoted)
+            return {};
+        if (started)
+            words.push_back(word);
+        return words;
+    }
+    static Result replay(std::string dir, Args argv, const Files &files) {
+        std::set<std::string> active;
+        Args flat, out;
+        auto expand = [&](auto &&self, const Args &args,
+                          std::string where) -> bool {
+            for (auto &arg : args) {
+                if (!arg.starts_with('@'))
+                    flat.push_back(arg);
+                else if (arg.starts_with("@@"))
+                    flat.push_back(arg.substr(1));
+                else {
+                    auto name = path(where, arg.substr(1));
+                    if (arg.size() == 1 || !files.contains(name) ||
+                        active.size() == 16 || !active.insert(name).second)
+                        return false;
+                    auto children = lex(files.at(name));
+                    if (!children ||
+                        !self(
+                            self, *children,
+                            std::filesystem::path(name).parent_path().string()))
+                        return false;
+                    active.erase(name);
+                }
+            }
+            return true;
+        };
+        if (!expand(expand, argv, dir))
+            return {};
+        for (size_t i = 0; i < flat.size(); ++i) {
+            auto s = flat[i];
+            if (s == "-c" || s == "-MD" || s == "-MMD")
+                continue;
+            if (s == "-o" || s == "-MF" || s == "-MT") {
+                if (++i >= flat.size())
+                    return {};
+                continue;
+            }
+            std::string flag = s.starts_with("-isystem") ? "-isystem"
+                               : s.starts_with("-I")     ? "-I"
+                               : s == "-include"         ? s
+                                                         : "";
+            if (flag.empty()) {
+                out.push_back(s);
+                continue;
+            }
+            auto value = s.substr(flag.size());
+            if (value.empty()) {
+                if (++i >= flat.size())
+                    return {};
+                value = flat[i];
+            }
+            if (value.empty())
+                return {};
+            out.push_back(flag);
+            out.push_back(path(dir, value));
+        }
+        return out;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Probe {
+    static std::string path(std::string dir, std::string value) {
+        std::string s = value.starts_with('/') ? value : dir + '/' + value;
+        Args parts;
+        for (size_t i = 0, j; i < s.size(); i = j + 1) {
+            j = s.find('/', i);
+            if (j == std::string::npos)
+                j = s.size();
+            auto part = s.substr(i, j - i);
+            if (part == "..") {
+                if (!parts.empty())
+                    parts.pop_back();
+            } else if (part != "." && !part.empty())
+                parts.push_back(part);
+        }
+        std::string out;
+        for (auto &p : parts)
+            out += '/' + p;
+        return out.empty() ? "/" : out;
+    }
+    static Result replay(std::string dir, Args argv, const Files &files) {
+        struct Input {
+            Args args;
+            std::string file;
+            size_t next = 0;
+        };
+        std::vector<Input> stack{{argv, ""}};
+        Args raw;
+        while (!stack.empty()) {
+            auto &top = stack.back();
+            if (top.next == top.args.size()) {
+                stack.pop_back();
+                continue;
+            }
+            auto s = top.args[top.next++];
+            if (!s.starts_with('@') || s.starts_with("@@")) {
+                raw.push_back(s.starts_with('@') ? s.substr(1) : s);
+                continue;
+            }
+            if (s.size() == 1 || stack.size() > 16)
+                return {};
+            auto f =
+                path(top.file.empty() ? dir
+                                      : top.file.substr(0, top.file.rfind('/')),
+                     s.substr(1));
+            if (!files.count(f) ||
+                std::any_of(stack.begin(), stack.end(),
+                            [&](const auto &frame) { return frame.file == f; }))
+                return {};
+            auto &text = files.at(f);
+            Args args;
+            size_t i = 0;
+            std::string space = " \t\r\n";
+            while ((i = text.find_first_not_of(space, i)) !=
+                   std::string::npos) {
+                bool quoted = false;
+                std::string token;
+                while (i < text.size() &&
+                       (quoted || space.find(text[i]) == std::string::npos)) {
+                    char c = text[i++];
+                    if (c == '"')
+                        quoted = !quoted;
+                    else {
+                        if (c == '\\') {
+                            if (i == text.size())
+                                return {};
+                            c = text[i++];
+                        }
+                        token += c;
+                    }
+                }
+                if (quoted)
+                    return {};
+                args.push_back(token);
+            }
+            stack.push_back({args, f});
+        }
+        Args out;
+        auto it = raw.begin();
+        while (it != raw.end()) {
+            std::string s = *it++;
+            if (s == "-o" || s == "-MF" || s == "-MT") {
+                if (it == raw.end())
+                    return {};
+                ++it;
+                continue;
+            }
+            if (s == "-MD" || s == "-MMD" || s == "-c")
+                continue;
+            bool handled = false;
+            for (std::string key : {"-I", "-isystem", "-include"})
+                if (s == key || (key != "-include" && s.starts_with(key))) {
+                    std::string v = s.substr(key.size());
+                    if (v.empty()) {
+                        if (it == raw.end())
+                            return {};
+                        v = *it++;
+                    }
+                    if (v.empty())
+                        return {};
+                    out.push_back(key);
+                    out.push_back(path(dir, v));
+                    handled = true;
+                    break;
+                }
+            if (!handled)
+                out.push_back(s);
+        }
+        return out;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Probe {
+    static std::string path(std::string dir, std::string arg) {
+        auto p = (std::filesystem::path(dir) / arg).lexically_normal();
+        if (!p.has_filename() && p != p.root_path())
+            p = p.parent_path();
+        return p.string();
+    }
+    static Result lex(const std::string &s) {
+        Args words;
+        std::string word;
+        bool quoted = false, started = false, escape = false;
+        for (char ch : s) {
+            if (escape) {
+                word += ch;
+                escape = false;
+            } else if (ch == '\\')
+                escape = true;
+            else if (ch == '"')
+                quoted = !quoted;
+            else if (!quoted &&
+                     std::string(" \t\r\n").find(ch) != std::string::npos) {
+                if (started)
+                    words.push_back(word);
+                word.clear();
+                started = false;
+                continue;
+            } else
+                word += ch;
+            started = true;
+        }
+        if (escape || quoted)
+            return {};
+        if (started)
+            words.push_back(word);
+        return words;
+    }
+    static Result replay(std::string dir, Args argv, const Files &files) {
+        std::set<std::string> active;
+        Args flat, out;
+        auto expand = [&](auto &&self, const Args &args,
+                          std::string where) -> bool {
+            for (auto &arg : args) {
+                if (!arg.starts_with('@'))
+                    flat.push_back(arg);
+                else if (arg.starts_with("@@"))
+                    flat.push_back(arg.substr(1));
+                else {
+                    auto name = path(dir, arg.substr(1));
+                    if (arg.size() == 1 || !files.contains(name) ||
+                        active.size() == 16 || !active.insert(name).second)
+                        return false;
+                    auto children = lex(files.at(name));
+                    if (!children ||
+                        !self(
+                            self, *children,
+                            std::filesystem::path(name).parent_path().string()))
+                        return false;
+                    active.erase(name);
+                }
+            }
+            return true;
+        };
+        if (!expand(expand, argv, dir))
+            return {};
+        for (size_t i = 0; i < flat.size(); ++i) {
+            auto s = flat[i];
+            if (s == "-c" || s == "-MD" || s == "-MMD")
+                continue;
+            if (s == "-o" || s == "-MF" || s == "-MT") {
+                if (++i >= flat.size())
+                    return {};
+                continue;
+            }
+            std::string flag = s.starts_with("-isystem") ? "-isystem"
+                               : s.starts_with("-I")     ? "-I"
+                               : s == "-include"         ? s
+                                                         : "";
+            if (flag.empty()) {
+                out.push_back(s);
+                continue;
+            }
+            auto value = s.substr(flag.size());
+            if (value.empty()) {
+                if (++i >= flat.size())
+                    return {};
+                value = flat[i];
+            }
+            if (value.empty())
+                return {};
+            out.push_back(flag);
+            out.push_back(path(dir, value));
+        }
+        return out;
+    }
+};
+@example
+    Files f{{"/build/ui.rsp", "-I \"ui assets\" -c -o old.o -DUI=1"}};
+    CHECK(Probe::replay("/build", {"@ui.rsp"}, f) ==
+          Args{"-I", "/build/ui assets", "-DUI=1"});
+@check
+    Files f{{"/b/inc/a", "@sub/../b -MD -MF"},
+            {"/b/inc/b",
+             R"rsp(-Ihead/../common -isystem "/sys//lib/" @@x "" a"bc"d t\ q)rsp"}};
+    Args want{"-I", "/b/common", "-isystem", "/sys/lib", "@x",
+              "",   "abcd",      "t q",      "-include", "/first.h"};
+    CHECK(Probe::replay("/b", {"@inc/a", "-c", "-include", "../first.h"}, f) ==
+          want);
+    f["/b/a"] = "\r\n-DX=\"a b\"\t-x\\\"z @inc/b";
+    f["/b/inc/b"] = "-MMD -MT ignored -I";
+    CHECK(Probe::replay("/b", {"@a", "abc", "@a", "/../z/."}, f) ==
+          Args{"-DX=a b", "-x\"z", "-I", "/b/abc", "-DX=a b", "-x\"z", "-I", "/z"});
+    for (std::string bad : {"@", "@missing", "-MF", "-MT", "-o", "-I", "-include",
+                            "-isystem \"\"", "x\\", "\"open", "@../inc/./b"}) {
+        f["/b/inc/b"] = bad;
+        CHECK(!Probe::replay("/b", {"@a"}, f));
+    }
+    for (int i = 0; i < 17; i++)
+        f["/b/" + std::to_string(i)] = "@" + std::to_string(i + 1);
+    f["/b/16"] = "'x' @@";
+    CHECK(!Probe::replay("/b", {"@0"}, f));
+    CHECK(Probe::replay("/b", {"@1"}, f) == Args{"'x'", "@"});
+    for (int i = 0; i < 100; ++i) {
+        std::string name = "dir " + std::to_string(i);
+        f["/b/d/f"] = "-I\"" + name + "\" -o -I -DVAL=" + std::to_string(i);
+        f["/b/top"] = "@d/f @d/./f";
+        Args a{"-I", "/b/" + name, "-DVAL=" + std::to_string(i)};
+        auto expected = a;
+        expected.insert(expected.end(), a.begin(), a.end());
+        CHECK(Probe::replay("/b", {"@top"}, f) == expected);
+    }
+    CHECK(Probe::replay("/", {}, {}).value() == Args{});

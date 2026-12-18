@@ -1,0 +1,48 @@
+--- a/onset_delay.hpp
++++ b/onset_delay.hpp
+@@ -1,10 +1,42 @@
+ #pragma once
+ #include "context.hpp"
++
+ class Matcher {
+   public:
+     void process(const int *in, int *out, int n) {
+-        for (int i = 0; i < n; ++i)
+-            out[i] = in[i];
++        for (int i = 0; i < n; ++i) {
++            const int sample = in[i];
++            out[i] = process_sample(sample);
++        }
+     }
+-    void reset() {}
++
++    void reset() {
++        pending_.fill(0);
++        hop_phase_ = 0;
++        hit_seen_ = false;
++    }
++
++  private:
++    static constexpr int hop_size_ = 4;
++    std::array<int, hop_size_> pending_{};
++    int hop_phase_ = 0;
++    bool hit_seen_ = false;
++
++    int process_sample(int sample) {
++        const int output = pending_[hop_phase_];
++        pending_[hop_phase_] = 0;
++
++        if (!hit_seen_ && sample != 0) {
++            pending_[hop_phase_] = sample;
++            hit_seen_ = true;
++        }
++
++        ++hop_phase_;
++        if (hop_phase_ == hop_size_) {
++            hop_phase_ = 0;
++            hit_seen_ = false;
++        }
++
++        return output;
++    }
+ };

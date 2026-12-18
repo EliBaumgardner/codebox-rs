@@ -1,7 +1,7 @@
 # Pre-warmed SequenceTree CMake/Ninja/Clang/Catch2 base image for Harbor evaluations.
 # Build once, from the codebox-rs root, giving SequenceTree's git directory as a named context:
 #   docker build -f eval-train/docker/Dockerfile.sequencetree-base \
-#     --build-context sequencetree-git=/Users/dev/Documents/GitHub/SequenceTree/.git \
+#     --build-context sequencetree-git="$HOME/Documents/GitHub/SequenceTree/.git" \
 #     -t codebox-sequencetree-base:latest eval-train/docker
 # Task images then run `st-prepare <commit> [excised paths...]` on top of it.
 FROM ubuntu:24.04

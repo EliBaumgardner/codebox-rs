@@ -1,0 +1,89 @@
+ui invariant ArsNovaUI 675de44 ArrowAnimation.h, display-time advances
+@prompt
+An arrow animates two independent values. Each frame moves alpha toward target at 2 units per second and ruler toward zero at 4, without overshoot. The first timestamp sets the baseline. Repeated or older timestamps never advance or rewind time. Return true while either value still needs animation or the caller reports other work. The caller may retarget between frames. Values start in [0,1]. Times are finite seconds, comparisons allow 1e-6.
+@review
+Animation owns the last accepted timestamp. Compare signed deltas with clamped intervals. Recording a stale timestamp causes a jump on the next valid frame. Check independent completion and reactivation.
+@common
+#pragma once
+#include <cmath>
+#include <optional>
+#include <algorithm>
+@start
+#pragma once
+#include "context.hpp"
+struct Fade {
+    double alpha = 0, target = 1, ruler = 1;
+    bool advance(double t, bool other) {
+        alpha = std::min(1., alpha + 0.1);
+        return alpha != target;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Fade {
+    double alpha = 0, target = 1, ruler = 1;
+    std::optional<double> last;
+    bool advance(double t, bool other) {
+        if (!last)
+            last = t;
+        double d = std::max(0., t - *last);
+        *last = std::max(t, *last);
+        alpha = std::clamp(target, alpha - 2 * d, alpha + 2 * d);
+        ruler = std::max(0., ruler - 4 * d);
+        return other || ruler > 0 || alpha != target;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Fade {
+    double alpha = 0, target = 1, ruler = 1;
+    double time = -INFINITY;
+    bool advance(double t, bool other) {
+        if (t > time) {
+            if (std::isfinite(time)) {
+                double step = (t - time) * 2;
+                if (alpha < target)
+                    alpha = std::min(target, alpha + step);
+                else
+                    alpha = std::max(target, alpha - step);
+                ruler = std::max(0., ruler - 2 * step);
+            }
+            time = t;
+        }
+        return other || alpha != target || ruler != 0;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Fade {
+    double alpha = 0, target = 1, ruler = 1;
+    std::optional<double> last;
+    bool advance(double t, bool other) {
+        if (!last)
+            last = t;
+        double d = std::max(0., t - *last);
+        *last = t;
+        alpha = std::clamp(target, alpha - 2 * d, alpha + 2 * d);
+        ruler = std::max(0., ruler - 4 * d);
+        return other || ruler > 0 || alpha != target;
+    }
+};
+@example
+    Fade f;
+    CHECK(f.advance(7, false) && f.alpha == 0);
+    CHECK(!f.advance(8, false) && f.alpha == 1);
+@check
+    Fade f;
+    f.target = 0;
+    CHECK(f.advance(0, false));
+    CHECK(f.advance(.125, false) && std::abs(f.ruler - .5) < 1e-6);
+    f.target = 1;
+    f.advance(-1, false);
+    f.advance(.125, false);
+    CHECK(f.advance(.25, false) && std::abs(f.alpha - .25) < 1e-6 && f.ruler == 0);
+    f.target = .125;
+    CHECK(f.advance(.5, true));
+    CHECK(!f.advance(.5, false) && std::abs(f.alpha - .125) < 1e-6);

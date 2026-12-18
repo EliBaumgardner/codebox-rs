@@ -1,0 +1,27 @@
+--- a/unit.hpp
++++ b/unit.hpp
+@@ -1,3 +1,23 @@
+ #pragma once
+ #include "api.hpp"
+-struct Clock { long long step(int n,int rate){return n;} void seek(){} };
++struct Clock {
++private:
++    long long remainder_ = 0;
++
++    long long accumulate(int n, int rate) {
++        long long numerator = static_cast<long long>(n) * static_cast<long long>(rate);
++        numerator += remainder_;
++        long long frames = numerator / 960;
++        remainder_ = numerator % 960;
++        return frames;
++    }
++
++public:
++    long long step(int n, int rate) {
++        return accumulate(n, rate);
++    }
++
++    void seek() {
++        remainder_ = 0;
++    }
++};

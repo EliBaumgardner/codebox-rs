@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-17-round-one",
+  "date": "2026-12-17",
+  "decision": "rrsi-round-one-held-20261217",
+  "sessions": [
+    "codex 01a2826c"
+  ],
+  "question": "Does the first model-generated harness edit beat the starting harness and its identical copy?",
+  "kind": "live",
+  "workload": {
+    "name": "Luna panel, first complete block",
+    "families": 3,
+    "attempts_per_arm": 3,
+    "exposed": true
+  },
+  "solver": "GPT-6 Luna Low",
+  "arms": [
+    {
+      "name": "starting build",
+      "passes": 1,
+      "attempts": 3
+    },
+    {
+      "name": "identical copy",
+      "passes": 3,
+      "attempts": 3
+    },
+    {
+      "name": "candidate",
+      "passes": 2,
+      "attempts": 3
+    }
+  ],
+  "comparison": {
+    "test": "retained success against both controls",
+    "effect": "one pass gained against the starting build, one lost against its identical copy",
+    "p": null,
+    "noise": "The two unchanged controls disagreed on two of three cases."
+  },
+  "verdict": "loss",
+  "summary": "First generated Rust edit (one instruction sentence in cli_driver.rs) rejected; it lost a pass to the identical control.",
+  "limits": [
+    "Second block interrupted; three complete triplets only.",
+    "Edit location chosen by a human."
+  ],
+  "artifacts": [
+    "results/2026-12-17-round-one.md",
+    "results/2026-12-17-round-one.json"
+  ]
+}

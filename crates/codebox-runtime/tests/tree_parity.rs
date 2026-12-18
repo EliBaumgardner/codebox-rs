@@ -38,8 +38,12 @@ fn cases(fixtures: &std::path::Path, kind: &str) -> Vec<Case> {
 
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Number(x), Value::Number(y)) => (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-9,
-        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+        (Value::Number(x), Value::Number(y)) => {
+            (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-9
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q))
+        }
         (Value::Object(x), Value::Object(y)) => {
             x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| same(v, w)))
         }
@@ -58,10 +62,24 @@ async fn single_runs_match_treejev() {
         let result = run_tree(&graph, &case.tree, &case.state, &Evaluator::Mock, 50).await;
         let got = result.to_json();
         if !same(&got, &case.expected) {
-            mismatches.push(format!("case {index} ({}):\n  got      {got}\n  expected {}", case.tree, case.expected));
+            mismatches.push(format!(
+                "case {index} ({}):\n  got      {got}\n  expected {}",
+                case.tree, case.expected
+            ));
         }
     }
-    assert!(mismatches.is_empty(), "{} of {} differ:\n{}", mismatches.len(), all.len(), mismatches.iter().take(5).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} differ:\n{}",
+        mismatches.len(),
+        all.len(),
+        mismatches
+            .iter()
+            .take(5)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
 }
 
 #[tokio::test]
@@ -72,7 +90,17 @@ async fn unit_runs_match_treejev() {
     let mut mismatches = Vec::new();
     for (index, case) in all.iter().enumerate() {
         let graph = load_tree(&fixtures.join("trees"), &case.tree).unwrap();
-        let report = run_tree_over_units(&graph, &case.tree, &case.units, &case.state, &Evaluator::Mock, 50, 8).await.unwrap();
+        let report = run_tree_over_units(
+            &graph,
+            &case.tree,
+            &case.units,
+            &case.state,
+            &Evaluator::Mock,
+            50,
+            8,
+        )
+        .await
+        .unwrap();
         if report.header() != case.header || !same(&report.to_json(), &case.expected) {
             mismatches.push(format!(
                 "case {index} ({}):\n  got      {}\n           {}\n  expected {}\n           {}",
@@ -84,14 +112,35 @@ async fn unit_runs_match_treejev() {
             ));
         }
     }
-    assert!(mismatches.is_empty(), "{} of {} differ:\n{}", mismatches.len(), all.len(), mismatches.iter().take(3).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} differ:\n{}",
+        mismatches.len(),
+        all.len(),
+        mismatches
+            .iter()
+            .take(3)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
 }
 
 #[tokio::test]
 async fn a_tree_without_a_unit_spec_cannot_run_over_units() {
     let Some(fixtures) = fixtures() else { return };
     let graph = load_tree(&fixtures.join("trees"), "rules_need").unwrap();
-    let err = run_tree_over_units(&graph, "rules_need", &[], &State::new(), &Evaluator::Mock, 50, 8).await.unwrap_err();
+    let err = run_tree_over_units(
+        &graph,
+        "rules_need",
+        &[],
+        &State::new(),
+        &Evaluator::Mock,
+        50,
+        8,
+    )
+    .await
+    .unwrap_err();
     assert_eq!(
         err.to_string(),
         "Tree \"rules_need\" declares no unit spec; set its unit kind and fields before running it over units"
@@ -107,14 +156,18 @@ async fn a_walk_that_never_ends_stops_at_the_step_limit() {
     let result = run_tree(&graph, "loop", &State::new(), &Evaluator::Mock, 5).await;
     assert_eq!(result.to_json()["status"], "max_steps_exceeded");
     assert_eq!(result.history.len(), 5);
-    assert_eq!(result.report(), "[TreeJev: loop | Final Action: No terminal action reached]");
+    assert_eq!(
+        result.report(),
+        "[TreeJev: loop | Final Action: No terminal action reached]"
+    );
 }
 
 #[tokio::test]
 async fn reports_read_like_treejevs() {
     let Some(fixtures) = fixtures() else { return };
     let graph = load_tree(&fixtures.join("trees"), "rules_need").unwrap();
-    let state: State = serde_json::from_str(r#"{"prompt":"rename x","previousMessage":""}"#).unwrap();
+    let state: State =
+        serde_json::from_str(r#"{"prompt":"rename x","previousMessage":""}"#).unwrap();
     let result = run_tree(&graph, "rules_need", &state, &Evaluator::Mock, 50).await;
     assert_eq!(
         result.report(),
@@ -124,7 +177,8 @@ async fn reports_read_like_treejevs() {
 
 #[test]
 fn file_fields_are_replaced_by_the_files_text() {
-    let path = std::env::temp_dir().join(format!("codebox-tree-file-field-{}.md", std::process::id()));
+    let path =
+        std::env::temp_dir().join(format!("codebox-tree-file-field-{}.md", std::process::id()));
     std::fs::write(&path, "draft text").unwrap();
     let state: State = serde_json::from_value(serde_json::json!({
         "draft": {"file": path.to_str().unwrap()},
@@ -137,7 +191,10 @@ fn file_fields_are_replaced_by_the_files_text() {
     assert_eq!(read["draft"], "draft text");
     assert_eq!(read["plain"], "kept");
     assert_eq!(read["object"], serde_json::json!({"other": 1}));
-    assert_eq!(unreadable, vec!["- missing: no readable file at /no/such/file.md".to_string()]);
+    assert_eq!(
+        unreadable,
+        vec!["- missing: no readable file at /no/such/file.md".to_string()]
+    );
 }
 
 #[tokio::test]

@@ -1,0 +1,239 @@
+plugin design SequenceTree e637b7e StateCopy.cpp, reconstructed compact state chunk codec
+@prompt
+Restore the canonical save format and strict loader. A stream is zero or more records. Header bytes 0..127 introduce that byte plus one literal bytes. Header bytes 128..255 encode 3+(header-128) repetitions of the following byte. Choose the shortest possible encoded byte count for a full input. For equal-size encodings prefer a repeat over a literal at the first differing record, then the longer decoded record. decode accepts ALL well-formed streams, even noncanonical. It must fail atomically on truncation or when output exceeds the decoded byte limit. On success replace the destination, including for an empty result. Support aliasing of input and destination. Up to 50000 input bytes. No recursion proportional to input length. Keep the codec API unchanged.
+@review
+A greedy writer can lose at the 128-byte literal boundary. Compare a suffix optimization with a choice encoded in each entry against suffix cost followed by greedy optimal reconstruction. Test all legal header lengths, equal cost runs, limits and aliased source.
+@common
+#pragma once
+#include <vector>
+#include <algorithm>
+#include <cstddef>
+#include <random>
+using Bytes = std::vector<unsigned char>;
+@start
+#pragma once
+#include "context.hpp"
+Bytes encode(const Bytes &in) { return in; }
+bool decode(const Bytes &data, Bytes &dest, std::size_t limit) {
+    dest = data;
+    return true;
+}
+@fix
+#pragma once
+#include "context.hpp"
+Bytes encode(const Bytes &x) {
+    int n = x.size();
+    std::vector<int> cost(n + 1), choice(n);
+    for (int i = n - 1; i >= 0; --i) {
+        cost[i] = 2 * n + 3;
+        for (int k = 1; k <= 128 && i + k <= n; ++k)
+            if (cost[i + k] + 1 + k <= cost[i]) {
+                choice[i] = k;
+                cost[i] = cost[i + k] + 1 + k;
+            }
+        for (int k = 1; k <= 130 && i + k <= n && x[i + k - 1] == x[i]; ++k)
+            if (k >= 3 && cost[i + k] + 2 <= cost[i]) {
+                choice[i] = -k;
+                cost[i] = cost[i + k] + 2;
+            }
+    }
+    Bytes out;
+    for (int i = 0; i < n;) {
+        int k = choice[i];
+        if (k < 0) {
+            k = -k;
+            out.push_back(125 + k);
+            out.push_back(x[i]);
+        } else {
+            out.push_back(k - 1);
+            out.insert(out.end(), x.begin() + i, x.begin() + i + k);
+        }
+        i += k;
+    }
+    return out;
+}
+bool decode(const Bytes &in, Bytes &out, std::size_t cap) {
+    Bytes tmp;
+    for (std::size_t i = 0; i < in.size();) {
+        int h = in[i++];
+        std::size_t n = h < 128 ? h + 1 : h - 125;
+        if (n > cap - tmp.size())
+            return false;
+        if (h < 128) {
+            if (n > in.size() - i)
+                return false;
+            tmp.insert(tmp.end(), in.begin() + i, in.begin() + i + n);
+            i += n;
+        } else {
+            if (i == in.size())
+                return false;
+            tmp.insert(tmp.end(), n, in[i++]);
+        }
+    }
+    out.swap(tmp);
+    return true;
+}
+@alt
+#pragma once
+#include "context.hpp"
+Bytes encode(const Bytes &x) {
+    int n = x.size();
+    std::vector<int> best(n + 1, 4 * n + 1), run(n + 1);
+    best[n] = 0;
+    for (int i = n - 1; i >= 0; --i) {
+        run[i] =
+            (i + 1 < n && x[i] == x[i + 1]) ? std::min(130, 1 + run[i + 1]) : 1;
+        for (int j = i + 1; j <= std::min(i + 128, n); ++j)
+            best[i] = std::min(best[i], best[j] + j - i + 1);
+        for (int j = i + 3; j <= i + run[i]; ++j)
+            best[i] = std::min(best[i], best[j] + 2);
+    }
+    Bytes result;
+    for (int i = 0; i < n;) {
+        int k = run[i];
+        while (k >= 3 && best[i] != best[i + k] + 2)
+            --k;
+        if (k >= 3) {
+            result.push_back(125 + k);
+            result.push_back(x[i]);
+        } else {
+            k = std::min(128, n - i);
+            while (best[i] != best[i + k] + k + 1)
+                --k;
+            result.push_back(k - 1);
+            for (int j = 0; j < k; ++j)
+                result.push_back(x[i + j]);
+        }
+        i += k;
+    }
+    return result;
+}
+bool decode(const Bytes &data, Bytes &dest, std::size_t max) {
+    Bytes ret;
+    auto p = data.begin();
+    while (p != data.end()) {
+        int b = *p++;
+        int len = b < 128 ? b + 1 : b - 125;
+        if (p == data.end() || ret.size() + len > max)
+            return false;
+        if (b >= 128) {
+            ret.resize(ret.size() + len, *p++);
+        } else
+            for (int k = 0; k < len; ++k) {
+                if (p == data.end())
+                    return false;
+                ret.push_back(*p++);
+            }
+    }
+    dest = std::move(ret);
+    return true;
+}
+@bad
+#pragma once
+#include "context.hpp"
+Bytes encode(const Bytes &x) {
+    int n = x.size();
+    std::vector<int> cost(n + 1), choice(n);
+    for (int i = n - 1; i >= 0; --i) {
+        cost[i] = 2 * n + 3;
+        for (int k = 1; k <= 128 && i + k <= n; ++k)
+            if (cost[i + k] + 1 + k <= cost[i]) {
+                choice[i] = k;
+                cost[i] = cost[i + k] + 1 + k;
+            }
+        for (int k = 1; k <= 130 && i + k <= n && x[i + k - 1] == x[i]; ++k)
+            if (k >= 3 && cost[i + k] + 2 < cost[i]) {
+                choice[i] = -k;
+                cost[i] = cost[i + k] + 2;
+            }
+    }
+    Bytes out;
+    for (int i = 0; i < n;) {
+        int k = choice[i];
+        if (k < 0) {
+            k = -k;
+            out.push_back(125 + k);
+            out.push_back(x[i]);
+        } else {
+            out.push_back(k - 1);
+            out.insert(out.end(), x.begin() + i, x.begin() + i + k);
+        }
+        i += k;
+    }
+    return out;
+}
+bool decode(const Bytes &in, Bytes &out, std::size_t cap) {
+    Bytes tmp;
+    for (std::size_t i = 0; i < in.size();) {
+        int h = in[i++];
+        std::size_t n = h < 128 ? h + 1 : h - 125;
+        if (n > cap - tmp.size())
+            return false;
+        if (h < 128) {
+            if (n > in.size() - i)
+                return false;
+            tmp.insert(tmp.end(), in.begin() + i, in.begin() + i + n);
+            i += n;
+        } else {
+            if (i == in.size())
+                return false;
+            tmp.insert(tmp.end(), n, in[i++]);
+        }
+    }
+    out.swap(tmp);
+    return true;
+}
+@example
+    Bytes a = {9, 9, 9, 9, 0, 1}, stored = {129, 9, 1, 0, 1}, out;
+    CHECK(encode(a) == stored);
+    CHECK(decode(stored, out, 6) && out == a);
+@check
+    CHECK(encode(Bytes(131, 7)) == Bytes({255, 7, 0, 7}));
+    CHECK(encode({4, 4, 4, 7, 7, 7, 1}) == Bytes({128, 4, 128, 7, 0, 1}));
+    CHECK(encode({7, 7, 7, 3, 4}) == Bytes({128, 7, 1, 3, 4}));
+    Bytes dst{33};
+    for (auto bad : std::vector<Bytes>{{3, 2, 1}, {0, 4, 255}, {127, 0}, {255}}) {
+        CHECK(!decode(bad, dst, 200));
+        CHECK(dst == Bytes{33});
+    }
+    CHECK(!decode({255, 1}, dst, 129) && dst == Bytes{33});
+    CHECK(decode({}, dst, 0) && dst.empty());
+    for (int h = 0; h < 256; ++h) {
+        int count = h < 128 ? h + 1 : h - 125;
+        Bytes record(1 + (h < 128 ? count : 1), 83);
+        record[0] = h;
+        CHECK(decode(record, record, count) && record == Bytes(count, 83));
+    }
+    auto slow = [](auto &&self, const Bytes &x, int i) -> Bytes {
+        if (i == int(x.size()))
+            return {};
+        Bytes winner;
+        auto consider = [&](int n, Bytes v) {
+            auto rest = self(self, x, i + n);
+            v.insert(v.end(), rest.begin(), rest.end());
+            if (winner.empty() || v.size() < winner.size())
+                winner = v;
+        };
+        for (int n = x.size() - i; n >= 3; --n)
+            if (std::all_of(x.begin() + i, x.begin() + i + n,
+                            [&](auto b) { return b == x[i]; }))
+                consider(n, Bytes{static_cast<unsigned char>(125 + n), x[i]});
+        for (int n = x.size() - i; n >= 1; --n) {
+            Bytes raw{static_cast<unsigned char>(n - 1)};
+            raw.insert(raw.end(), x.begin() + i, x.begin() + i + n);
+            consider(n, raw);
+        }
+        return winner;
+    };
+    for (int m = 0; m < 256; ++m) {
+        Bytes x;
+        for (int i = 0; i < 8; ++i)
+            x.push_back(m >> i & 1);
+        CHECK(encode(x) == slow(slow, x, 0));
+    }
+    Bytes x;
+    for (int i = 0; i < 50000; ++i)
+        x.push_back(i % 251);
+    auto v = encode(x);
+    CHECK(v.size() == 50391 && v.front() == 127);
+    CHECK(decode(v, v, x.size()) && v == x);

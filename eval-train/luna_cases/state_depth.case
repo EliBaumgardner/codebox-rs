@@ -1,0 +1,132 @@
+plugin invariant SequenceTree e637b7e SavedStateTests.cpp, legacy envelope depth
+@prompt
+Before decoding imported JSON, validate just bracket structure and depth. Match {} and [] in order, ignoring all brackets within double quoted strings. Inside strings a backslash escapes the next byte. Reject mismatches, unclosed delimiters or strings, and nesting beyond the caller's limit. Other bytes and JSON grammar are irrelevant. Treat input as bytes, including embedded zeros. Do not recurse.
+@review
+Session loader screens bytes. Compare an expected-closer stack and escape state with a scan skipping complete strings. Treating only the most recent backslash as an escape mishandles even runs. Check embedded data, escapes and exact limits.
+@common
+#pragma once
+#include <string>
+#include <string_view>
+#include <vector>
+@start
+#pragma once
+#include "context.hpp"
+struct Reader {
+    static bool accept(std::string_view text, unsigned limit) {
+        unsigned d = 0;
+        for (char c : text)
+            if (c == '[' || c == '{') {
+                if (++d > limit)
+                    return false;
+            } else if (c == ']' || c == '}')
+                --d;
+        return d == 0;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Reader {
+    static bool accept(std::string_view text, unsigned limit) {
+        std::string stack;
+        bool quote = false, escape = false;
+        for (char c : text) {
+            if (escape) {
+                escape = false;
+                continue;
+            }
+            if (quote && c == '\\') {
+                escape = true;
+                continue;
+            }
+            if (c == '"')
+                quote = !quote;
+            else if (!quote) {
+                if (c == '[' || c == '{')
+                    stack.push_back(c == '[' ? ']' : '}');
+                else if (c == ']' || c == '}') {
+                    if (stack.empty() || stack.back() != c)
+                        return false;
+                    stack.pop_back();
+                }
+                if (stack.size() > limit)
+                    return false;
+            }
+        }
+        return !quote && stack.empty();
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Reader {
+    static bool accept(std::string_view text, unsigned limit) {
+        std::vector<char> path;
+        for (size_t i = 0; i < text.size(); ++i) {
+            char c = text[i];
+            if (c == '"') {
+                for (++i; i < text.size() && text[i] != '"'; ++i)
+                    if (text[i] == '\\')
+                        ++i;
+                if (i >= text.size())
+                    return false;
+                continue;
+            }
+            if (c == '[' || c == '{') {
+                if (path.size() == limit)
+                    return false;
+                path.push_back(c);
+            }
+            if (c == ']' || c == '}') {
+                if (path.empty() || path.back() != (c == ']' ? '[' : '{'))
+                    return false;
+                path.pop_back();
+            }
+        }
+        return path.empty();
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Reader {
+    static bool accept(std::string_view text, unsigned limit) {
+        std::string stack;
+        bool quote = false, escape = false;
+        for (char c : text) {
+            if (escape && c != '\\') {
+                escape = false;
+                continue;
+            }
+            if (quote && c == '\\') {
+                escape = true;
+                continue;
+            }
+            if (c == '"')
+                quote = !quote;
+            else if (!quote) {
+                if (c == '[' || c == '{')
+                    stack.push_back(c == '[' ? ']' : '}');
+                else if (c == ']' || c == '}') {
+                    if (stack.empty() || stack.back() != c)
+                        return false;
+                    stack.pop_back();
+                }
+                if (stack.size() > limit)
+                    return false;
+            }
+        }
+        return !quote && stack.empty();
+    }
+};
+@example
+    CHECK(Reader::accept(R"({"tag":"[["})", 1));
+@check
+    CHECK(Reader::accept(R"(["\\"])", 1));
+    CHECK(Reader::accept(R"(["\"}["])", 1));
+    CHECK(!Reader::accept(R"("abc\")", 2));
+    CHECK(!Reader::accept("{[}]", 2));
+    CHECK(!Reader::accept(std::string_view("{}\0]", 4), 3));
+    CHECK(Reader::accept("abc", 0) && !Reader::accept("[]", 0));
+    CHECK(Reader::accept("[{}]", 2) && !Reader::accept("[{}]", 1));
+    CHECK(!Reader::accept(std::string(50000, '['), 32));

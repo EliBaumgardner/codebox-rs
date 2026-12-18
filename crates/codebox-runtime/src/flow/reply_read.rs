@@ -42,7 +42,10 @@ pub fn trees_that_read(tree_runs: &[Value], reply: &str) -> Map<String, Value> {
             .into_iter()
             .flat_map(|state| state.values())
             .filter_map(Value::as_str);
-        let outcome = run.get("outcome").and_then(Value::as_str).unwrap_or_default();
+        let outcome = run
+            .get("outcome")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let reached = outcome.strip_prefix("Final Action: ").unwrap_or(outcome);
         if texts.map(words).any(|text| share(&text, &said)) {
             read.insert(tree_id.to_string(), Value::String(reached.to_string()));
@@ -119,11 +122,17 @@ mod tests {
     fn a_check_that_read_the_reply_gives_the_action_it_reached() {
         let mut sent_back = run("answer_check", DRAFT);
         sent_back["outcome"] = json!("Final Action: fixIdeaDone");
-        assert_eq!(trees_that_read(&[sent_back], DRAFT).get("answer_check"), Some(&json!("fixIdeaDone")));
+        assert_eq!(
+            trees_that_read(&[sent_back], DRAFT).get("answer_check"),
+            Some(&json!("fixIdeaDone"))
+        );
 
         let mut refused = run("answer_check", DRAFT);
         refused["outcome"] = json!("Not run: state incomplete");
-        assert_eq!(trees_that_read(&[refused], DRAFT).get("answer_check"), Some(&json!("Not run: state incomplete")));
+        assert_eq!(
+            trees_that_read(&[refused], DRAFT).get("answer_check"),
+            Some(&json!("Not run: state incomplete"))
+        );
     }
 
     #[test]

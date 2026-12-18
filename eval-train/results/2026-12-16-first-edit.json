@@ -1,0 +1,1719 @@
+{
+  "arms": {
+    "checked": {
+      "answered_passes": 5,
+      "attempted": 11,
+      "changed_calls": 26,
+      "checked": 11,
+      "failed_check": 4,
+      "families": {
+        "analysis_handoff": [
+          "missing_edit",
+          "fail"
+        ],
+        "build_slice": [
+          "pass",
+          "pass"
+        ],
+        "console_calls": [
+          "fail",
+          "pass"
+        ],
+        "host_status": [
+          "pass",
+          "pass"
+        ],
+        "orphan_voice": [
+          "fail",
+          "pass"
+        ],
+        "rate_bridge": [
+          "fail",
+          "fail"
+        ]
+      },
+      "final_answer": {
+        "maximum": 12.867,
+        "median": 7.786,
+        "n": 10,
+        "p95": 12.867
+      },
+      "first_diff": {
+        "maximum": 134.6696,
+        "median": 77.66,
+        "n": 11,
+        "p95": 134.6696
+      },
+      "focused": 0,
+      "last_check_gap": {
+        "maximum": 0.9494,
+        "median": 0.493,
+        "n": 10,
+        "p95": 0.9494
+      },
+      "latency": {
+        "maximum": 161.671,
+        "median": 142.3,
+        "n": 12,
+        "p95": 161.671
+      },
+      "missing": 1,
+      "n": 12,
+      "passed_after_correction": 0,
+      "passes": 6,
+      "recheck_recovered": 0,
+      "rejected_writes": 6,
+      "repeated_reads": 8,
+      "reserve_calls": 26,
+      "restarts": 1,
+      "tokens": 607801,
+      "tokens_per_pass": 101300,
+      "wrong": 5,
+      "wrote": 11
+    },
+    "control": {
+      "answered_passes": 6,
+      "attempted": 12,
+      "changed_calls": 24,
+      "checked": 0,
+      "failed_check": 0,
+      "families": {
+        "analysis_handoff": [
+          "fail",
+          "fail"
+        ],
+        "build_slice": [
+          "pass",
+          "pass"
+        ],
+        "console_calls": [
+          "fail",
+          "pass"
+        ],
+        "host_status": [
+          "pass",
+          "pass"
+        ],
+        "orphan_voice": [
+          "pass",
+          "pass"
+        ],
+        "rate_bridge": [
+          "fail",
+          "fail"
+        ]
+      },
+      "final_answer": {
+        "maximum": 13.824,
+        "median": 10.621,
+        "n": 7,
+        "p95": 13.824
+      },
+      "first_diff": {
+        "maximum": 127.4727,
+        "median": 89.754,
+        "n": 12,
+        "p95": 127.4727
+      },
+      "focused": 0,
+      "last_check_gap": {
+        "maximum": 1.2167,
+        "median": 0.43,
+        "n": 10,
+        "p95": 1.2167
+      },
+      "latency": {
+        "maximum": 157.621,
+        "median": 122.34,
+        "n": 12,
+        "p95": 157.621
+      },
+      "missing": 0,
+      "n": 12,
+      "passed_after_correction": 0,
+      "passes": 7,
+      "recheck_recovered": 0,
+      "rejected_writes": 4,
+      "repeated_reads": 2,
+      "reserve_calls": 24,
+      "restarts": 0,
+      "tokens": 519142,
+      "tokens_per_pass": 74163,
+      "wrong": 5,
+      "wrote": 12
+    },
+    "copy": {
+      "answered_passes": 5,
+      "attempted": 11,
+      "changed_calls": 32,
+      "checked": 0,
+      "failed_check": 0,
+      "families": {
+        "analysis_handoff": [
+          "fail",
+          "fail"
+        ],
+        "build_slice": [
+          "pass",
+          "fail"
+        ],
+        "console_calls": [
+          "pass",
+          "fail"
+        ],
+        "host_status": [
+          "pass",
+          "pass"
+        ],
+        "orphan_voice": [
+          "pass",
+          "pass"
+        ],
+        "rate_bridge": [
+          "fail",
+          "missing_edit"
+        ]
+      },
+      "final_answer": {
+        "maximum": 10.39,
+        "median": 7.641,
+        "n": 7,
+        "p95": 10.39
+      },
+      "first_diff": {
+        "maximum": 124.0986,
+        "median": 80.905,
+        "n": 11,
+        "p95": 124.0986
+      },
+      "focused": 0,
+      "last_check_gap": {
+        "maximum": 1.1011,
+        "median": 0.423,
+        "n": 9,
+        "p95": 1.1011
+      },
+      "latency": {
+        "maximum": 152.853,
+        "median": 142.212,
+        "n": 12,
+        "p95": 152.853
+      },
+      "missing": 1,
+      "n": 12,
+      "passed_after_correction": 0,
+      "passes": 6,
+      "recheck_recovered": 0,
+      "rejected_writes": 15,
+      "repeated_reads": 4,
+      "reserve_calls": 32,
+      "restarts": 0,
+      "tokens": 710671,
+      "tokens_per_pass": 118445,
+      "wrong": 5,
+      "wrote": 11
+    }
+  },
+  "binary": {
+    "checked": "99300d299c2ba245c7a8ade90707f40c0e02e08f680e4164255297f4f2b7b9f7",
+    "control": "99300d299c2ba245c7a8ade90707f40c0e02e08f680e4164255297f4f2b7b9f7",
+    "copy": "99300d299c2ba245c7a8ade90707f40c0e02e08f680e4164255297f4f2b7b9f7"
+  },
+  "comparisons": {
+    "checked": {
+      "control": {
+        "lost_families": [
+          "orphan_voice"
+        ],
+        "unmet": [
+          "fewer_missing",
+          "more_passes",
+          "retain_families",
+          "answers",
+          "cost",
+          "latency"
+        ]
+      },
+      "copy": {
+        "lost_families": [
+          "orphan_voice"
+        ],
+        "unmet": [
+          "fewer_missing",
+          "more_passes",
+          "retain_families",
+          "latency"
+        ]
+      }
+    }
+  },
+  "manifest": "f9efcee6a5da528e6cd052269558d0bbebf33c828973efc5f63f41789feb805b",
+  "mode": "correction",
+  "model": "63f29a2189a6b4cc31f81e093d3856ad293a5583114439f41ae1ed7af4093262",
+  "panel": "7550d578456d6695d7812ca477882a382f7c3ba6ab89093e89af8556b9babde9",
+  "records": [
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": true,
+          "reason": "guard",
+          "target": "console.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": true,
+          "reason": "stale",
+          "target": "console.hpp",
+          "tool": "edit_file"
+        },
+        {
+          "call": 7,
+          "failed": false,
+          "reason": null,
+          "target": "console.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 8,
+          "failed": false,
+          "reason": null,
+          "target": "console.hpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "console.hpp"
+      ],
+      "checks": [
+        {
+          "before_call": 8,
+          "passed": false,
+          "status": "sh check.sh returned exit status: 1"
+        },
+        {
+          "before_call": 9,
+          "passed": false,
+          "status": "sh check.sh returned exit status: 1"
+        }
+      ],
+      "edit_only": [
+        {
+          "effort": "none",
+          "finish": "tool_calls",
+          "focus": false,
+          "index": 8,
+          "max": 2415,
+          "reasoning_cap": null,
+          "tokens": 374
+        }
+      ],
+      "focused": [],
+      "handoff": "held",
+      "key": "1.console_calls.checked",
+      "receipt": "8fd7dcc99d0b349f25a8068d845cf770d8c527f3bcba17ad89c12c60593edfd2",
+      "seconds": 161.671,
+      "status": "fail",
+      "task": "console_calls",
+      "tokens": 82000
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "options.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "1.build_slice.copy",
+      "receipt": "690b8743187058808b025af890c279d21a89139892da6f3a5d840b92dad08fcf",
+      "seconds": 149.61,
+      "status": "pass",
+      "task": "build_slice",
+      "tokens": 69679
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "orphan_voice.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "orphan_voice.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.orphan_voice.copy",
+      "receipt": "2621380ee99b30bae93d885d8c8f5163fd07917a003e1afc0a34d2c2bf608e79",
+      "seconds": 71.027,
+      "status": "pass",
+      "task": "orphan_voice",
+      "tokens": 35515
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": true,
+          "reason": "guard",
+          "target": "console.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": true,
+          "reason": "guard",
+          "target": "transport.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "transport.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "transport.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "1.console_calls.control",
+      "receipt": "4f845a3f776edac698477f57c708f66bbe9c79e3fbc25149d752d74216761c9b",
+      "seconds": 140.01,
+      "status": "fail",
+      "task": "console_calls",
+      "tokens": 49896
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "orphan_voice.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "orphan_voice.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.orphan_voice.control",
+      "receipt": "8a0dfd9a5b6e0f78de3b284e776a06bc564ae29d93d81a79d0057f774b9846ee",
+      "seconds": 58.451,
+      "status": "pass",
+      "task": "orphan_voice",
+      "tokens": 22560
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "bridge.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "convert.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "convert.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 6,
+          "failed": false,
+          "reason": null,
+          "target": "convert.cpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "bridge.hpp",
+        "convert.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "1.rate_bridge.control",
+      "receipt": "9ce26462e31f0660fb305404a1ce2981fa72fd5f54f7167fee463922f6b617f8",
+      "seconds": 143.5,
+      "status": "fail",
+      "task": "rate_bridge",
+      "tokens": 66744
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "options.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.build_slice.control",
+      "receipt": "63e078d7c12257c228d43db4c03f9f6a0ab8cb3fbc2490078ea18a59b2f21627",
+      "seconds": 110.586,
+      "status": "pass",
+      "task": "build_slice",
+      "tokens": 48710
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": true,
+          "reason": "guard",
+          "target": "console.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 5,
+          "failed": true,
+          "reason": "stale",
+          "target": "console.hpp",
+          "tool": "edit_file"
+        },
+        {
+          "call": 7,
+          "failed": false,
+          "reason": null,
+          "target": "console.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 7,
+          "failed": false,
+          "reason": null,
+          "target": "transport.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 8,
+          "failed": false,
+          "reason": null,
+          "target": "transport.cpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "console.hpp",
+        "transport.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.console_calls.copy",
+      "receipt": "c9fa6eb71ccf3b02e207ba2aee6537e5d0c0f0b7e3ff1e8434605afb19d9f3ad",
+      "seconds": 147.026,
+      "status": "pass",
+      "task": "console_calls",
+      "tokens": 75259
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "orphan_voice.hpp",
+          "tool": "edit_file"
+        },
+        {
+          "call": 9,
+          "failed": true,
+          "reason": "truncated",
+          "target": "orphan_voice.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "orphan_voice.hpp"
+      ],
+      "checks": [
+        {
+          "before_call": 3,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        }
+      ],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.orphan_voice.checked",
+      "receipt": "5afde6e78de00f8d5b130b30721d7bdc2d2db7350c2e18dd38717dad85b14aa1",
+      "seconds": 147.466,
+      "status": "fail",
+      "task": "orphan_voice",
+      "tokens": 58068
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "bridge.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": true,
+          "reason": "truncated",
+          "target": "convert.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": true,
+          "reason": "guard",
+          "target": "convert.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "bridge.hpp"
+      ],
+      "checks": [
+        {
+          "before_call": 4,
+          "passed": false,
+          "status": "sh check.sh returned exit status: 1"
+        },
+        {
+          "before_call": 5,
+          "passed": false,
+          "status": "sh check.sh returned exit status: 1"
+        }
+      ],
+      "edit_only": [
+        {
+          "effort": "none",
+          "finish": "tool_calls",
+          "focus": false,
+          "index": 4,
+          "max": 2730,
+          "reasoning_cap": null,
+          "tokens": 220
+        }
+      ],
+      "focused": [],
+      "handoff": "held",
+      "key": "1.rate_bridge.checked",
+      "receipt": "c23c8be1580088651f77c4f5c2ced5bb7538cd798a93c21116814d54328262d1",
+      "seconds": 150.132,
+      "status": "fail",
+      "task": "rate_bridge",
+      "tokens": 41564
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "loader.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "deliver.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "loader.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "deliver.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "deliver.cpp",
+        "loader.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.analysis_handoff.copy",
+      "receipt": "bedd3a2f205612614b7564b46f13ceb78cc1cd5963ee01114029b4fe06d2fb6c",
+      "seconds": 152.853,
+      "status": "fail",
+      "task": "analysis_handoff",
+      "tokens": 49685
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "bridge.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "bridge.hpp",
+          "tool": "edit_file"
+        },
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "convert.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "bridge.hpp",
+        "convert.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "held",
+      "key": "1.rate_bridge.copy",
+      "receipt": "1ef3c242f234313fd77647fce4148195b84f977f4d51672f8fcba8a4e64180ed",
+      "seconds": 141.407,
+      "status": "fail",
+      "task": "rate_bridge",
+      "tokens": 51724
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "edit_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "host_status.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.host_status.copy",
+      "receipt": "7e106754a8c03ec0955347c78ee4c9f17a83884b0c3f355b475bf3f267f745d6",
+      "seconds": 64.008,
+      "status": "pass",
+      "task": "host_status",
+      "tokens": 35463
+    },
+    {
+      "arm": "checked",
+      "attempts": [],
+      "block": 1,
+      "changed": [],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.analysis_handoff.checked",
+      "receipt": "2e196981383db22a598697705168b7ab8e45a39c1eaf5f70b0eb6acece71a392",
+      "seconds": 103.373,
+      "status": "missing_edit",
+      "task": "analysis_handoff",
+      "tokens": 14590
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "host_status.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.host_status.control",
+      "receipt": "fc3445ccb86ae6c3ec3583d8a0b39190d2bd7f5a74982cc088b39a8ee52eb72b",
+      "seconds": 39.631,
+      "status": "pass",
+      "task": "host_status",
+      "tokens": 24412
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "loader.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "deliver.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "deliver.cpp",
+        "loader.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "held",
+      "key": "1.analysis_handoff.control",
+      "receipt": "fe0a9e62c2f8a2d9a529a9c39c1e4adf7508f9aeeee756896c811b18e938abe5",
+      "seconds": 157.621,
+      "status": "fail",
+      "task": "analysis_handoff",
+      "tokens": 60342
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "host_status.hpp"
+      ],
+      "checks": [
+        {
+          "before_call": 4,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        }
+      ],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "1.host_status.checked",
+      "receipt": "0ba53438c7a03b2fb7d03873ec7b327f5f3b1952d3d578811a92fac7eacbec28",
+      "seconds": 43.964,
+      "status": "pass",
+      "task": "host_status",
+      "tokens": 23416
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 1,
+      "changed": [
+        "options.cpp"
+      ],
+      "checks": [
+        {
+          "before_call": 3,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        },
+        {
+          "before_call": 4,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        },
+        {
+          "before_call": 5,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        }
+      ],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "1.build_slice.checked",
+      "receipt": "bc1bc988a6339174bea1de858c0ac675a7f40f696405f3d8dfc9f252a328fdc9",
+      "seconds": 140.838,
+      "status": "pass",
+      "task": "build_slice",
+      "tokens": 56720
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "options.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "2.build_slice.control",
+      "receipt": "23086b2beea23748d719a68058a6d4a6912bc704d036e326c2c694dc5ef12391",
+      "seconds": 134.094,
+      "status": "pass",
+      "task": "build_slice",
+      "tokens": 50219
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 4,
+          "failed": true,
+          "reason": "guard",
+          "target": "console.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "transport.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "transport.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "2.console_calls.copy",
+      "receipt": "481180279e13ed2a14633c350a730be35d8d8d90258879a041941e7830af23d3",
+      "seconds": 152.71,
+      "status": "fail",
+      "task": "console_calls",
+      "tokens": 43920
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "loader.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": true,
+          "reason": "truncated",
+          "target": "deliver.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "loader.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": true,
+          "reason": "guard",
+          "target": "deliver.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "loader.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "2.analysis_handoff.copy",
+      "receipt": "34eff8c97f68ce7a70aac09c8cc1f4849644ceda3bbaa7d6b43626c990955c34",
+      "seconds": 152.012,
+      "status": "fail",
+      "task": "analysis_handoff",
+      "tokens": 43469
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "orphan_voice.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "orphan_voice.hpp"
+      ],
+      "checks": [
+        {
+          "before_call": 3,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        }
+      ],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.orphan_voice.checked",
+      "receipt": "1ff46a85f0a0b5d5b31026533b1bb767ccee155f1211325bfdf67db4c0e8b494",
+      "seconds": 85.465,
+      "status": "pass",
+      "task": "orphan_voice",
+      "tokens": 44659
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "loader.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 6,
+          "failed": false,
+          "reason": null,
+          "target": "deliver.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "deliver.cpp",
+        "loader.hpp"
+      ],
+      "checks": [
+        {
+          "before_call": 6,
+          "passed": false,
+          "status": "sh check.sh returned exit status: 1"
+        },
+        {
+          "before_call": 7,
+          "passed": false,
+          "status": "sh check.sh returned exit status: 1"
+        }
+      ],
+      "edit_only": [
+        {
+          "effort": "none",
+          "finish": "tool_calls",
+          "focus": false,
+          "index": 6,
+          "max": 2450,
+          "reasoning_cap": null,
+          "tokens": 541
+        }
+      ],
+      "focused": [],
+      "handoff": "held",
+      "key": "2.analysis_handoff.checked",
+      "receipt": "04608d2711bbe79ca8a6dad9a4a432d8dae13f6e91a9e61418db6725dd926853",
+      "seconds": 160.36,
+      "status": "fail",
+      "task": "analysis_handoff",
+      "tokens": 60913
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "console.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "transport.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "console.hpp",
+        "transport.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.console_calls.control",
+      "receipt": "3bf5b0f69be22df5e5e47f61b6ca929080826bae45ee460cf7fb0729d32b9494",
+      "seconds": 103.238,
+      "status": "pass",
+      "task": "console_calls",
+      "tokens": 29374
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "orphan_voice.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "orphan_voice.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.orphan_voice.control",
+      "receipt": "c929643511c257ea6d7773ace91377cbdd531a9bdde4fbf3873537cf4eff8860",
+      "seconds": 70.296,
+      "status": "pass",
+      "task": "orphan_voice",
+      "tokens": 38210
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "bridge.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "bridge.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "convert.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "bridge.hpp",
+        "convert.cpp"
+      ],
+      "checks": [
+        {
+          "before_call": 4,
+          "passed": false,
+          "status": "sh check.sh returned exit status: 1"
+        },
+        {
+          "before_call": 5,
+          "passed": false,
+          "status": "sh check.sh returned exit status: 23"
+        }
+      ],
+      "edit_only": [
+        {
+          "effort": "none",
+          "finish": "tool_calls",
+          "focus": false,
+          "index": 4,
+          "max": 3185,
+          "reasoning_cap": null,
+          "tokens": 817
+        }
+      ],
+      "focused": [],
+      "handoff": "held",
+      "key": "2.rate_bridge.checked",
+      "receipt": "b355cd3ccbeb1e6b7700a23033c466fc4a57f28223568a0d845c6fb2614662af",
+      "seconds": 139.108,
+      "status": "fail",
+      "task": "rate_bridge",
+      "tokens": 40887
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "console.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "transport.cpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "console.hpp",
+        "transport.cpp"
+      ],
+      "checks": [
+        {
+          "before_call": 3,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        }
+      ],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.console_calls.checked",
+      "receipt": "9fd6b405af3465b38c3d2fb399330fee5182e4b4bd05d8980a420e0191958282",
+      "seconds": 145.576,
+      "status": "pass",
+      "task": "console_calls",
+      "tokens": 47974
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "options.cpp"
+      ],
+      "checks": [
+        {
+          "before_call": 3,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        },
+        {
+          "before_call": 4,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        },
+        {
+          "before_call": 5,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        }
+      ],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.build_slice.checked",
+      "receipt": "64faff6d235f4d276fa346f88bb8ddcd75be333812a7e21cead6f576fca4c97d",
+      "seconds": 143.762,
+      "status": "pass",
+      "task": "build_slice",
+      "tokens": 74519
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "host_status.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.host_status.control",
+      "receipt": "f9241dfee4a34cf7a17a268e6d094e3000898ffe3e11e97bf93f8663ddc6aa31",
+      "seconds": 42.667,
+      "status": "pass",
+      "task": "host_status",
+      "tokens": 23788
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "bridge.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "bridge.hpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "bridge.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.rate_bridge.control",
+      "receipt": "4589ff8ef1663f4ae54ed602c6efa0477822a2b9316a743443f1b6439cb5a445",
+      "seconds": 152.178,
+      "status": "fail",
+      "task": "rate_bridge",
+      "tokens": 51771
+    },
+    {
+      "arm": "control",
+      "attempts": [
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "loader.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "loader.hpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "loader.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "2.analysis_handoff.control",
+      "receipt": "160116b0896573dc214568066ea30875583e08ddbaa992792381bac18ae49488",
+      "seconds": 142.348,
+      "status": "fail",
+      "task": "analysis_handoff",
+      "tokens": 53116
+    },
+    {
+      "arm": "checked",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "host_status.hpp"
+      ],
+      "checks": [
+        {
+          "before_call": 4,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        },
+        {
+          "before_call": 5,
+          "passed": true,
+          "status": "sh check.sh returned exit status: 0"
+        }
+      ],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.host_status.checked",
+      "receipt": "3bb91ac961f54ced09f2b077af8cf74771f2b5533f57150ae32ff074444a5a86",
+      "seconds": 103.643,
+      "status": "pass",
+      "task": "host_status",
+      "tokens": 62491
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "orphan_voice.hpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "orphan_voice.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.orphan_voice.copy",
+      "receipt": "23ea6954aba5a55fa3185310874e1128c0f7601b9665ef5030d507893e401a01",
+      "seconds": 143.016,
+      "status": "pass",
+      "task": "orphan_voice",
+      "tokens": 88038
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 4,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 5,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "edit_file"
+        },
+        {
+          "call": 7,
+          "failed": true,
+          "reason": "stale",
+          "target": "options.cpp",
+          "tool": "edit_file"
+        },
+        {
+          "call": 8,
+          "failed": true,
+          "reason": "stale",
+          "target": "options.cpp",
+          "tool": "edit_file"
+        },
+        {
+          "call": 9,
+          "failed": false,
+          "reason": null,
+          "target": "options.cpp",
+          "tool": "edit_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "options.cpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "needsYou",
+      "key": "2.build_slice.copy",
+      "receipt": "ee873db257a575e523039d145cd16183f2ee08ae2b45417072940a10f6c37bd4",
+      "seconds": 134.374,
+      "status": "fail",
+      "task": "build_slice",
+      "tokens": 90837
+    },
+    {
+      "arm": "copy",
+      "attempts": [],
+      "block": 2,
+      "changed": [],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.rate_bridge.copy",
+      "receipt": "5685d754a6314814652f70417f9bca7bb2d9e0b00c68fa77f648e8900c42bfae",
+      "seconds": 137.557,
+      "status": "missing_edit",
+      "task": "rate_bridge",
+      "tokens": 44526
+    },
+    {
+      "arm": "copy",
+      "attempts": [
+        {
+          "call": 2,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "write_file"
+        },
+        {
+          "call": 3,
+          "failed": false,
+          "reason": null,
+          "target": "host_status.hpp",
+          "tool": "write_file"
+        }
+      ],
+      "block": 2,
+      "changed": [
+        "host_status.hpp"
+      ],
+      "checks": [],
+      "edit_only": [],
+      "focused": [],
+      "handoff": "answered",
+      "key": "2.host_status.copy",
+      "receipt": "c3aa500041310d5d2576f5a821db55f8f9e073bc965c80c16d333b5c501bd80b",
+      "seconds": 110.46,
+      "status": "pass",
+      "task": "host_status",
+      "tokens": 82556
+    }
+  ],
+  "scope": "selected diagnostics only",
+  "seed": 20261216,
+  "worker": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+  "unscored_replay": {
+    "checks": [
+      "sh check.sh returned exit status: 1",
+      "sh check.sh returned exit status: 1"
+    ],
+    "edits": [
+      "deliver.cpp",
+      "loader.hpp"
+    ],
+    "first_edit_retries": 1,
+    "grade": "fail",
+    "handoff": "held",
+    "live_calls": 3,
+    "live_tokens": 15795,
+    "replayed_calls": 3,
+    "simulated_elapsed": 103,
+    "source_receipt": "2e196981383db22a598697705168b7ab8e45a39c1eaf5f70b0eb6acece71a392",
+    "unscored": true,
+    "binary": "7978861d67e490c13f836ebd8c320d12c94bcd3c9a66f9066b1c403db4207abd"
+  }
+}

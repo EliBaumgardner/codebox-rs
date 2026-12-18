@@ -58,14 +58,16 @@ for index, (predicted, right, confidence) in enumerate([
     row(f"r1{index:02d}", T.format(8), "decision", "tree:turn_test", right, predicted=predicted, confidence=confidence)
 row("r150", T.format(8), "decision", "tree:other_tree", "a", predicted="a")
 row("r151", T.format(9), "alignment", "worker:agy/flash", "open", failures=["r008"], cause="invented", change="brief rule", baseline={"k": 2, "n": 3}, session="s2")
-row("r152", T.format(9), "alignment", "analyst:agy/hydrogen", "open", failures=["r003"], cause="misread", baseline={"k": 2, "n": 4})
-row("r153", T.format(10), "replay", "analyst:agy/hydrogen", "fixed", alignment="r152", unit="r003", source="replay")
+row("r152", T.format(9), "alignment", "analyst:agy/hydrogen", "open", failures=["r003"], cause="misread", mechanism="tree:answer_check", finding="scope", baseline={"k": 2, "n": 4})
+row("r153", T.format(10), "replay", "analyst:agy/hydrogen", "fixed", alignment="r152", unit="r003", source="replay", evidence="run", evidence_sha256="a"*64)
+row("r157", T.format(10), "replay", "analyst:agy/hydrogen", "held", alignment="r152", unit="r001", source="replay", evidence="run", evidence_sha256="b"*64)
 row("r154", T.format(10), "alignment", "builder:agy/hydrogen", "waived", failures=["r010"])
 row("r155", T.format(11), "alignment", "orchestrator:claude", "open", failures=["r015"], cause="reasoning")
 row("r156", T.format(11), "align-event", "orchestrator:claude", "reverted", alignment="r155")
 for index in range(5):
     row(f"r16{index}", T.format(12 + index), "claim", "analyst:agy/hydrogen", "confirmed" if index != 2 else "refuted",
-        cause="misread" if index == 2 else None, session="s1")
+        cause="misread" if index == 2 else None, session="s1", exposures=["tree:answer_check"],
+        started_at=T.format(9 if index == 0 else 12 + index), finding="scope")
 row("r170", T.format(20), "claim", "analyst:agy/hydrogen", "confirmed", supersedes="r004")
 for entry in rows:
     for key in [k for k, v in entry.items() if v is None]:

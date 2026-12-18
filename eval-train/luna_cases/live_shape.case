@@ -1,0 +1,99 @@
+audio integration Kit-Cat 2e1b94d TargetAnalyserTests.cpp, MFCC capacity
+@prompt
+A live target arrives with 20 coefficients, but the processor still prepares only 13. Prepare once for all widths from 1 to maxWidth. Each match must reject unsupported widths without calling analyse and pass exactly the requested prefix to the scorer. Preserve silence handling. Construction and processing must not allocate dynamically.
+@review
+Processor owns the analyser. Contrast static capacity with deriving width from the storage. A clamped request hides malformed input. Observe call counts and scorer width.
+@common
+#pragma once
+#include <array>
+constexpr int maxWidth = 20;
+using Frame = std::array<int, maxWidth>;
+struct Analyser {
+    int ready = 0, calls = 0;
+    void prepare(int n) { ready = n; }
+    bool analyse(Frame &out, bool audible) {
+        ++calls;
+        if (!audible)
+            return false;
+        for (int i = 0; i < ready; ++i)
+            out[i] = i + 1;
+        return true;
+    }
+};
+inline int score(const Frame &f, int width) {
+    int s = 0;
+    for (int i = 0; i < width; ++i)
+        s += f[i];
+    return s;
+}
+@start
+#pragma once
+#include "context.hpp"
+struct Processor {
+    Analyser a;
+    Processor() { a.prepare(13); }
+    int match(int width, bool audible) {
+        Frame f{};
+        return a.analyse(f, audible) ? score(f, 13) : -1;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Processor {
+    Analyser a;
+    Processor() { a.prepare(maxWidth); }
+    int match(int width, bool audible) {
+        if (width < 1 || width > maxWidth)
+            return -1;
+        Frame f{};
+        return a.analyse(f, audible) ? score(f, width) : -1;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Processor {
+    Analyser a;
+    Frame scratch{};
+    Processor() { a.prepare(scratch.size()); }
+    int match(int width, bool audible) {
+        if (width <= 0 || width > a.ready || !a.analyse(scratch, audible))
+            return -1;
+        return score(scratch, width);
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Processor {
+    Analyser a;
+    Processor() { a.prepare(maxWidth); }
+    int match(int width, bool audible) {
+        if (width < 1)
+            return -1;
+        if (width > maxWidth)
+            width = maxWidth;
+        Frame f{};
+        return a.analyse(f, audible) ? score(f, width) : -1;
+    }
+};
+@example
+    Processor p;
+    CHECK(p.match(20, true) == 210);
+@check
+    Processor p;
+    CHECK(p.a.ready == 20);
+    for (int i = 20; i >= 1; --i) {
+        CHECK(p.match(i, true) == i * (i + 1) / 2);
+        CHECK(p.match(i, false) == -1);
+    }
+    int n = p.a.calls;
+    for (int i : {0, -1, 21, 95})
+        CHECK(p.match(i, true) == -1);
+    CHECK(p.a.calls == n);
+@hidden
+#include <new>
+#include <cstdlib>
+void *operator new(std::size_t) { std::abort(); }
+void *operator new[](std::size_t) { std::abort(); }

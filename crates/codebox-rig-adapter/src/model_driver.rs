@@ -4,8 +4,8 @@
 
 use anyhow::Result;
 use async_trait::async_trait;
-use rig_core::completion::message::Message;
 use rig_core::completion::ToolDefinition;
+use rig_core::completion::message::Message;
 use serde::{Deserialize, Serialize};
 
 use crate::TraceToolCall;

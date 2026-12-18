@@ -16,8 +16,8 @@ use tokio::sync::Mutex;
 
 use crate::config::{HarnessConfig, TurnClassifierChoice};
 use crate::kernel_guardrails::{BasePolicy, TurnPolicy};
-use crate::kernel_hold::{ask, take, Answer, Applied, Asked};
-use crate::{heuristic_turn_policy, HarnessRunner, TurnPolicyBridge};
+use crate::kernel_hold::{Answer, Applied, Asked, ask, take};
+use crate::{HarnessRunner, TurnPolicyBridge, heuristic_turn_policy};
 
 const HOLD_NAME: &str = "the turn classifier";
 
@@ -44,21 +44,31 @@ struct Classified(TurnPolicyBridge);
 
 impl Plugin for PolicyPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Classifier { config: self.config.clone(), runner: Arc::new(Mutex::new(HarnessRunner::new())) })
-            .add_systems(Update, take::<Classified>.after(PollTasks).before(AgentLoop))
-            .add_systems(AgentPass, (classify, apply_classified).in_set(Stage::Gate));
+        app.insert_resource(Classifier {
+            config: self.config.clone(),
+            runner: Arc::new(Mutex::new(HarnessRunner::new())),
+        })
+        .add_systems(
+            Update,
+            take::<Classified>.after(PollTasks).before(AgentLoop),
+        )
+        .add_systems(AgentPass, (classify, apply_classified).in_set(Stage::Gate));
     }
 }
 
 /// Whether Jev is asked about a prompt: the settings name it and no flow of the project decides the turn.
 fn asks_jev(config: &HarnessConfig) -> bool {
-    config.turn_classifier == TurnClassifierChoice::Jev && !FlowHarness::named_in(&config.project_dir)
+    config.turn_classifier == TurnClassifierChoice::Jev
+        && !FlowHarness::named_in(&config.project_dir)
 }
 
 /// Gate: a message that starts a turn gives the agent the heuristic's policy at once, and waits for Jev when
 /// Jev is asked.
 fn classify(
-    messages: Query<(Entity, &Incoming, &ForAgent), (ReadyToStart, IncomingMessages, Without<Asked<Classified>>)>,
+    messages: Query<
+        (Entity, &Incoming, &ForAgent),
+        (ReadyToStart, IncomingMessages, Without<Asked<Classified>>),
+    >,
     agents: Query<(Option<&WorkDir>, Has<ActiveTurn>)>,
     classifier: Res<Classifier>,
     tokio: Res<TokioRuntime>,
@@ -66,7 +76,9 @@ fn classify(
     mut commands: Commands,
 ) {
     for (message, incoming, &ForAgent(agent)) in &messages {
-        let Ok((dir, working)) = agents.get(agent) else { continue };
+        let Ok((dir, working)) = agents.get(agent) else {
+            continue;
+        };
         if incoming.author.kind != AuthorKind::User || incoming.command().is_some() || working {
             commands.entity(message).insert(Asked::<Classified>::new());
             continue;
@@ -77,12 +89,23 @@ fn classify(
         }
         let prompt = incoming.text().to_string();
         let policy = heuristic_turn_policy(&prompt, &config);
-        commands.entity(agent).insert((BasePolicy(policy.clone()), TurnPolicy(policy)));
+        commands
+            .entity(agent)
+            .insert((BasePolicy(policy.clone()), TurnPolicy(policy)));
         if asks_jev(&config) {
             let runner = classifier.runner.clone();
-            ask::<Classified, String, _>(&mut commands, message, &tokio, &wake, HOLD_NAME, async move {
-                Ok(Classified(runner.lock().await.classify_turn(&prompt, &config).await))
-            });
+            ask::<Classified, String, _>(
+                &mut commands,
+                message,
+                &tokio,
+                &wake,
+                HOLD_NAME,
+                async move {
+                    Ok(Classified(
+                        runner.lock().await.classify_turn(&prompt, &config).await,
+                    ))
+                },
+            );
         } else {
             commands.entity(message).insert(Asked::<Classified>::new());
         }
@@ -91,13 +114,20 @@ fn classify(
 
 /// Gate: Jev's policy replaces the heuristic's. With no answer the heuristic's stands.
 fn apply_classified(
-    messages: Query<(Entity, &Answer<Classified>, &ForAgent), (ReadyToStart, IncomingMessages, Without<Applied<Classified>>)>,
+    messages: Query<
+        (Entity, &Answer<Classified>, &ForAgent),
+        (ReadyToStart, IncomingMessages, Without<Applied<Classified>>),
+    >,
     mut commands: Commands,
 ) {
     for (message, answer, &ForAgent(agent)) in &messages {
-        commands.entity(message).insert(Applied::<Classified>::new());
+        commands
+            .entity(message)
+            .insert(Applied::<Classified>::new());
         if let Ok(Classified(policy)) = &answer.0 {
-            commands.entity(agent).insert((BasePolicy(policy.clone()), TurnPolicy(policy.clone())));
+            commands
+                .entity(agent)
+                .insert((BasePolicy(policy.clone()), TurnPolicy(policy.clone())));
         }
     }
 }

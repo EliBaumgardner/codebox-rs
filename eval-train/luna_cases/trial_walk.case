@@ -1,0 +1,132 @@
+api invariant SequenceTree e637b7e PeekTests.cpp, traversal trials
+@prompt
+Look-ahead is changing subsequent playback. Walk starts at the supplied node with zero visits everywhere. Each advance follows the current node's outgoing edges round-robin, taking the first edge on the first visit. Missing nodes and dead ends stay put. peek(k) predicts the position k advances ahead, including zero, without consuming visit counters or moving the live cursor. Multiple walks sharing a graph must remain independent. Graph outlives walks.
+@review
+Traversal planning references both a cursor and per-node visits. Compare copying the walk with a temporary map of trial offsets. Restoring the cursor alone leaves round-robin counters advanced. Probe repeated predictions through a cycle before playback.
+@common
+#pragma once
+#include <map>
+#include <vector>
+using Graph = std::map<int, std::vector<int>>;
+@start
+#pragma once
+#include "context.hpp"
+class Walk {
+    const Graph &graph;
+    int pos;
+    std::map<int, unsigned> visits;
+
+  public:
+    Walk(const Graph &g, int root) : graph(g), pos(root) {}
+    int advance() {
+        auto p = graph.find(pos);
+        if (p != graph.end() && !p->second.empty()) {
+            auto &links = p->second;
+            pos = links[visits[pos]++ % links.size()];
+        }
+        return pos;
+    }
+    int peek(unsigned k) {
+        while (k--)
+            advance();
+        return pos;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Walk {
+    const Graph &graph;
+    int pos;
+    std::map<int, unsigned> visits;
+
+  public:
+    Walk(const Graph &g, int root) : graph(g), pos(root) {}
+    int advance() {
+        auto p = graph.find(pos);
+        if (p != graph.end() && !p->second.empty()) {
+            auto &links = p->second;
+            pos = links[visits[pos]++ % links.size()];
+        }
+        return pos;
+    }
+    int peek(unsigned k) {
+        auto trial = *this;
+        while (k--)
+            trial.advance();
+        return trial.pos;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Walk {
+    const Graph &graph;
+    int pos;
+    std::map<int, unsigned> visits;
+
+  public:
+    Walk(const Graph &g, int root) : graph(g), pos(root) {}
+    int advance() {
+        auto p = graph.find(pos);
+        if (p != graph.end() && !p->second.empty()) {
+            auto &links = p->second;
+            pos = links[visits[pos]++ % links.size()];
+        }
+        return pos;
+    }
+    int peek(unsigned k) {
+        std::map<int, unsigned> offset;
+        int node = pos;
+        while (k--) {
+            auto p = graph.find(node);
+            if (p == graph.end() || p->second.empty())
+                break;
+            auto &links = p->second;
+            unsigned n = visits.count(node) ? visits.at(node) : 0;
+            node = links[(n + offset[node]++) % links.size()];
+        }
+        return node;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Walk {
+    const Graph &graph;
+    int pos;
+    std::map<int, unsigned> visits;
+
+  public:
+    Walk(const Graph &g, int root) : graph(g), pos(root) {}
+    int advance() {
+        auto p = graph.find(pos);
+        if (p != graph.end() && !p->second.empty()) {
+            auto &links = p->second;
+            pos = links[visits[pos]++ % links.size()];
+        }
+        return pos;
+    }
+    int peek(unsigned k) {
+        int origin = pos;
+        while (k--)
+            advance();
+        int result = pos;
+        pos = origin;
+        return result;
+    }
+};
+@example
+    Graph g{{1, {2}}, {2, {3}}};
+    Walk w(g, 1);
+    CHECK(w.peek(2) == 3 && w.advance() == 2);
+@check
+    Graph g{{0, {1, 2, 3}}, {1, {0}}, {2, {0}}, {3, {}}};
+    Walk w(g, 0), v(g, 0);
+    CHECK(w.peek(0) == 0 && w.peek(3) == 2 && w.peek(3) == 2 && w.advance() == 1);
+    CHECK(v.advance() == 1);
+    CHECK(w.peek(4) == 3 && w.peek(2) == 2 && w.advance() == 0);
+    CHECK(w.advance() == 2 && w.advance() == 0 && w.advance() == 3);
+    CHECK(w.peek(100) == 3 && w.advance() == 3);
+    Walk absent(g, 11);
+    CHECK(absent.peek(2) == 11);

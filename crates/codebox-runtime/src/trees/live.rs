@@ -48,8 +48,7 @@ fn read_json_object(path: &Path) -> Option<Map<String, Value>> {
 }
 
 fn non_empty_field(map: Option<&Map<String, Value>>, key: &str) -> Option<String> {
-    map?
-        .get(key)?
+    map?.get(key)?
         .as_str()
         .map(str::trim)
         .filter(|s| !s.is_empty())
@@ -67,9 +66,10 @@ impl LiveJev {
     pub fn from_config(project_root: &Path, global_dir: &Path) -> Option<LiveJev> {
         let local = read_json_object(&project_root.join(".treejev.json"));
         let global = read_json_object(&global_dir.join("config.json"));
-        let env_key = env_non_empty("TYPESAFE_API_KEY").or_else(|| env_non_empty("TREEJEV_API_KEY"));
-        let env_endpoint =
-            env_non_empty("TYPESAFE_API_ENDPOINT").or_else(|| env_non_empty("TREEJEV_API_ENDPOINT"));
+        let env_key =
+            env_non_empty("TYPESAFE_API_KEY").or_else(|| env_non_empty("TREEJEV_API_KEY"));
+        let env_endpoint = env_non_empty("TYPESAFE_API_ENDPOINT")
+            .or_else(|| env_non_empty("TREEJEV_API_ENDPOINT"));
 
         let api_key = non_empty_field(local.as_ref(), "apiKey")
             .or_else(|| non_empty_field(global.as_ref(), "apiKey"))
@@ -103,7 +103,10 @@ impl LiveJev {
 
     pub fn target(&self) -> (String, String) {
         if self.provider() == "OpenRouter" {
-            (OPENROUTER_ENDPOINT.to_string(), "~typesafe/jev-latest".to_string())
+            (
+                OPENROUTER_ENDPOINT.to_string(),
+                "~typesafe/jev-latest".to_string(),
+            )
         } else {
             let base = self.endpoint.trim_end_matches('/');
             (format!("{base}/systemone"), "jev-latest".to_string())
@@ -112,7 +115,10 @@ impl LiveJev {
 
     fn client(&self) -> Jev {
         let (endpoint, model) = self.target();
-        JevConfig::new(self.api_key.clone()).with_endpoint(endpoint).model(model).client()
+        JevConfig::new(self.api_key.clone())
+            .with_endpoint(endpoint)
+            .model(model)
+            .client()
     }
 
     pub async fn noul(&self, statement: &str, state: &State) -> Result<LiveNoul> {
@@ -120,25 +126,48 @@ impl LiveJev {
         let failed = |error: ProviderError| anyhow!("{provider} Jev API: {error}");
         let noul = Noul::new(statement).map_err(failed)?;
         let question = noul.named(QUESTION_ID).map_err(failed)?;
-        let result = self.client().evaluation().evaluate(state, question).await.map_err(failed)?;
+        let result = self
+            .client()
+            .evaluation()
+            .evaluate(state, question)
+            .await
+            .map_err(failed)?;
         if !result.answers.noul.is_finite() {
             bail!("{provider} Jev API: answer has no noul probability");
         }
         Ok(LiveNoul {
             probability: result.answers.noul.clamp(0.0, 1.0),
             model: result.model,
-            usage: result.usage.and_then(|usage| serde_json::to_value(usage).ok()),
+            usage: result
+                .usage
+                .and_then(|usage| serde_json::to_value(usage).ok()),
         })
     }
 
-    pub async fn choice(&self, instructions: &str, options: &[ChoiceOption], state: &State) -> Result<LiveChoice> {
+    pub async fn choice(
+        &self,
+        instructions: &str,
+        options: &[ChoiceOption],
+        state: &State,
+    ) -> Result<LiveChoice> {
         let provider = self.provider();
         let failed = |error: ProviderError| anyhow!("{provider} Jev API: {error}");
-        let instructions = if instructions.is_empty() { DEFAULT_CHOICE_INSTRUCTIONS } else { instructions };
-        let alternatives = options.iter().map(|option| (option.id.clone(), option.label.clone()));
+        let instructions = if instructions.is_empty() {
+            DEFAULT_CHOICE_INSTRUCTIONS
+        } else {
+            instructions
+        };
+        let alternatives = options
+            .iter()
+            .map(|option| (option.id.clone(), option.label.clone()));
         let choice = Choice::try_from_iter(instructions, alternatives).map_err(failed)?;
         let question = choice.named(QUESTION_ID).map_err(failed)?;
-        let result = self.client().evaluation().evaluate(state, question).await.map_err(failed)?;
+        let result = self
+            .client()
+            .evaluation()
+            .evaluate(state, question)
+            .await
+            .map_err(failed)?;
         let answer = result.answers;
         if !answer.confidence.is_finite() {
             bail!("{provider} Jev API: answer has no confidence");
@@ -148,7 +177,9 @@ impl LiveJev {
             confidence: answer.confidence.clamp(0.0, 1.0),
             model: result.model,
             probabilities: serde_json::to_value(&answer.probabilities).ok(),
-            usage: result.usage.and_then(|usage| serde_json::to_value(usage).ok()),
+            usage: result
+                .usage
+                .and_then(|usage| serde_json::to_value(usage).ok()),
         })
     }
 }

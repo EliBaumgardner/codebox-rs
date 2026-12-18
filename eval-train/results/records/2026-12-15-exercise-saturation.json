@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-15-exercise-saturation",
+  "date": "2026-12-15",
+  "decision": "exercise-ceiling",
+  "sessions": [
+    "codex 01a27b58"
+  ],
+  "question": "Can the exercise panels show a harness gain?",
+  "kind": "live",
+  "workload": {
+    "name": "Exercise repeatability panel",
+    "families": 22,
+    "attempts_per_arm": 109,
+    "exposed": true
+  },
+  "solver": "local Qwen coder, 16K context",
+  "arms": [
+    {
+      "name": "baseline vs identical copy, both passed",
+      "passes": 97,
+      "attempts": 109
+    },
+    {
+      "name": "pairs that differed",
+      "passes": 8,
+      "attempts": 109
+    }
+  ],
+  "comparison": {
+    "test": "identical builds, matched pairs",
+    "effect": "19 of 22 tasks passed every attempt; failures recur on 3 tasks",
+    "p": null,
+    "noise": "8 of 109 identical pairs differed."
+  },
+  "verdict": "no_gain",
+  "summary": "The exercise panels are saturated: identical builds both passed 97 of 109 pairs, so no gain can show. Retired to regression checks.",
+  "limits": [
+    "Says nothing about real repository work."
+  ],
+  "planning": "Do not measure gains on the exercise sets; use them only for regression checks.",
+  "artifacts": [
+    "results/2026-12-15-calibration-review.md"
+  ]
+}

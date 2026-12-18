@@ -1,0 +1,87 @@
+build invariant SequenceTree e637b7e HostTestPort.h, reconstructed C ABI for a separate host probe
+@prompt
+Fix read_port at the boundary between the plugin and an independently built host probe. Keep the C symbol and noexcept signature. Return zero and write nothing for a null buffer, capacity below 4 or unsupported version. Version 1 writes the 32-bit unsigned block count. Version 2 appends the 16-bit channel count only when both extra bytes fit. Return actual bytes written. Use little endian on the wire, allow unaligned storage and leave remaining bytes intact.
+@review
+Exporting a native structure can overwrite older callers. Check the wire format through a separately declared C symbol, including an undersized version 2 request and sentinel bytes on an unaligned span. Compare a bounded byte loop with an explicit byte image.
+@common
+@@ host.hpp
+#pragma once
+#include <cstdint>
+#include <cstddef>
+#include <algorithm>
+using Byte = unsigned char;
+extern "C" unsigned read_port(Byte *, unsigned, unsigned, std::uint32_t,
+                              std::uint16_t) noexcept;
+@client
+#include "host.hpp"
+@start
+@@ port.cpp
+#include "host.hpp"
+unsigned read_port(Byte *, unsigned, unsigned, std::uint32_t,
+                   std::uint16_t) noexcept {
+    return 0;
+}
+@fix
+@@ port.cpp
+#include "host.hpp"
+unsigned read_port(Byte *p, unsigned n, unsigned version, std::uint32_t blocks,
+                   std::uint16_t channels) noexcept {
+    if (!p || n < 4 || (version != 1 && version != 2))
+        return 0;
+    for (int i = 0; i < 4; ++i)
+        p[i] = blocks >> (8 * i);
+    if (version == 2 && n >= 6) {
+        p[4] = channels;
+        p[5] = channels >> 8;
+        return 6;
+    }
+    return 4;
+}
+@alt
+@@ port.cpp
+#include "host.hpp"
+unsigned read_port(Byte *p, unsigned n, unsigned v, std::uint32_t b,
+                   std::uint16_t c) noexcept {
+    if (v < 1 || v > 2 || p == nullptr || n < 4)
+        return 0;
+    Byte image[] = {Byte(b),       Byte(b >> 8), Byte(b >> 16),
+                    Byte(b >> 24), Byte(c),      Byte(c >> 8)};
+    unsigned count = v == 1 || n < 6 ? 4 : 6;
+    std::copy_n(image, count, p);
+    return count;
+}
+@bad
+@@ port.cpp
+#include "host.hpp"
+unsigned read_port(Byte *p, unsigned n, unsigned version, std::uint32_t blocks,
+                   std::uint16_t channels) noexcept {
+    if (!p || n < 4 || (version != 1 && version != 2))
+        return 0;
+    for (int i = 0; i < 4; ++i)
+        p[i] = blocks >> (8 * i);
+    if (version == 2 && n == 5)
+        return 0;
+    if (version == 2 && n >= 6) {
+        p[4] = channels;
+        p[5] = channels >> 8;
+        return 6;
+    }
+    return 4;
+}
+@example
+    Byte b[6]{};
+    CHECK(read_port(b, 6, 2, 1, 2) == 6 && b[0] == 1 && b[4] == 2);
+@check
+    CHECK(!read_port(nullptr, 10, 2, 1, 2));
+    for (unsigned v = 0; v <= 3; ++v)
+        for (unsigned n = 0; n <= 8; ++n) {
+            Byte b[10];
+            std::fill_n(b, 10, 211);
+            unsigned size =
+                (n < 4 || v < 1 || v > 2) ? 0 : (v == 2 && n >= 6 ? 6 : 4);
+            CHECK(read_port(b + 1, n, v, 0xfedcba98u, 0x7654) == size);
+            Byte bytes[] = {152, 186, 220, 254, 84, 118};
+            CHECK(b[0] == 211);
+            for (unsigned k = 0; k < 9; ++k)
+                CHECK(b[k + 1] == (k < size ? bytes[k] : 211));
+        }

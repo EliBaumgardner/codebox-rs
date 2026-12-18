@@ -1,0 +1,72 @@
+build invariant ArsNovaUI ae74b0c CMakeLists.txt, shared UI library used by multiple clients
+@prompt
+Two independently compiled modules obtain process-local numeric keys for UI properties through this header. Keep the registry header-only. Key zero means invalid (empty name). Allocate consecutive positive IDs in first-use order. Equal byte sequences must retrieve the same ID across translation units, including temporary strings and keys containing null bytes. The caller does not own the registry and may change the original bytes immediately. All calls are on one UI thread.
+@review
+A file-local table looks correct within one module. Share an inline static member or function-local storage with external linkage. Check independent clients, temporary storage changes and key identity.
+@common
+@@ context.hpp
+#pragma once
+#include <vector>
+#include <map>
+#include <string>
+#include <string_view>
+#include <algorithm>
+@@ inspector.cpp
+#include "process_registry.hpp"
+unsigned inspector(std::string_view n) { return key(n); }
+@start
+#pragma once
+#include "context.hpp"
+static unsigned key(std::string_view n) { return n.size(); }
+@fix
+#pragma once
+#include "context.hpp"
+inline unsigned key(std::string_view n) {
+    if (n.empty())
+        return 0;
+    static std::map<std::string, unsigned> ids;
+    return ids.try_emplace(std::string(n), unsigned(ids.size() + 1))
+        .first->second;
+}
+@alt
+#pragma once
+#include "context.hpp"
+struct Keys {
+    static inline std::vector<std::string> names;
+};
+static unsigned key(std::string_view name) {
+    if (name.empty())
+        return 0;
+    auto &all = Keys::names;
+    auto at = std::find(all.begin(), all.end(), name);
+    if (at != all.end())
+        return 1 + unsigned(at - all.begin());
+    all.emplace_back(name);
+    return all.size();
+}
+@bad
+#pragma once
+#include "context.hpp"
+static unsigned key(std::string_view n) {
+    if (n.empty())
+        return 0;
+    static std::map<std::string, unsigned> ids;
+    return ids.try_emplace(std::string(n), unsigned(ids.size() + 1))
+        .first->second;
+}
+@example
+    CHECK(key("theme") == 1);
+    CHECK(key("theme") == 1 && key("a") == 2);
+@check
+    extern unsigned inspector(std::string_view), strip(std::string_view);
+    std::string n = "mix";
+    CHECK(key(n) == 1);
+    n[0] = 'p';
+    CHECK(inspector("pitch") == 2 && strip("mix") == 1);
+    CHECK(key(n) == 3 && strip("") == 0);
+    CHECK(strip(std::string("mix\0left", 8)) == 4);
+    CHECK(inspector("mix") == 1 && key("pitch") == 2);
+@hidden
+@@ strip.cpp
+#include "process_registry.hpp"
+unsigned strip(std::string_view n) { return key(n); }

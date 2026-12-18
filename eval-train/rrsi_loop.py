@@ -140,6 +140,15 @@ def build(source, dest, image, registry):
     return binary
 
 
+def proposal_goal(objective):
+    if objective == "local_accuracy":
+        return (
+            "Improve verified C++ task success while preserving existing behavior. "
+            "Use the available context and time. Token usage is measured separately. "
+        )
+    return "Improve the Rust coding harness for C++ tasks while preserving behavior and reducing total tokens. "
+
+
 def search(args, groups):
     template = args.plan.resolve()
     plan = campaign.plan_from(template)
@@ -200,8 +209,8 @@ def search(args, groups):
             dest = out / name
             dest.mkdir()
             prompt = (
-                "Improve the Rust coding harness for C++ tasks while preserving behavior and reducing total tokens. "
-                "Implement one general change in existing .rs files under crates/codebox-{rig-adapter,runtime,cxx,guardrails}/src. "
+                proposal_goal(plan["objective"])
+                + "Implement one general change in existing .rs files under crates/codebox-{rig-adapter,runtime,cxx,guardrails}/src. "
                 "Preserve tests, permissions and safety checks. Do not specialize to examples. "
                 "Explain the hypothesis and tradeoffs in the final answer. Development evidence follows.\n"
                 + json.dumps([objectives[index % len(objectives)], feedback[-2:]])[:12000]

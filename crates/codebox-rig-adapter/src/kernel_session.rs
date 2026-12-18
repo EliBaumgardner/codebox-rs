@@ -20,10 +20,10 @@ use rig_harness::per_call::{CallPlace, PerCallTools};
 use rig_harness::services::{ProjectRoot, WorkDir};
 use serde::Deserialize;
 
-use crate::prompt::preserves_kv_prefix_cache;
+use crate::TurnPolicyBridge;
 use crate::config::HarnessConfig;
 use crate::kernel_guardrails::TurnPolicy;
-use crate::TurnPolicyBridge;
+use crate::prompt::preserves_kv_prefix_cache;
 use codebox_runtime::TurnMode;
 
 pub const LOAD_TOOLS: &str = "load_tools";
@@ -46,13 +46,17 @@ pub struct SessionPlugin {
 
 impl SessionPlugin {
     pub fn new(config: HarnessConfig) -> Self {
-        Self { config: Arc::new(config) }
+        Self {
+            config: Arc::new(config),
+        }
     }
 }
 
 impl Plugin for SessionPlugin {
     fn build(&self, app: &mut App) {
-        let reads = || ToolOptions { footprint: Some(Touches::Reads(Scope::Anything)) };
+        let reads = || ToolOptions {
+            footprint: Some(Touches::Reads(Scope::Anything)),
+        };
         app.insert_resource(Session(self.config.clone()))
             .add_open_tool(LOAD_TOOLS, "Load the workspace tools (reading, listing and searching files, and what else this turn allows).", reads(), on_load_tools)
             .add_open_tool(
@@ -81,15 +85,34 @@ pub struct Offered(pub Vec<&'static str>);
 pub struct AlwaysOffered(pub Vec<&'static str>);
 
 /// The requests of a turn that were admitted since the last pass, each with its agent.
-type NewRequests<'w, 's> = Query<'w, 's, (&'static mut ModelRequest, &'static ForAgent), (Added<Admitted>, With<TurnCall>)>;
+type NewRequests<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut ModelRequest, &'static ForAgent),
+    (Added<Admitted>, With<TurnCall>),
+>;
 
 /// Before a request is sent: its tools are cut to those its agent is offered.
 fn offer(mut requests: NewRequests, agents: Query<&Offered>, always: Option<Res<AlwaysOffered>>) {
     for (mut call, &ForAgent(agent)) in &mut requests {
-        let Ok(Offered(names)) = agents.get(agent) else { continue };
-        let kept = |name: &str| names.contains(&name) || always.as_ref().is_some_and(|always| always.0.contains(&name));
-        if call.request.tools.iter().any(|tool| !kept(tool.name.as_str())) {
-            call.request_mut().tools.retain(|tool| kept(tool.name.as_str()));
+        let Ok(Offered(names)) = agents.get(agent) else {
+            continue;
+        };
+        let kept = |name: &str| {
+            names.contains(&name)
+                || always
+                    .as_ref()
+                    .is_some_and(|always| always.0.contains(&name))
+        };
+        if call
+            .request
+            .tools
+            .iter()
+            .any(|tool| !kept(tool.name.as_str()))
+        {
+            call.request_mut()
+                .tools
+                .retain(|tool| kept(tool.name.as_str()));
         }
     }
 }
@@ -118,7 +141,10 @@ fn session_state(dir: &Path, policy: &TurnPolicyBridge) -> String {
 
 /// Whether the agent has had a reply yet: a turn that only talks keeps its one tool only before the first.
 fn has_replied(conversation: &Conversation) -> bool {
-    conversation.messages().iter().any(|message| matches!(message.as_ref(), Message::Assistant(_)))
+    conversation
+        .messages()
+        .iter()
+        .any(|message| matches!(message.as_ref(), Message::Assistant(_)))
 }
 
 /// An agent given a policy is offered the policy's tools, and its session-state section says the policy's mode.
@@ -131,16 +157,34 @@ fn on_policy(
     mut commands: Commands,
 ) {
     let agent = given.entity;
-    let Ok((TurnPolicy(policy), conversation, dir)) = agents.get(agent) else { return };
-    let talking = policy.profile.mode == TurnMode::Chat && !conversation.is_some_and(has_replied) && !preserves_kv_prefix_cache(&session.0);
-    let offered = if talking { vec![LOAD_TOOLS] } else { policy_tools(policy) };
+    let Ok((TurnPolicy(policy), conversation, dir)) = agents.get(agent) else {
+        return;
+    };
+    let talking = policy.profile.mode == TurnMode::Chat
+        && !conversation.is_some_and(has_replied)
+        && !preserves_kv_prefix_cache(&session.0);
+    let offered = if talking {
+        vec![LOAD_TOOLS]
+    } else {
+        policy_tools(policy)
+    };
     commands.entity(agent).try_insert(Offered(offered));
     let text = session_state(dir.map_or(root.0.as_path(), |dir| dir.0.as_path()), policy);
     write_state(agent, text, &mut sections, &mut commands);
 }
 
 /// The tool calls that have not started, each with its agent, where it works and its handler.
-type CallsToStart<'w, 's> = Query<'w, 's, (&'static ToolRequest, &'static ForAgent, &'static mut CallPlace, &'static mut CallHandler), (ToolCalls, Without<Started>)>;
+type CallsToStart<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static ToolRequest,
+        &'static ForAgent,
+        &'static mut CallPlace,
+        &'static mut CallHandler,
+    ),
+    (ToolCalls, Without<Started>),
+>;
 
 /// An agent that moved has its session-state section say where to, and its calls that have not started, which
 /// were placed in the directory it left, are built again for the one it moved to.
@@ -152,8 +196,15 @@ fn on_moved(
     tools: PerCallTools,
     mut commands: Commands,
 ) {
-    let Ok((TurnPolicy(policy), dir)) = agents.get(moved.entity) else { return };
-    write_state(moved.entity, session_state(&dir.0, policy), &mut sections, &mut commands);
+    let Ok((TurnPolicy(policy), dir)) = agents.get(moved.entity) else {
+        return;
+    };
+    write_state(
+        moved.entity,
+        session_state(&dir.0, policy),
+        &mut sections,
+        &mut commands,
+    );
     for (request, &ForAgent(agent), mut place, mut handler) in &mut calls {
         if agent != moved.entity {
             continue;
@@ -165,8 +216,15 @@ fn on_moved(
     }
 }
 
-fn write_state(agent: Entity, text: String, sections: &mut Query<(&mut PromptSection, &SectionOf)>, commands: &mut Commands) {
-    let own = sections.iter_mut().find(|(section, of)| of.0 == agent && section.tag == SESSION_STATE);
+fn write_state(
+    agent: Entity,
+    text: String,
+    sections: &mut Query<(&mut PromptSection, &SectionOf)>,
+    commands: &mut Commands,
+) {
+    let own = sections
+        .iter_mut()
+        .find(|(section, of)| of.0 == agent && section.tag == SESSION_STATE);
     match own {
         Some((mut section, _)) => {
             if section.text != text {
@@ -174,7 +232,10 @@ fn write_state(agent: Entity, text: String, sections: &mut Query<(&mut PromptSec
             }
         }
         None => {
-            commands.spawn((PromptSection::new(PromptSection::ORDER_ENVIRONMENT, SESSION_STATE, text), SectionOf(agent)));
+            commands.spawn((
+                PromptSection::new(PromptSection::ORDER_ENVIRONMENT, SESSION_STATE, text),
+                SectionOf(agent),
+            ));
         }
     }
 }
@@ -184,9 +245,19 @@ fn write_state(agent: Entity, text: String, sections: &mut Query<(&mut PromptSec
 struct LoadToolsArgs {}
 
 /// Answers `load_tools`: the calling agent is offered its policy's tools from its next request on.
-fn on_load_tools(called: On<ToolCalled<LoadToolsArgs>>, agents: Query<&TurnPolicy>, wake: Res<Wake>, mut commands: Commands) {
-    let tools = agents.get(called.agent).map(|TurnPolicy(policy)| policy_tools(policy)).unwrap_or_default();
-    commands.entity(called.agent).try_insert(Offered(tools.clone()));
+fn on_load_tools(
+    called: On<ToolCalled<LoadToolsArgs>>,
+    agents: Query<&TurnPolicy>,
+    wake: Res<Wake>,
+    mut commands: Commands,
+) {
+    let tools = agents
+        .get(called.agent)
+        .map(|TurnPolicy(policy)| policy_tools(policy))
+        .unwrap_or_default();
+    commands
+        .entity(called.agent)
+        .try_insert(Offered(tools.clone()));
     let said = format!("Loaded the workspace tools: {}.", tools.join(", "));
     answer(called.call, Ok(said), &wake, &mut commands);
 }
@@ -199,8 +270,18 @@ struct ChangeDirectoryArgs {
 }
 
 /// Answers `change_directory`: the calling agent works in the folder named from then on.
-fn on_change_directory(called: On<ToolCalled<ChangeDirectoryArgs>>, agents: Query<Option<&WorkDir>>, root: Res<ProjectRoot>, wake: Res<Wake>, mut commands: Commands) {
-    let from = agents.get(called.agent).ok().flatten().map_or_else(|| root.0.clone(), |dir| dir.0.clone());
+fn on_change_directory(
+    called: On<ToolCalled<ChangeDirectoryArgs>>,
+    agents: Query<Option<&WorkDir>>,
+    root: Res<ProjectRoot>,
+    wake: Res<Wake>,
+    mut commands: Commands,
+) {
+    let from = agents
+        .get(called.agent)
+        .ok()
+        .flatten()
+        .map_or_else(|| root.0.clone(), |dir| dir.0.clone());
     let result = match moved_to(&from, &called.args.path) {
         Ok(dir) => {
             let said = format!("Moved session directory to `{}`.", dir.display());
@@ -215,7 +296,9 @@ fn on_change_directory(called: On<ToolCalled<ChangeDirectoryArgs>>, agents: Quer
 /// The existing folder `path` names from `from`.
 fn moved_to(from: &Path, path: &str) -> Result<PathBuf, String> {
     let named = path.trim();
-    let home = named.strip_prefix('~').and_then(|rest| std::env::home_dir().map(|home| home.join(rest.trim_start_matches('/'))));
+    let home = named
+        .strip_prefix('~')
+        .and_then(|rest| std::env::home_dir().map(|home| home.join(rest.trim_start_matches('/'))));
     let candidate = home.unwrap_or_else(|| from.join(named));
     if !candidate.is_dir() {
         return Err(format!("Directory not found: `{}`", candidate.display()));
@@ -226,7 +309,14 @@ fn moved_to(from: &Path, path: &str) -> Result<PathBuf, String> {
 fn answer(call: Entity, result: Result<String, String>, wake: &Wake, commands: &mut Commands) {
     let outcome = match result {
         Ok(said) => Outcome::from(ToolResult::success(ToolOutput::text(said))),
-        Err(why) => Outcome::from(ToolResult::failed(ToolExecutionError::new(ToolErrorKind::Other, why.clone())).with_output(ToolOutput::text(why))),
+        Err(why) => Outcome::from(
+            ToolResult::failed(ToolExecutionError::new(ToolErrorKind::Other, why.clone()))
+                .with_output(ToolOutput::text(why)),
+        ),
     };
-    commands.entity(call).insert(Running::answering(AsyncComputeTaskPool::get(), wake, async move { outcome }));
+    commands.entity(call).insert(Running::answering(
+        AsyncComputeTaskPool::get(),
+        wake,
+        async move { outcome },
+    ));
 }

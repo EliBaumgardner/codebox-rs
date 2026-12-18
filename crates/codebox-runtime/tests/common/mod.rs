@@ -5,7 +5,9 @@
 use std::path::PathBuf;
 
 pub fn private_fixtures(part: &str) -> Option<PathBuf> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/private").join(part);
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/private")
+        .join(part);
     if dir.exists() {
         return Some(dir);
     }

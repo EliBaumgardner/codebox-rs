@@ -1,0 +1,39 @@
+--- a/unit.hpp
++++ b/unit.hpp
+@@ -1,3 +1,35 @@
+ #pragma once
+ #include "api.hpp"
+-struct Pending { using Ticket=std::uint64_t; Ticket begin(int){return 1;} template<class F>bool complete(int,Ticket,F){return false;} void cancel(int){} };
++
++struct Pending {
++    using Ticket = std::uint64_t;
++
++    Ticket begin(int key) {
++        Ticket ticket = next_ticket_;
++        ++next_ticket_;
++        pending_[key] = ticket;
++        return ticket;
++    }
++
++    template<class F>
++    bool complete(int key, Ticket ticket, F callback) {
++        auto found = pending_.find(key);
++        if (found == pending_.end()) {
++            return false;
++        }
++        if (found->second != ticket) {
++            return false;
++        }
++        pending_.erase(found);
++        callback();
++        return true;
++    }
++
++    void cancel(int key) {
++        pending_.erase(key);
++    }
++
++private:
++    Ticket next_ticket_ = 1;
++    std::map<int, Ticket> pending_;
++};

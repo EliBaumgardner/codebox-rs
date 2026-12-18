@@ -1,0 +1,9 @@
+# Extend an existing frozen worker. Supply a dedicated wheels/ folder with the
+# CodeBox wheel and CPython 3.12 wheels for tree-sitter, tree-sitter-cpp libclang and clang-format.
+ARG WORKER=codebox-eval-worker:local
+FROM ${WORKER}
+COPY wheels/ /opt/refactor-wheels/
+RUN python3 -m pip install --break-system-packages --no-index --no-cache-dir \
+        --find-links=/opt/refactor-wheels codebox clang-format && rm -rf /opt/refactor-wheels
+ENV PATH=/usr/local/bin:/usr/bin:/bin
+RUN refactor.encap --help >/dev/null && clang-format --version

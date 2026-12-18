@@ -9,8 +9,13 @@ import json
 import os
 from pathlib import Path
 
+import pytest
+
 import import_polyglot
 from eval_suite.task_pack import read_task_dirs, validate_task
+
+if not os.environ.get("POLYGLOT_DIR"):
+    pytest.skip("POLYGLOT_DIR does not name a polyglot-benchmark checkout", allow_module_level=True)
 
 POLYGLOT = Path(os.environ["POLYGLOT_DIR"])
 

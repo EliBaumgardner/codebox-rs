@@ -1,0 +1,131 @@
+build design SequenceTree e637b7e CMakeLists.txt, model of usage requirements for plugin and test targets
+@prompt
+Rebuild the reduced compiler definition planner shared by the plugin and its test probe. Resolve the target graph depth first in listed base order. Emit each target's visible options after its bases. Visit each target object once even through cycles or diamonds. Apply only the requested root's local options last. Each option replaces an earlier definition of that name and moves to the end, or removes it if nullopt. An empty string is a valid definition. Each compile request is independent. Targets are non-null and outlive compilation. Preserve the public compile signature.
+@review
+Public and private usage requirements differ across modules. Compare depth-first ordered replacement with postorder collection followed by reverse last-use filtering. Including all local options is invisible for leaf builds. Check conflicting inherited macros, repeated ancestors, deletions and cycles.
+@common
+#pragma once
+#include <vector>
+#include <string>
+#include <optional>
+#include <utility>
+#include <set>
+using Flags = std::vector<std::pair<std::string, std::optional<std::string>>>;
+struct Target {
+    std::vector<const Target *> bases;
+    Flags visible, local;
+};
+@client
+#include "options.hpp"
+@start
+@@ options.hpp
+#pragma once
+#include "context.hpp"
+Flags compile(const Target &);
+@@ options.cpp
+#include "options.hpp"
+Flags compile(const Target &t) { return t.visible; }
+@fix
+@@ options.hpp
+#pragma once
+#include "context.hpp"
+void append(Flags &, const Flags &);
+Flags compile(const Target &);
+@@ options.cpp
+#include "options.hpp"
+#include <algorithm>
+void append(Flags &f, const Flags &more) {
+    for (const auto &[key, value] : more) {
+        std::erase_if(f, [&](const auto &item) { return item.first == key; });
+        if (value)
+            f.emplace_back(key, value);
+    }
+}
+Flags compile(const Target &root) {
+    Flags out;
+    std::set<const Target *> visited;
+    auto visit = [&](auto &&recur, const Target &t) -> void {
+        if (!visited.insert(&t).second)
+            return;
+        for (auto *base : t.bases)
+            recur(recur, *base);
+        append(out, t.visible);
+    };
+    visit(visit, root);
+    append(out, root.local);
+    return out;
+}
+@alt
+@@ options.hpp
+#pragma once
+#include "context.hpp"
+Flags compile(const Target &);
+@@ options.cpp
+#include "options.hpp"
+#include <algorithm>
+namespace {
+void collect(const Target *t, std::set<const Target *> &done, Flags &f) {
+    if (!done.insert(t).second)
+        return;
+    for (auto b : t->bases)
+        collect(b, done, f);
+    f.insert(f.end(), t->visible.begin(), t->visible.end());
+}
+} // namespace
+Flags compile(const Target &t) {
+    Flags f, out;
+    std::set<const Target *> visited;
+    collect(&t, visited, f);
+    f.insert(f.end(), t.local.begin(), t.local.end());
+    std::set<std::string> keys;
+    for (auto p = f.rbegin(); p != f.rend(); ++p)
+        if (keys.insert(p->first).second && p->second)
+            out.push_back(*p);
+    std::reverse(out.begin(), out.end());
+    return out;
+}
+@bad
+@@ options.hpp
+#pragma once
+#include "context.hpp"
+void append(Flags &, const Flags &);
+Flags compile(const Target &);
+@@ options.cpp
+#include "options.hpp"
+#include <algorithm>
+void append(Flags &f, const Flags &more) {
+    for (const auto &[key, value] : more) {
+        std::erase_if(f, [&](const auto &item) { return item.first == key; });
+        if (value)
+            f.emplace_back(key, value);
+    }
+}
+Flags compile(const Target &root) {
+    Flags out;
+    std::set<const Target *> visited;
+    auto visit = [&](auto &&recur, const Target &t) -> void {
+        if (!visited.insert(&t).second)
+            return;
+        for (auto *base : t.bases)
+            recur(recur, *base);
+        append(out, t.visible);
+        append(out, t.local);
+    };
+    visit(visit, root);
+    append(out, root.local);
+    return out;
+}
+@example
+    Target a{{}, {{"N", "1"}}, {{"X", "3"}}};
+    CHECK(compile(a) == Flags{{"N", "1"}, {"X", "3"}});
+@check
+    Target common{{}, {{"Z", "base"}, {"N", "0"}}, {{"LOCAL", "priv"}}};
+    Target a{{&common}, {{"N", "1"}, {"Y", ""}}, {}};
+    Target b{{&common}, {{"Z", std::nullopt}, {"F", "h"}}, {{"BAD", "1"}}};
+    Target host{{&a, &b, &a}, {{"K", "7"}}, {{"F", "x"}, {"K", std::nullopt}}};
+    CHECK(compile(host) == Flags{{"N", "1"}, {"Y", ""}, {"F", "x"}});
+    common.bases = {&host};
+    CHECK(compile(host) == Flags{{"N", "1"}, {"Y", ""}, {"F", "x"}});
+    common.bases.clear();
+    CHECK(compile(b) == Flags{{"N", "0"}, {"F", "h"}, {"BAD", "1"}});
+    CHECK(compile(common) == Flags{{"Z", "base"}, {"N", "0"}, {"LOCAL", "priv"}});

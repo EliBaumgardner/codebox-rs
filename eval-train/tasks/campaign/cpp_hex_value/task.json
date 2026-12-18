@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_hex_value",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "hex_value in codec/hex.h accepts the letters G to Z and rejects lower-case digits. Fix it to return 10 to 15 for A to F and for a to f, and -1 for every other character. Keep its signature.",
+  "test_command": "c++ -std=c++17 -I. check.cpp second.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

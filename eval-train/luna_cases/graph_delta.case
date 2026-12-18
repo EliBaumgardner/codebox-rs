@@ -1,0 +1,173 @@
+concurrency design SequenceTree 3be20fb and e637b7e PublishedGraphTests.cpp, reuse of unchanged nodes
+@prompt
+A UI transaction updates several named graph nodes. Make stage and erase accumulate changes until commit, last write wins. Audio reads a shared immutable snapshot through view, initially an empty graph. Replace the entire visible version atomically. Reuse exactly the prior shared node for each id whose final pitch did not change. Never mutate an old view. UI calls alone write. Readers can run concurrently. No real-time deadline for this reduced model.
+@review
+The graph builder owns pending edits. Compare a pending map of optional pitches with a private working graph normalized at commit. Replacing nodes eagerly breaks identity after edit and revert. Check retained snapshots and a reader while publishing pairs.
+@common
+#pragma once
+#include <map>
+#include <mutex>
+#include <atomic>
+#include <optional>
+#include <memory>
+#include <thread>
+struct Node {
+    int pitch;
+};
+using Graph = std::map<int, std::shared_ptr<const Node>>;
+using View = std::shared_ptr<const Graph>;
+@start
+@@ graph.hpp
+#pragma once
+#include "context.hpp"
+class Publisher {
+  public:
+    void stage(int id, int pitch);
+    void erase(int id);
+    void commit();
+    View view() const;
+
+  private:
+    std::shared_ptr<Graph> graph = std::make_shared<Graph>();
+};
+@@ publish.cpp
+#include "graph.hpp"
+void Publisher::stage(int id, int pitch) {
+    (*graph)[id] = std::make_shared<Node>(pitch);
+}
+void Publisher::erase(int id) { graph->erase(id); }
+void Publisher::commit() {}
+View Publisher::view() const { return graph; }
+@fix
+@@ graph.hpp
+#pragma once
+#include "context.hpp"
+class Publisher {
+  public:
+    void stage(int id, int pitch);
+    void erase(int id);
+    void commit();
+    View view() const;
+
+  private:
+    std::map<int, std::optional<int>> edits;
+    std::atomic<View> current{std::make_shared<Graph>()};
+};
+@@ publish.cpp
+#include "graph.hpp"
+void Publisher::stage(int id, int pitch) { edits[id] = pitch; }
+void Publisher::erase(int id) { edits[id].reset(); }
+void Publisher::commit() {
+    auto g = std::make_shared<Graph>(*view());
+    for (auto [id, v] : edits) {
+        if (!v)
+            g->erase(id);
+        else if (!g->contains(id) || g->at(id)->pitch != *v)
+            (*g)[id] = std::make_shared<Node>(*v);
+    }
+    edits.clear();
+    current.store(g);
+}
+View Publisher::view() const { return current.load(); }
+@alt
+@@ graph.hpp
+#pragma once
+#include "context.hpp"
+class Publisher {
+  public:
+    void stage(int id, int pitch);
+    void erase(int id);
+    void commit();
+    View view() const;
+
+  private:
+    mutable std::mutex m;
+    Graph working;
+    View output = std::make_shared<Graph>();
+};
+@@ publish.cpp
+#include "graph.hpp"
+void Publisher::stage(int id, int pitch) {
+    working[id] = std::make_shared<Node>(pitch);
+}
+void Publisher::erase(int id) { working.erase(id); }
+void Publisher::commit() {
+    for (auto &[id, node] : working)
+        if (output->contains(id) && output->at(id)->pitch == node->pitch)
+            node = output->at(id);
+    auto next = std::make_shared<Graph>(working);
+    std::lock_guard guard(m);
+    output = next;
+}
+View Publisher::view() const {
+    std::lock_guard guard(m);
+    return output;
+}
+@bad
+@@ graph.hpp
+#pragma once
+#include "context.hpp"
+class Publisher {
+  public:
+    void stage(int id, int pitch);
+    void erase(int id);
+    void commit();
+    View view() const;
+
+  private:
+    std::map<int, std::optional<int>> edits;
+    std::atomic<View> current{std::make_shared<Graph>()};
+};
+@@ publish.cpp
+#include "graph.hpp"
+void Publisher::stage(int id, int pitch) { edits[id] = pitch; }
+void Publisher::erase(int id) { edits[id].reset(); }
+void Publisher::commit() {
+    auto g = std::make_shared<Graph>(*view());
+    for (auto [id, v] : edits) {
+        if (!v)
+            g->erase(id);
+        else
+            (*g)[id] = std::make_shared<Node>(*v);
+    }
+    edits.clear();
+    current.store(g);
+}
+View Publisher::view() const { return current.load(); }
+@example
+    Publisher p;
+    p.stage(1, 42);
+    CHECK(p.view()->empty());
+    p.commit();
+    CHECK(p.view()->at(1)->pitch == 42);
+@check
+    Publisher p;
+    p.stage(1, 0);
+    p.stage(2, 0);
+    p.commit();
+    auto initial = p.view();
+    p.stage(1, 7);
+    p.stage(1, 0);
+    p.erase(2);
+    p.stage(2, 0);
+    p.commit();
+    CHECK(*initial == *p.view());
+    std::thread audio([&] {
+        for (int i = 0; i < 2000; i++) {
+            auto g = p.view();
+            CHECK(g->at(1)->pitch == -g->at(2)->pitch);
+        }
+    });
+    for (int i = 1; i < 2000; ++i) {
+        p.stage(1, i);
+        p.stage(2, -i);
+        p.commit();
+    }
+    audio.join();
+    CHECK(initial->at(1)->pitch == 0 && p.view()->at(2)->pitch == -1999);
+    p.erase(1);
+    p.erase(99);
+    p.commit();
+    CHECK(p.view()->size() == 1 && p.view()->contains(2));
+@client
+#include "graph.hpp"

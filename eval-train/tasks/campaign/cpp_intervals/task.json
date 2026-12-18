@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_intervals",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "merge in src/intervals.cpp gives wrong results when the input is not sorted, when one interval lies inside another, and when two intervals only share an end point. Fix it to return the merged closed intervals in ascending order: intervals that overlap or share an end point become one, while intervals with a gap between them, such as [1,2] and [3,4], stay separate. Keep the declarations in src/intervals.h.",
+  "test_command": "c++ -std=c++17 -I. check.cpp src/intervals.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

@@ -1,0 +1,130 @@
+audio design SequenceTree e637b7e DurationRatioPlaybackTests.cpp and PlaybackTests.cpp, grid
+@prompt
+Coordinate the note planner and block renderer. Step spacing stays fixed at stride samples starting at zero. At each onset capture the current positive duration ratio p/q, rounded down after multiplying stride, minimum one sample. Earlier releases retain their original date. Render [cursor,cursor+n), in time order, releases before starts on ties, ties of releases in step order. Use absolute times and zero-based step numbers. Values and products fit int.
+@review
+Planner computes independent end times and renderer carries overlapping releases. Compare a priority map with sorting a pending event list. One saved release loses longer notes when a ratio changes. Trace ties across split blocks.
+@common
+#pragma once
+#include <algorithm>
+#include <map>
+#include <vector>
+struct Event {
+    int at, step;
+    bool on;
+    bool operator==(const Event &) const = default;
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Track {
+    int stride;
+    explicit Track(int s) : stride(s) {}
+    int cursor = 0, step = 0;
+    int length(int p, int q) { return stride * p / q; }
+    std::vector<Event> render(int n, int p, int q) {
+        std::vector<Event> out;
+        int end = cursor + n;
+        while (cursor < end) {
+            out.push_back({cursor, step++, true});
+            cursor += std::max(1, length(p, q));
+        }
+        return out;
+    }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Track {
+    int stride;
+    explicit Track(int s) : stride(s) {}
+    int cursor = 0, next = 0;
+    std::multimap<int, int> pending;
+    void plan(int at, int step, int p, int q) {
+        pending.emplace(at + std::max(1, stride * p / q), step);
+    }
+    std::vector<Event> render(int n, int p, int q) {
+        std::vector<Event> out;
+        while (n--) {
+            while (!pending.empty() && pending.begin()->first == cursor) {
+                out.push_back({cursor, pending.begin()->second, false});
+                pending.erase(pending.begin());
+            }
+            if (cursor % stride == 0) {
+                out.push_back({cursor, next, true});
+                plan(cursor, next++, p, q);
+            }
+            ++cursor;
+        }
+        return out;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Track {
+    int stride;
+    explicit Track(int s) : stride(s) {}
+    int now = 0, index = 0;
+    std::vector<Event> queue;
+    void schedule(int p, int q) {
+        int at = index * stride;
+        queue.push_back({at, index, true});
+        queue.push_back({at + std::max(1, stride * p / q), index++, false});
+    }
+    std::vector<Event> render(int n, int p, int q) {
+        now += n;
+        while (index * stride < now)
+            schedule(p, q);
+        std::stable_sort(queue.begin(), queue.end(), [](Event a, Event b) {
+            return a.at < b.at || (a.at == b.at && a.on < b.on);
+        });
+        auto split = std::find_if(queue.begin(), queue.end(),
+                                  [&](Event e) { return e.at >= now; });
+        std::vector<Event> out(queue.begin(), split);
+        queue.erase(queue.begin(), split);
+        return out;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Track {
+    int stride;
+    explicit Track(int s) : stride(s) {}
+    int cursor = 0, next = 0;
+    std::multimap<int, int> pending;
+    void plan(int at, int step, int p, int q) {
+        pending.clear();
+        pending.emplace(at + std::max(1, stride * p / q), step);
+    }
+    std::vector<Event> render(int n, int p, int q) {
+        std::vector<Event> out;
+        while (n--) {
+            while (!pending.empty() && pending.begin()->first == cursor) {
+                out.push_back({cursor, pending.begin()->second, false});
+                pending.erase(pending.begin());
+            }
+            if (cursor % stride == 0) {
+                out.push_back({cursor, next, true});
+                plan(cursor, next++, p, q);
+            }
+            ++cursor;
+        }
+        return out;
+    }
+};
+@example
+    Track t(4);
+    CHECK(t.render(6, 1, 2) ==
+          std::vector<Event>{{0, 0, true}, {2, 0, false}, {4, 1, true}});
+@check
+    Track t(5);
+    CHECK(t.render(5, 3, 1) == std::vector<Event>{{0, 0, true}});
+    CHECK(t.render(0, 1, 1).empty());
+    CHECK(t.render(5, 2, 1) == std::vector<Event>{{5, 1, true}});
+    CHECK(t.render(5, 2, 3) == std::vector<Event>{{10, 2, true}, {13, 2, false}});
+    CHECK(t.render(6, 1, 8) == std::vector<Event>{{15, 0, false},
+                                                  {15, 1, false},
+                                                  {15, 3, true},
+                                                  {16, 3, false},
+                                                  {20, 4, true}});

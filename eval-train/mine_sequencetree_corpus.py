@@ -20,8 +20,10 @@ only the next commit's ArsNovaUI move brings in, so 742c597 does not build on it
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
+import os
 import subprocess
 from dataclasses import asdict
 from pathlib import Path
@@ -37,7 +39,7 @@ from eval_suite.functional import (
 
 EVAL_TRAIN_DIR = Path(__file__).resolve().parent
 TASKS_ROOT = EVAL_TRAIN_DIR / "tasks"
-SEQUENCETREE_REPO = Path("/Users/dev/Documents/GitHub/SequenceTree")
+SEQUENCETREE_REPO = Path(os.environ.get("SEQUENCETREE_REPO", Path.home() / "Documents" / "GitHub" / "SequenceTree"))
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -55,6 +57,22 @@ def _extract_hidden_test_patch(repo: Path, parent: str, solution: str) -> str:
         return _git(repo, "diff", parent, solution, "--", "Tests/")
     except subprocess.CalledProcessError:
         return ""
+
+
+def _playback_patch(repo: Path, start: str, end: str) -> str:
+    path = "Tests/Integration/GraphTests.cpp"
+    changed = _git(repo, "diff", "--name-only", start, end, "--", "Tests/").splitlines()
+    if set(changed) - {path}:
+        raise ValueError("unexpected tests outside the playback fixture")
+    original = _git(repo, "show", f"{start}:{path}")
+    reference = _git(repo, "show", f"{end}:{path}")
+    setup = "    addEveryPlaybackMechanic(processor);\n"
+    if reference.count(setup) != 1:
+        raise ValueError("expected a single playback parity setup")
+    pinned = reference.replace(setup, setup + "\n    processor.tempoParameter.store(1.0f);\n")
+    return "".join(difflib.unified_diff(
+        original.splitlines(True), pinned.splitlines(True), f"a/{path}", f"b/{path}"
+    ))
 
 
 def _submodule_paths(repo: Path) -> list[str]:
@@ -309,6 +327,8 @@ def build_real_corpus(repo: Path = SEQUENCETREE_REPO, tasks_root: Path = TASKS_R
 
     for spec in replay_specs:
         hidden_patch = _extract_hidden_test_patch(repo, spec.parent_commit, spec.solution_commit)
+        if spec.task_id == "st-replay-dispatch-split":
+            hidden_patch = _playback_patch(repo, spec.parent_commit, spec.solution_commit)
         solution_patch = _extract_solution_patch(repo, spec.parent_commit, spec.solution_commit)
         submodule_moves = _extract_submodule_moves(repo, spec.parent_commit, spec.solution_commit)
         tdir = scaffold_commit_replay_task(
@@ -335,6 +355,9 @@ def build_real_corpus(repo: Path = SEQUENCETREE_REPO, tasks_root: Path = TASKS_R
     for spec in excision_specs:
         restored = _read_files_at(repo, spec.base_commit, spec.excised_paths)
         tdir = scaffold_feature_excision_task(spec, tasks_root, restored_files=restored)
+        if spec.task_id == "st-excise-core-traversal":
+            patch = _playback_patch(repo, spec.base_commit, spec.base_commit)
+            (tdir / "tests" / "hidden_tests.patch").write_text(patch, encoding="utf-8")
         checksum = _tree_checksum(repo, spec.base_commit, ["Tests", "CMakeLists.txt"])
         manifest_entries.append(
             {
@@ -367,7 +390,7 @@ def build_real_corpus(repo: Path = SEQUENCETREE_REPO, tasks_root: Path = TASKS_R
         json.dumps(episodes_payload, indent=2) + "\n", encoding="utf-8"
     )
     manifest = {
-        "repo": str(repo),
+        "repo": repo.name,
         "split_counts": {
             "evolve": sum(1 for e in manifest_entries if e["split"] == "evolve"),
             "val": sum(1 for e in manifest_entries if e["split"] == "val"),

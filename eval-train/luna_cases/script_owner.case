@@ -1,0 +1,177 @@
+build design SequenceTree e637b7e ScriptProgram.h and ScriptProgram.cpp, model of opaque VM ownership
+@prompt
+Move Engine lifetime management into the compiled library, keeping public program.hpp usable without including engine.hpp or defining Engine there. Clients construct Program(int), call int value() const and move but never copy. Each construction attempts create exactly once. Failed construction (negative key) produces an empty object. value returns the key or -1 if empty. Release each live engine exactly once including during move assignment. Moves transfer the original instance without new engine creation, are noexcept, and empty the source. Client translation units must link using the header alone plus library objects.
+@review
+A public inline destructor of a smart pointer to an incomplete type can break clients. Exercise ownership across TUs with separate lifetime accounting and type traits. A move implemented as swap leaves the old engine in the source. Compare out-of-line defaulted special members with explicit ownership transfer.
+@common
+@@ engine.hpp
+#pragma once
+#define ENGINE_INTERNAL 1
+struct Engine {
+    int key;
+};
+extern int opened, closed;
+Engine *create(int);
+void release(Engine *);
+@@ engine.cpp
+#include "engine.hpp"
+int opened = 0, closed = 0;
+Engine *create(int key) {
+    ++opened;
+    return key < 0 ? nullptr : new Engine{key};
+}
+void release(Engine *p) {
+    ++closed;
+    delete p;
+}
+@client
+#include "program.hpp"
+#include <type_traits>
+#include <utility>
+extern int opened, closed;
+@start
+@@ program.hpp
+#pragma once
+struct Program {
+    explicit Program(int);
+    int value() const;
+    int key;
+};
+@@ program.cpp
+#include "program.hpp"
+Program::Program(int n) : key(n) {}
+int Program::value() const { return key; }
+@fix
+@@ program.hpp
+#pragma once
+#include <memory>
+struct Program {
+    explicit Program(int);
+    ~Program();
+    Program(Program &&) noexcept;
+    Program &operator=(Program &&) noexcept;
+    Program(const Program &) = delete;
+    Program &operator=(const Program &) = delete;
+    int value() const;
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+@@ program.cpp
+#include "program.hpp"
+#include "engine.hpp"
+struct Program::Impl {
+    Engine *ptr;
+    explicit Impl(int key) : ptr(create(key)) {}
+    ~Impl() {
+        if (ptr)
+            release(ptr);
+    }
+};
+Program::Program(int key) : impl(std::make_unique<Impl>(key)) {}
+Program::~Program() = default;
+Program::Program(Program &&) noexcept = default;
+Program &Program::operator=(Program &&) noexcept = default;
+int Program::value() const { return impl && impl->ptr ? impl->ptr->key : -1; }
+@alt
+@@ program.hpp
+#pragma once
+struct Program {
+    explicit Program(int);
+    ~Program();
+    Program(Program &&) noexcept;
+    Program &operator=(Program &&) noexcept;
+    Program(const Program &) = delete;
+    Program &operator=(const Program &) = delete;
+    int value() const;
+
+  private:
+    struct Impl;
+    Impl *p;
+};
+@@ program.cpp
+#include "program.hpp"
+#include "engine.hpp"
+#include <utility>
+struct Program::Impl {
+    Engine *e;
+    ~Impl() {
+        if (e)
+            release(e);
+    }
+};
+Program::Program(int k) : p(new Impl{create(k)}) {}
+Program::~Program() { delete p; }
+Program::Program(Program &&from) noexcept : p(std::exchange(from.p, nullptr)) {}
+Program &Program::operator=(Program &&from) noexcept {
+    if (this != &from) {
+        delete p;
+        p = std::exchange(from.p, nullptr);
+    }
+    return *this;
+}
+int Program::value() const { return p && p->e ? p->e->key : -1; }
+@bad
+@@ program.hpp
+#pragma once
+#include <memory>
+struct Program {
+    explicit Program(int);
+    ~Program();
+    Program(Program &&) noexcept;
+    Program &operator=(Program &&) noexcept;
+    Program(const Program &) = delete;
+    Program &operator=(const Program &) = delete;
+    int value() const;
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};
+@@ program.cpp
+#include "program.hpp"
+#include "engine.hpp"
+struct Program::Impl {
+    Engine *ptr;
+    explicit Impl(int key) : ptr(create(key)) {}
+    ~Impl() {
+        if (ptr)
+            release(ptr);
+    }
+};
+Program::Program(int key) : impl(std::make_unique<Impl>(key)) {}
+Program::~Program() = default;
+Program::Program(Program &&) noexcept = default;
+Program &Program::operator=(Program &&other) noexcept {
+    impl.swap(other.impl);
+    return *this;
+}
+int Program::value() const { return impl && impl->ptr ? impl->ptr->key : -1; }
+@example
+    {
+        Program p(43);
+        CHECK(p.value() == 43);
+    }
+    CHECK(opened == 1 && closed == 1);
+@check
+    #ifdef ENGINE_INTERNAL
+    CHECK(false);
+    #endif
+    extern Program makeProgram(int);
+    CHECK(!std::is_copy_constructible_v<Program> &&
+          !std::is_copy_assignable_v<Program>);
+    CHECK(std::is_nothrow_move_constructible_v<Program>
+              &&std::is_nothrow_move_assignable_v<Program>);
+    {
+        auto a = makeProgram(11);
+        Program b(22), empty(-9);
+        CHECK(empty.value() == -1 && opened == 3);
+        b = std::move(a);
+        CHECK(closed == 1 && a.value() == -1 && b.value() == 11);
+        auto c = std::move(b);
+        CHECK(c.value() == 11 && b.value() == -1 && opened == 3);
+        c = std::move(empty);
+        CHECK(c.value() == -1 && closed == 2);
+    }
+    CHECK(closed == 2 && opened == 3);
+@hidden
+@@ factory.cpp
+#include "program.hpp"
+Program makeProgram(int k) { return Program(k); }

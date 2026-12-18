@@ -1,0 +1,100 @@
+plugin integration SequenceTree e637b7e HostNotificationTests.cpp, every edit
+@prompt
+Notify the DAW once for each actual change from edit, after applying it. A bulk call is one edit, including when both fields change. Loading a session is silent. Ignore repeated values. The host's changed hook can synchronously query current state and must see the complete new pair.
+@review
+DAW callbacks read the document. Compare delegation to a combined setter with an explicit compare-and-commit helper. Notifying each field exposes an intermediate value. Inspect event counts and values captured by the host.
+@common
+#pragma once
+#include <utility>
+#include <functional>
+#include <vector>
+using Pair = std::pair<int, int>;
+struct Host {
+    std::vector<Pair> seen;
+    std::function<Pair()> query;
+    void changed(Pair current) { seen.push_back(query ? query() : current); }
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Plugin {
+    Host &host;
+    Pair state{};
+    void edit(int v) { state.first = v; }
+    void bulk(int a, int b) {
+        edit(a);
+        state.second = b;
+    }
+    void load(Pair p) { bulk(p.first, p.second); }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Plugin {
+    Host &host;
+    Pair state{};
+    void edit(int v) { bulk(v, state.second); }
+    void bulk(int a, int b) {
+        Pair next{a, b};
+        if (next != state) {
+            state = next;
+            host.changed(state);
+        }
+    }
+    void load(Pair p) { state = p; }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Plugin {
+    Host &host;
+    Pair state{};
+    void commit(Pair value, bool user) {
+        auto before = std::exchange(state, value);
+        if (user && before != value)
+            host.changed(state);
+    }
+    void edit(int v) { commit({v, state.second}, true); }
+    void bulk(int a, int b) { commit({a, b}, true); }
+    void load(Pair p) { commit(p, false); }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Plugin {
+    Host &host;
+    Pair state{};
+    void edit(int v) {
+        if (v != state.first) {
+            state.first = v;
+            host.changed(state);
+        }
+    }
+    void bulk(int a, int b) {
+        edit(a);
+        if (b != state.second) {
+            state.second = b;
+            host.changed(state);
+        }
+    }
+    void load(Pair p) { state = p; }
+};
+@example
+    Host h;
+    Plugin p{h};
+    p.edit(7);
+    CHECK(h.seen == std::vector<Pair>{{7, 0}});
+@check
+    Host h;
+    Plugin p{h};
+    h.query = [&] { return p.state; };
+    p.load({4, 5});
+    p.edit(4);
+    p.bulk(4, 5);
+    CHECK(h.seen.empty());
+    p.bulk(2, 3);
+    p.bulk(2, 6);
+    p.edit(4);
+    p.load({8, 8});
+    CHECK(h.seen == std::vector<Pair>{{2, 3}, {2, 6}, {4, 6}} &&
+          p.state == Pair{8, 8});

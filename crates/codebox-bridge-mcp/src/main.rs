@@ -40,15 +40,28 @@ fn trace(line: &str) {
 }
 
 fn summary(message: &Value) -> String {
-    let method = message.get("method").and_then(Value::as_str).unwrap_or("(response)");
-    let id = message.get("id").map(Value::to_string).unwrap_or_else(|| "-".into());
-    let tool = message.pointer("/params/name").and_then(Value::as_str).unwrap_or("");
-    format!("recv method={method} id={id} {tool}").trim_end().to_string()
+    let method = message
+        .get("method")
+        .and_then(Value::as_str)
+        .unwrap_or("(response)");
+    let id = message
+        .get("id")
+        .map(Value::to_string)
+        .unwrap_or_else(|| "-".into());
+    let tool = message
+        .pointer("/params/name")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    format!("recv method={method} id={id} {tool}")
+        .trim_end()
+        .to_string()
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let cwd = std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default();
+    let cwd = std::env::current_dir()
+        .map(|d| d.display().to_string())
+        .unwrap_or_default();
     trace(&format!("started args={args:?} cwd={cwd}"));
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
@@ -69,7 +82,10 @@ fn main() {
                 codebox_bridge_mcp::handle_message(&message)
             }
             Err(err) => {
-                trace(&format!("unparsable line ({err}): {}", line.chars().take(200).collect::<String>()));
+                trace(&format!(
+                    "unparsable line ({err}): {}",
+                    line.chars().take(200).collect::<String>()
+                ));
                 Some(json!({
                     "jsonrpc": "2.0", "id": null,
                     "error": {"code": -32700, "message": format!("parse error: {err}")}
@@ -80,12 +96,30 @@ fn main() {
             let outcome = if answer.get("error").is_some() {
                 format!("error {}", answer["error"])
             } else if answer.pointer("/result/isError") == Some(&Value::Bool(true)) {
-                format!("tool error {}", answer.pointer("/result/content/0/text").cloned().unwrap_or_default())
+                format!(
+                    "tool error {}",
+                    answer
+                        .pointer("/result/content/0/text")
+                        .cloned()
+                        .unwrap_or_default()
+                )
+            } else if answer
+                .pointer("/result/content/0/text")
+                .and_then(Value::as_str)
+                .is_some_and(|text| text.contains(codebox_bridge_mcp::NEXT_TURN_MARKER))
+            {
+                "ok, handed the next turn".to_string()
             } else {
                 "ok".to_string()
             };
-            trace(&format!("send id={} {outcome}", answer.get("id").map(Value::to_string).unwrap_or_default()));
-            if writeln!(stdout, "{answer}").and_then(|_| stdout.flush()).is_err() {
+            trace(&format!(
+                "send id={} {outcome}",
+                answer.get("id").map(Value::to_string).unwrap_or_default()
+            ));
+            if writeln!(stdout, "{answer}")
+                .and_then(|_| stdout.flush())
+                .is_err()
+            {
                 trace("stdout closed");
                 break;
             }

@@ -49,7 +49,10 @@ fn snapshot_survives_json_and_restores_mid_session_changes() {
     assert_eq!(restored.bridge_chat_key(), "codebox-rig-repl-77-2");
     assert_eq!(restored.project_dir(), moved.as_path());
     assert_eq!(restored.config().provider.provider, "bridge");
-    assert_eq!(restored.config().provider.model, session.config().provider.model);
+    assert_eq!(
+        restored.config().provider.model,
+        session.config().provider.model
+    );
     assert_eq!(restored.permission_mode(), PermissionMode::ReadOnly);
     assert!(restored.bridge_settings().nudge_enabled);
     assert_eq!(restored.bridge_settings().port, 7999);
@@ -63,19 +66,29 @@ fn snapshot_survives_json_and_restores_mid_session_changes() {
     assert_eq!(restored.context_window_tokens(), 1_000_000);
     assert_eq!(restored.compaction_threshold_tokens(), 200_000);
     assert_eq!(
-        restored.cli_session_state_snapshot().resume_session_id.as_deref(),
+        restored
+            .cli_session_state_snapshot()
+            .resume_session_id
+            .as_deref(),
         Some("claude-sess-99")
     );
-    assert_eq!(restored.cli_session_state_snapshot().synced_input_hash, 4242);
+    assert_eq!(
+        restored.cli_session_state_snapshot().synced_input_hash,
+        4242
+    );
     assert_eq!(restored.touched_files, vec!["crates/a.rs".to_string()]);
     assert_eq!(restored.trace_out(), Some(trace.as_path()));
-    assert_eq!(restored.snapshot().started_at, session.snapshot().started_at);
+    assert_eq!(
+        restored.snapshot().started_at,
+        session.snapshot().started_at
+    );
 }
 
 #[test]
 fn a_fresh_session_snapshot_has_no_history_and_generation_one() {
     let dir = scratch_dir("fresh");
-    let session = InteractiveSession::new("codebox-rig-repl-1", HarnessConfig::for_project(&dir), None);
+    let session =
+        InteractiveSession::new("codebox-rig-repl-1", HarnessConfig::for_project(&dir), None);
     let snapshot = session.snapshot();
     assert_eq!(snapshot.session_id, "codebox-rig-repl-1");
     assert_eq!(snapshot.chat_generation, 1);

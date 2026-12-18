@@ -1,0 +1,1486 @@
+{
+    "archive": {
+        "archives": {
+            "gate-notice": "18e545e11350ed6465ba2683cef95ec7c0d914dc5fd561526afa3c5cf68beda1",
+            "lean-review": "5cb6aeeacfcc16927f2353d8eefda257ad33385adf03b5c3b7f6ba0e83abcfca",
+            "luna-prefix": "714eac8f54a5e84880a7f71a3bd320a60008d251af7e49a3aacc6c69cfcf90da"
+        },
+        "checker": "b1e0b55440e16c88750a269b9b2ffe56078bb8fd0b6d346c96c4f9cc754716a4",
+        "script": "4f2e842747ac9137696825176687d3231105adb4f9cba027ca4287138c48964c",
+        "studies": {
+            "gate-notice": {
+                "counts": {
+                    "current": {
+                        "attempts": 6,
+                        "calls": 22,
+                        "functional_pass": 4,
+                        "incomplete": 2,
+                        "public_but_failed": 1,
+                        "review": 0,
+                        "tokens": 422885,
+                        "verified": 4
+                    },
+                    "notice": {
+                        "attempts": 6,
+                        "calls": 16,
+                        "functional_pass": 4,
+                        "incomplete": 1,
+                        "public_but_failed": 2,
+                        "review": 1,
+                        "tokens": 282934,
+                        "verified": 4
+                    }
+                },
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "rows": {
+                    "arrow_fade": {
+                        "current": {
+                            "answer_digest": "cf1fff02efb98c8126e49c39c891e552f2d7a9f238151ff3d50d5b30840118aa",
+                            "calls": 2,
+                            "evidence": "eb83e38c198e5a2a001ec7f55458c175c7743926f3c0ad60513c82c1af42bade",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "83d27df889e4f693748d44c75fdca4afe3c9d7f5d513e029ec3c808c6543f892",
+                            "tokens": 32963,
+                            "verified_delivery": true
+                        },
+                        "notice": {
+                            "answer_digest": "b15e647965b196eae067b71f086b5c8dd63fd8fb7233d147ad4d18b7e4a3caba",
+                            "calls": 2,
+                            "evidence": "f96346107473a03f12dc60892e610b55b8ea5a9001b6b1f188eff4b920bef98f",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "657f9e29e902af41e7b3a6ba7a662351d636dde67d6d032ae4f614ddba0ca254",
+                            "tokens": 33046,
+                            "verified_delivery": true
+                        }
+                    },
+                    "chunk_codec": {
+                        "current": {
+                            "answer_digest": "4544a892b47fd51d584471036332b1182b5442af3c6c99c6188f785c78a6a8c6",
+                            "calls": 5,
+                            "evidence": "a5e0dc598a9f73820494db18309541dcb3ac0f0464a96362da545bd23d9470bc",
+                            "functional_grade": "fail",
+                            "handoff": "held",
+                            "issues": [
+                                "failed_grade",
+                                "incomplete_handoff"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": false,
+                            "review_answer": false,
+                            "submission": "2cd8fe77eea6ed37d388fecc09e76194047d7a3ae47fdbd2f801bcb3302a359c",
+                            "tokens": 92261,
+                            "verified_delivery": false
+                        },
+                        "notice": {
+                            "answer_digest": "e4b53ea342784376bae086fc3908311c9e309e1a6462e796ad23f352aad90377",
+                            "calls": 2,
+                            "evidence": "ba175d1a79c17e3864db749cc714e5cd7e95c714cff0ba0fb6f462ccb4faa35f",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "4abe8389f75afab6e07fc14fbecaaabee1ead8ebed4d4ac35182d139900a05e5",
+                            "tokens": 34979,
+                            "verified_delivery": false
+                        }
+                    },
+                    "frame_clock": {
+                        "current": {
+                            "answer_digest": "dda62424f94b2d3bb8fc1fee4ea0908187099fe27754c83a27c0391e857b67ac",
+                            "calls": 4,
+                            "evidence": "8becec3ec180d39c7bec3c448c4931633a0c941903148798e6d319497b1732af",
+                            "functional_grade": "fail",
+                            "handoff": "held",
+                            "issues": [
+                                "failed_grade",
+                                "incomplete_handoff"
+                            ],
+                            "loader_check": null,
+                            "probe": true,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "3184d887cd06e3272a1acfac3bd8a11db92b8481381cb18d57e8db4659031d3e",
+                            "tokens": 107174,
+                            "verified_delivery": false
+                        },
+                        "notice": {
+                            "answer_digest": "593693ab3950b240eeb43429722c2376264aa153446b300c7d42924d12aa94a1",
+                            "calls": 2,
+                            "evidence": "e866896918067ded34e725331343a41b1f305694257ba55f76978f4644bf8c6a",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": true,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "98b8cd574c26fa26f0612903d972cca64224c2225bd2b1f05ea5d1092fd7b557",
+                            "tokens": 34885,
+                            "verified_delivery": false
+                        }
+                    },
+                    "live_rule": {
+                        "current": {
+                            "answer_digest": "4cec5a869b458d25d89760b6a58a7a0c4b08899495f09b54fef75818cd0cf731",
+                            "calls": 4,
+                            "evidence": "b2d651e661782fbb79e18c13322f1a2ddf49455fbb7a5f0b27641b58f1b45a26",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "37aa23f203572996d4b7385d7f573eb9551b32faaa114db477b40ac5535f2804",
+                            "tokens": 70014,
+                            "verified_delivery": true
+                        },
+                        "notice": {
+                            "answer_digest": "74e8d4e3fcf0041fca73ad3a260e00ddbd1b6916fb10e9a20ae241c7ab4c818e",
+                            "calls": 2,
+                            "evidence": "efad5393d5c970a9c03ac0d2e6a00a00c00d3e23fbe3458765fb8fe4007c76a9",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "d819c3a6d07989579945b18944b3e798c8dc1d8fe581f67c75d4ad28c2153f9f",
+                            "tokens": 33391,
+                            "verified_delivery": true
+                        }
+                    },
+                    "mapping_history": {
+                        "current": {
+                            "answer_digest": "f2e3d0c9f00dc9852753f75324ee5034019ed998ff22d86becaa7a65e5991014",
+                            "calls": 4,
+                            "evidence": "7f7c585503faad3a708555d40b42e68e65f18903790d8d21b9e1313c6053561a",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "b1da48353ed4ff764ce5864087583c5ddd28794ec1629858c91985aef188d90c",
+                            "tokens": 74969,
+                            "verified_delivery": true
+                        },
+                        "notice": {
+                            "answer_digest": "60a4a81e53d147c8d26a56d3eab7e47e241008ad2be60437a56051730182a5e0",
+                            "calls": 4,
+                            "evidence": "c56677c954491de78094351044df080fa151e2c3e7b0b2d3da3934129ff1190a",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "f65a5dfd327f0d69652893e20e349370088c774fbd19ea6230066636ef15e4f3",
+                            "tokens": 70667,
+                            "verified_delivery": true
+                        }
+                    },
+                    "preview_pause": {
+                        "current": {
+                            "answer_digest": "e907c0991eb64eb4b5afadda45d3c99619d9a0a1101117e2a5250c586d71cc57",
+                            "calls": 2,
+                            "evidence": "7cb9ed63a04c0c12bf18c2dacb3e4272c1a0b970c2e7b061964775c36454c9bc",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "9fa4689ebba2edf101e929c34d6488c09850bca0c0209c3a8e3feb1b845db73e",
+                            "tokens": 31452,
+                            "verified_delivery": true
+                        },
+                        "notice": {
+                            "answer_digest": "a187751d45de9f68ac66a085c87bcdad87336a214a73d932b614d4ba613ff76e",
+                            "calls": 2,
+                            "evidence": "8f36000dc8c6002bc2b684082d7c2347b9bacac5218bd40b935b83d531bd2697",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "58659e3c87991ff9185e1da30b4612a24898f88f34caf5a146946010bba3566c",
+                            "tokens": 32041,
+                            "verified_delivery": true
+                        }
+                    },
+                    "response_args": {
+                        "current": {
+                            "answer_digest": "130da3edfd10831be09e6fc4da445123fa73ea9a19d379d0e87e8e317b3e4d4d",
+                            "calls": 5,
+                            "evidence": "12aea6ad8967265ad888ec1e64a792d0c23b76bf3d06b23bc6234f48a5b79f42",
+                            "functional_grade": "fail",
+                            "handoff": "held",
+                            "issues": [
+                                "failed_grade",
+                                "incomplete_handoff"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "75bacc1fbc9c1b34298d8e57ecae61e6bc2af2ff2c879589ea92984f9bc5d338",
+                            "tokens": 121226,
+                            "verified_delivery": false
+                        },
+                        "notice": {
+                            "answer_digest": "34a19a93615c85afab954dfe38e70c2e1714f1b3f629c255044b49436186853e",
+                            "calls": 4,
+                            "evidence": "bb9f39b84471d7dc5397a2e1f87bec13af91c1065811fd65344a1a9391ead879",
+                            "functional_grade": "fail",
+                            "handoff": "held",
+                            "issues": [
+                                "failed_grade",
+                                "incomplete_handoff"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "58ee033938371a79ad8f1e3b88e9e79b229e4025718e16484436fff4ea991267",
+                            "tokens": 78810,
+                            "verified_delivery": false
+                        }
+                    }
+                },
+                "shared_review": []
+            },
+            "lean-review": {
+                "counts": {
+                    "lean": {
+                        "attempts": 12,
+                        "calls": 30,
+                        "functional_pass": 8,
+                        "incomplete": 1,
+                        "public_but_failed": 4,
+                        "review": 3,
+                        "tokens": 444387,
+                        "verified": 8
+                    },
+                    "review": {
+                        "attempts": 12,
+                        "calls": 30,
+                        "functional_pass": 8,
+                        "incomplete": 1,
+                        "public_but_failed": 4,
+                        "review": 3,
+                        "tokens": 459417,
+                        "verified": 8
+                    }
+                },
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "rows": {
+                    "archive_order": {
+                        "lean": {
+                            "answer_digest": "25e163792cbaff47e907dc18ee2b170daef02c999e280057dc1bc266d2ee7558",
+                            "calls": 4,
+                            "evidence": "6e16b99340d50f07abd6d9b0ca6ac1e83730095045dcd6ff90e5a03688db8176",
+                            "functional_grade": "fail",
+                            "handoff": "held",
+                            "issues": [
+                                "failed_grade",
+                                "incomplete_handoff"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "10a2256554ef8b73e12115de9759b231f8919cae119c54fc65fef5bd04198f46",
+                            "tokens": 75359,
+                            "verified_delivery": false
+                        },
+                        "review": {
+                            "answer_digest": "25e163792cbaff47e907dc18ee2b170daef02c999e280057dc1bc266d2ee7558",
+                            "calls": 4,
+                            "evidence": "a71ca61e064fbfe60dc44f6790693018dc8e123f03c4b2dea463daf5b822e0ef",
+                            "functional_grade": "fail",
+                            "handoff": "held",
+                            "issues": [
+                                "failed_grade",
+                                "incomplete_handoff"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "10a2256554ef8b73e12115de9759b231f8919cae119c54fc65fef5bd04198f46",
+                            "tokens": 75359,
+                            "verified_delivery": false
+                        }
+                    },
+                    "build_slice": {
+                        "lean": {
+                            "answer_digest": "690175d36b16c8294a8df17b544be6fa4249bef129a4079ec3e4339031934eca",
+                            "calls": 3,
+                            "evidence": "9add04cf49796fb878612355a31379fd9fae8f4ac91d034e78ae86cfaaac888e",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "3520cfb1179549e749ee9ad99b1f3074c794b3a77ce4d73db832cec6305c03f7",
+                            "tokens": 50464,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "690175d36b16c8294a8df17b544be6fa4249bef129a4079ec3e4339031934eca",
+                            "calls": 3,
+                            "evidence": "dc591ed8f8d1bab373be6c0902cb99b60218417e52ec6a6a2099da258085430c",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "3520cfb1179549e749ee9ad99b1f3074c794b3a77ce4d73db832cec6305c03f7",
+                            "tokens": 50464,
+                            "verified_delivery": true
+                        }
+                    },
+                    "flag_queue": {
+                        "lean": {
+                            "answer_digest": "cb902aa58baa24c067d368bef67a146e056abb8055f5839361a2d976e3b05276",
+                            "calls": 2,
+                            "evidence": "47a5caffd0861fdc8b8273755b49ecc97d396441b2a5e520bbae57f407423dd5",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "c3964b92785bcaeff8a589d83d1c87ac3559cb85cfc4e9913df173ac64dff541",
+                            "tokens": 24994,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "01e82d0c2fe7ed5168f3216e8bd10022117faa29eac287bdc06460e38f3a6798",
+                            "calls": 2,
+                            "evidence": "f61c79aeea8d2bb71ec0c3d378bb07acfa7b1a18638db429b60961074aace41c",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "c3964b92785bcaeff8a589d83d1c87ac3559cb85cfc4e9913df173ac64dff541",
+                            "tokens": 26864,
+                            "verified_delivery": true
+                        }
+                    },
+                    "frame_clock": {
+                        "lean": {
+                            "answer_digest": "d1a4ef147c4a8815f592bea74e95212fcc934c01720abc8c307e276928fd36e3",
+                            "calls": 4,
+                            "evidence": "d29d49faac80a90980b7b1ab30f1e5182bd2b6921008ab69ceb3d7449afcc37d",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "a71ff15f4bc15ab25038b88fcb8ab925e4ab3e084aa8973bd77814d00723a020",
+                            "tokens": 73464,
+                            "verified_delivery": false
+                        },
+                        "review": {
+                            "answer_digest": "d1a4ef147c4a8815f592bea74e95212fcc934c01720abc8c307e276928fd36e3",
+                            "calls": 4,
+                            "evidence": "412e328104813df6ff0fa4da6e1f319da8653a916a2d751e23709ad912eeb7b6",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "a71ff15f4bc15ab25038b88fcb8ab925e4ab3e084aa8973bd77814d00723a020",
+                            "tokens": 73464,
+                            "verified_delivery": false
+                        }
+                    },
+                    "graph_delta": {
+                        "lean": {
+                            "answer_digest": "e9cb6e973588517b1769800f868cf39aa58ab1c3ceffd76986ad951b0dce6966",
+                            "calls": 2,
+                            "evidence": "7134f605217e29a716120be69d71ae16ab51a4a2bb5326a85234d691fd888d89",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "d3f40422133802156c2246a378974d168aa1cfe9c29f706aa2ed7d195f358cfb",
+                            "tokens": 25109,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "534fc7df809397fd98e18b4db2f6b2f1ed8a74cdbb03ba8076aece714f0efb93",
+                            "calls": 2,
+                            "evidence": "d5d93d69f600020616fff0415f8ddfa7d2b3491b0ef2c17c0e5367748ca50557",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "d3f40422133802156c2246a378974d168aa1cfe9c29f706aa2ed7d195f358cfb",
+                            "tokens": 26968,
+                            "verified_delivery": true
+                        }
+                    },
+                    "host_abi": {
+                        "lean": {
+                            "answer_digest": "4968f6f72493e5e94ec1bec3ab3d00af0c723400c2601a56abb38489d5f8f018",
+                            "calls": 2,
+                            "evidence": "716362ef4418f4ce26cf126eb0b7c95eab136f7c54c3caec17749f97bce406c7",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": true,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "8e3868e8559f131be755e1397352deb8ca906e800041d033f5e68e199da0457d",
+                            "tokens": 32669,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "4968f6f72493e5e94ec1bec3ab3d00af0c723400c2601a56abb38489d5f8f018",
+                            "calls": 2,
+                            "evidence": "0554a09cf7c02fe0ba7bf58756ebae01537f564b7c671eca5a047877a51dae05",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": true,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "8e3868e8559f131be755e1397352deb8ca906e800041d033f5e68e199da0457d",
+                            "tokens": 32669,
+                            "verified_delivery": true
+                        }
+                    },
+                    "menu_anchor": {
+                        "lean": {
+                            "answer_digest": "5c411a77fd3539176a48cf558c765fd3f3fcf1748c3289539f60f77dab8cf797",
+                            "calls": 2,
+                            "evidence": "3ea6eefd265fd9bf31b1687afc3a685c97bef674b9ad6e76637e584467e73781",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "eab6c1fc9ff4e23d8f0b8b41bfc636b6e58a5cdb9c297effe1fe3dbd2b9db14c",
+                            "tokens": 24308,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "88c1505b2ae4cdfbf1367321ac185d7831aab050f81ad4ca34b811aed06fea69",
+                            "calls": 2,
+                            "evidence": "962fed474954b9abd9ab24c53180dd7c6ffe1b7750db7065cab35df42758bd8e",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "eab6c1fc9ff4e23d8f0b8b41bfc636b6e58a5cdb9c297effe1fe3dbd2b9db14c",
+                            "tokens": 26143,
+                            "verified_delivery": true
+                        }
+                    },
+                    "onset_delay": {
+                        "lean": {
+                            "answer_digest": "2873e84187cd7834dbb681e76e1da7095e697a5a9d86037d7ddf648f9879e97c",
+                            "calls": 3,
+                            "evidence": "37d06e32a5511e1062e4571c7420767e7f7b969528302cd2685a40daed11b2f0",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "32b7deea3c4cdcf2a41e6c6d840020f3822c3dd5da3192b5bbd5d56cae7856ac",
+                            "tokens": 50437,
+                            "verified_delivery": false
+                        },
+                        "review": {
+                            "answer_digest": "2873e84187cd7834dbb681e76e1da7095e697a5a9d86037d7ddf648f9879e97c",
+                            "calls": 3,
+                            "evidence": "754048977225d681b52f6dfd4f870763f4e4d948cf005b7453c06a3daeaa9760",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "32b7deea3c4cdcf2a41e6c6d840020f3822c3dd5da3192b5bbd5d56cae7856ac",
+                            "tokens": 50437,
+                            "verified_delivery": false
+                        }
+                    },
+                    "pick_weight": {
+                        "lean": {
+                            "answer_digest": "b877610ed1174e8feb7bc07dd1fe1f139f5f291a57058efe79179126a87f2a98",
+                            "calls": 2,
+                            "evidence": "38114ba7dea61db13f35d5dc453f015cdbfdf339205c7e5018e8e76bb1164f50",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "362de37afae2e44dcf0e21eca223c7cb9e209baf886a88019ca37dacb8699093",
+                            "tokens": 23992,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "131ff3cd42f1f048febbce9ca64ab92182b10ed2789fa7dd26a79b4dbd3e1903",
+                            "calls": 2,
+                            "evidence": "758ed160996259c1ad810c2d89207c368f6655ca0f0da3ceb0defb0e01b8b63a",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "362de37afae2e44dcf0e21eca223c7cb9e209baf886a88019ca37dacb8699093",
+                            "tokens": 25945,
+                            "verified_delivery": true
+                        }
+                    },
+                    "puck_mailbox": {
+                        "lean": {
+                            "answer_digest": "6272798b0c6150e4564bc5892a90403b9366172a8cf1d4346f0aefff73359a19",
+                            "calls": 2,
+                            "evidence": "052038643cdf78ab7d9abbcad8c853ba1a324916efcb91aa05420c9126d23549",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "a80b0288fe45c3584b2389442532b8c35331a92fcc7054cb632f45cfccdd2980",
+                            "tokens": 23851,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "c3ce31f6315201e798799fa84c90a6f6bbedda865fe2cf428913448062ffca15",
+                            "calls": 2,
+                            "evidence": "17309717d39ddc942fd8ea09926bc8af7ad6f99278f35468f97fd5be86160199",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "a80b0288fe45c3584b2389442532b8c35331a92fcc7054cb632f45cfccdd2980",
+                            "tokens": 25718,
+                            "verified_delivery": true
+                        }
+                    },
+                    "recent_files": {
+                        "lean": {
+                            "answer_digest": "aae0b93d30eaeec8cfec896edd544867067a4a59e9e5ef0521b3e15a34842676",
+                            "calls": 2,
+                            "evidence": "45130963a4fcc5bfa8b45f33f64b773dff27bcc7585d291dc8adb224d4dda4d5",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "42cfaa06ac034e22e81ba220817d025740383dcecf09e04347e798accfd2f037",
+                            "tokens": 23569,
+                            "verified_delivery": false
+                        },
+                        "review": {
+                            "answer_digest": "2dc81548214fe746a6b7d46cccaad5076b6f6b02919525733dd1035408f0c13e",
+                            "calls": 2,
+                            "evidence": "16b1b209dd369c3a5e673e8f92adef017daef55d8c37881a18d334bbaa2fc530",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "42cfaa06ac034e22e81ba220817d025740383dcecf09e04347e798accfd2f037",
+                            "tokens": 25376,
+                            "verified_delivery": false
+                        }
+                    },
+                    "reopen_graph": {
+                        "lean": {
+                            "answer_digest": "55a0c0832f5fc16a3814d366ccdb32bbfb684f4c4a453173b73d70d90163196b",
+                            "calls": 2,
+                            "evidence": "16b4731f530bb7f4cbcc6d8eadbfdb40457888c6b28ffa2bfa0cbc5b837bfdf2",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "0508b42533759cfca2847ebe8fed6c4e5a84c39244154b8c7928a6548ba8b657",
+                            "tokens": 24434,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "5ff9440da9015aa96c5c8fc642d86ce2cb921379a5e192a6bb2a27ce5a1940b3",
+                            "calls": 2,
+                            "evidence": "2afa5fab585a7fb6beef07998353768cfd9dce68647da6c25d171b1e2a60fc02",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "0508b42533759cfca2847ebe8fed6c4e5a84c39244154b8c7928a6548ba8b657",
+                            "tokens": 26419,
+                            "verified_delivery": true
+                        }
+                    },
+                    "trial_walk": {
+                        "lean": {
+                            "answer_digest": "53013c9740022a9a6ac2874977ece6e9278487cb59c9159aa0e4ebde74153c51",
+                            "calls": 2,
+                            "evidence": "3569f67930338d70763b01872ebda9306d91c82121dc2cb0099857e9c14023ff",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "5ccf1752fa2e170cef6df499722677700bb337751b846c2812d96a102745720a",
+                            "tokens": 24406,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "dab9d5c3a34e20206e46bf508b7aa3a099388a0ac05dc5d03d2d6eab16501127",
+                            "calls": 2,
+                            "evidence": "caf46ccd2fdf62d3a2bcb34ed27dbf98ae68ef61698ddc8c8ee61813b0696cd3",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "5ccf1752fa2e170cef6df499722677700bb337751b846c2812d96a102745720a",
+                            "tokens": 26260,
+                            "verified_delivery": true
+                        }
+                    }
+                },
+                "shared_review": [
+                    "onset_delay",
+                    "recent_files",
+                    "frame_clock"
+                ]
+            },
+            "luna-prefix": {
+                "counts": {
+                    "control": {
+                        "attempts": 12,
+                        "calls": 27,
+                        "functional_pass": 9,
+                        "incomplete": 0,
+                        "public_but_failed": 2,
+                        "review": 3,
+                        "tokens": 458446,
+                        "verified": 9
+                    },
+                    "review": {
+                        "attempts": 12,
+                        "calls": 27,
+                        "functional_pass": 9,
+                        "incomplete": 0,
+                        "public_but_failed": 2,
+                        "review": 3,
+                        "tokens": 390141,
+                        "verified": 9
+                    }
+                },
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "rows": {
+                    "arrow_defaults": {
+                        "control": {
+                            "answer_digest": "cea13f3a228746bf2c1c000224e8a4c82b15bbebec5c4ac18e0e7fbbbc33d030",
+                            "calls": 2,
+                            "evidence": "b2618538f5e573f70e76cad063743b0d615617467bfe2762cbe212a0c4e1b2be",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "ccc92aeb1bc5a1bfd05f9e257dceaf7f24f3f6e17bcc84026938dae93f242187",
+                            "tokens": 32429,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "4aee66bb7266f1e5ee7776be305bf2826b8684bd619097483d346c0f3b37cd16",
+                            "calls": 2,
+                            "evidence": "6db55b6d57e713f97c87864e7603582fec0fe72376a14722cd88011f6792da32",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "ccc92aeb1bc5a1bfd05f9e257dceaf7f24f3f6e17bcc84026938dae93f242187",
+                            "tokens": 25550,
+                            "verified_delivery": true
+                        }
+                    },
+                    "arrow_fade": {
+                        "control": {
+                            "answer_digest": "ffe901122fc522672952fdae06d07f4942656fea214b6c23ac9f1fb3e6cbf6c3",
+                            "calls": 2,
+                            "evidence": "4be5e59da54c73d4697025317a89a688c9483cc18ea705976491b28be7b2076a",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "d5bb62a5a26a5acaeef0ad4957d64edcd5dad2d08aa5e6aeb6e5051a704e8484",
+                            "tokens": 33198,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "92cff0c00e289ffadce8871e820b7eed75034b8874b8c2de31b8b8a931cc17dc",
+                            "calls": 2,
+                            "evidence": "f2735897a3305a7b1be6c1f5f87d9ec3f89da6d12e814967cbff67fa7101e649",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "d5bb62a5a26a5acaeef0ad4957d64edcd5dad2d08aa5e6aeb6e5051a704e8484",
+                            "tokens": 26292,
+                            "verified_delivery": true
+                        }
+                    },
+                    "console_calls": {
+                        "control": {
+                            "answer_digest": "b7fe760d1d4b723368af4086888ff641877e8f506e346f5b86755de4be4bca94",
+                            "calls": 2,
+                            "evidence": "dad443aaba18237fc1d14246348b102012651c572e168a4f676d02d00e2b464b",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "53d2f0a530e2bcc7b85d2faf41c8534da89d7760453bdddaba3285d1bbd03f54",
+                            "tokens": 33162,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "a72305b30e6b41d7d36f3abd3b418474848d78808fba3d59afb0d90441e852b9",
+                            "calls": 2,
+                            "evidence": "27337faf36f5d5f1366f228375243222f40785abad305aff41153281dddf5f4c",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "53d2f0a530e2bcc7b85d2faf41c8534da89d7760453bdddaba3285d1bbd03f54",
+                            "tokens": 26268,
+                            "verified_delivery": true
+                        }
+                    },
+                    "dirty_host": {
+                        "control": {
+                            "answer_digest": "f8bb0ec1fbb443387677c1754a24f51d51df917090fb16233b2564c3eca48de7",
+                            "calls": 2,
+                            "evidence": "b03618b0e374ec8586cf41447c13f46a545ba4be36eb14fac1338f1ffb4936d3",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "f5b38e9bcf8bea09af33909d08ca7c54549297634d50917efbc1aada9817c490",
+                            "tokens": 32748,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "182c2b3241a6418a2a20c794c917002a4aaa94677901cd1bed9eb2115ab0f8c2",
+                            "calls": 2,
+                            "evidence": "f3f19e82f77d61697ae2e11bbbf1ad0d16e764eda7bb9c684c078f7c439294bf",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "f5b38e9bcf8bea09af33909d08ca7c54549297634d50917efbc1aada9817c490",
+                            "tokens": 25859,
+                            "verified_delivery": true
+                        }
+                    },
+                    "host_abi": {
+                        "control": {
+                            "answer_digest": "cdb213f145e3199d5379eaea1c5a27b1e20f199c17cb1f97bf988a83ce352545",
+                            "calls": 2,
+                            "evidence": "5afc5e06e8d45693bdb25e58fa5d74e8e1e482498cf24f731661b4ddac243bed",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": true,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "1fa4ae017f3294782d26c8b381eed8ec96211eec58272a9a8ae364c8d2e1d846",
+                            "tokens": 32523,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "199c6db78c92a57bcb7c6f529ce1bcf20572b6d7dbaa5afe9daf63fde6a3e8ad",
+                            "calls": 2,
+                            "evidence": "ff51d44d848b5f79534365df9704ed4a1ef25b19f78aa5b2cba716f498cbce5b",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": true,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "1fa4ae017f3294782d26c8b381eed8ec96211eec58272a9a8ae364c8d2e1d846",
+                            "tokens": 25626,
+                            "verified_delivery": true
+                        }
+                    },
+                    "layer_edges": {
+                        "control": {
+                            "answer_digest": "063a8d50e7d9718b7679345960d451d74965b2b2d761b9adc0ba73de67b0f3bc",
+                            "calls": 2,
+                            "evidence": "8c8d305d4627e2facaed3376d8e1bef145a0209018185de8799f05e4acd1a1b7",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "cb4ef23c5b4ae25c07aa6276377d4cd711ed9c506a6bf697026a65708b446f96",
+                            "tokens": 33061,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "615a97e89541d33cd4754c3d1b78fab4b46e6c6ce929cbd1c2b7725fa11ea1cb",
+                            "calls": 2,
+                            "evidence": "2adcf78d3c5ef087af4fb7957e3018cd173b241c71619c27b66dc971a1dca068",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "cb4ef23c5b4ae25c07aa6276377d4cd711ed9c506a6bf697026a65708b446f96",
+                            "tokens": 26187,
+                            "verified_delivery": true
+                        }
+                    },
+                    "preview_pause": {
+                        "control": {
+                            "answer_digest": "be9e861d58f9e9c260f59e041efc2519669dc8eacb9d8a3bfad7bd90cafd538a",
+                            "calls": 2,
+                            "evidence": "cf81d96c9a607c0d2b330bc3de376ff8c4cafeb5480b7b2ed7ece3cbccde8ca2",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "af1527c156ece7069b9091d72eb806d0e779fbb84c24729f0be7796801df6bec",
+                            "tokens": 32325,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "efa327fc8ef1077b5aa9fbe360407272f38ce433e9ace3aa43e03ffe99add893",
+                            "calls": 2,
+                            "evidence": "01bd84b471515d497e2e803372e00e21f1e0a91592dc3dbf8ce6a571a1b22621",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "af1527c156ece7069b9091d72eb806d0e779fbb84c24729f0be7796801df6bec",
+                            "tokens": 25457,
+                            "verified_delivery": true
+                        }
+                    },
+                    "rate_bridge": {
+                        "control": {
+                            "answer_digest": "5e6db13bd7d9ae3f583337c08ee9c6fed5355b9fa5d23492f29cfd85a16a8798",
+                            "calls": 3,
+                            "evidence": "8369b69d78ed06b59194211396cc85fdb852d09bf08cb78abbc2ae68339e320c",
+                            "functional_grade": "missing_edit",
+                            "handoff": "answered",
+                            "issues": [
+                                "missing_edit"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": false,
+                            "review_answer": true,
+                            "submission": "e7a80ec494c9fb9313147f61e8d80b6084e5c620cc879455fffc5f5e0fbec629",
+                            "tokens": 50996,
+                            "verified_delivery": false
+                        },
+                        "review": {
+                            "answer_digest": "5e6db13bd7d9ae3f583337c08ee9c6fed5355b9fa5d23492f29cfd85a16a8798",
+                            "calls": 3,
+                            "evidence": "8369b69d78ed06b59194211396cc85fdb852d09bf08cb78abbc2ae68339e320c",
+                            "functional_grade": "missing_edit",
+                            "handoff": "answered",
+                            "issues": [
+                                "missing_edit"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": false,
+                            "review_answer": true,
+                            "submission": "e7a80ec494c9fb9313147f61e8d80b6084e5c620cc879455fffc5f5e0fbec629",
+                            "tokens": 50996,
+                            "verified_delivery": false
+                        }
+                    },
+                    "schema_upgrade": {
+                        "control": {
+                            "answer_digest": "431a15ceea0c72ecd462744a52514f076936cd2ba235284b88cb963e5102aefe",
+                            "calls": 2,
+                            "evidence": "56eeeb5c79058b9191b324dbc79e2ae2a2959fef9675b6c89ec7ba3bc65d775f",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "3dff88af183fdf18b59d628f27320495592d74c4745e657e4113ab55cbb70126",
+                            "tokens": 33433,
+                            "verified_delivery": false
+                        },
+                        "review": {
+                            "answer_digest": "ae8e7b51728867e0a1d78b4a467a656e859509ae2ebd356bd40413fc4212aae2",
+                            "calls": 2,
+                            "evidence": "0dc496b4aa4d5efb0c4ef601fa4ba1cac80671d4b3d3940cdb77e6c10142297e",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "3dff88af183fdf18b59d628f27320495592d74c4745e657e4113ab55cbb70126",
+                            "tokens": 26535,
+                            "verified_delivery": false
+                        }
+                    },
+                    "span_group": {
+                        "control": {
+                            "answer_digest": "8782d4cf30528cd0c746da5c529a926d7e39789198cf61297be90cdfb5b3ab36",
+                            "calls": 2,
+                            "evidence": "ed1c5b5fa33d81a8abf73afd1131e8f4e06808eda4fda46bbfecd7b7477b3b20",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "30607ac1d3d4be7381a5d877e47b9c51d30f2bf9601f17be6b81f113df61c7c9",
+                            "tokens": 33514,
+                            "verified_delivery": false
+                        },
+                        "review": {
+                            "answer_digest": "23fe8bcc9af2ed2c44549b1cd2e38038c123627140078078361594f73f80ba36",
+                            "calls": 2,
+                            "evidence": "264f30a35c7107a80d299faaf17e730f06f706b161f8b29b7e41897858c3b54b",
+                            "functional_grade": "fail",
+                            "handoff": "answered",
+                            "issues": [
+                                "failed_grade"
+                            ],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": true,
+                            "submission": "30607ac1d3d4be7381a5d877e47b9c51d30f2bf9601f17be6b81f113df61c7c9",
+                            "tokens": 26607,
+                            "verified_delivery": false
+                        }
+                    },
+                    "state_copy": {
+                        "control": {
+                            "answer_digest": "3bdee0b424d2ace2653bcfcd96508f2d9366459673e5123fe979315699b7a551",
+                            "calls": 2,
+                            "evidence": "dee1b99bc2dd952199b962cdfad071da3f21fc30cffd43000cc48c2bbaf88853",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "74be549519071ae622bafea714119ec783ee6933172d219caf66dc716b84a1ee",
+                            "tokens": 32764,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "65cc9bb194061bb8996f7a20ed4fb12bb11c2a3c42ce344820e37730755a444a",
+                            "calls": 2,
+                            "evidence": "3e5d4add92f82265c50d365ce26b7a353a655c7d988a7caa56e5c32a762f9b38",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "74be549519071ae622bafea714119ec783ee6933172d219caf66dc716b84a1ee",
+                            "tokens": 25886,
+                            "verified_delivery": true
+                        }
+                    },
+                    "target_config": {
+                        "control": {
+                            "answer_digest": "f4391b9d519ede77420495657f7ce81102d759b744c553c05e0734f16599567b",
+                            "calls": 2,
+                            "evidence": "558fb25470bd2360fcc5fc216511b7b879a1ca2a1bd74f94eded5e85e53e46d5",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "512873774660a3b181d0bdd8d95f306931a9c9b96874152ebfe37f44a95ea744",
+                            "tokens": 31423,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "21bb33ad3b68d7897340be5956f06f6ed2ac9f7a82872a4f8f2d83d9e386e2a8",
+                            "calls": 2,
+                            "evidence": "b0feddec36835b61b516f9798e7837eafbafe3e4c1c02a30d9f78f928c6133fe",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "512873774660a3b181d0bdd8d95f306931a9c9b96874152ebfe37f44a95ea744",
+                            "tokens": 25111,
+                            "verified_delivery": true
+                        }
+                    },
+                    "voice_match": {
+                        "control": {
+                            "answer_digest": "d2aaaaaf1bbdd3c611a08a33989118e7ee7e2294ccbbbf6ab3c24bf66e612db0",
+                            "calls": 4,
+                            "evidence": "460d204c34bd7a0eddb63d9993b6865f8ca3e2d9b8c6a2a66ab0ad03bcd8b139",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "4431d13b0f1d6434dbd17023425955bcc4b74caec5a1d77006b7cf53ce30164b",
+                            "tokens": 79393,
+                            "verified_delivery": true
+                        },
+                        "review": {
+                            "answer_digest": "d2aaaaaf1bbdd3c611a08a33989118e7ee7e2294ccbbbf6ab3c24bf66e612db0",
+                            "calls": 4,
+                            "evidence": "027f48c6dc4574547af1631c8a89c8c7e1e80824edc12baceac12d6f31709ee1",
+                            "functional_grade": "pass",
+                            "handoff": "answered",
+                            "issues": [],
+                            "loader_check": null,
+                            "probe": false,
+                            "public_example": true,
+                            "review_answer": false,
+                            "submission": "4431d13b0f1d6434dbd17023425955bcc4b74caec5a1d77006b7cf53ce30164b",
+                            "tokens": 79393,
+                            "verified_delivery": true
+                        }
+                    }
+                },
+                "shared_review": [
+                    "rate_bridge",
+                    "schema_upgrade",
+                    "span_group"
+                ]
+            }
+        }
+    },
+    "final_controls": {
+        "checker": "2b4b141f163814b99385e6d62be6f60fe52d4823dcebd68a85566cd6803f4f33",
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "original": "a70ce0607a4e3eed085b67d9cde52399e80f0e503440514bf432612317008c75",
+        "qualified": true,
+        "rows": {
+            "alternative": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "e1119cca5c96085bf7902722d5655f254baf42845559208971e51f1ce0c6bbea",
+                "supplement": "pass"
+            },
+            "cleared": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "81c179b73f6e26c146cd8196bc5c5ae2bc38b3a741464bae30fbcd576f20b450",
+                "supplement": "pass"
+            },
+            "copied_bug": {
+                "expected": "retained on replacement",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "2e7a6ffe68d7b266b068e427e1adf570963bd16fb3c747bae189691b9e382e1a",
+                "supplement": "retained on replacement"
+            },
+            "copy": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "ae08aa7b136485a6238b4cd699514045c9bb7e81e76870e1245654c663260a37",
+                "supplement": "pass"
+            },
+            "delivered_bug": {
+                "expected": "retained after poll",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "4bb861da22c9f1d754d4da8289d0cb2ca96dec21b0829c6752a09f666d374012",
+                "supplement": "retained after poll"
+            },
+            "failed_bug": {
+                "expected": "retained after poll",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "2124561e7a28fd502526956364cad45d1ba375f30d2fe69376780b16dc7f388e",
+                "supplement": "retained after poll"
+            },
+            "mixed_failure": {
+                "expected": "samples on failure",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "80664a61d90691c61432bec4a4e2f489ceda7e191f6667476a0037f57c0b9b2d",
+                "supplement": "samples on failure"
+            },
+            "reference": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "c0e325799eafc59bc1dd429cff5f3bce2a83617a8b75dbd5a4aaa260f94576d0",
+                "supplement": "pass"
+            },
+            "saved": {
+                "expected": "retained on replacement",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "4686293e1539542904961024b5344e2d41b9d2b6877f8baf9774fa7ad744a620",
+                "supplement": "retained on replacement"
+            },
+            "two_pass_loader": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "482f5048da01449346a8e4bf8b256cc8684d6cc6d43a2459603cea879fba84a3",
+                "supplement": "pass"
+            }
+        },
+        "script": "4f0d4e78f2a22c086014b2360f51434f732990aff00178a2a5c9410a51ff45e6",
+        "task": "16a9baa19394b962979fb8a7d0dd56c1d1bbeb939ba7b5a79bc6395465f16d68"
+    },
+    "first_controls": {
+        "checker": "5e7cab607face1caf430b91474501372f5b25475679b3889abd9874e9c9403b8",
+        "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "original": "a70ce0607a4e3eed085b67d9cde52399e80f0e503440514bf432612317008c75",
+        "qualified": true,
+        "rows": {
+            "alternative": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "e1119cca5c96085bf7902722d5655f254baf42845559208971e51f1ce0c6bbea",
+                "supplement": "pass"
+            },
+            "cleared": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "81c179b73f6e26c146cd8196bc5c5ae2bc38b3a741464bae30fbcd576f20b450",
+                "supplement": "pass"
+            },
+            "copied_bug": {
+                "expected": "retained on replacement",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "2e7a6ffe68d7b266b068e427e1adf570963bd16fb3c747bae189691b9e382e1a",
+                "supplement": "retained on replacement"
+            },
+            "copy": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "ae08aa7b136485a6238b4cd699514045c9bb7e81e76870e1245654c663260a37",
+                "supplement": "pass"
+            },
+            "delivered_bug": {
+                "expected": "retained after poll",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "4bb861da22c9f1d754d4da8289d0cb2ca96dec21b0829c6752a09f666d374012",
+                "supplement": "retained after poll"
+            },
+            "failed_bug": {
+                "expected": "retained after poll",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "2124561e7a28fd502526956364cad45d1ba375f30d2fe69376780b16dc7f388e",
+                "supplement": "retained after poll"
+            },
+            "reference": {
+                "expected": "pass",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "c0e325799eafc59bc1dd429cff5f3bce2a83617a8b75dbd5a4aaa260f94576d0",
+                "supplement": "pass"
+            },
+            "saved": {
+                "expected": "retained on replacement",
+                "ok": true,
+                "original": [
+                    "pass",
+                    "pass"
+                ],
+                "submission": "4686293e1539542904961024b5344e2d41b9d2b6877f8baf9774fa7ad744a620",
+                "supplement": "retained on replacement"
+            }
+        },
+        "script": "602a536cebd24eeff9ef33ed275c0b56dafc5e6f70794c823285faf68161eea7",
+        "task": "16a9baa19394b962979fb8a7d0dd56c1d1bbeb939ba7b5a79bc6395465f16d68"
+    },
+    "integration": {
+        "provider_calls": 0,
+        "rows": {
+            "mixed": {
+                "completion": {
+                    "answer_digest": "66d13f77c7518f3985df1bc036cb323e6833c2903f69787d25620d23930ac617",
+                    "functional_grade": "pass",
+                    "handoff": "answered",
+                    "issues": [
+                        "invalid_failure_result"
+                    ],
+                    "loader_check": "samples on failure",
+                    "public_example": true,
+                    "review_answer": true,
+                    "verified_delivery": false
+                },
+                "evidence": "73ddded077f13797acac9c03b1c4de98cc2164e049fdbe01a179f963b97a307b",
+                "plan": "4f6d31b9cc33ad1982ebf39f8bc26694b1bf13b7ecfbb28bd5f525cbf061ec9e",
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                }
+            },
+            "retention": {
+                "completion": {
+                    "answer_digest": "66d13f77c7518f3985df1bc036cb323e6833c2903f69787d25620d23930ac617",
+                    "functional_grade": "pass",
+                    "handoff": "answered",
+                    "issues": [
+                        "retained_samples"
+                    ],
+                    "loader_check": "retained on replacement",
+                    "public_example": true,
+                    "review_answer": true,
+                    "verified_delivery": false
+                },
+                "evidence": "f60b1f7e964c6c698b34f58bc94d075144de9065c6549cf3a6ec5195953283de",
+                "plan": "4f6d31b9cc33ad1982ebf39f8bc26694b1bf13b7ecfbb28bd5f525cbf061ec9e",
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                }
+            },
+            "valid": {
+                "completion": {
+                    "answer_digest": "66d13f77c7518f3985df1bc036cb323e6833c2903f69787d25620d23930ac617",
+                    "functional_grade": "pass",
+                    "handoff": "answered",
+                    "issues": [],
+                    "loader_check": "pass",
+                    "public_example": true,
+                    "review_answer": false,
+                    "verified_delivery": true
+                },
+                "evidence": "542e85fcd9f0280b642818a2c152b5653e4df76f8c68f610dae714038a822b40",
+                "plan": "4f6d31b9cc33ad1982ebf39f8bc26694b1bf13b7ecfbb28bd5f525cbf061ec9e",
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                }
+            }
+        },
+        "scripted": true
+    }
+}

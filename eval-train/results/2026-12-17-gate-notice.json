@@ -1,0 +1,558 @@
+{
+    "by_arm": {
+        "current": {
+            "affected": 3,
+            "answered": 4,
+            "answered_pass": 4,
+            "cached": 232512,
+            "calls": 22,
+            "failed": 2,
+            "held": 2,
+            "median": 40.185500000000005,
+            "missing": 0,
+            "n": 6,
+            "passes": 4,
+            "per_pass": 105721.25,
+            "tokens": 422885,
+            "worst": 61.276
+        },
+        "notice": {
+            "affected": 1,
+            "answered": 5,
+            "answered_pass": 4,
+            "cached": 173952,
+            "calls": 16,
+            "failed": 2,
+            "held": 1,
+            "median": 26.365000000000002,
+            "missing": 0,
+            "n": 6,
+            "passes": 4,
+            "per_pass": 70733.5,
+            "tokens": 282934,
+            "worst": 58.591
+        }
+    },
+    "common": {
+        "current": {
+            "affected": 3,
+            "answered": 4,
+            "answered_pass": 4,
+            "cached": 232512,
+            "calls": 22,
+            "failed": 2,
+            "held": 2,
+            "median": 40.185500000000005,
+            "missing": 0,
+            "n": 6,
+            "passes": 4,
+            "per_pass": 105721.25,
+            "tokens": 422885,
+            "worst": 61.276
+        },
+        "notice": {
+            "affected": 1,
+            "answered": 5,
+            "answered_pass": 4,
+            "cached": 173952,
+            "calls": 16,
+            "failed": 2,
+            "held": 1,
+            "median": 26.365000000000002,
+            "missing": 0,
+            "n": 6,
+            "passes": 4,
+            "per_pass": 70733.5,
+            "tokens": 282934,
+            "worst": 58.591
+        }
+    },
+    "exceptions": {},
+    "identity": [
+        "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+        "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+        "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+        "gpt-6-luna",
+        "low"
+    ],
+    "observed": 847878,
+    "paired": [
+        "mapping_history",
+        "response_args",
+        "live_rule",
+        "chunk_codec",
+        "arrow_fade",
+        "preview_pause"
+    ],
+    "probe_review": {
+        "frame_clock": [
+            "new_answer_without_pass"
+        ]
+    },
+    "records": {
+        "arrow_fade": {
+            "current": {
+                "cached": 12672,
+                "calls": 2,
+                "controller": "4deea893c4b3db255f6560169b13b332faf6697ffa5bf43f00aa843e0f1fd020",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "arrow_fade.hpp"
+                ],
+                "evidence": "eb83e38c198e5a2a001ec7f55458c175c7743926f3c0ad60513c82c1af42bade",
+                "findings": [],
+                "first_request": "8809a0864f972248af659f4c85272e075f61658b17d2f8da5ae233551b11fd12",
+                "grade": "pass",
+                "handoff": "answered",
+                "host": "78e9d7b349147230bd1b80f8f32c28dd03c5b071e1f4fe0a6372b450c097295b",
+                "output_tokens": 444,
+                "plan": "e71b3080b69ad7ed678989c45f605d5946b07a4117235d5467feff151721ef3f",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 16.627,
+                "stop_findings": false,
+                "task": "e897bbb2775dba597fb2a6fd3940e73a2c00c627dffc93fd59a64f211cadc803",
+                "tokens": 32963,
+                "trace_steps": 2
+            },
+            "notice": {
+                "cached": 21888,
+                "calls": 2,
+                "controller": "e7d8eb64611241d1a49ec493dde861fce394b856ff480fab8bc7cd46e8373017",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "arrow_fade.hpp"
+                ],
+                "evidence": "f96346107473a03f12dc60892e610b55b8ea5a9001b6b1f188eff4b920bef98f",
+                "findings": [],
+                "first_request": "8809a0864f972248af659f4c85272e075f61658b17d2f8da5ae233551b11fd12",
+                "grade": "pass",
+                "handoff": "answered",
+                "host": "2be433f5d89a689d12c99c784d7c1d2a6e23fa6b8bc1da439a3f31527814a81f",
+                "output_tokens": 609,
+                "plan": "505c7998899b4c8008916ae4c01f141788311c8cee566227f6d223c4b09f98f3",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 22.706,
+                "stop_findings": false,
+                "task": "e897bbb2775dba597fb2a6fd3940e73a2c00c627dffc93fd59a64f211cadc803",
+                "tokens": 33046,
+                "trace_steps": 2
+            }
+        },
+        "chunk_codec": {
+            "current": {
+                "cached": 50688,
+                "calls": 5,
+                "controller": "4deea893c4b3db255f6560169b13b332faf6697ffa5bf43f00aa843e0f1fd020",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "chunk_codec.hpp"
+                ],
+                "evidence": "a5e0dc598a9f73820494db18309541dcb3ac0f0464a96362da545bd23d9470bc",
+                "findings": [
+                    "Never use ternary operators"
+                ],
+                "first_request": "3d4ffec0aedfc261150b3f159a0921b8314836d1faea4c9a5acdcd775b7b8c0f",
+                "grade": "fail",
+                "handoff": "held",
+                "host": "78e9d7b349147230bd1b80f8f32c28dd03c5b071e1f4fe0a6372b450c097295b",
+                "output_tokens": 1469,
+                "plan": "1297e522c80f267892b6addee82b99329e710f057a872436ef70d4c4034ae422",
+                "public_example": false,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 45.78,
+                "stop_findings": true,
+                "task": "dc1c3bc53565c129826045bc3c48941da0c9eda3886ee9356b78ede00a733000",
+                "tokens": 92261,
+                "trace_steps": 5
+            },
+            "notice": {
+                "cached": 25344,
+                "calls": 2,
+                "controller": "e7d8eb64611241d1a49ec493dde861fce394b856ff480fab8bc7cd46e8373017",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "chunk_codec.hpp"
+                ],
+                "evidence": "ba175d1a79c17e3864db749cc714e5cd7e95c714cff0ba0fb6f462ccb4faa35f",
+                "findings": [],
+                "first_request": "3d4ffec0aedfc261150b3f159a0921b8314836d1faea4c9a5acdcd775b7b8c0f",
+                "grade": "fail",
+                "handoff": "answered",
+                "host": "2be433f5d89a689d12c99c784d7c1d2a6e23fa6b8bc1da439a3f31527814a81f",
+                "output_tokens": 1064,
+                "plan": "37f89553d16b0bb90d39cef18051af1a9f393b4ccf2a717699ef6f95a4c78acf",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 30.024,
+                "stop_findings": false,
+                "task": "dc1c3bc53565c129826045bc3c48941da0c9eda3886ee9356b78ede00a733000",
+                "tokens": 34979,
+                "trace_steps": 2
+            }
+        },
+        "frame_clock": {
+            "current": {
+                "cached": 83776,
+                "calls": 4,
+                "controller": "4deea893c4b3db255f6560169b13b332faf6697ffa5bf43f00aa843e0f1fd020",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "evidence": "8becec3ec180d39c7bec3c448c4931633a0c941903148798e6d319497b1732af",
+                "findings": [],
+                "first_request": "fb903f238285e66f634917874edb3282ae858b83b7f1e726a51aa816cc6cf24d",
+                "grade": "fail",
+                "handoff": "held",
+                "host": "78e9d7b349147230bd1b80f8f32c28dd03c5b071e1f4fe0a6372b450c097295b",
+                "output_tokens": 1056,
+                "plan": "b88d47484b54f6bba4a45556ade5d1360954e2450fdbeaf2f3ac49e1ece415eb",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 60.872,
+                "stop_findings": true,
+                "task": "a80fa651477a4d301c3021fd0ca0da5504c4d416e2ddfae21a8bf7d87cc1cacd",
+                "tokens": 107174,
+                "trace_steps": 4
+            },
+            "notice": {
+                "cached": 25344,
+                "calls": 2,
+                "controller": "e7d8eb64611241d1a49ec493dde861fce394b856ff480fab8bc7cd46e8373017",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "evidence": "e866896918067ded34e725331343a41b1f305694257ba55f76978f4644bf8c6a",
+                "findings": [],
+                "first_request": "fb903f238285e66f634917874edb3282ae858b83b7f1e726a51aa816cc6cf24d",
+                "grade": "fail",
+                "handoff": "answered",
+                "host": "2be433f5d89a689d12c99c784d7c1d2a6e23fa6b8bc1da439a3f31527814a81f",
+                "output_tokens": 901,
+                "plan": "f2526069716414c7f645d8a995792cfadf668b3caf5034f81201b76919d11d13",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 45.306,
+                "stop_findings": false,
+                "task": "a80fa651477a4d301c3021fd0ca0da5504c4d416e2ddfae21a8bf7d87cc1cacd",
+                "tokens": 34885,
+                "trace_steps": 2
+            }
+        },
+        "live_rule": {
+            "current": {
+                "cached": 25344,
+                "calls": 4,
+                "controller": "4deea893c4b3db255f6560169b13b332faf6697ffa5bf43f00aa843e0f1fd020",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "live_rule.hpp"
+                ],
+                "evidence": "b2d651e661782fbb79e18c13322f1a2ddf49455fbb7a5f0b27641b58f1b45a26",
+                "findings": [],
+                "first_request": "abb7253a7f7897be6b92ce98414e33896ccbd1e6fc3fed551130b2f070b95f39",
+                "grade": "pass",
+                "handoff": "answered",
+                "host": "78e9d7b349147230bd1b80f8f32c28dd03c5b071e1f4fe0a6372b450c097295b",
+                "output_tokens": 875,
+                "plan": "0b8f795cae0e053814ac9128d5384bf72d44fa6f9b615b10e35493d7b212139c",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 34.591,
+                "stop_findings": false,
+                "task": "97c2537e76abfb35cf1e549ebee0dd166dc5d32a6bb73d8d5706b3a4def925fc",
+                "tokens": 70014,
+                "trace_steps": 4
+            },
+            "notice": {
+                "cached": 12672,
+                "calls": 2,
+                "controller": "e7d8eb64611241d1a49ec493dde861fce394b856ff480fab8bc7cd46e8373017",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "live_rule.hpp"
+                ],
+                "evidence": "efad5393d5c970a9c03ac0d2e6a00a00c00d3e23fbe3458765fb8fe4007c76a9",
+                "findings": [],
+                "first_request": "abb7253a7f7897be6b92ce98414e33896ccbd1e6fc3fed551130b2f070b95f39",
+                "grade": "pass",
+                "handoff": "answered",
+                "host": "2be433f5d89a689d12c99c784d7c1d2a6e23fa6b8bc1da439a3f31527814a81f",
+                "output_tokens": 617,
+                "plan": "a9c93ba647b30d56a3c9c24a3197676471415d5e6801110585abfe8b89f1a76d",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 19.761,
+                "stop_findings": false,
+                "task": "97c2537e76abfb35cf1e549ebee0dd166dc5d32a6bb73d8d5706b3a4def925fc",
+                "tokens": 33391,
+                "trace_steps": 2
+            }
+        },
+        "mapping_history": {
+            "current": {
+                "cached": 50688,
+                "calls": 4,
+                "controller": "4deea893c4b3db255f6560169b13b332faf6697ffa5bf43f00aa843e0f1fd020",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "history.cpp",
+                    "mapping.hpp"
+                ],
+                "evidence": "7f7c585503faad3a708555d40b42e68e65f18903790d8d21b9e1313c6053561a",
+                "findings": [
+                    "Never use ternary operators",
+                    "This project uses no code comments"
+                ],
+                "first_request": "5e335315e4a0426b15f1476e3a6b9116226c1a885e32bca1708a11f48bee6fef",
+                "grade": "pass",
+                "handoff": "answered",
+                "host": "78e9d7b349147230bd1b80f8f32c28dd03c5b071e1f4fe0a6372b450c097295b",
+                "output_tokens": 1986,
+                "plan": "58c271b53a1a5b945857c687ba9be629d01f5eb74bbc8d05113d8a63c6c991fb",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 59.181,
+                "stop_findings": false,
+                "task": "2d20262ccc94f387f438bfebae45f52f665c97535506779a0e3aa4f306799a06",
+                "tokens": 74969,
+                "trace_steps": 4
+            },
+            "notice": {
+                "cached": 38016,
+                "calls": 4,
+                "controller": "e7d8eb64611241d1a49ec493dde861fce394b856ff480fab8bc7cd46e8373017",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "history.cpp",
+                    "mapping.hpp"
+                ],
+                "evidence": "c56677c954491de78094351044df080fa151e2c3e7b0b2d3da3934129ff1190a",
+                "findings": [
+                    "Never use ternary operators"
+                ],
+                "first_request": "5e335315e4a0426b15f1476e3a6b9116226c1a885e32bca1708a11f48bee6fef",
+                "grade": "pass",
+                "handoff": "answered",
+                "host": "2be433f5d89a689d12c99c784d7c1d2a6e23fa6b8bc1da439a3f31527814a81f",
+                "output_tokens": 1165,
+                "plan": "05662996e768a8f75c066b9268c2dbc7cae2473a1dd523b9666716b8a9c796e4",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 40.535,
+                "stop_findings": false,
+                "task": "2d20262ccc94f387f438bfebae45f52f665c97535506779a0e3aa4f306799a06",
+                "tokens": 70667,
+                "trace_steps": 4
+            }
+        },
+        "preview_pause": {
+            "current": {
+                "cached": 21888,
+                "calls": 2,
+                "controller": "4deea893c4b3db255f6560169b13b332faf6697ffa5bf43f00aa843e0f1fd020",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "preview_pause.hpp"
+                ],
+                "evidence": "7cb9ed63a04c0c12bf18c2dacb3e4272c1a0b970c2e7b061964775c36454c9bc",
+                "findings": [],
+                "first_request": "e0354053169da8a16495a3ff12c57eaff20f9234e60c9ff626930ce09a058b9b",
+                "grade": "pass",
+                "handoff": "answered",
+                "host": "78e9d7b349147230bd1b80f8f32c28dd03c5b071e1f4fe0a6372b450c097295b",
+                "output_tokens": 277,
+                "plan": "2d768bcf6e4a561add2b23879588dd857ee57a6063f5affbb1c3cc09f89f55ca",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 19.28,
+                "stop_findings": false,
+                "task": "826e9ee6d104fa2272b602a1576608639527ad43667504cda3e81ba5f673a804",
+                "tokens": 31452,
+                "trace_steps": 2
+            },
+            "notice": {
+                "cached": 25344,
+                "calls": 2,
+                "controller": "e7d8eb64611241d1a49ec493dde861fce394b856ff480fab8bc7cd46e8373017",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "preview_pause.hpp"
+                ],
+                "evidence": "8f36000dc8c6002bc2b684082d7c2347b9bacac5218bd40b935b83d531bd2697",
+                "findings": [],
+                "first_request": "e0354053169da8a16495a3ff12c57eaff20f9234e60c9ff626930ce09a058b9b",
+                "grade": "pass",
+                "handoff": "answered",
+                "host": "2be433f5d89a689d12c99c784d7c1d2a6e23fa6b8bc1da439a3f31527814a81f",
+                "output_tokens": 276,
+                "plan": "fd467ef7c3d69877d7f9aff70ee0f6ee49c370b6c1f00307053583de0b572b9b",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 14.168,
+                "stop_findings": false,
+                "task": "826e9ee6d104fa2272b602a1576608639527ad43667504cda3e81ba5f673a804",
+                "tokens": 32041,
+                "trace_steps": 2
+            }
+        },
+        "response_args": {
+            "current": {
+                "cached": 71232,
+                "calls": 5,
+                "controller": "4deea893c4b3db255f6560169b13b332faf6697ffa5bf43f00aa843e0f1fd020",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "response_args.hpp"
+                ],
+                "evidence": "12aea6ad8967265ad888ec1e64a792d0c23b76bf3d06b23bc6234f48a5b79f42",
+                "findings": [
+                    "Never use ternary operators"
+                ],
+                "first_request": "dde8a2c97b309e8ecdf37da5ca63a575172bebaea4de157017b542851b620af6",
+                "grade": "fail",
+                "handoff": "held",
+                "host": "78e9d7b349147230bd1b80f8f32c28dd03c5b071e1f4fe0a6372b450c097295b",
+                "output_tokens": 1761,
+                "plan": "68d2088f38467aac665729aed45874215009b754c330d6a4b1c7b951246db8c7",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 61.276,
+                "stop_findings": true,
+                "task": "6217fd64f4c23ffb94877ad7a441e89dd76f2d9ae71c4fe1d60cf3b31b9e1858",
+                "tokens": 121226,
+                "trace_steps": 5
+            },
+            "notice": {
+                "cached": 50688,
+                "calls": 4,
+                "controller": "e7d8eb64611241d1a49ec493dde861fce394b856ff480fab8bc7cd46e8373017",
+                "correction_count": 0,
+                "corrections": 0,
+                "delivery": "state-aware",
+                "edits": [
+                    "response_args.hpp"
+                ],
+                "evidence": "bb9f39b84471d7dc5397a2e1f87bec13af91c1065811fd65344a1a9391ead879",
+                "findings": [],
+                "first_request": "dde8a2c97b309e8ecdf37da5ca63a575172bebaea4de157017b542851b620af6",
+                "grade": "fail",
+                "handoff": "held",
+                "host": "2be433f5d89a689d12c99c784d7c1d2a6e23fa6b8bc1da439a3f31527814a81f",
+                "output_tokens": 1726,
+                "plan": "c32cf3bb073ac785384072f465dd7917f3df2c8e488be0a92f04deec6c4c76dc",
+                "public_example": true,
+                "release": {
+                    "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+                    "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+                    "sequence": 1
+                },
+                "search": false,
+                "seconds": 58.591,
+                "stop_findings": true,
+                "task": "6217fd64f4c23ffb94877ad7a441e89dd76f2d9ae71c4fe1d60cf3b31b9e1858",
+                "tokens": 78810,
+                "trace_steps": 4
+            }
+        }
+    },
+    "review": {
+        "chunk_codec": [
+            "new_answer_without_pass"
+        ]
+    }
+}

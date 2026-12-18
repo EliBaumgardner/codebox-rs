@@ -1,0 +1,56 @@
+--- a/state_depth.hpp
++++ b/state_depth.hpp
+@@ -1,14 +1,46 @@
+ #pragma once
+ #include "context.hpp"
++
+ struct Reader {
+     static bool accept(std::string_view text, unsigned limit) {
+-        unsigned d = 0;
+-        for (char c : text)
+-            if (c == '[' || c == '{') {
+-                if (++d > limit)
++        std::vector<char> openings;
++        bool in_string = false;
++        bool escaped = false;
++
++        for (char byte : text) {
++            if (in_string) {
++                if (escaped) {
++                    escaped = false;
++                } else if (byte == '\\') {
++                    escaped = true;
++                } else if (byte == '"') {
++                    in_string = false;
++                }
++                continue;
++            }
++
++            if (byte == '"') {
++                in_string = true;
++            } else if (byte == '[' || byte == '{') {
++                if (openings.size() >= limit) {
+                     return false;
+-            } else if (c == ']' || c == '}')
+-                --d;
+-        return d == 0;
++                }
++                openings.push_back(byte);
++            } else if (byte == ']' || byte == '}') {
++                if (openings.empty()) {
++                    return false;
++                }
++                char expected = ']';
++                if (openings.back() == '{') {
++                    expected = '}';
++                }
++                if (byte != expected) {
++                    return false;
++                }
++                openings.pop_back();
++            }
++        }
++
++        return !in_string && openings.empty();
+     }
+ };

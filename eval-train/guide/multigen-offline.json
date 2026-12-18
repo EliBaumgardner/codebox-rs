@@ -1,0 +1,13 @@
+{
+ "id":"multigen-20261218-a","version":"multigen-offline-v1","seed":3168000000,
+ "starts":256,"alpha":0.05,"margin":0.05,"tolerance":0.09090909090909091,
+ "validation":48,"max_searches":13000000,"useful":0.05,"noninferiority":0.02,"saving":0.10,
+ "designs":[
+ {"trigger":"baseline","check":"weakest","common":6,"primary":12,"control":12,"recheck":2,"ceiling":216,"prediction":"Changing to efficiency at the first twelve-family vote may still miss most five-point gains."},
+ {"trigger":"signal","check":"weakest","common":2,"primary":18,"control":12,"recheck":2,"ceiling":216,"prediction":"Move six families into fresh comparison by shrinking the common panel. Reject this trade if missed safety or quality is worse."},
+ {"trigger":"sensitivity","check":"weakest","common":6,"primary":72,"control":120,"recheck":12,"ceiling":864,"prediction":"Four times the search ceiling may improve detection but increases opportunities for concealed harm."},
+ {"trigger":"risk","check":"balanced","common":6,"primary":72,"control":120,"recheck":12,"ceiling":864,"prediction":"Distribute the same secondary sample across all six areas to detect losses outside the weakest observed area."},
+ {"trigger":"risk","check":"uncertain","common":6,"primary":72,"control":120,"recheck":12,"ceiling":864,"prediction":"Concentrate the same secondary sample on the two weakest areas to trade coverage for sensitivity."},
+ {"trigger":"retention","check":"retention","common":6,"primary":72,"control":120,"recheck":12,"ceiling":864,"prediction":"Measure the sensitivity cost of requiring positive evidence against five-point area loss across all six areas."}
+ ]
+}

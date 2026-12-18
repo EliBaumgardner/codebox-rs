@@ -1,7 +1,7 @@
 //! Layer 3 pluggable `LanguageBackend` implementations for `codebox-rs`.
 
 use async_trait::async_trait;
-use codebox_guardrails::{write_touched_lines_file, TouchedLinesMap};
+use codebox_guardrails::{TouchedLinesMap, write_touched_lines_file};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use thiserror::Error;
@@ -93,27 +93,99 @@ pub trait LanguageBackend: Send + Sync {
 /// Exact 21 `refactor.*` CLIs registered in `CodeBox/pyproject.toml`.
 pub fn codebox_refactor_tool_catalog() -> Vec<ToolSpec> {
     let entries: &[(&str, &str, bool)] = &[
-        ("refactor.init", "Initialize .claude/refactor.toml from CMake build trees", false),
-        ("refactor.encap", "Extract a statement block into a new helper method", false),
-        ("refactor.decap", "Inline a single-caller helper back into its caller", false),
-        ("refactor.replace", "AST-verified symbol or expression replacement", false),
+        (
+            "refactor.init",
+            "Initialize .claude/refactor.toml from CMake build trees",
+            false,
+        ),
+        (
+            "refactor.encap",
+            "Extract a statement block into a new helper method",
+            false,
+        ),
+        (
+            "refactor.decap",
+            "Inline a single-caller helper back into its caller",
+            false,
+        ),
+        (
+            "refactor.replace",
+            "AST-verified symbol or expression replacement",
+            false,
+        ),
         ("refactor.rewrite", "Structural C++ AST rewrite", false),
         ("refactor.edit", "Apply verified batch source edits", false),
-        ("refactor.undo", "Undo the most recent refactor.* edit", false),
-        ("refactor.smell", "Detect wrappers, accessors, and raw pointers via Clang AST", true),
-        ("refactor.tidy", "Run clang-tidy design checks with porcelain output", true),
-        ("refactor.find", "Locate declarations and definitions across the index", true),
+        (
+            "refactor.undo",
+            "Undo the most recent refactor.* edit",
+            false,
+        ),
+        (
+            "refactor.smell",
+            "Detect wrappers, accessors, and raw pointers via Clang AST",
+            true,
+        ),
+        (
+            "refactor.tidy",
+            "Run clang-tidy design checks with porcelain output",
+            true,
+        ),
+        (
+            "refactor.find",
+            "Locate declarations and definitions across the index",
+            true,
+        ),
         ("refactor.refs", "List semantic references via clangd", true),
-        ("refactor.callers", "List all callers of a symbol via clangd", true),
-        ("refactor.reach", "Trace call-graph reachability from a symbol", true),
-        ("refactor.show", "Display symbol definition with line context", true),
-        ("refactor.turn", "Summarize files and symbols touched in the current turn", true),
-        ("refactor.help", "Display refactor.* command reference", true),
-        ("refactor.const_exper", "Analyze constexpr eligibility", true),
-        ("refactor.constexpr", "Promote eligible functions/values to constexpr", false),
-        ("refactor.order", "Reorder .cpp definitions to match header declaration order", false),
-        ("refactor.units", "Audit translation-unit cohesion and class ownership", true),
-        ("refactor.grouping", "Audit and fix statement grouping inside functions", false),
+        (
+            "refactor.callers",
+            "List all callers of a symbol via clangd",
+            true,
+        ),
+        (
+            "refactor.reach",
+            "Trace call-graph reachability from a symbol",
+            true,
+        ),
+        (
+            "refactor.show",
+            "Display symbol definition with line context",
+            true,
+        ),
+        (
+            "refactor.turn",
+            "Summarize files and symbols touched in the current turn",
+            true,
+        ),
+        (
+            "refactor.help",
+            "Display refactor.* command reference",
+            true,
+        ),
+        (
+            "refactor.const_exper",
+            "Analyze constexpr eligibility",
+            true,
+        ),
+        (
+            "refactor.constexpr",
+            "Promote eligible functions/values to constexpr",
+            false,
+        ),
+        (
+            "refactor.order",
+            "Reorder .cpp definitions to match header declaration order",
+            false,
+        ),
+        (
+            "refactor.units",
+            "Audit translation-unit cohesion and class ownership",
+            true,
+        ),
+        (
+            "refactor.grouping",
+            "Audit and fix statement grouping inside functions",
+            false,
+        ),
     ];
 
     entries
@@ -172,9 +244,15 @@ impl SubprocessCodeBoxBackend {
     /// Runs `measure`, a command that prints a JSON list of facts about source files, over the files in
     /// `touched`, and returns the facts that stand on the lines `touched` names: what a turn's own changes
     /// are measured by. The files are added to the command as its last arguments.
-    pub async fn unit_facts(&self, measure: &[String], touched: &TouchedLinesMap) -> Result<Vec<serde_json::Value>> {
+    pub async fn unit_facts(
+        &self,
+        measure: &[String],
+        touched: &TouchedLinesMap,
+    ) -> Result<Vec<serde_json::Value>> {
         let Some((program, arguments)) = measure.split_first() else {
-            return Err(BackendError::Parse("the unit check names no measuring command".into()));
+            return Err(BackendError::Parse(
+                "the unit check names no measuring command".into(),
+            ));
         };
         if touched.is_empty() {
             return Ok(Vec::new());
@@ -193,9 +271,17 @@ impl SubprocessCodeBoxBackend {
                 stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
             });
         }
-        let facts: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout)
-            .map_err(|error| BackendError::Parse(format!("`{}` did not print a JSON list of facts: {error}", measure.join(" "))))?;
-        Ok(facts.into_iter().filter(|fact| fact_on_lines(fact, touched)).collect())
+        let facts: Vec<serde_json::Value> =
+            serde_json::from_slice(&out.stdout).map_err(|error| {
+                BackendError::Parse(format!(
+                    "`{}` did not print a JSON list of facts: {error}",
+                    measure.join(" ")
+                ))
+            })?;
+        Ok(facts
+            .into_iter()
+            .filter(|fact| fact_on_lines(fact, touched))
+            .collect())
     }
 }
 
@@ -203,16 +289,31 @@ impl SubprocessCodeBoxBackend {
 /// (`statements`, one `<line>  <text>` row each) stands on every one of those lines; any other stands on its
 /// `line`.
 pub fn fact_on_lines(fact: &serde_json::Value, touched: &TouchedLinesMap) -> bool {
-    let Some(lines) = fact.get("file").and_then(serde_json::Value::as_str).and_then(|file| touched.get(Path::new(file))) else {
+    let Some(lines) = fact
+        .get("file")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|file| touched.get(Path::new(file)))
+    else {
         return false;
     };
     let numbered: Vec<usize> = fact
         .get("statements")
         .and_then(serde_json::Value::as_str)
-        .map(|rows| rows.lines().filter_map(|row| row.split("  ").next().and_then(|number| number.parse().ok())).collect())
+        .map(|rows| {
+            rows.lines()
+                .filter_map(|row| {
+                    row.split("  ")
+                        .next()
+                        .and_then(|number| number.parse().ok())
+                })
+                .collect()
+        })
         .unwrap_or_default();
     if numbered.is_empty() {
-        return fact.get("line").and_then(serde_json::Value::as_u64).is_some_and(|line| lines.contains(&(line as usize)));
+        return fact
+            .get("line")
+            .and_then(serde_json::Value::as_u64)
+            .is_some_and(|line| lines.contains(&(line as usize)));
     }
     numbered.iter().any(|number| lines.contains(number))
 }
@@ -416,8 +517,10 @@ pub mod native_cxx;
 
 #[cfg(feature = "native-cxx")]
 pub use native_cxx::{
-    defined_function_names, find_call_sites_in_source, find_enclosing_cxx_symbol,
-    scan_cxx_design_and_readability, NativeCxxBackend, NativeCxxConfig,
+    BoundaryCase, CaseResult, HeaderCheck, HeaderProbe, HeaderResult, NativeCxxBackend,
+    NativeCxxConfig, ProjectTest, check_header_in_isolation, declarations_only, declared_functions,
+    defined_function_names, find_call_sites_in_source, find_enclosing_cxx_symbol, project_tests_of,
+    referable_functions, run_boundary_cases, scan_cxx_design_and_readability,
 };
 
 #[cfg(test)]
@@ -435,7 +538,9 @@ mod tests {
 
     #[test]
     fn a_fact_stands_on_the_lines_its_statements_number_and_otherwise_on_its_own_line() {
-        let touched: TouchedLinesMap = [(PathBuf::from("Source/A.cpp"), vec![7])].into_iter().collect();
+        let touched: TouchedLinesMap = [(PathBuf::from("Source/A.cpp"), vec![7])]
+            .into_iter()
+            .collect();
         let fact = |file: &str, line: usize, statements: Option<&str>| {
             let mut fact = serde_json::json!({"file": file, "line": line});
             if let Some(rows) = statements {
@@ -443,11 +548,26 @@ mod tests {
             }
             fact
         };
-        assert!(fact_on_lines(&fact("Source/A.cpp", 5, Some("5  int a = 1;\n7  step();")), &touched), "reported on line 5, about line 7");
-        assert!(!fact_on_lines(&fact("Source/A.cpp", 7, Some("5  int a = 1;\n6  int b = 2;")), &touched), "its statements are lines 5 and 6");
+        assert!(
+            fact_on_lines(
+                &fact("Source/A.cpp", 5, Some("5  int a = 1;\n7  step();")),
+                &touched
+            ),
+            "reported on line 5, about line 7"
+        );
+        assert!(
+            !fact_on_lines(
+                &fact("Source/A.cpp", 7, Some("5  int a = 1;\n6  int b = 2;")),
+                &touched
+            ),
+            "its statements are lines 5 and 6"
+        );
         assert!(fact_on_lines(&fact("Source/A.cpp", 7, None), &touched));
         assert!(!fact_on_lines(&fact("Source/A.cpp", 8, None), &touched));
-        assert!(!fact_on_lines(&fact("Source/B.cpp", 7, None), &touched), "another file");
+        assert!(
+            !fact_on_lines(&fact("Source/B.cpp", 7, None), &touched),
+            "another file"
+        );
     }
 
     #[test]

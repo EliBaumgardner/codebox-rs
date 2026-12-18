@@ -1,0 +1,108 @@
+plugin invariant SequenceTree e637b7e PatchFileTests.cpp, recent patch order
+@prompt
+The patch chooser records a successful save by exact nonempty path. Keep the three newest distinct entries, newest first. Saving again promotes a path. menu lists only paths present on disk, in order, without mutating history. Forgotten paths stay gone even if the file later appears.
+@review
+History persists independently of the menu. Compare promotion in a bounded vector with a monotonic timestamp table. Filtering before applying the size limit resurrects old entries when files vanish. Simulate disk changes between menu openings.
+@common
+#pragma once
+#include <string>
+#include <vector>
+#include <algorithm>
+#include <map>
+#include <set>
+using Path = std::string;
+using Files = std::vector<Path>;
+using Disk = std::set<Path>;
+@start
+#pragma once
+#include "context.hpp"
+class Recent {
+    Files paths;
+
+  public:
+    void save(Path p) { paths.push_back(p); }
+    Files menu(const Disk &) const { return paths; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Recent {
+    Files paths;
+
+  public:
+    void save(Path p) {
+        if (p.empty())
+            return;
+        std::erase(paths, p);
+        paths.insert(paths.begin(), p);
+        if (paths.size() > 3)
+            paths.pop_back();
+    }
+    Files menu(const Disk &d) const {
+        auto r = paths;
+        std::erase_if(r, [&](auto p) { return !d.contains(p); });
+        return r;
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Recent {
+    std::map<Path, unsigned long> seen;
+    unsigned long seq = 0;
+
+  public:
+    void save(Path p) {
+        if (p.empty())
+            return;
+        seen[p] = ++seq;
+        if (seen.size() > 3)
+            seen.erase(
+                std::min_element(seen.begin(), seen.end(), [](auto a, auto b) {
+                    return a.second < b.second;
+                }));
+    }
+    Files menu(const Disk &d) const {
+        Files out;
+        for (auto &p : d)
+            if (seen.contains(p))
+                out.push_back(p);
+        std::sort(out.begin(), out.end(),
+                  [&](auto &a, auto &b) { return seen.at(a) > seen.at(b); });
+        return out;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Recent {
+    Files paths;
+
+  public:
+    void save(Path p) {
+        if (p.empty())
+            return;
+        std::erase(paths, p);
+        paths.insert(paths.begin(), p);
+    }
+    Files menu(const Disk &d) const {
+        auto r = paths;
+        std::erase_if(r, [&](auto p) { return !d.contains(p); });
+        if (r.size() > 3)
+            r.resize(3);
+        return r;
+    }
+};
+@example
+    Recent r;
+    r.save("a");
+    r.save("b");
+    CHECK(r.menu({"a", "b"}) == Files{"b", "a"});
+@check
+    Recent r;
+    for (auto p : {"a", "b", "c", "b", "d", ""})
+        r.save(p);
+    CHECK(r.menu({"a", "c"}) == Files{"c"});
+    CHECK(r.menu({"a", "b", "c", "d", ""}) == Files{"d", "b", "c"});
+    r.save("a");
+    CHECK(r.menu({"a", "b", "c", "d"}) == Files{"a", "d", "b"});

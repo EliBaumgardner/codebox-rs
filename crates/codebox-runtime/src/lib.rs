@@ -15,23 +15,25 @@ pub mod subagents;
 pub mod trees;
 pub mod workflow;
 
+pub use classifier::{
+    CLASSIFIER_CONFIDENCE_FLOOR, ClassifierOutcome, TurnClassification, harden_uncertain,
+    profile_from_classification,
+};
 #[cfg(feature = "typesafeai")]
 pub use classifier::{JevCredential, JevTurnClassifier};
-pub use classifier::{
-    harden_uncertain, profile_from_classification, ClassifierOutcome, TurnClassification,
-    CLASSIFIER_CONFIDENCE_FLOOR,
-};
 pub use profile::{
-    BatchFieldScore, BatchTriageDecision, BatchTriageEvaluator, PermissionMode, SubagentRoute,
-    TurnMode, TurnProfile, GUARD_DECLARATION_GROUPS, GUARD_FULL_GATES, GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS,
-    GUARD_REPLY_PATHS, GUARD_SHELL_WRITES, GUARD_STOP_GATES, GUARD_TESTS_DELEGATION,
+    BatchFieldScore, BatchTriageDecision, BatchTriageEvaluator, GUARD_BOUNDARY_CASES,
+    GUARD_CUT_OFF_RECOVERY, GUARD_DECLARATION_GROUPS, GUARD_FULL_GATES, GUARD_HEADER_LINK,
+    GUARD_MOVED_BLOCK, GUARD_ORPHANED_CALLER, GUARD_POST_EDIT_CHECKS, GUARD_REPLY_PATHS,
+    GUARD_SHELL_WRITES, GUARD_STOP_GATES, GUARD_TESTS_DELEGATION, PermissionMode, SubagentRoute,
+    TurnMode, TurnProfile,
 };
 pub use storage::JsonFileSessionStorage;
 pub use subagents::{
-    verify_claims_on_disk, AnalysisResult, BlindPositionLedger, ClaimRef, InquiryResult,
-    PositionSpec, QuoteVerificationError,
+    AnalysisResult, BlindPositionLedger, ClaimRef, InquiryResult, PositionSpec,
+    QuoteVerificationError, verify_claims_on_disk,
 };
 pub use workflow::{
-    build_outer_workflow, OuterWorkflowState, StageOutcome, StageRunner, WorkflowController,
-    WorkflowStage, WorkflowStatusReport,
+    OuterWorkflowState, StageOutcome, StageRunner, WorkflowController, WorkflowStage,
+    WorkflowStatusReport, build_outer_workflow,
 };

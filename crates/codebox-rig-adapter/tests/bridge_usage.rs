@@ -1,4 +1,4 @@
-use codebox_rig_adapter::{fetch_provider_usage, ProviderUsageQuery};
+use codebox_rig_adapter::{ProviderUsageQuery, fetch_provider_usage};
 use std::fs;
 
 fn bridge_query(prompts_completed: usize) -> ProviderUsageQuery {
@@ -20,16 +20,28 @@ async fn bridge_usage_is_read_once_per_turn_even_when_the_read_fails() {
     let reads = scratch.join("usage-reads.log");
     let _ = fs::remove_file(&reads);
     let nudger = scratch.join("bridge-nudge.sh");
-    fs::write(&nudger, format!("echo read >> '{}'\nexit 1\n", reads.display())).unwrap();
+    fs::write(
+        &nudger,
+        format!("echo read >> '{}'\nexit 1\n", reads.display()),
+    )
+    .unwrap();
     // SAFETY: this test binary holds this one test, so nothing else reads the variable.
     unsafe { std::env::set_var("CODEBOX_BRIDGE_NUDGE_CMD", &nudger) };
-    let read_count = || fs::read_to_string(&reads).map(|text| text.lines().count()).unwrap_or(0);
+    let read_count = || {
+        fs::read_to_string(&reads)
+            .map(|text| text.lines().count())
+            .unwrap_or(0)
+    };
 
     let first = fetch_provider_usage(&bridge_query(0)).await.unwrap();
     let again = fetch_provider_usage(&bridge_query(0)).await.unwrap();
     assert_eq!(first.summary, "0 turns");
     assert_eq!(again.summary, "0 turns");
-    assert_eq!(read_count(), 1, "a failed read is not retried until a turn completes");
+    assert_eq!(
+        read_count(),
+        1,
+        "a failed read is not retried until a turn completes"
+    );
 
     fetch_provider_usage(&bridge_query(1)).await.unwrap();
     assert_eq!(read_count(), 2, "a completed turn reads the usage again");

@@ -3,6 +3,7 @@
 #
 #   scripts/test-bridge.sh                 the offline and machine checks
 #   scripts/test-bridge.sh --live          the same, then one real turn through Gemini Neon
+#   scripts/test-bridge.sh --display       the same, then the sleeping-display check
 #   scripts/test-bridge.sh http mcp-reply  only the checks named
 #   scripts/test-bridge.sh --list          list the checks
 #
@@ -12,6 +13,10 @@
 # live     drives the Gemini app: a real Neon turn in a throwaway project under the folder Neon
 #          can reach, judged by .codebox/bridge/bridge.log and the MCP server's trace. Only with
 #          --live or by name, never by default.
+# display  puts this Mac's display to sleep for a minute and requires the nudger to wake it
+#          and reach Gemini's window again. Sends nothing to Gemini. Only with --display or by
+#          name. CODEBOX_BRIDGE_NUDGER tests another copy of bridge-nudge.sh, such as the
+#          installed one.
 #
 # Each run keeps its artifacts (outputs, logs, bridge.log) in the directory it prints, so a
 # result can be checked against them; --clean removes it on success.
@@ -22,39 +27,51 @@ rig="$repo_dir/target/release/codebox-rig"
 mcp_built="$repo_dir/target/release/codebox-bridge-mcp"
 mcp_installed="${CODEBOX_BRIDGE_MCP_BIN:-$HOME/.local/bin/codebox-bridge-mcp}"
 mcp_trace="$HOME/.local/state/codebox-bridge-mcp/trace.log"
-nudger="$repo_dir/scripts/bridge-nudge.sh"
+nudger="${CODEBOX_BRIDGE_NUDGER:-$repo_dir/scripts/bridge-nudge.sh}"
 gemini_mcp_store="$HOME/Library/Application Support/com.google.GeminiMacOS/Data/custom-local-mcp-servers.store"
 live_parent="${CODEBOX_BRIDGE_LIVE_PARENT:-$HOME/Documents/GitHub}"
 turn_timeout_secs=30
 live_timeout_secs=300
+display_sleep_polls=100
+window_drop_polls=200
+# The display stays off this long before anything may switch it back on. On 2026-12-13 this check
+# woke the display 0.7 s after sleeping it and the Mac's display coprocessor panicked 46 s later.
+# Whether the short off period caused the panic is not established; this keeps the check out of it.
+display_off_secs=60
+# Room for the off period and the check before the Mac would ask for its password.
+min_lock_delay_secs=180
 
 # name|kind|description, in run order.
 CHECKS=(
   "http|offline|HTTP round trip: a mock worker answers two turns over GET /turn/next and POST reply"
   "file-drop|offline|file drop + nudge hook: a mock nudge writes response.json for the turn"
   "mcp-reply|offline|MCP reply tool: codebox-bridge-mcp refuses a bad reply with the bridge's reason, then hands over a code edit intact"
+  "chain|offline|one nudge per request: after a reply that asks for tools, the MCP reply tool is handed the next turn and no second nudge runs"
   "recovery|offline|bad reply recovery: an invalid response.json is sent back with its reason and the corrected reply is taken"
   "preflight|machine|nudger preflight: bridge-nudge.sh --check, and both trigger prompt forms"
   "mcp-install|machine|installed MCP server: present, current with the build, answers the handshake, registered in Gemini"
   "live|live|one real Neon turn: every nudge carries @codebox-bridge and every reply arrives through submit_reply"
+  "display-asleep|display|sleeping display: with the display asleep and Gemini's window out of reach, the nudger wakes it and reaches the chat"
 )
 
 usage() {
-  echo "usage: $0 [--live] [--clean] [--list] [check ...]"
+  echo "usage: $0 [--live] [--display] [--clean] [--list] [check ...]"
   echo "checks:"
   local entry
   for entry in "${CHECKS[@]}"; do
     IFS='|' read -r name kind description <<< "$entry"
-    printf '  %-12s %-8s %s\n' "$name" "$kind" "$description"
+    printf '  %-14s %-8s %s\n' "$name" "$kind" "$description"
   done
 }
 
 include_live=0
+include_display=0
 clean=0
 selected=()
 for arg in "$@"; do
   case "$arg" in
     --live) include_live=1 ;;
+    --display) include_display=1 ;;
     --clean) clean=1 ;;
     --list | -h | --help) usage; exit 0 ;;
     --skip-gui) ;; # accepted for old callers: the default never drives the GUI
@@ -415,6 +432,75 @@ check_mcp_install() {
 
 # A real turn: Neon reads a file through codebox-rig's tools and answers with the line it found.
 # Judged only by the bridge's and the MCP server's own logs, not by Neon's wording.
+check_chain() {
+  local why
+  why="$(require_binary "$rig" "$repo_dir/crates" "cargo build --release")" || { record chain FAIL "$why"; return; }
+  why="$(require_binary "$mcp_built" "$repo_dir/crates/codebox-bridge-mcp" "cargo build --release -p codebox-bridge-mcp")" || { record chain FAIL "$why"; return; }
+  local repo="$work_dir/chain-repo"
+  make_cpp_repo "$repo"
+  local mock_nudge="$work_dir/mock-nudge-chain.sh"
+  local nudged_file="$work_dir/chain-nudged.txt"
+  cat > "$mock_nudge" <<SH
+#!/usr/bin/env bash
+set -eu
+# Like the desktop app, the worker outlives the nudge that started it.
+python3 -I - "$mcp_built" "$nudged_file" > "$work_dir/chain-worker.log" 2>&1 <<'PY' &
+import json, os, re, subprocess, sys
+server, nudged_file = sys.argv[1:3]
+bridge = os.environ["CODEBOX_BRIDGE_URL"]
+turn_id = os.environ["CODEBOX_BRIDGE_TURN_ID"]
+request_file = os.environ["CODEBOX_BRIDGE_REQUEST_FILE"]
+with open(nudged_file, "a") as f:
+    f.write(turn_id + "\n")
+first_nudge = sum(1 for _ in open(nudged_file)) == 1
+proc = subprocess.Popen([server], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+def send(message):
+    proc.stdin.write(json.dumps(message) + "\n")
+    proc.stdin.flush()
+    return json.loads(proc.stdout.readline()) if "id" in message else None
+def submit(n, turn, text, tool_calls):
+    answer = send({"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": "submit_reply", "arguments": {"bridge": bridge, "turn_id": turn, "text": text, "tool_calls": tool_calls}}})
+    return answer["result"]["content"][0]["text"]
+send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}})
+send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+final = "Engine::render is defined at Source/Engine.cpp:3."
+if first_nudge:
+    told = submit(2, turn_id, "Reading.", [{"id": "call_1", "name": "read_file", "arguments": {"path": "Source/Engine.cpp"}}])
+    n = 3
+    while (named := re.search(r"its next turn, (turn-[0-9-]+),", told)):
+        if json.load(open(request_file))["turn_id"] != named.group(1):
+            sys.exit("the request file does not hold the turn the tool named")
+        told = submit(n, named.group(1), final, [])
+        n += 1
+else:
+    submit(2, turn_id, final, [])
+proc.stdin.close()
+PY
+SH
+  chmod +x "$mock_nudge"
+
+  local rig_status=0
+  run_rig_with_nudge chain "$repo" "$mock_nudge" "Read Source/Engine.cpp with a tool, then say where Engine::render is defined." || rig_status=$?
+
+  local log="$repo/.codebox/bridge/bridge.log"
+  local turns nudged handed
+  turns="$(grep -c ' start: ' "$log" 2>/dev/null)"
+  nudged="$(wc -l < "$nudged_file" 2>/dev/null | tr -d ' ')"
+  handed="$(grep -c 'handed over through GET /turn/next, no nudge' "$log" 2>/dev/null)"
+  local summary="turns=$turns nudges=${nudged:-0} handed-over=$handed"
+  if [ "$rig_status" -ne 0 ]; then
+    record chain FAIL "codebox-rig exited $rig_status ($summary): $(tail -n 3 "$work_dir/chain.err" | tr '\n' ' ')"
+  elif [ "${turns:-0}" -lt 2 ]; then
+    record chain FAIL "the request took one turn, so no turn could be handed over ($summary)"
+  elif [ "$handed" -lt 1 ] || [ "$((${nudged:-0} + handed))" -ne "$turns" ]; then
+    record chain FAIL "the turn after the tool run was nudged, or a turn went both ways: $(one_line "$log") ($summary)"
+  elif ! grep -q -E "Source/Engine\.cpp:3\b" "$work_dir/chain.out"; then
+    record chain FAIL "the answer did not reach codebox-rig ($summary): $(one_line "$work_dir/chain.out")"
+  else
+    record chain PASS "$summary"
+  fi
+}
+
 check_live() {
   local why
   why="$(require_binary "$rig" "$repo_dir/crates" "cargo build --release")" || { record live FAIL "$why"; return; }
@@ -432,15 +518,17 @@ check_live() {
 
   local log="$repo/.codebox/bridge/bridge.log"
   cp "$log" "$work_dir/live-bridge.log" 2>/dev/null
+  cp "$repo"/.codebox/bridge/nudge-failure-*.txt "$repo"/.codebox/bridge/response.rejected.json "$work_dir/" 2>/dev/null
   tail -n +"$((trace_start + 1))" "$mcp_trace" > "$work_dir/live-mcp-trace.log" 2>/dev/null
-  local turns nudges mentioned tool_replies renudges calls
+  local turns nudges mentioned tool_replies renudges calls handed
+  handed="$(grep -c 'handed over through GET /turn/next, no nudge' "$log" 2>/dev/null)"
   turns="$(grep -c ' start: ' "$log" 2>/dev/null)"
   nudges="$(grep -c ' nudge sent: ' "$log" 2>/dev/null)"
   mentioned="$(grep ' nudge sent: ' "$log" 2>/dev/null | grep -c 'with @codebox-bridge')"
   tool_replies="$(grep -c 'reply taken from HTTP POST' "$log" 2>/dev/null)"
   renudges="$(grep -c ' renudge [0-9]' "$log" 2>/dev/null)"
   calls="$(grep -c 'recv method=tools/call .*submit_reply' "$work_dir/live-mcp-trace.log" 2>/dev/null)"
-  local summary="turns=$turns nudges=$nudges with-@=$mentioned tool-replies=$tool_replies submit_reply-calls=$calls renudges=$renudges"
+  local summary="turns=$turns nudges=$nudges handed-over=$handed with-@=$mentioned tool-replies=$tool_replies submit_reply-calls=$calls renudges=$renudges"
 
   if [ "$rig_status" -ne 0 ]; then
     record live FAIL "codebox-rig exited $rig_status ($summary): $(tail -n 3 "$work_dir/live.err" | tr '\n' ' ')"
@@ -452,12 +540,99 @@ check_live() {
     record live FAIL "not every reply came through submit_reply ($summary)"
   elif [ "$renudges" -ne 0 ]; then
     record live FAIL "turns needed a retry nudge ($summary)"
+  elif [ "${CODEBOX_BRIDGE_CHAIN_SECS:-12}" != "0" ] && [ "$handed" -eq 0 ]; then
+    record live FAIL "every turn was nudged: none was handed over through submit_reply ($summary)"
   elif ! grep -q -E "Source/Engine\.cpp:3\b" "$work_dir/live.out"; then
     record live FAIL "the answer does not give Source/Engine.cpp:3 ($summary): $(one_line "$work_dir/live.out")"
   else
     record live PASS "$summary, answer cites Source/Engine.cpp:3"
   fi
   rm -rf "$repo"
+}
+
+# The failure this guards against: the display sleeps mid-run, Gemini's window leaves the
+# Accessibility tree, and the next nudge exits with "window did not open". The check reproduces
+# that state before it judges the nudger, so a pass means the wake was exercised.
+check_display_asleep() {
+  local state lock
+  if ! state="$("$nudger" --state 2>&1)"; then
+    record display-asleep FAIL "$state"
+    return
+  fi
+  case "$state" in
+    *screen=locked*) record display-asleep FAIL "the screen is locked; unlock the Mac first ($state)"; return ;;
+    *display=asleep*) record display-asleep FAIL "the display is already asleep; wake the Mac first ($state)"; return ;;
+    *window=missing*) record display-asleep FAIL "Gemini has no window open; open it first, so a sleeping display can be told from a closed window ($state)"; return ;;
+  esac
+  # A Mac that locks as soon as its display sleeps would be left locked by this check.
+  lock="$(sysadminctl -screenLock status 2>&1 | sed 's/.*\] //')"
+  case "$lock" in
+    *"is off"*) ;;
+    *immediate*) record display-asleep FAIL "not run: $lock, so sleeping the display would lock the Mac"; return ;;
+    *)
+      local delay="${lock//[!0-9]/}"
+      if [ -z "$delay" ] || [ "$delay" -lt "$min_lock_delay_secs" ]; then
+        record display-asleep FAIL "not run: $lock, too short to sleep the display without locking the Mac"
+        return
+      fi
+      ;;
+  esac
+
+  local attempt asleep=0 dropped=0 slept_at
+  pmset displaysleepnow
+  slept_at=$SECONDS
+  for ((attempt = 0; attempt < display_sleep_polls; attempt++)); do
+    state="$("$nudger" --state 2>&1)"
+    case "$state" in *display=asleep*) asleep=1; break ;; esac
+    sleep 0.1
+  done
+  if [ "$asleep" -eq 1 ]; then
+    for ((attempt = 0; attempt < window_drop_polls; attempt++)); do
+      state="$("$nudger" --state 2>&1)"
+      case "$state" in *window=missing*) dropped=1; break ;; esac
+      sleep 0.1
+    done
+    # Nothing below may wake the display before it has been off for display_off_secs.
+    local remaining=$((display_off_secs - (SECONDS - slept_at)))
+    if [ "$remaining" -gt 0 ]; then
+      caffeinate -i sleep "$remaining"
+    fi
+    state="$("$nudger" --state 2>&1)"
+    case "$state" in
+      *display=awake*)
+        record display-asleep FAIL "the display came back on during the ${display_off_secs}s it has to stay off, so the wake was not exercised ($state)"
+        return
+        ;;
+      *window=reachable*) dropped=0 ;;
+    esac
+  fi
+  local asleep_state="$state"
+
+  local check_out check_status=0 started=$SECONDS
+  if [ "$dropped" -eq 1 ]; then
+    check_out="$("$nudger" --check 2>&1)" || check_status=$?
+  fi
+  local elapsed=$((SECONDS - started))
+  local after
+  after="$("$nudger" --state 2>&1)"
+  # Leave the display on whatever the outcome; it has been off for display_off_secs by now.
+  if [ "$asleep" -eq 1 ]; then
+    caffeinate -u -t 2
+  fi
+
+  if [ "$asleep" -ne 1 ]; then
+    record display-asleep FAIL "the display did not go to sleep, so nothing was tested ($asleep_state)"
+  elif [ "$dropped" -ne 1 ]; then
+    record display-asleep FAIL "Gemini's window stayed reachable with the display asleep, so the wake was not exercised ($asleep_state)"
+  elif [ "$check_status" -ne 0 ]; then
+    record display-asleep FAIL "from [$asleep_state] the check exited $check_status: $(printf '%s' "$check_out" | tr '\n' ' ')"
+  elif ! printf '%s' "$check_out" | grep -q -E 'window: (chat input found|no chat on screen)'; then
+    record display-asleep FAIL "from [$asleep_state] the check did not reach Gemini's window: $(printf '%s' "$check_out" | tr '\n' ';')"
+  elif ! printf '%s' "$after" | grep -q 'display=awake .*window=reachable'; then
+    record display-asleep FAIL "after the check: $after"
+  else
+    record display-asleep PASS "from [$asleep_state] the check woke the display and reached the window in ${elapsed}s; after: [$after]"
+  fi
 }
 
 should_run() {
@@ -469,7 +644,10 @@ should_run() {
     done
     return 1
   fi
-  [ "$kind" != "live" ] || [ "$include_live" -eq 1 ]
+  case "$kind" in
+    live) [ "$include_live" -eq 1 ] ;;
+    display) [ "$include_display" -eq 1 ] ;;
+  esac
 }
 
 for entry in "${CHECKS[@]}"; do

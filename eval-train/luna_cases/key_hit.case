@@ -1,0 +1,93 @@
+ui integration ArsNovaUI 675de44 PianoKeyboard.h, overlapping keys
+@prompt
+A pointer landing in an overlapping key must select the topmost black key before any white key. Within one color, later keys draw on top. Locations are integer pixels in half-open rectangles. Return -1 outside the keyboard. Hit testing and the note returned by press must agree. press also updates selected, clearing it on misses. All coordinate arithmetic fits int.
+@review
+Canvas routes clicks through the key layout. Compare two reverse passes with one priority scan. A first-hit black-key shortcut loses z-order. Exercise edges, a miss and overlapping blacks.
+@common
+#pragma once
+#include <vector>
+struct Key {
+    int note, x, y, w, h;
+    bool black;
+    bool covers(int a, int b) const {
+        return x <= a && a < x + w && y <= b && b < y + h;
+    }
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Keyboard {
+    std::vector<Key> keys;
+    int selected = -1;
+    int hit(int x, int y) const {
+        for (auto k : keys)
+            if (k.covers(x, y))
+                return k.note;
+        return -1;
+    }
+    int press(int x, int y) { return selected = hit(x, y); }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Keyboard {
+    std::vector<Key> keys;
+    int selected = -1;
+    int hit(int x, int y) const {
+        for (bool black : {true, false})
+            for (auto i = keys.rbegin(); i != keys.rend(); ++i)
+                if (i->black == black && i->covers(x, y))
+                    return i->note;
+        return -1;
+    }
+    int press(int x, int y) { return selected = hit(x, y); }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Keyboard {
+    std::vector<Key> keys;
+    int selected = -1;
+    int hit(int x, int y) const {
+        const Key *top = nullptr;
+        for (auto &k : keys)
+            if (k.covers(x, y) && (!top || k.black || !top->black))
+                top = &k;
+        return top ? top->note : -1;
+    }
+    int press(int x, int y) {
+        selected = hit(x, y);
+        return selected;
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Keyboard {
+    std::vector<Key> keys;
+    int selected = -1;
+    int hit(int x, int y) const {
+        int note = -1;
+        for (auto k : keys)
+            if (k.covers(x, y)) {
+                if (k.black)
+                    return k.note;
+                note = k.note;
+            }
+        return note;
+    }
+    int press(int x, int y) { return selected = hit(x, y); }
+};
+@example
+    Keyboard k{{{60, 0, 0, 10, 20, false}, {61, 7, 0, 5, 12, true}}};
+    CHECK(k.press(8, 3) == 61);
+@check
+    Keyboard k{{{60, 0, 0, 10, 20, false},
+                {61, 6, 0, 6, 12, true},
+                {62, 9, 0, 10, 20, false},
+                {63, 10, 0, 4, 10, true}}};
+    CHECK(k.hit(10, 0) == 63 && k.press(11, 9) == 63 && k.selected == 63);
+    CHECK(k.hit(11, 10) == 61);
+    CHECK(k.press(9, 12) == 62 && k.hit(0, 0) == 60);
+    CHECK(k.press(19, 19) == -1 && k.selected == -1);
+    CHECK(k.hit(9, 20) == -1);

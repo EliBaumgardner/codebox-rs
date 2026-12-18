@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-17-verified-delivery",
+  "date": "2026-12-17",
+  "decision": "rrsi-controls-20261217",
+  "sessions": [
+    "codex 01a284d5"
+  ],
+  "question": "Does the adapter gain hold when only verified deliveries count?",
+  "kind": "reanalysis",
+  "workload": {
+    "name": "Luna Low 48-family C++ panel",
+    "families": 48,
+    "attempts_per_arm": 144,
+    "exposed": false
+  },
+  "solver": "GPT-6 Luna Low",
+  "arms": [
+    {
+      "name": "original adapter",
+      "passes": 94,
+      "attempts": 144
+    },
+    {
+      "name": "state-aware adapter",
+      "passes": 111,
+      "attempts": 144
+    }
+  ],
+  "comparison": {
+    "test": "paired family sign randomization, first look",
+    "effect": "+17 verified passes, 11 passes lost",
+    "p": 0.010086,
+    "noise": null
+  },
+  "verdict": "gain",
+  "summary": "Under verified-delivery scoring the adapter gain is 94 to 111 of 144, p = 0.010.",
+  "limits": [
+    "Same runs as the original comparison, rescored."
+  ],
+  "supersedes": [
+    "2026-12-16-state-aware-adapter"
+  ],
+  "artifacts": [
+    "results/2026-12-17-positive-controls.md",
+    "guide/positive-controls.md"
+  ]
+}

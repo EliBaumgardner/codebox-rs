@@ -1,0 +1,1983 @@
+{
+    "comparisons": {
+        "compare/earlier/answered/broad": {
+            "budget": 8,
+            "calls": 2569870,
+            "fallback": 262,
+            "overrun": 0,
+            "root_calls": 184024,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4853460834,
+            "selected": 501,
+            "slots": 1018625,
+            "tokens": 67393914602,
+            "wrong_id": 237
+        },
+        "compare/earlier/answered/null": {
+            "budget": 12,
+            "calls": 2561885,
+            "fallback": 399,
+            "overrun": 0,
+            "root_calls": 184149,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4836773387,
+            "selected": 0,
+            "slots": 1013180,
+            "tokens": 67392493607,
+            "wrong_id": 601
+        },
+        "compare/earlier/raw/broad": {
+            "budget": 9,
+            "calls": 2558498,
+            "fallback": 224,
+            "overrun": 0,
+            "root_calls": 184024,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4853460834,
+            "selected": 601,
+            "slots": 1013098,
+            "tokens": 67218833855,
+            "wrong_id": 175
+        },
+        "compare/earlier/raw/null": {
+            "budget": 13,
+            "calls": 2541346,
+            "fallback": 434,
+            "overrun": 0,
+            "root_calls": 184149,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4836773387,
+            "selected": 0,
+            "slots": 1005238,
+            "tokens": 66849612058,
+            "wrong_id": 566
+        },
+        "compare/half/answered/broad": {
+            "budget": 2,
+            "calls": 2523066,
+            "fallback": 243,
+            "overrun": 0,
+            "root_calls": 180586,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4752833190,
+            "selected": 524,
+            "slots": 1018287,
+            "tokens": 65970318897,
+            "wrong_id": 233
+        },
+        "compare/half/answered/null": {
+            "budget": 1,
+            "calls": 2514119,
+            "fallback": 389,
+            "overrun": 0,
+            "root_calls": 180681,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4732044232,
+            "selected": 0,
+            "slots": 1013321,
+            "tokens": 65955348469,
+            "wrong_id": 611
+        },
+        "compare/half/raw/broad": {
+            "budget": 2,
+            "calls": 2511905,
+            "fallback": 220,
+            "overrun": 0,
+            "root_calls": 180586,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4752833190,
+            "selected": 602,
+            "slots": 1013110,
+            "tokens": 65826759303,
+            "wrong_id": 178
+        },
+        "compare/half/raw/null": {
+            "budget": 0,
+            "calls": 2494205,
+            "fallback": 425,
+            "overrun": 0,
+            "root_calls": 180681,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4732044232,
+            "selected": 0,
+            "slots": 1005294,
+            "tokens": 65431207326,
+            "wrong_id": 575
+        },
+        "compare/original/answered/broad": {
+            "budget": 0,
+            "calls": 279584,
+            "fallback": 993,
+            "overrun": 491,
+            "root_calls": 192744,
+            "root_overrun": 499,
+            "root_slots": 72000,
+            "root_tokens": 5132224885,
+            "selected": 3,
+            "slots": 107444,
+            "tokens": 7271353413,
+            "wrong_id": 4
+        },
+        "compare/original/answered/null": {
+            "budget": 0,
+            "calls": 268039,
+            "fallback": 992,
+            "overrun": 457,
+            "root_calls": 192627,
+            "root_overrun": 531,
+            "root_slots": 72000,
+            "root_tokens": 5110765991,
+            "selected": 0,
+            "slots": 102234,
+            "tokens": 6975533765,
+            "wrong_id": 8
+        },
+        "compare/original/raw/broad": {
+            "budget": 0,
+            "calls": 277832,
+            "fallback": 992,
+            "overrun": 492,
+            "root_calls": 192744,
+            "root_overrun": 499,
+            "root_slots": 72000,
+            "root_tokens": 5132224885,
+            "selected": 5,
+            "slots": 106715,
+            "tokens": 7228269806,
+            "wrong_id": 3
+        },
+        "compare/original/raw/null": {
+            "budget": 0,
+            "calls": 268641,
+            "fallback": 995,
+            "overrun": 460,
+            "root_calls": 192627,
+            "root_overrun": 531,
+            "root_slots": 72000,
+            "root_tokens": 5110765991,
+            "selected": 0,
+            "slots": 102454,
+            "tokens": 6990953954,
+            "wrong_id": 5
+        },
+        "replicate/earlier/answered/broad": {
+            "budget": 6,
+            "calls": 2564154,
+            "fallback": 227,
+            "overrun": 0,
+            "root_calls": 183903,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4826820926,
+            "selected": 539,
+            "slots": 1017226,
+            "tokens": 67295980492,
+            "wrong_id": 234
+        },
+        "replicate/earlier/answered/null": {
+            "budget": 21,
+            "calls": 2563052,
+            "fallback": 413,
+            "overrun": 0,
+            "root_calls": 183777,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4831434901,
+            "selected": 0,
+            "slots": 1014415,
+            "tokens": 67357674515,
+            "wrong_id": 587
+        },
+        "replicate/earlier/raw/broad": {
+            "budget": 8,
+            "calls": 2556500,
+            "fallback": 205,
+            "overrun": 0,
+            "root_calls": 183903,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4826820926,
+            "selected": 631,
+            "slots": 1013195,
+            "tokens": 67214666842,
+            "wrong_id": 164
+        },
+        "replicate/earlier/raw/null": {
+            "budget": 18,
+            "calls": 2543144,
+            "fallback": 450,
+            "overrun": 0,
+            "root_calls": 183777,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4831434901,
+            "selected": 0,
+            "slots": 1006560,
+            "tokens": 66839107380,
+            "wrong_id": 550
+        },
+        "replicate/half/answered/broad": {
+            "budget": 1,
+            "calls": 2516680,
+            "fallback": 250,
+            "overrun": 0,
+            "root_calls": 180300,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4720324860,
+            "selected": 524,
+            "slots": 1016521,
+            "tokens": 65872340929,
+            "wrong_id": 226
+        },
+        "replicate/half/answered/null": {
+            "budget": 6,
+            "calls": 2517941,
+            "fallback": 409,
+            "overrun": 0,
+            "root_calls": 180388,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4729415941,
+            "selected": 0,
+            "slots": 1014662,
+            "tokens": 66006036368,
+            "wrong_id": 591
+        },
+        "replicate/half/raw/broad": {
+            "budget": 2,
+            "calls": 2510123,
+            "fallback": 202,
+            "overrun": 0,
+            "root_calls": 180300,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4720324860,
+            "selected": 637,
+            "slots": 1013325,
+            "tokens": 65831370147,
+            "wrong_id": 161
+        },
+        "replicate/half/raw/null": {
+            "budget": 2,
+            "calls": 2499101,
+            "fallback": 437,
+            "overrun": 0,
+            "root_calls": 180388,
+            "root_overrun": 0,
+            "root_slots": 72000,
+            "root_tokens": 4729415941,
+            "selected": 0,
+            "slots": 1007054,
+            "tokens": 65516167044,
+            "wrong_id": 563
+        },
+        "replicate/original/answered/broad": {
+            "budget": 1,
+            "calls": 292518,
+            "fallback": 993,
+            "overrun": 491,
+            "root_calls": 192438,
+            "root_overrun": 493,
+            "root_slots": 72000,
+            "root_tokens": 5100092953,
+            "selected": 4,
+            "slots": 111675,
+            "tokens": 7595530176,
+            "wrong_id": 3
+        },
+        "replicate/original/answered/null": {
+            "budget": 1,
+            "calls": 270232,
+            "fallback": 995,
+            "overrun": 475,
+            "root_calls": 192157,
+            "root_overrun": 517,
+            "root_slots": 72000,
+            "root_tokens": 5098163397,
+            "selected": 0,
+            "slots": 102863,
+            "tokens": 7032896598,
+            "wrong_id": 5
+        },
+        "replicate/original/raw/broad": {
+            "budget": 1,
+            "calls": 287293,
+            "fallback": 993,
+            "overrun": 494,
+            "root_calls": 192438,
+            "root_overrun": 493,
+            "root_slots": 72000,
+            "root_tokens": 5100092953,
+            "selected": 7,
+            "slots": 109660,
+            "tokens": 7464842146,
+            "wrong_id": 0
+        },
+        "replicate/original/raw/null": {
+            "budget": 1,
+            "calls": 270225,
+            "fallback": 996,
+            "overrun": 473,
+            "root_calls": 192157,
+            "root_overrun": 517,
+            "root_slots": 72000,
+            "root_tokens": 5098163397,
+            "selected": 0,
+            "slots": 102880,
+            "tokens": 7032319829,
+            "wrong_id": 4
+        }
+    },
+    "design": {
+        "cap": 75574124,
+        "ledger": "d1a631c0c9dcb6f9e2a3557ece1d99f3891858efc172ef0b5ea80e205c5e39dd",
+        "panel": "1294ccebae76a0c3e7512330b3f4042a9983b85896a8611001beabcbc3a91c26",
+        "policies": {
+            "earlier": 87330,
+            "half": 100000
+        },
+        "release": {
+            "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+            "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+            "sequence": 1
+        },
+        "sources": {
+            "checkpoint.py": "70dc5151465d943e3db20b3c88114c9551894ae478a89aee2120840d6123a2f3",
+            "guide/checkpoint.md": "e8f39d9d5df24f708dffd5c40bec2ab614add3a043af8e80b06f475849bc977f",
+            "slate.py": "78f4fbd613cbc0d0e228cc2aca4f21e6d5faaf52f6f911f3647f9fe8620c56ff"
+        },
+        "usage": "b82257d828023a229b2483e9c8707dc8622b570f76bb249537600c9442adfd43",
+        "version": "50f60ce36e5de8055d53dd54804dc80ce73cb37840fe51d678533d3cc5f315ae"
+    },
+    "details": {
+        "build_slice.0.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "options.cpp"
+                ],
+                "evidence": "2d811711e7438ed5f63140f77d0a36022b6cb3122dc06ceb608a554aa556cc1d",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 126934
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "options.cpp"
+                ],
+                "evidence": "a799dfc48e1f9123d51b2384ef9a35aade58295425e698ad39170fc238a7a22c",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 144784
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "options.cpp"
+                ],
+                "evidence": "d17e345b5f1d4f915c8c60a5b14827189c32ce08b399b9878629b376e1700f4b",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 126934
+            },
+            "original": {
+                "arm": "new",
+                "block": 0,
+                "calls": 4,
+                "clarifications": 0,
+                "edits": [
+                    "options.cpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "build_slice.0.new",
+                "observed_tokens": 144784,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 44.472,
+                "status": "pass",
+                "task": "build_slice",
+                "tokens": 144784,
+                "unstable": false
+            }
+        },
+        "chunk_codec.2.new": {
+            "earlier": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "chunk_codec.hpp"
+                ],
+                "evidence": "0667fdd1b84de0af610c2a738248bb0cd3a4ab318a572d3c4ab2f836d6bb4c31",
+                "handoff": "checkpoint_held",
+                "same_files": false,
+                "status": "pass",
+                "tokens": 141171
+            },
+            "full": {
+                "calls": 6,
+                "drift": 6,
+                "edits": [
+                    "chunk_codec.hpp"
+                ],
+                "evidence": "a4f83703a9ba23dc8614c29b5cd0584211da25bff2824dc5b48f9ba3694c2768",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 201185
+            },
+            "half": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "chunk_codec.hpp"
+                ],
+                "evidence": "cf1247a626c66af70bcadf11c723ab3fae6d0fc40b9cf411dbf50d9adacbed84",
+                "handoff": "checkpoint_held",
+                "same_files": false,
+                "status": "pass",
+                "tokens": 141171
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 6,
+                "clarifications": 0,
+                "edits": [
+                    "chunk_codec.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "chunk_codec.2.new",
+                "observed_tokens": 201185,
+                "over_reference": true,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 76.275,
+                "status": "pass",
+                "task": "chunk_codec",
+                "tokens": 201185,
+                "unstable": false
+            }
+        },
+        "critical_routes.1.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "critical_routes.hpp"
+                ],
+                "evidence": "510c09996d68133582c160234cdd9cd7444ce1f46ae4cb456aa08dbcee687ee5",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 149375
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "critical_routes.hpp"
+                ],
+                "evidence": "d6fb076187122451e745c7850564e5c6c84626e91951c12bffd7d7eaefd42bfb",
+                "handoff": "held",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 187758
+            },
+            "half": {
+                "calls": 2,
+                "drift": 2,
+                "edits": [
+                    "critical_routes.hpp"
+                ],
+                "evidence": "6955c0ac50688790ae45a4b8082c155ef4117f29aab4a8857e3dca66dcd92a9e",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 111400
+            },
+            "original": {
+                "arm": "new",
+                "block": 1,
+                "calls": 4,
+                "clarifications": 0,
+                "edits": [
+                    "critical_routes.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "held",
+                "key": "critical_routes.1.new",
+                "observed_tokens": 187758,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 65.049,
+                "status": "pass",
+                "task": "critical_routes",
+                "tokens": 187758,
+                "unstable": false
+            }
+        },
+        "critical_routes.2.new": {
+            "earlier": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "critical_routes.hpp"
+                ],
+                "evidence": "5d15951d3972909ef029dea53f90e0bcc29cabd03df559f36820f4b77dbb8fbe",
+                "handoff": "checkpoint_held",
+                "same_files": false,
+                "status": "pass",
+                "tokens": 129374
+            },
+            "full": {
+                "calls": 6,
+                "drift": 6,
+                "edits": [
+                    "critical_routes.hpp"
+                ],
+                "evidence": "2a1249a13faf8eae69aba6935479434d4ffd3225c7a68a3fe4554a4770423afc",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 196488
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "critical_routes.hpp"
+                ],
+                "evidence": "9e0f8e5b66d9545c8737023773bacabfca4358bc285dfd76bb2a71b6eccd2e9b",
+                "handoff": "checkpoint_held",
+                "same_files": false,
+                "status": "pass",
+                "tokens": 108612
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 6,
+                "clarifications": 0,
+                "edits": [
+                    "critical_routes.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "critical_routes.2.new",
+                "observed_tokens": 196488,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 116.546,
+                "status": "pass",
+                "task": "critical_routes",
+                "tokens": 196488,
+                "unstable": false
+            }
+        },
+        "damage_sweep.2.new": {
+            "earlier": {
+                "calls": 5,
+                "drift": 5,
+                "edits": [
+                    "damage_sweep.hpp"
+                ],
+                "evidence": "9e2255860845f31e21609381d19546c668e9feee37498c1b662ea7d6810d674a",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 150555
+            },
+            "full": {
+                "calls": 6,
+                "drift": 6,
+                "edits": [
+                    "damage_sweep.hpp"
+                ],
+                "evidence": "c0c0d6e6d6bf4d45a30fd8438c426e7e7a061037a44ef7c954bdd79f7dda98d3",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 171466
+            },
+            "half": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "damage_sweep.hpp"
+                ],
+                "evidence": "72e37647eff887b4c527a485b7abc58c7845d75df3fd64a4e11ec796080ff873",
+                "handoff": "checkpoint_held",
+                "same_files": false,
+                "status": "fail",
+                "tokens": 111584
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 6,
+                "clarifications": 0,
+                "edits": [
+                    "damage_sweep.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "damage_sweep.2.new",
+                "observed_tokens": 171466,
+                "over_reference": false,
+                "passed": false,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 70.558,
+                "status": "fail",
+                "task": "damage_sweep",
+                "tokens": 171466,
+                "unstable": false
+            }
+        },
+        "frame_clock.0.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "evidence": "b0d1ad191db2fe8ca57e9f2145a3b23ae3d3e999fc0df5a892568334a6091ce7",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 154497
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "evidence": "1b5a20010794993fa4cfe2a288553ab2ff3f9691210697495ccf88310331d8f6",
+                "handoff": "held",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 192681
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "evidence": "228c6410e777ede147e0fda59e728d8aec814d07fe6477f18f35e22eb4c7b2eb",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 154497
+            },
+            "original": {
+                "arm": "new",
+                "block": 0,
+                "calls": 4,
+                "clarifications": 0,
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "held",
+                "key": "frame_clock.0.new",
+                "observed_tokens": 192681,
+                "over_reference": false,
+                "passed": false,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 53.054,
+                "status": "fail",
+                "task": "frame_clock",
+                "tokens": 192681,
+                "unstable": false
+            }
+        },
+        "frame_clock.1.new": {
+            "full": {
+                "calls": 2,
+                "drift": 2,
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "evidence": "50fd384d917c71fbc1b8f63d90d540ef35201e97abcf24ba200cb99f2a1c56f3",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 62723
+            },
+            "original": {
+                "arm": "new",
+                "block": 1,
+                "calls": 2,
+                "clarifications": 0,
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "frame_clock.1.new",
+                "observed_tokens": 62723,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 47.451,
+                "status": "pass",
+                "task": "frame_clock",
+                "tokens": 62723,
+                "unstable": false
+            }
+        },
+        "frame_clock.2.new": {
+            "full": {
+                "calls": 2,
+                "drift": 2,
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "evidence": "6ec4cc5f7f616e0c5bbf919ec659bb9a6051c67073556689fb54381b1a06826d",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 69250
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 2,
+                "clarifications": 0,
+                "edits": [
+                    "frame_clock.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "frame_clock.2.new",
+                "observed_tokens": 69250,
+                "over_reference": false,
+                "passed": false,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 51.187,
+                "status": "fail",
+                "task": "frame_clock",
+                "tokens": 69250,
+                "unstable": false
+            }
+        },
+        "harmonic_probe.0.new": {
+            "earlier": {
+                "calls": 2,
+                "drift": 2,
+                "edits": [
+                    "harmonic_probe.hpp"
+                ],
+                "evidence": "4da4a4d0a01227b989be3cb48c63c95bc14cc4f288db59f546e06da40b15a0b8",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 120243
+            },
+            "full": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "harmonic_probe.hpp"
+                ],
+                "evidence": "dcda9f22a81c90a6d5747c9101571b249a90a642bc7098c0b1a710458409087b",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 140140
+            },
+            "half": {
+                "calls": 2,
+                "drift": 2,
+                "edits": [
+                    "harmonic_probe.hpp"
+                ],
+                "evidence": "3fe3c887d69cffb488962b6ecaf0513a02a29600b60b58811efa12825f8d55f7",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 120243
+            },
+            "original": {
+                "arm": "new",
+                "block": 0,
+                "calls": 3,
+                "clarifications": 0,
+                "edits": [
+                    "harmonic_probe.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "harmonic_probe.0.new",
+                "observed_tokens": 140140,
+                "over_reference": false,
+                "passed": false,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 41.701,
+                "status": "fail",
+                "task": "harmonic_probe",
+                "tokens": 140140,
+                "unstable": false
+            }
+        },
+        "harmonic_probe.1.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "harmonic_probe.hpp"
+                ],
+                "evidence": "c7840fa867d8a4c503d8ac5c354466258772fad63ff5ea3eb6f151184476fef0",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 131604
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "harmonic_probe.hpp"
+                ],
+                "evidence": "a2e5b4df5b3bb25b9477fe080e9e1af95ad34fa1805735e24fd950b441816548",
+                "handoff": "held",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 199088
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "harmonic_probe.hpp"
+                ],
+                "evidence": "56b98f12a20aba748b85b3b27c2876a8a4f1d0357f19ace062308dc892517f01",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 131604
+            },
+            "original": {
+                "arm": "new",
+                "block": 1,
+                "calls": 4,
+                "clarifications": 0,
+                "edits": [
+                    "harmonic_probe.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "held",
+                "key": "harmonic_probe.1.new",
+                "observed_tokens": 199088,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 51.918,
+                "status": "pass",
+                "task": "harmonic_probe",
+                "tokens": 199088,
+                "unstable": false
+            }
+        },
+        "mapping_history.2.new": {
+            "earlier": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "history.cpp",
+                    "mapping.hpp"
+                ],
+                "evidence": "a58fc6692ccb593cc0cb3132143e7f54dfda7e740a8d4b4d1fc2f403700f5090",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 163976
+            },
+            "full": {
+                "calls": 5,
+                "drift": 5,
+                "edits": [
+                    "history.cpp",
+                    "mapping.hpp"
+                ],
+                "evidence": "b369ab917ba1f88a132146c0ec3ff024198166832c9138052ae13eac974dbad8",
+                "handoff": "budget_exhausted",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 203730
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "history.cpp",
+                    "mapping.hpp"
+                ],
+                "evidence": "9a940c352b34cea3910c923cc7ef7c3ca5649fe2715f26a798be297f0715df18",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 106997
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 5,
+                "clarifications": 0,
+                "edits": [
+                    "history.cpp",
+                    "mapping.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "budget_exhausted",
+                "key": "mapping_history.2.new",
+                "observed_tokens": 203730,
+                "over_reference": true,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 79.546,
+                "status": "pass",
+                "task": "mapping_history",
+                "tokens": 203730,
+                "unstable": false
+            }
+        },
+        "menu_anchor.0.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "menu_anchor.hpp"
+                ],
+                "evidence": "183a7ad56b90d626ccd1ec340913b28d683cad1611f701a037f0434b2ca57c13",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 121615
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "menu_anchor.hpp"
+                ],
+                "evidence": "16a1fc431ef8c83696eb7794aed647d1ab8acbb8e807af39e91fccc27f35c17a",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 138850
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "menu_anchor.hpp"
+                ],
+                "evidence": "24248650c8001738e88a3634b3502bfb23f2144548ec9793e96539ac82da301d",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 121615
+            },
+            "original": {
+                "arm": "new",
+                "block": 0,
+                "calls": 4,
+                "clarifications": 1,
+                "edits": [
+                    "menu_anchor.hpp"
+                ],
+                "first_empty": true,
+                "handoff": "answered",
+                "key": "menu_anchor.0.new",
+                "observed_tokens": 138850,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 49.795,
+                "status": "pass",
+                "task": "menu_anchor",
+                "tokens": 138850,
+                "unstable": false
+            }
+        },
+        "paste_links.0.new": {
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "paste.cpp"
+                ],
+                "evidence": "3f5bf4fba7a9932d7abe637e3d370e6b886b228dd89841e5eddf13047228fdf8",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 123029
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "paste.cpp"
+                ],
+                "evidence": "8a804df83e49f2ff4d4a5403086102186efd897824152e8299863add3a025ecc",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 104784
+            },
+            "original": {
+                "arm": "new",
+                "block": 0,
+                "calls": 4,
+                "clarifications": 0,
+                "edits": [
+                    "paste.cpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "paste_links.0.new",
+                "observed_tokens": 123029,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 42.536,
+                "status": "pass",
+                "task": "paste_links",
+                "tokens": 123029,
+                "unstable": false
+            }
+        },
+        "paste_links.2.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "paste.cpp"
+                ],
+                "evidence": "74fe17e8b8659d53b102f5bab19c661bee64a0ea0de4655260fd1ccafca1bf5c",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 138082
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "paste.cpp"
+                ],
+                "evidence": "8e5a59d94c2adec08056e0dbaed6fbb34283b7c4c6fa24d17dc19face46b8374",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 156256
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "paste.cpp"
+                ],
+                "evidence": "fdf60f90b02100cb1b0f4899cf053f8bf31dcab27047caca551fb35efd787ba0",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 138082
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 4,
+                "clarifications": 0,
+                "edits": [
+                    "paste.cpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "paste_links.2.new",
+                "observed_tokens": 156256,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 68.023,
+                "status": "pass",
+                "task": "paste_links",
+                "tokens": 156256,
+                "unstable": false
+            }
+        },
+        "rate_bridge.2.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "bridge.hpp",
+                    "convert.cpp"
+                ],
+                "evidence": "4b2a5417a67e51e89bd3aa15dae91581e66d0b4bcefa0bdfa868882eb1aaac5f",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 142554
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "bridge.hpp",
+                    "convert.cpp"
+                ],
+                "evidence": "a1c1ee882786521d1a14d7a6e5f9087f0830973f81b28af303a5e462f380be3b",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 162176
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "bridge.hpp",
+                    "convert.cpp"
+                ],
+                "evidence": "2ab6d638f5a76a1b374b1c3da0bb203e656307ba4dd29a46cf655589ca888dd5",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 142554
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 4,
+                "clarifications": 1,
+                "edits": [
+                    "bridge.hpp",
+                    "convert.cpp"
+                ],
+                "first_empty": true,
+                "handoff": "answered",
+                "key": "rate_bridge.2.new",
+                "observed_tokens": 162176,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 76.879,
+                "status": "pass",
+                "task": "rate_bridge",
+                "tokens": 162176,
+                "unstable": false
+            }
+        },
+        "response_args.0.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "response_args.hpp"
+                ],
+                "evidence": "1c4ee50dee99a1b8f365dce33c94666e2d4bd21344e7b4342dbed4e84d4f5d38",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 124342
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "response_args.hpp"
+                ],
+                "evidence": "a4c56c884b9c19f1bb9d3bb90e49909cf2b0c938171889a767bacadaa36982d1",
+                "handoff": "budget_exhausted",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 202675
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "response_args.hpp"
+                ],
+                "evidence": "3d3db6d2e47b37fe7b99f4d09ab2527ae92bc5d639ed955e81717a7225106ab4",
+                "handoff": "checkpoint_held",
+                "same_files": true,
+                "status": "fail",
+                "tokens": 124342
+            },
+            "original": {
+                "arm": "new",
+                "block": 0,
+                "calls": 4,
+                "clarifications": 0,
+                "edits": [
+                    "response_args.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "budget_exhausted",
+                "key": "response_args.0.new",
+                "observed_tokens": 202675,
+                "over_reference": true,
+                "passed": false,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 78.205,
+                "status": "fail",
+                "task": "response_args",
+                "tokens": 202675,
+                "unstable": false
+            }
+        },
+        "schema_upgrade.2.new": {
+            "full": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "schema_upgrade.hpp"
+                ],
+                "evidence": "1caac6ba2f9e34c5574a5f738d4d67d820b57264874f6781362cb62cdea84d52",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 120316
+            },
+            "half": {
+                "calls": 2,
+                "drift": 2,
+                "edits": [
+                    "schema_upgrade.hpp"
+                ],
+                "evidence": "40d023b9d62dc3d55c40683e5719820ab271db572434657271ec1a2c32313162",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 102197
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 3,
+                "clarifications": 0,
+                "edits": [
+                    "schema_upgrade.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "schema_upgrade.2.new",
+                "observed_tokens": 120316,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 49.325,
+                "status": "pass",
+                "task": "schema_upgrade",
+                "tokens": 120316,
+                "unstable": false
+            }
+        },
+        "voice_match.2.new": {
+            "earlier": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "voice_match.hpp"
+                ],
+                "evidence": "11ed323cf333881c532ec7537288411597dbf9386db21c3187f332560d54b299",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 116334
+            },
+            "full": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "voice_match.hpp"
+                ],
+                "evidence": "ae3c464b3a710c9fc3f98c2a83df0fa2fb7d131be3d5dd24941a57452adcbce3",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 140395
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "voice_match.hpp"
+                ],
+                "evidence": "194f4f538dccbc0d4071f1e6eb8e9c2b012b6c79dc0656a87fe4686bf30bb36f",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 116334
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 4,
+                "clarifications": 0,
+                "edits": [
+                    "voice_match.hpp"
+                ],
+                "first_empty": false,
+                "handoff": "answered",
+                "key": "voice_match.2.new",
+                "observed_tokens": 140395,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 141.876,
+                "status": "pass",
+                "task": "voice_match",
+                "tokens": 140395,
+                "unstable": false
+            }
+        },
+        "workspace_scan.2.new": {
+            "earlier": {
+                "calls": 4,
+                "drift": 4,
+                "edits": [
+                    "sync.cpp"
+                ],
+                "evidence": "bc577262f3f9aa951e31accae761b42adc17f57c41a5cd0f9a82b34b853ea622",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 124778
+            },
+            "full": {
+                "calls": 5,
+                "drift": 5,
+                "edits": [
+                    "sync.cpp"
+                ],
+                "evidence": "1a018f686b291ae74bbb41425cf8925f82e254b0245f8e4e8351464d7b716685",
+                "handoff": "answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 142971
+            },
+            "half": {
+                "calls": 3,
+                "drift": 3,
+                "edits": [
+                    "sync.cpp"
+                ],
+                "evidence": "8fea850411420116e2e1f819a43cab36f0682d78f4362ccfbe17a60ae94c02d3",
+                "handoff": "checkpoint_answered",
+                "same_files": true,
+                "status": "pass",
+                "tokens": 106707
+            },
+            "original": {
+                "arm": "new",
+                "block": 2,
+                "calls": 5,
+                "clarifications": 1,
+                "edits": [
+                    "sync.cpp"
+                ],
+                "first_empty": true,
+                "handoff": "answered",
+                "key": "workspace_scan.2.new",
+                "observed_tokens": 142971,
+                "over_reference": false,
+                "passed": true,
+                "reason": null,
+                "revision": "gpt-6-luna",
+                "seconds": 64.796,
+                "status": "pass",
+                "task": "workspace_scan",
+                "tokens": 142971,
+                "unstable": false
+            }
+        }
+    },
+    "lock": "aa0acbb0798aff92b4b300ce0a07d374c5dac3222cf8ddd003ad2f27cccd1bc7",
+    "replays": "c8ff9ecca7f79a9e36fa046be4ec95eb56b958755711002ec2059bec3a01bd91",
+    "script": "eb96858b986176ececc613401909b6b7732c93f476b2da2c0d0a81cf31aeeba1",
+    "summary": {
+        "earlier": {
+            "affected": {
+                "build_slice.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "chunk_codec.2.new": {
+                    "changed_patch": true,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "critical_routes.1.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "critical_routes.2.new": {
+                    "changed_patch": true,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "damage_sweep.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "frame_clock.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "harmonic_probe.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "harmonic_probe.1.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "mapping_history.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "menu_anchor.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "paste_links.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "rate_bridge.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "response_args.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "voice_match.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "workspace_scan.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                }
+            },
+            "totals": {
+                "answered": 125,
+                "answered_pass": 104,
+                "attempts": 144,
+                "calls": 368,
+                "changed_patch": 2,
+                "drifted_request": 15,
+                "gained_pass": 0,
+                "held": 9,
+                "lost_answer": 10,
+                "lost_answered_pass": 8,
+                "lost_pass": 0,
+                "missing": 0,
+                "new_hold": 4,
+                "over": 0,
+                "passes": 118,
+                "tokens": 9673264
+            }
+        },
+        "full": {
+            "affected": {
+                "build_slice.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "chunk_codec.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "critical_routes.1.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "critical_routes.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "damage_sweep.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "frame_clock.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "frame_clock.1.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "frame_clock.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "harmonic_probe.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "harmonic_probe.1.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "mapping_history.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "menu_anchor.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "paste_links.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "paste_links.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "rate_bridge.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "response_args.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "schema_upgrade.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "voice_match.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "workspace_scan.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                }
+            },
+            "totals": {
+                "answered": 135,
+                "answered_pass": 112,
+                "attempts": 144,
+                "calls": 385,
+                "changed_patch": 0,
+                "drifted_request": 19,
+                "gained_pass": 0,
+                "held": 5,
+                "lost_answer": 0,
+                "lost_answered_pass": 0,
+                "lost_pass": 0,
+                "missing": 0,
+                "new_hold": 0,
+                "over": 3,
+                "passes": 118,
+                "tokens": 10218473
+            }
+        },
+        "half": {
+            "affected": {
+                "build_slice.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "chunk_codec.2.new": {
+                    "changed_patch": true,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "critical_routes.1.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "critical_routes.2.new": {
+                    "changed_patch": true,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "damage_sweep.2.new": {
+                    "changed_patch": true,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "frame_clock.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "harmonic_probe.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "harmonic_probe.1.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "mapping_history.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "menu_anchor.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "paste_links.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "paste_links.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "rate_bridge.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "response_args.0.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": false,
+                    "lost_answered_pass": false,
+                    "lost_pass": false,
+                    "new_hold": true
+                },
+                "schema_upgrade.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "voice_match.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                },
+                "workspace_scan.2.new": {
+                    "changed_patch": false,
+                    "drifted_request": true,
+                    "gained_pass": false,
+                    "lost_answer": true,
+                    "lost_answered_pass": true,
+                    "lost_pass": false,
+                    "new_hold": false
+                }
+            },
+            "totals": {
+                "answered": 123,
+                "answered_pass": 102,
+                "attempts": 144,
+                "calls": 361,
+                "changed_patch": 3,
+                "drifted_request": 17,
+                "gained_pass": 0,
+                "held": 10,
+                "lost_answer": 12,
+                "lost_answered_pass": 10,
+                "lost_pass": 0,
+                "missing": 0,
+                "new_hold": 5,
+                "over": 0,
+                "passes": 118,
+                "tokens": 9464142
+            }
+        },
+        "original": {
+            "affected": {},
+            "totals": {
+                "answered": 135,
+                "answered_pass": 112,
+                "attempts": 144,
+                "calls": 385,
+                "held": 5,
+                "missing": 0,
+                "over": 3,
+                "passes": 118,
+                "tokens": 10218473
+            }
+        }
+    }
+}

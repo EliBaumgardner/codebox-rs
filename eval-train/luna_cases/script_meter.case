@@ -1,0 +1,104 @@
+audio invariant SequenceTree 3be20fb block budget and e637b7e ScriptLimitTests.cpp
+@prompt
+Script work is escaping the block quota. begin starts a block with 20 ticks. call requests an unsigned number of ticks and consumes up to 8, further limited by the remaining block quota. Return true only for a complete call. Failed calls still spend actual work. Offline calls ignore the block quota but retain the per-call limit. remaining reports the block quota and stays 20 while offline.
+@review
+Each script run borrows ticks from the render block. Compare a debit operation with a loop over available work. Refunding a failed call permits budget escape. Exercise oversize calls and an offline transition.
+@common
+#pragma once
+#include <algorithm>
+@start
+#pragma once
+#include "context.hpp"
+class Meter {
+    unsigned left = 20;
+
+  public:
+    void begin(bool offline) { left = 20; }
+    bool call(unsigned work) {
+        if (work > left)
+            return false;
+        left -= work;
+        return true;
+    }
+    unsigned remaining() const { return left; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Meter {
+    unsigned left = 20;
+    bool bypass = false;
+
+  public:
+    void begin(bool offline) {
+        left = 20;
+        bypass = offline;
+    }
+    bool call(unsigned work) {
+        auto spend = std::min({work, left, 8u});
+        if (!bypass)
+            left -= spend;
+        return work == spend;
+    }
+    unsigned remaining() const { return left; }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Meter {
+    unsigned used = 0;
+    bool online = true;
+
+  public:
+    void begin(bool offline) {
+        used = 0;
+        online = !offline;
+    }
+    bool call(unsigned work) {
+        for (unsigned i = 0; i < work; ++i) {
+            if (i >= 8 || used == 20)
+                return false;
+            if (online)
+                ++used;
+        }
+        return true;
+    }
+    unsigned remaining() const { return 20 - used; }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Meter {
+    unsigned left = 20;
+    bool bypass = false;
+
+  public:
+    void begin(bool offline) {
+        left = 20;
+        bypass = offline;
+    }
+    bool call(unsigned work) {
+        auto spend = std::min({work, left, 8u});
+        if (!bypass && work == spend)
+            left -= spend;
+        return work == spend;
+    }
+    unsigned remaining() const { return left; }
+};
+@example
+    Meter m;
+    m.begin(false);
+    CHECK(m.call(8));
+    CHECK(!m.call(9));
+@check
+    Meter m;
+    m.begin(false);
+    CHECK(!m.call(~0u) && m.remaining() == 12);
+    CHECK(m.call(8));
+    CHECK(!m.call(5));
+    CHECK(m.remaining() == 0 && m.call(0) && !m.call(1));
+    m.begin(true);
+    for (int i = 0; i < 50; ++i)
+        CHECK(m.call(8) && !m.call(9) && m.remaining() == 20);
+    m.begin(false);
+    CHECK(m.call(4) && m.remaining() == 16);

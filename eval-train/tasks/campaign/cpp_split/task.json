@@ -1,0 +1,9 @@
+{
+  "task_id": "cpp_split",
+  "category": "bug_fix",
+  "language": "cpp",
+  "split": "evolve",
+  "prompt": "split in src/split.cpp loses the last field when a line ends with the separator, and returns no fields for an empty line. Every line has one more field than it has separators, so an empty line is one empty field. Fix it without changing the declaration in src/split.h.",
+  "test_command": "c++ -std=c++17 -I. check.cpp src/split.cpp -o check && ./check",
+  "permission_mode": "workspace_write"
+}

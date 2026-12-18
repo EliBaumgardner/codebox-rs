@@ -5,12 +5,12 @@
 //! restarting `InteractiveSession`, dropping history, or interrupting active turns.
 
 use crate::daemon::{
-    format_compact_tokens, source_fingerprint, ChatEntry, ClientCommand, DaemonClient, DaemonEvent,
-    DaemonSnapshot, EntryKind, SessionStatusSnapshot, UiDraftState, DAEMON_FINGERPRINT,
+    ChatEntry, ClientCommand, DAEMON_FINGERPRINT, DaemonClient, DaemonEvent, DaemonSnapshot,
+    EntryKind, SessionStatusSnapshot, UiDraftState, format_compact_tokens, source_fingerprint,
 };
-use crate::markdown::{render_markdown, wrap_styled_lines, StyledLine};
+use crate::markdown::{StyledLine, render_markdown, wrap_styled_lines};
 use anyhow::Result;
-use codebox_rig_adapter::{context_window_for_model, expand_user_path, ProviderUsageSnapshot};
+use codebox_rig_adapter::{ProviderUsageSnapshot, context_window_for_model, expand_user_path};
 use crossterm::{
     event::{
         self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
@@ -20,22 +20,23 @@ use crossterm::{
     },
     execute,
     terminal::{
-        disable_raw_mode, enable_raw_mode, supports_keyboard_enhancement, EnterAlternateScreen,
-        LeaveAlternateScreen,
+        EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
+        supports_keyboard_enhancement,
     },
 };
 use ratatui::{
+    Frame, Terminal,
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout, Position, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState},
-    Frame, Terminal,
 };
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::mpsc;
@@ -85,6 +86,18 @@ fn selection_style() -> Style {
 /// so a multi-file save starts one build rather than one per file.
 const HOT_RELOAD_QUIET: Duration = Duration::from_millis(400);
 
+/// The OSC 52 escape sequence that asks the terminal to put `text` on its own clipboard, which is
+/// how a copy reaches the person's machine when the harness runs on another one. tmux passes it on
+/// when its `set-clipboard` option is `on`.
+#[cfg(any(not(target_os = "macos"), test))]
+fn terminal_copy_sequence(text: &str) -> String {
+    use base64::Engine as _;
+    format!(
+        "\x1b]52;c;{}\x07",
+        base64::engine::general_purpose::STANDARD.encode(text)
+    )
+}
+
 fn copy_to_clipboard(text: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
@@ -105,20 +118,28 @@ fn copy_to_clipboard(text: &str) -> Result<(), String> {
         if output.status.success() {
             return Ok(());
         }
-        return Err(format!(
+        Err(format!(
             "pbcopy exited with {}: {}",
             output.status,
             String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        ))
     }
 
     #[cfg(not(target_os = "macos"))]
     {
-        let candidates: &[(&str, &[&str])] = &[
-            ("wl-copy", &[]),
-            ("xclip", &["-selection", "clipboard"]),
-            ("xsel", &["--clipboard", "--input"]),
-        ];
+        // Over SSH a clipboard utility would fill the clipboard of the machine the harness runs on,
+        // so the text is sent to the terminal the session is shown in. The same is done when no
+        // utility takes the text, as in a tmux session on a machine with no display.
+        let over_ssh = std::env::var_os("SSH_CONNECTION").is_some_and(|v| !v.is_empty());
+        let candidates: &[(&str, &[&str])] = if over_ssh {
+            &[]
+        } else {
+            &[
+                ("wl-copy", &[]),
+                ("xclip", &["-selection", "clipboard"]),
+                ("xsel", &["--clipboard", "--input"]),
+            ]
+        };
         for (bin, args) in candidates {
             let Ok(mut child) = StdCommand::new(bin)
                 .args(*args)
@@ -136,7 +157,11 @@ fn copy_to_clipboard(text: &str) -> Result<(), String> {
                 return Ok(());
             }
         }
-        Err("No clipboard utility found (tried wl-copy, xclip, xsel)".to_string())
+        let mut stdout = io::stdout();
+        stdout
+            .write_all(terminal_copy_sequence(text).as_bytes())
+            .and_then(|()| stdout.flush())
+            .map_err(|e| format!("could not write to the terminal: {e}"))
     }
 }
 
@@ -149,11 +174,11 @@ fn paste_from_clipboard() -> Result<String, String> {
         if out.status.success() {
             return Ok(String::from_utf8_lossy(&out.stdout).to_string());
         }
-        return Err(format!(
+        Err(format!(
             "pbpaste exited with {}: {}",
             out.status,
             String::from_utf8_lossy(&out.stderr).trim()
-        ));
+        ))
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -199,9 +224,9 @@ fn parse_zoom_command(arg: &str) -> Result<Option<(TerminalZoom, u8)>, String> {
     };
     let steps = match parts.next() {
         Some(raw) => {
-            let parsed: u8 = raw.parse().map_err(|_| {
-                format!("Invalid zoom step count `{raw}` (expected 1..=10)")
-            })?;
+            let parsed: u8 = raw
+                .parse()
+                .map_err(|_| format!("Invalid zoom step count `{raw}` (expected 1..=10)"))?;
             if parsed == 0 {
                 return Err("Zoom step count must be between 1 and 10".to_string());
             }
@@ -212,7 +237,14 @@ fn parse_zoom_command(arg: &str) -> Result<Option<(TerminalZoom, u8)>, String> {
     if let Some(extra) = parts.next() {
         return Err(format!("Unexpected extra /zoom argument `{extra}`"));
     }
-    Ok(Some((action, if action == TerminalZoom::Reset { 1 } else { steps })))
+    Ok(Some((
+        action,
+        if action == TerminalZoom::Reset {
+            1
+        } else {
+            steps
+        },
+    )))
 }
 
 fn parse_startup_zoom(raw: &str) -> Option<(TerminalZoom, u8)> {
@@ -267,7 +299,11 @@ fn apply_terminal_zoom(action: TerminalZoom, steps: u8) -> Result<&'static str, 
             .to_lowercase();
         let is_ghostty = term_program == "ghostty"
             || std::env::var_os("GHOSTTY_RESOURCES_DIR").is_some_and(|v| !v.is_empty());
-        let count = if action == TerminalZoom::Reset { 1 } else { steps };
+        let count = if action == TerminalZoom::Reset {
+            1
+        } else {
+            steps
+        };
 
         let (label, script) = if is_ghostty {
             let item = match action {
@@ -340,7 +376,7 @@ fn apply_terminal_zoom(action: TerminalZoom, steps: u8) -> Result<&'static str, 
             return Ok(label);
         }
         let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        return Err(format!("{label} zoom failed ({}): {stderr}", out.status));
+        Err(format!("{label} zoom failed ({}): {stderr}", out.status))
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -350,8 +386,55 @@ fn apply_terminal_zoom(action: TerminalZoom, steps: u8) -> Result<&'static str, 
     }
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct PendingZoom {
+    reset: bool,
+    delta: i16,
+}
+
+impl PendingZoom {
+    fn push(&mut self, action: TerminalZoom, steps: u8) {
+        let steps = i16::from(steps.clamp(1, 10));
+        match action {
+            TerminalZoom::In => self.delta = (self.delta + steps).clamp(-10, 10),
+            TerminalZoom::Out => self.delta = (self.delta - steps).clamp(-10, 10),
+            TerminalZoom::Reset => {
+                self.reset = true;
+                self.delta = 0;
+            }
+        }
+    }
+
+    fn take(&mut self) -> Option<(TerminalZoom, u8)> {
+        if self.reset {
+            self.reset = false;
+            return Some((TerminalZoom::Reset, 1));
+        }
+        if self.delta > 0 {
+            let steps = self.delta.min(10) as u8;
+            self.delta = 0;
+            return Some((TerminalZoom::In, steps));
+        }
+        if self.delta < 0 {
+            let steps = (-self.delta).min(10) as u8;
+            self.delta = 0;
+            return Some((TerminalZoom::Out, steps));
+        }
+        None
+    }
+}
+
 fn trigger_terminal_zoom(app: &mut AppState, action: TerminalZoom, steps: u8) {
-    match apply_terminal_zoom(action, steps) {
+    app.pending_zoom.push(action, steps);
+}
+
+fn apply_zoom_notice(
+    app: &mut AppState,
+    action: TerminalZoom,
+    steps: u8,
+    res: Result<&'static str, String>,
+) {
+    match res {
         Ok(term) => {
             let msg = match action {
                 TerminalZoom::In if steps > 1 => format!("Zoomed in x{steps} ({term})"),
@@ -377,6 +460,10 @@ fn context_usage_color(pct: u64) -> Color {
     }
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one figure per argument, each named at the three call sites"
+)]
 fn build_token_context_header_line(
     prompt_tokens: u64,
     completion_tokens: u64,
@@ -406,9 +493,7 @@ fn build_token_context_header_line(
     let tok_val_style = Style::default()
         .fg(crate::theme::active().accent)
         .add_modifier(Modifier::BOLD);
-    let ctx_val_style = Style::default()
-        .fg(ctx_color)
-        .add_modifier(Modifier::BOLD);
+    let ctx_val_style = Style::default().fg(ctx_color).add_modifier(Modifier::BOLD);
     let sep_style = Style::default().fg(crate::theme::active().divider);
 
     let mut spans = vec![
@@ -529,15 +614,16 @@ fn render_assistant_meta_spans(meta: &str) -> Vec<Span<'static>> {
         } else if part.starts_with("ctx=") {
             let mut combined = part.to_string();
             let mut pct = 0u64;
-            if let Some(next) = parts.get(i + 1) {
-                if next.starts_with('(') && next.ends_with("%)") {
-                    if let Ok(parsed) = next[1..next.len() - 2].parse::<u64>() {
-                        pct = parsed;
-                    }
-                    combined.push(' ');
-                    combined.push_str(next);
-                    i += 1;
+            if let Some(next) = parts.get(i + 1)
+                && next.starts_with('(')
+                && next.ends_with("%)")
+            {
+                if let Ok(parsed) = next[1..next.len() - 2].parse::<u64>() {
+                    pct = parsed;
                 }
+                combined.push(' ');
+                combined.push_str(next);
+                i += 1;
             }
             spans.push(Span::styled(
                 combined,
@@ -1012,7 +1098,7 @@ fn complete_directories(fragment: &str, project_dir: &Path) -> CompletionMenu {
             }
         }
     }
-    dirs.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+    dirs.sort_by_key(|a| a.0.to_lowercase());
 
     let items = dirs
         .into_iter()
@@ -1039,7 +1125,12 @@ fn complete_bridge_command(rest: &str) -> CompletionMenu {
     if let Some(nudge_rest) = trimmed.strip_prefix("nudge ") {
         let q = nudge_rest.trim().to_lowercase();
         let options = [
-            ("/bridge nudge on", "on", "Enable configured nudge command", true),
+            (
+                "/bridge nudge on",
+                "on",
+                "Enable configured nudge command",
+                true,
+            ),
             ("/bridge nudge off", "off", "Disable nudge command", true),
             (
                 "/bridge nudge notify",
@@ -1142,16 +1233,29 @@ fn complete_bridge_command(rest: &str) -> CompletionMenu {
 fn complete_hotreload_command(rest: &str) -> CompletionMenu {
     let q = rest.trim().to_lowercase();
     let opts = [
-        ("/hotreload on", "on", "Auto-rebuild & hot-swap TUI when codebox-cli changes", true),
-        ("/hotreload off", "off", "Disable automatic TUI hot-reloading (use /reload manually)", true),
-        ("/hotreload status", "status", "Show current hot-reload watcher status", true),
+        (
+            "/hotreload on",
+            "on",
+            "Auto-rebuild & hot-swap TUI when codebox-cli changes",
+            true,
+        ),
+        (
+            "/hotreload off",
+            "off",
+            "Disable automatic TUI hot-reloading (use /reload manually)",
+            true,
+        ),
+        (
+            "/hotreload status",
+            "status",
+            "Show current hot-reload watcher status",
+            true,
+        ),
     ];
     let items = opts
         .into_iter()
         .filter(|(_, label, desc, _)| {
-            q.is_empty()
-                || label.starts_with(&q)
-                || desc.to_lowercase().contains(&q)
+            q.is_empty() || label.starts_with(&q) || desc.to_lowercase().contains(&q)
         })
         .map(|(insert, label, desc, runnable)| CompletionItem {
             insert_text: insert.to_string(),
@@ -1169,9 +1273,24 @@ fn complete_hotreload_command(rest: &str) -> CompletionMenu {
 fn complete_animation_command(rest: &str) -> CompletionMenu {
     let q = rest.trim().to_lowercase();
     let opts = [
-        ("/animation on", "on", "Show the big kinetic Bauhaus stage while working", true),
-        ("/animation off", "off", "Hide the big stage (the ■▲● input badge stays)", true),
-        ("/animation status", "status", "Show whether the big stage is on", true),
+        (
+            "/animation on",
+            "on",
+            "Show the big kinetic Bauhaus stage while working",
+            true,
+        ),
+        (
+            "/animation off",
+            "off",
+            "Hide the big stage (the ■▲● input badge stays)",
+            true,
+        ),
+        (
+            "/animation status",
+            "status",
+            "Show whether the big stage is on",
+            true,
+        ),
     ];
     let items = opts
         .into_iter()
@@ -1217,14 +1336,17 @@ fn complete_zoom_command(rest: &str) -> CompletionMenu {
     let opts = [
         ("/zoom in", "in", "Increase terminal text size (+)", true),
         ("/zoom out", "out", "Decrease terminal text size (-)", true),
-        ("/zoom reset", "reset", "Reset terminal text size to default (0)", true),
+        (
+            "/zoom reset",
+            "reset",
+            "Reset terminal text size to default (0)",
+            true,
+        ),
     ];
     let items = opts
         .into_iter()
         .filter(|(_, label, desc, _)| {
-            q.is_empty()
-                || label.starts_with(&q)
-                || desc.to_lowercase().contains(&q)
+            q.is_empty() || label.starts_with(&q) || desc.to_lowercase().contains(&q)
         })
         .map(|(insert, label, desc, runnable)| CompletionItem {
             insert_text: insert.to_string(),
@@ -1377,7 +1499,8 @@ fn compute_completions(input: &str, project_dir: &Path) -> CompletionMenu {
         };
         if query == "/" || cmd_lower.starts_with(&query) {
             prefix_matches.push(item);
-        } else if !needle.is_empty() && (cmd_lower.contains(needle) || desc_lower.contains(needle)) {
+        } else if !needle.is_empty() && (cmd_lower.contains(needle) || desc_lower.contains(needle))
+        {
             sub_matches.push(item);
         }
     }
@@ -1405,6 +1528,11 @@ enum LocalWorkerEvent {
         res: Result<(), String>,
     },
     FullRestartBuilt(Result<(), String>),
+    ZoomFinished {
+        action: TerminalZoom,
+        steps: u8,
+        res: Result<&'static str, String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1439,7 +1567,10 @@ struct RigBuild {
 
 impl RigBuild {
     fn locate() -> Option<Self> {
-        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?.parent()?.to_path_buf();
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()?
+            .parent()?
+            .to_path_buf();
         let exe = fs::canonicalize(std::env::current_exe().ok()?).ok()?;
         let profile_dir = exe.parent()?;
         let profile = match profile_dir.file_name()?.to_str()? {
@@ -1475,7 +1606,9 @@ impl RigBuild {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let lines: Vec<&str> = stderr.lines().collect();
         let tail = lines[lines.len().saturating_sub(40)..].join("\n");
-        Err(format!("Build failed; staying on the current build.\n{tail}"))
+        Err(format!(
+            "Build failed; staying on the current build.\n{tail}"
+        ))
     }
 
     fn tui_source_time(&self) -> Option<SystemTime> {
@@ -1578,7 +1711,10 @@ fn newest_source_time(dir: &Path) -> Option<SystemTime> {
         let path = entry.path();
         let candidate = if path.is_dir() {
             newest_source_time(&path)
-        } else if path.extension().is_some_and(|ext| ext == "rs" || ext == "toml") {
+        } else if path
+            .extension()
+            .is_some_and(|ext| ext == "rs" || ext == "toml")
+        {
             entry.metadata().and_then(|m| m.modified()).ok()
         } else {
             None
@@ -1683,11 +1819,13 @@ struct AppState {
     auto_scroll: bool,
     last_transcript_inner: Rect,
     entries_version: u64,
+    styled_cache: Option<StyledTranscriptCache>,
     transcript_cache: Option<TranscriptRenderCache>,
     wrapped_transcript_plain: Vec<String>,
     transcript_selection: Option<((usize, usize), (usize, usize))>,
     transcript_mouse_dragging: bool,
     clipboard_notice: Option<(String, Instant)>,
+    pending_zoom: PendingZoom,
     esc_clear_armed_at: Option<Instant>,
     busy_label: Option<String>,
     busy_since: Option<Instant>,
@@ -1713,10 +1851,68 @@ struct BauhausShowcaseState {
     gallery_mode: bool,
 }
 
+struct StyledTranscriptCache {
+    entries_version: u64,
+    theme_name: &'static str,
+    entry_lines: Vec<Vec<StyledLine>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScrollbarMarkerKind {
+    User,
+    Assistant,
+    System,
+    Error,
+}
+
+impl ScrollbarMarkerKind {
+    fn from_entry_kind(kind: &EntryKind) -> Self {
+        match kind {
+            EntryKind::User => Self::User,
+            EntryKind::Assistant { .. } => Self::Assistant,
+            EntryKind::System => Self::System,
+            EntryKind::Error => Self::Error,
+        }
+    }
+
+    fn priority(self) -> u8 {
+        match self {
+            Self::System => 0,
+            Self::Assistant => 1,
+            Self::User => 2,
+            Self::Error => 3,
+        }
+    }
+
+    fn color(self, theme: &crate::theme::Theme) -> Color {
+        match self {
+            Self::User => theme.tag_user,
+            Self::Assistant => theme.tag_agent,
+            Self::System => theme.tag_system,
+            Self::Error => theme.tag_error,
+        }
+    }
+
+    fn symbol(self) -> &'static str {
+        match self {
+            Self::Error => "×",
+            _ => "▪",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ScrollbarMarker {
+    start_row: usize,
+    kind: ScrollbarMarkerKind,
+}
+
 struct TranscriptRenderCache {
     entries_version: u64,
+    theme_name: &'static str,
     inner_width: usize,
     wrapped_lines: Vec<Line<'static>>,
+    entry_markers: Vec<ScrollbarMarker>,
 }
 
 impl AppState {
@@ -1768,11 +1964,13 @@ impl AppState {
             auto_scroll: true,
             last_transcript_inner: Rect::default(),
             entries_version: 0,
+            styled_cache: None,
             transcript_cache: None,
             wrapped_transcript_plain: Vec::new(),
             transcript_selection: None,
             transcript_mouse_dragging: false,
             clipboard_notice: None,
+            pending_zoom: PendingZoom::default(),
             esc_clear_armed_at: None,
             busy_label: None,
             busy_since: None,
@@ -1942,11 +2140,7 @@ impl AppState {
         if a == b {
             return None;
         }
-        if a <= b {
-            Some((a, b))
-        } else {
-            Some((b, a))
-        }
+        if a <= b { Some((a, b)) } else { Some((b, a)) }
     }
 
     fn selected_transcript_text(&self) -> Option<String> {
@@ -1958,8 +2152,13 @@ impl AppState {
         let sr = sr.min(max_row);
         let er = er.min(max_row);
         let mut out = Vec::new();
-        for row in sr..=er {
-            let line = &self.wrapped_transcript_plain[row];
+        for (row, line) in self
+            .wrapped_transcript_plain
+            .iter()
+            .enumerate()
+            .take(er + 1)
+            .skip(sr)
+        {
             let chars: Vec<char> = line.chars().collect();
             let from = if row == sr { sc.min(chars.len()) } else { 0 };
             let to = if row == er {
@@ -2043,7 +2242,9 @@ impl AppState {
 
     fn sync_palette_selection(&mut self) {
         self.palette_dismissed = false;
-        let count = compute_completions(&self.input, &self.project_dir).items.len();
+        let count = compute_completions(&self.input, &self.project_dir)
+            .items
+            .len();
         if count == 0 {
             self.palette_idx = 0;
         } else if self.palette_idx >= count {
@@ -2093,6 +2294,7 @@ impl AppState {
 
     fn bump_entries_version(&mut self) {
         self.entries_version = self.entries_version.wrapping_add(1);
+        self.styled_cache = None;
         self.transcript_cache = None;
     }
 
@@ -2244,12 +2446,10 @@ impl AppState {
     }
 
     fn move_left_ext(&mut self, extend: bool) {
-        if !extend {
-            if let Some((start, _)) = self.input_selection_range() {
-                self.cursor_byte = start;
-                self.selection_anchor = None;
-                return;
-            }
+        if !extend && let Some((start, _)) = self.input_selection_range() {
+            self.cursor_byte = start;
+            self.selection_anchor = None;
+            return;
         }
         self.begin_or_clear_selection(extend);
         if self.cursor_byte == 0 {
@@ -2266,12 +2466,10 @@ impl AppState {
     }
 
     fn move_right_ext(&mut self, extend: bool) {
-        if !extend {
-            if let Some((_, end)) = self.input_selection_range() {
-                self.cursor_byte = end;
-                self.selection_anchor = None;
-                return;
-            }
+        if !extend && let Some((_, end)) = self.input_selection_range() {
+            self.cursor_byte = end;
+            self.selection_anchor = None;
+            return;
         }
         self.begin_or_clear_selection(extend);
         if self.cursor_byte >= self.input.len() {
@@ -2400,7 +2598,7 @@ impl AppState {
         Some((visual_row, visual_col))
     }
 
-    fn handle_mouse(&mut self, mouse: MouseEvent) {
+    fn handle_mouse(&mut self, mouse: MouseEvent) -> bool {
         let pos = Position::new(mouse.column, mouse.row);
         match mouse.kind {
             MouseEventKind::ScrollUp => {
@@ -2410,8 +2608,9 @@ impl AppState {
                     self.input_scroll = self.input_scroll.saturating_sub(1);
                 } else {
                     self.auto_scroll = false;
-                    self.scroll_offset = self.scroll_offset.saturating_sub(3);
+                    self.scroll_offset = self.scroll_offset.saturating_sub(1);
                 }
+                true
             }
             MouseEventKind::ScrollDown => {
                 if mouse.modifiers.contains(KeyModifiers::CONTROL) {
@@ -2420,8 +2619,9 @@ impl AppState {
                     self.input_scroll = self.input_scroll.saturating_add(1);
                 } else {
                     self.auto_scroll = false;
-                    self.scroll_offset = self.scroll_offset.saturating_add(3);
+                    self.scroll_offset = self.scroll_offset.saturating_add(1);
                 }
+                true
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 if self.last_input_inner.contains(pos) {
@@ -2444,37 +2644,46 @@ impl AppState {
                     self.input_mouse_dragging = false;
                     self.transcript_mouse_dragging = false;
                 }
+                true
             }
             MouseEventKind::Drag(MouseButton::Left) => {
                 if self.input_mouse_dragging {
                     if let Some(byte) = self.input_byte_at_screen_pos(mouse.column, mouse.row) {
                         self.cursor_byte = byte;
                     }
+                    true
                 } else if self.transcript_mouse_dragging {
-                    if let Some(tpos) = self.transcript_pos_at_screen_pos(mouse.column, mouse.row) {
-                        if let Some((anchor, _)) = self.transcript_selection {
-                            self.transcript_selection = Some((anchor, tpos));
-                        }
+                    if let Some(tpos) = self.transcript_pos_at_screen_pos(mouse.column, mouse.row)
+                        && let Some((anchor, _)) = self.transcript_selection
+                    {
+                        self.transcript_selection = Some((anchor, tpos));
                     }
+                    true
+                } else {
+                    false
                 }
             }
             MouseEventKind::Up(MouseButton::Left) => {
+                let mut changed = false;
                 if self.input_mouse_dragging {
                     self.input_mouse_dragging = false;
+                    changed = true;
                     if self.selection_anchor == Some(self.cursor_byte) {
                         self.selection_anchor = None;
                     }
                 }
                 if self.transcript_mouse_dragging {
                     self.transcript_mouse_dragging = false;
-                    if let Some((a, b)) = self.transcript_selection {
-                        if a == b {
-                            self.transcript_selection = None;
-                        }
+                    changed = true;
+                    if let Some((a, b)) = self.transcript_selection
+                        && a == b
+                    {
+                        self.transcript_selection = None;
                     }
                 }
+                changed
             }
-            _ => {}
+            _ => false,
         }
     }
 
@@ -2532,94 +2741,134 @@ impl AppState {
         trimmed
     }
 
-    fn render_styled_lines(&self, inner_width: usize) -> Vec<StyledLine> {
+    fn render_styled_entry(entry: &ChatEntry) -> Vec<StyledLine> {
         let mut lines = Vec::new();
-        let divider_width = inner_width.saturating_sub(2).clamp(1, 72);
-        for (idx, entry) in self.entries.iter().enumerate() {
-            if idx > 0 {
+        let theme = crate::theme::active();
+        match &entry.kind {
+            EntryKind::User => {
                 lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
-                    "─".repeat(divider_width),
-                    Style::default().fg(crate::theme::active().divider),
+                    "User",
+                    Style::default()
+                        .fg(theme.tag_user)
+                        .add_modifier(Modifier::BOLD),
                 ))));
+                for l in entry.text.lines() {
+                    lines.push(StyledLine::plain(Line::from(format!("  {l}"))));
+                }
             }
-            match &entry.kind {
-                EntryKind::User => {
-                    lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
-                        "User",
-                        Style::default()
-                            .fg(crate::theme::active().tag_user)
-                            .add_modifier(Modifier::BOLD),
+            EntryKind::Assistant { meta } => {
+                let meta_spans = render_assistant_meta_spans(meta);
+                let mut header_spans = vec![Span::styled(
+                    if meta_spans.is_empty() {
+                        "Agent"
+                    } else {
+                        "Agent "
+                    },
+                    Style::default()
+                        .fg(theme.tag_agent)
+                        .add_modifier(Modifier::BOLD),
+                )];
+                header_spans.extend(meta_spans);
+                lines.push(StyledLine::raw_full_width(Line::from(header_spans)));
+                lines.extend(render_markdown(&entry.text));
+            }
+            EntryKind::System => {
+                lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
+                    "System",
+                    Style::default()
+                        .fg(theme.tag_system)
+                        .add_modifier(Modifier::BOLD),
+                ))));
+                for l in entry.text.lines() {
+                    lines.push(StyledLine::plain(Line::from(Span::styled(
+                        format!("  {l}"),
+                        Style::default().fg(theme.text_muted),
                     ))));
-                    for l in entry.text.lines() {
-                        lines.push(StyledLine::plain(Line::from(format!("  {l}"))));
-                    }
                 }
-                EntryKind::Assistant { meta } => {
-                    let meta_spans = render_assistant_meta_spans(meta);
-                    let mut header_spans = vec![Span::styled(
-                        if meta_spans.is_empty() {
-                            "Agent"
-                        } else {
-                            "Agent "
-                        },
-                        Style::default()
-                            .fg(crate::theme::active().tag_agent)
-                            .add_modifier(Modifier::BOLD),
-                    )];
-                    header_spans.extend(meta_spans);
-                    lines.push(StyledLine::raw_full_width(Line::from(header_spans)));
-                    lines.extend(render_markdown(&entry.text));
-                }
-                EntryKind::System => {
-                    lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
-                        "System",
-                        Style::default()
-                            .fg(crate::theme::active().tag_system)
-                            .add_modifier(Modifier::BOLD),
+            }
+            EntryKind::Error => {
+                lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
+                    "Error",
+                    Style::default()
+                        .fg(theme.tag_error)
+                        .add_modifier(Modifier::BOLD),
+                ))));
+                for l in entry.text.lines() {
+                    lines.push(StyledLine::plain(Line::from(Span::styled(
+                        format!("  {l}"),
+                        Style::default().fg(theme.text_error),
                     ))));
-                    for l in entry.text.lines() {
-                        lines.push(StyledLine::plain(Line::from(Span::styled(
-                            format!("  {l}"),
-                            Style::default().fg(crate::theme::active().text_muted),
-                        ))));
-                    }
-                }
-                EntryKind::Error => {
-                    lines.push(StyledLine::raw_full_width(Line::from(Span::styled(
-                        "Error",
-                        Style::default()
-                            .fg(crate::theme::active().tag_error)
-                            .add_modifier(Modifier::BOLD),
-                    ))));
-                    for l in entry.text.lines() {
-                        lines.push(StyledLine::plain(Line::from(Span::styled(
-                            format!("  {l}"),
-                            Style::default().fg(crate::theme::active().text_error),
-                        ))));
-                    }
                 }
             }
         }
         lines
     }
 
-    fn wrapped_transcript_lines(&mut self, inner_width: usize) -> Vec<Line<'static>> {
-        let width = inner_width.max(1);
-        if let Some(cache) = &self.transcript_cache
+    fn ensure_styled_cache(&mut self) {
+        let theme_name = crate::theme::active().name;
+        if let Some(cache) = &self.styled_cache
             && cache.entries_version == self.entries_version
-            && cache.inner_width == width
+            && cache.theme_name == theme_name
         {
-            return cache.wrapped_lines.clone();
+            return;
         }
-        let raw_lines = self.render_styled_lines(width);
-        let (wrapped_lines, wrapped_plain) = wrap_styled_lines(&raw_lines, width);
-        self.wrapped_transcript_plain = wrapped_plain;
-        self.transcript_cache = Some(TranscriptRenderCache {
+        let entry_lines = self.entries.iter().map(Self::render_styled_entry).collect();
+        self.styled_cache = Some(StyledTranscriptCache {
             entries_version: self.entries_version,
-            inner_width: width,
-            wrapped_lines: wrapped_lines.clone(),
+            theme_name,
+            entry_lines,
         });
-        wrapped_lines
+    }
+
+    fn ensure_transcript_cache(&mut self, inner_width: usize) -> &[Line<'static>] {
+        let width = inner_width.max(1);
+        let theme = crate::theme::active();
+        let hit = self.transcript_cache.as_ref().is_some_and(|cache| {
+            cache.entries_version == self.entries_version
+                && cache.theme_name == theme.name
+                && cache.inner_width == width
+        });
+        if !hit {
+            self.ensure_styled_cache();
+            let divider_width = width.saturating_sub(2).clamp(1, 72);
+            let divider_str = "─".repeat(divider_width);
+            let divider_style = Style::default().fg(theme.divider);
+            let entry_lines = &self.styled_cache.as_ref().unwrap().entry_lines;
+            let mut wrapped_lines = Vec::new();
+            let mut wrapped_plain = Vec::new();
+            let mut entry_markers = Vec::with_capacity(entry_lines.len());
+            for (idx, block) in entry_lines.iter().enumerate() {
+                if idx > 0 {
+                    wrapped_lines
+                        .push(Line::from(Span::styled(divider_str.clone(), divider_style)));
+                    wrapped_plain.push(divider_str.clone());
+                }
+                let start_row = wrapped_lines.len();
+                if let Some(entry) = self.entries.get(idx) {
+                    entry_markers.push(ScrollbarMarker {
+                        start_row,
+                        kind: ScrollbarMarkerKind::from_entry_kind(&entry.kind),
+                    });
+                }
+                let (block_wrapped, block_plain) = wrap_styled_lines(block, width);
+                wrapped_lines.extend(block_wrapped);
+                wrapped_plain.extend(block_plain);
+            }
+            self.wrapped_transcript_plain = wrapped_plain;
+            self.transcript_cache = Some(TranscriptRenderCache {
+                entries_version: self.entries_version,
+                theme_name: theme.name,
+                inner_width: width,
+                wrapped_lines,
+                entry_markers,
+            });
+        }
+        &self.transcript_cache.as_ref().unwrap().wrapped_lines
+    }
+
+    #[cfg(test)]
+    fn wrapped_transcript_lines(&mut self, inner_width: usize) -> Vec<Line<'static>> {
+        self.ensure_transcript_cache(inner_width).to_vec()
     }
 }
 
@@ -2817,6 +3066,103 @@ fn highlight_input_line(
     Line::from(spans)
 }
 
+fn map_line_to_track(line: usize, total_lines: usize, track_height: usize) -> usize {
+    if track_height <= 1 || total_lines <= 1 {
+        return 0;
+    }
+    let clamped = line.min(total_lines - 1);
+    (clamped * (track_height - 1)) / (total_lines - 1)
+}
+
+fn scroll_position_track_row(
+    scroll_offset: usize,
+    max_scroll: usize,
+    track_height: usize,
+    auto_scroll: bool,
+    has_content: bool,
+) -> usize {
+    if track_height <= 1 {
+        return 0;
+    }
+    if max_scroll == 0 {
+        return if auto_scroll && has_content {
+            track_height - 1
+        } else {
+            0
+        };
+    }
+    let clamped = scroll_offset.min(max_scroll);
+    (clamped * (track_height - 1) + max_scroll / 2) / max_scroll
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_transcript_scrollbar(
+    frame: &mut Frame,
+    area: Rect,
+    total_lines: usize,
+    scroll_offset: usize,
+    max_scroll: usize,
+    auto_scroll: bool,
+    markers: &[ScrollbarMarker],
+    generating_row: Option<usize>,
+) {
+    let track_height = area.height as usize;
+    if area.width == 0 || track_height == 0 {
+        return;
+    }
+    let theme = crate::theme::active();
+    let mut cell_markers: Vec<Option<ScrollbarMarkerKind>> = vec![None; track_height];
+    for marker in markers {
+        let row = map_line_to_track(marker.start_row, total_lines, track_height);
+        let replace = cell_markers[row]
+            .map(|existing| marker.kind.priority() >= existing.priority())
+            .unwrap_or(true);
+        if replace {
+            cell_markers[row] = Some(marker.kind);
+        }
+    }
+    let pos_row = scroll_position_track_row(
+        scroll_offset,
+        max_scroll,
+        track_height,
+        auto_scroll,
+        total_lines > 0,
+    );
+    let gen_track_row = generating_row.map(|r| map_line_to_track(r, total_lines, track_height));
+
+    let buf = frame.buffer_mut();
+    for (y, marker) in cell_markers.iter().enumerate() {
+        let Some(cell) = buf.cell_mut((area.x, area.y + y as u16)) else {
+            continue;
+        };
+        if y == pos_row {
+            cell.set_symbol("◀");
+            cell.set_style(
+                Style::default()
+                    .fg(theme.scrollbar_thumb)
+                    .add_modifier(Modifier::BOLD),
+            );
+        } else if gen_track_row == Some(y) {
+            cell.set_symbol("●");
+            cell.set_style(
+                Style::default()
+                    .fg(theme.accent)
+                    .add_modifier(Modifier::BOLD),
+            );
+        } else if let Some(kind) = marker {
+            cell.set_symbol(kind.symbol());
+            cell.set_style(
+                Style::default()
+                    .fg(kind.color(theme))
+                    .add_modifier(Modifier::BOLD),
+            );
+        } else {
+            cell.set_symbol("│");
+            cell.set_style(Style::default().fg(theme.scrollbar_track));
+        }
+    }
+}
+
 fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     let area = frame.area();
     let input_inner_width = area.width.saturating_sub(2).max(1) as usize;
@@ -2873,47 +3219,42 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     let inner_width = transcript_area.width.max(1) as usize;
     let inner_height = transcript_area.height as usize;
 
-    let mut wrapped_lines = app.wrapped_transcript_lines(inner_width);
-
-    if let Some(((sr, sc), (er, ec))) = app.normalized_transcript_selection() {
-        let max_row = wrapped_lines.len().saturating_sub(1);
-        let sr = sr.min(max_row);
-        let er = er.min(max_row);
-        for row in sr..=er {
-            let line_len = app.wrapped_transcript_plain[row].chars().count();
-            let from = if row == sr { sc.min(line_len) } else { 0 };
-            let to = if row == er {
-                ec.min(line_len)
-            } else {
-                line_len
-            };
-            if from < to {
-                wrapped_lines[row] = highlight_styled_line(&wrapped_lines[row], from, to);
-            }
-        }
-    }
-
-    if let Some(ref showcase) = app.bauhaus_showcase {
+    let (visible_lines, wrapped_total, entry_markers, generating_row) = if let Some(ref showcase) =
+        app.bauhaus_showcase
+        && showcase.gallery_mode
+    {
         let elapsed = showcase.started_at.elapsed().as_secs_f32();
-        if showcase.gallery_mode {
-            wrapped_lines = crate::bauhaus::render_bauhaus_exhibition(
-                app.spinner_idx,
-                elapsed,
-                showcase.act_override,
-                showcase.wipe_ticks_left,
-                inner_width,
-                inner_height,
-                true,
-            );
-        } else {
-            if !wrapped_lines.is_empty() {
+        let gallery = crate::bauhaus::render_bauhaus_exhibition(
+            app.spinner_idx,
+            elapsed,
+            showcase.act_override,
+            showcase.wipe_ticks_left,
+            inner_width,
+            inner_height,
+            true,
+        );
+        let total = gallery.len();
+        let max_scroll = total.saturating_sub(inner_height) as u16;
+        if app.auto_scroll || app.scroll_offset > max_scroll {
+            app.scroll_offset = max_scroll;
+        }
+        let start = (app.scroll_offset as usize).min(total);
+        let end = (start + inner_height).min(total);
+        (gallery[start..end].to_vec(), total, Vec::new(), None)
+    } else {
+        let cached_len = app.ensure_transcript_cache(inner_width).len();
+
+        let mut tail_lines: Vec<Line<'static>> = Vec::new();
+        if let Some(ref showcase) = app.bauhaus_showcase {
+            let elapsed = showcase.started_at.elapsed().as_secs_f32();
+            if cached_len > 0 {
                 let divider_width = inner_width.saturating_sub(2).clamp(1, 72);
-                wrapped_lines.push(Line::from(Span::styled(
+                tail_lines.push(Line::from(Span::styled(
                     "─".repeat(divider_width),
                     Style::default().fg(crate::theme::active().divider),
                 )));
             }
-            wrapped_lines.extend(crate::bauhaus::render_bauhaus_exhibition(
+            tail_lines.extend(crate::bauhaus::render_bauhaus_exhibition(
                 app.spinner_idx,
                 elapsed,
                 showcase.act_override,
@@ -2922,49 +3263,109 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
                 inner_height,
                 false,
             ));
+        } else if let Some(busy_label) = app.busy_label.as_deref() {
+            let show_stage = app.stage_animation;
+            let show_bridge = is_bridge_provider(&app.provider);
+            if (show_stage || show_bridge) && cached_len > 0 {
+                let divider_width = inner_width.saturating_sub(2).clamp(1, 72);
+                tail_lines.push(Line::from(Span::styled(
+                    "─".repeat(divider_width),
+                    Style::default().fg(crate::theme::active().divider),
+                )));
+            }
+            let elapsed = app
+                .busy_since
+                .map(|t| t.elapsed().as_secs_f32())
+                .unwrap_or(0.0);
+            if show_stage {
+                tail_lines.extend(crate::bauhaus::render_bauhaus_stage(
+                    app.spinner_idx,
+                    elapsed,
+                    busy_label,
+                    inner_width,
+                ));
+            }
+            if show_bridge {
+                tail_lines.push(render_bridge_connecting_line(app.spinner_idx, elapsed));
+            }
         }
-    } else if let Some(busy_label) = app.busy_label.as_deref() {
-        let show_stage = app.stage_animation;
-        let show_bridge = is_bridge_provider(&app.provider);
-        if (show_stage || show_bridge) && !wrapped_lines.is_empty() {
-            let divider_width = inner_width.saturating_sub(2).clamp(1, 72);
-            wrapped_lines.push(Line::from(Span::styled(
-                "─".repeat(divider_width),
-                Style::default().fg(crate::theme::active().divider),
-            )));
+
+        let total = cached_len + tail_lines.len();
+        let max_scroll = total.saturating_sub(inner_height) as u16;
+        if app.auto_scroll || app.scroll_offset > max_scroll {
+            app.scroll_offset = max_scroll;
         }
-        let elapsed = app
-            .busy_since
-            .map(|t| t.elapsed().as_secs_f32())
-            .unwrap_or(0.0);
-        if show_stage {
-            wrapped_lines.extend(crate::bauhaus::render_bauhaus_stage(
-                app.spinner_idx,
-                elapsed,
-                busy_label,
-                inner_width,
-            ));
+
+        let start = (app.scroll_offset as usize).min(total);
+        let end = (start + inner_height).min(total);
+        let selection = app.normalized_transcript_selection();
+        let cache = app.transcript_cache.as_ref().unwrap();
+        let cached = &cache.wrapped_lines;
+        let markers = cache.entry_markers.clone();
+        let max_cached_row = cached_len.saturating_sub(1);
+
+        let mut visible = Vec::with_capacity(end.saturating_sub(start));
+        for row in start..end {
+            if row < cached_len {
+                let line = if let Some(((sr, sc), (er, ec))) = selection
+                    && cached_len > 0
+                {
+                    let sr = sr.min(max_cached_row);
+                    let er = er.min(max_cached_row);
+                    if row >= sr && row <= er {
+                        let line_len = app.wrapped_transcript_plain[row].chars().count();
+                        let from = if row == sr { sc.min(line_len) } else { 0 };
+                        let to = if row == er {
+                            ec.min(line_len)
+                        } else {
+                            line_len
+                        };
+                        if from < to {
+                            highlight_styled_line(&cached[row], from, to)
+                        } else {
+                            cached[row].clone()
+                        }
+                    } else {
+                        cached[row].clone()
+                    }
+                } else {
+                    cached[row].clone()
+                };
+                visible.push(line);
+            } else {
+                visible.push(tail_lines[row - cached_len].clone());
+            }
         }
-        if show_bridge {
-            wrapped_lines.push(render_bridge_connecting_line(app.spinner_idx, elapsed));
-        }
-    }
-    let wrapped_total = wrapped_lines.len();
+        let generating_row = if app.busy_label.is_some() {
+            Some(cached_len)
+        } else {
+            None
+        };
+        (visible, total, markers, generating_row)
+    };
 
     let max_scroll = wrapped_total.saturating_sub(inner_height) as u16;
-    if app.auto_scroll {
-        app.scroll_offset = max_scroll;
-    } else if app.scroll_offset > max_scroll {
-        app.scroll_offset = max_scroll;
-    }
-
-    let transcript = Paragraph::new(wrapped_lines).scroll((app.scroll_offset, 0));
+    let transcript = Paragraph::new(visible_lines);
     frame.render_widget(transcript, transcript_area);
 
-    let mut sb_state = ScrollbarState::new(max_scroll as usize + 1)
-        .position(app.scroll_offset as usize);
-    let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight);
-    frame.render_stateful_widget(scrollbar, chunks[0], &mut sb_state);
+    if chunks[0].width > 0 && transcript_area.height > 0 {
+        let sb_rect = Rect::new(
+            chunks[0].x + chunks[0].width - 1,
+            transcript_area.y,
+            1,
+            transcript_area.height,
+        );
+        render_transcript_scrollbar(
+            frame,
+            sb_rect,
+            wrapped_total,
+            app.scroll_offset as usize,
+            max_scroll as usize,
+            app.auto_scroll,
+            &entry_markers,
+            generating_row,
+        );
+    }
 
     // 1b. Floating completion palette
     let menu = app.active_completions();
@@ -3083,7 +3484,11 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
         let spin = SPINNER[app.spinner_idx % SPINNER.len()];
         Line::from(format!(" Input{line_badge} ({spin} reloading) "))
     } else if let Some(ref showcase) = app.bauhaus_showcase {
-        let mode_label = if showcase.gallery_mode { "gallery" } else { "stage" };
+        let mode_label = if showcase.gallery_mode {
+            "gallery"
+        } else {
+            "stage"
+        };
         crate::bauhaus::showcase_input_title(app.spinner_idx, &line_badge, mode_label)
     } else if app.busy_label.is_some() {
         crate::bauhaus::busy_input_title(app.spinner_idx, &line_badge)
@@ -3098,7 +3503,13 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     let rendered_input_lines: Vec<Line<'static>> = input_layout
         .lines
         .iter()
-        .map(|l| highlight_input_line(&app.input[l.byte_start..l.byte_end], l.byte_start, input_sel))
+        .map(|l| {
+            highlight_input_line(
+                &app.input[l.byte_start..l.byte_end],
+                l.byte_start,
+                input_sel,
+            )
+        })
         .collect();
     let input_widget = Paragraph::new(rendered_input_lines)
         .scroll((app.input_scroll, 0))
@@ -3119,8 +3530,7 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
     frame.render_widget(input_widget, chunks[1]);
 
     if total_input_lines > visible_rows {
-        let mut input_sb_state =
-            ScrollbarState::new(max_input_scroll + 1).position(input_scroll);
+        let mut input_sb_state = ScrollbarState::new(max_input_scroll + 1).position(input_scroll);
         let input_sb = Scrollbar::new(ScrollbarOrientation::VerticalRight);
         frame.render_stateful_widget(input_sb, chunks[1], &mut input_sb_state);
     }
@@ -3134,16 +3544,25 @@ fn draw_ui(frame: &mut Frame, app: &mut AppState) {
 
     // 3. Transient notice bar (only shown when a notice is active)
     if app.is_esc_clear_armed() {
-        let footer = Paragraph::new(" Press Esc again to clear input")
-            .style(Style::default().fg(crate::theme::active().notice_warn).add_modifier(Modifier::BOLD));
+        let footer = Paragraph::new(" Press Esc again to clear input").style(
+            Style::default()
+                .fg(crate::theme::active().notice_warn)
+                .add_modifier(Modifier::BOLD),
+        );
         frame.render_widget(footer, chunks[2]);
     } else if let Some(notice) = app.active_clipboard_notice() {
-        let footer = Paragraph::new(format!(" {notice}"))
-            .style(Style::default().fg(crate::theme::active().notice_ok).add_modifier(Modifier::BOLD));
+        let footer = Paragraph::new(format!(" {notice}")).style(
+            Style::default()
+                .fg(crate::theme::active().notice_ok)
+                .add_modifier(Modifier::BOLD),
+        );
         frame.render_widget(footer, chunks[2]);
     } else if let Some(notice) = app.active_hot_reload_notice() {
-        let footer = Paragraph::new(format!(" {notice}"))
-            .style(Style::default().fg(crate::theme::active().notice_reload).add_modifier(Modifier::BOLD));
+        let footer = Paragraph::new(format!(" {notice}")).style(
+            Style::default()
+                .fg(crate::theme::active().notice_reload)
+                .add_modifier(Modifier::BOLD),
+        );
         frame.render_widget(footer, chunks[2]);
     }
 }
@@ -3245,14 +3664,42 @@ pub async fn run_tui_client(
 
     let (local_tx, mut local_rx) = mpsc::unbounded_channel::<LocalWorkerEvent>();
     let mut build_task: Option<JoinHandle<()>> = None;
+    let mut zoom_task: Option<JoinHandle<()>> = None;
+    let mut zoom_in_flight = false;
+
+    let (input_tx, mut input_rx) = mpsc::unbounded_channel::<Event>();
+    let input_stop = Arc::new(AtomicBool::new(false));
+    let input_stop_thread = Arc::clone(&input_stop);
+    let input_thread = std::thread::Builder::new()
+        .name("tui-input".to_string())
+        .spawn(move || {
+            while !input_stop_thread.load(Ordering::Relaxed) {
+                match event::poll(Duration::from_millis(25)) {
+                    Ok(true) => match event::read() {
+                        Ok(ev) => {
+                            if input_tx.send(ev).is_err() {
+                                break;
+                            }
+                        }
+                        Err(_) => break,
+                    },
+                    Ok(false) => {}
+                    Err(_) => break,
+                }
+            }
+        })
+        .ok();
+
+    let mut needs_draw = true;
+    let mut last_anim_tick = Instant::now();
 
     while app.loop_state == LoopState::Running {
-        // 1. Drain local background build results
+        // 1. Drain local background build and zoom results
         while let Ok(ev) = local_rx.try_recv() {
-            build_task = None;
-            app.hot_reload_building = false;
             match ev {
                 LocalWorkerEvent::HotReloadBuilt { source_time, res } => {
+                    build_task = None;
+                    app.hot_reload_building = false;
                     last_seen_tui_src = Some(source_time);
                     match res {
                         Ok(()) => settle_hot_reload_build(&mut app, &build, started_exe_time),
@@ -3263,14 +3710,35 @@ pub async fn run_tui_client(
                     }
                 }
                 LocalWorkerEvent::FullRestartBuilt(Ok(())) => {
+                    build_task = None;
+                    app.hot_reload_building = false;
                     let _ = client.send(&ClientCommand::PrepareFullRestart).await;
                 }
                 LocalWorkerEvent::FullRestartBuilt(Err(err)) => {
+                    build_task = None;
+                    app.hot_reload_building = false;
                     app.busy_label = None;
                     app.busy_since = None;
                     app.push_entry(EntryKind::Error, err);
                 }
+                LocalWorkerEvent::ZoomFinished { action, steps, res } => {
+                    zoom_in_flight = false;
+                    zoom_task = None;
+                    apply_zoom_notice(&mut app, action, steps, res);
+                }
             }
+            needs_draw = true;
+        }
+
+        // 1b. Dispatch coalesced terminal zoom off the UI thread so rapid scroll/key bursts
+        //     never block input or rendering.
+        if !zoom_in_flight && let Some((action, steps)) = app.pending_zoom.take() {
+            zoom_in_flight = true;
+            let tx = local_tx.clone();
+            zoom_task = Some(tokio::task::spawn_blocking(move || {
+                let res = apply_terminal_zoom(action, steps);
+                let _ = tx.send(LocalWorkerEvent::ZoomFinished { action, steps, res });
+            }));
         }
 
         // 2. Apply a finished rebuild once no turn is running and no drag is under way:
@@ -3286,6 +3754,7 @@ pub async fn run_tui_client(
             app.busy_since = Some(Instant::now());
             app.set_hot_reload_notice("⚡ Restarting daemon + TUI with new build...");
             let _ = client.send(&ClientCommand::PrepareFullRestart).await;
+            needs_draw = true;
         } else if app.pending_hot_reload
             && app.busy_label.is_none()
             && !app.input_mouse_dragging
@@ -3309,7 +3778,9 @@ pub async fn run_tui_client(
             if let Some(ref b) = build
                 && let Some(cur_mtime) = b.watch_source_time()
                 && last_seen_tui_src.is_none_or(|prev| cur_mtime > prev)
-                && cur_mtime.elapsed().is_ok_and(|quiet| quiet >= HOT_RELOAD_QUIET)
+                && cur_mtime
+                    .elapsed()
+                    .is_ok_and(|quiet| quiet >= HOT_RELOAD_QUIET)
             {
                 app.hot_reload_building = true;
                 let notice = if b.is_daemon_stale(app.daemon_fingerprint)
@@ -3329,20 +3800,34 @@ pub async fn run_tui_client(
                         res,
                     });
                 }));
+                needs_draw = true;
             }
         }
 
-        if app.busy_label.is_some() || app.hot_reload_building || app.bauhaus_showcase.is_some() {
+        let animating =
+            app.busy_label.is_some() || app.hot_reload_building || app.bauhaus_showcase.is_some();
+        if animating && last_anim_tick.elapsed() >= Duration::from_millis(50) {
+            last_anim_tick = Instant::now();
             app.spinner_idx = app.spinner_idx.wrapping_add(1);
             if let Some(ref mut showcase) = app.bauhaus_showcase {
                 showcase.wipe_ticks_left = showcase.wipe_ticks_left.saturating_sub(1);
             }
+            needs_draw = true;
         }
 
-        terminal.draw(|f| draw_ui(f, &mut app))?;
+        if needs_draw {
+            terminal.draw(|f| draw_ui(f, &mut app))?;
+            needs_draw = false;
+        }
 
-        // 4. Non-blocking interleaved poll: daemon socket events + crossterm terminal events
-        let sleep = tokio::time::sleep(Duration::from_millis(50));
+        // 4. Event-driven wait: wake immediately on daemon messages, terminal input, or local
+        //    worker completions; only use a timer for animation frames and idle housekeeping.
+        let tick_dur = if animating {
+            Duration::from_millis(50).saturating_sub(last_anim_tick.elapsed())
+        } else {
+            Duration::from_millis(250)
+        };
+        let sleep = tokio::time::sleep(tick_dur);
         tokio::pin!(sleep);
 
         tokio::select! {
@@ -3381,31 +3866,74 @@ pub async fn run_tui_client(
                         app.loop_state = LoopState::Quit;
                     }
                 }
+                needs_draw = true;
             }
-            _ = &mut sleep => {
-                while event::poll(Duration::from_millis(0))? {
-                    match event::read()? {
-                        Event::Key(key) if key.kind == KeyEventKind::Press => {
-                            handle_key(key, &mut app, &mut client, &build, &local_tx, &mut build_task).await;
-                        }
-                        Event::Paste(text) => {
-                            let count = text.chars().count();
-                            app.insert_str(&text);
-                            if count > 0 {
-                                app.set_clipboard_notice(format!("Pasted {count} chars"));
+            Some(ev) = input_rx.recv() => {
+                if handle_terminal_event(ev, &mut app, &mut client, &build, &local_tx, &mut build_task).await {
+                    needs_draw = true;
+                }
+                while app.loop_state == LoopState::Running
+                    && let Ok(next_ev) = input_rx.try_recv()
+                {
+                    if handle_terminal_event(next_ev, &mut app, &mut client, &build, &local_tx, &mut build_task).await {
+                        needs_draw = true;
+                    }
+                }
+            }
+            Some(ev) = local_rx.recv() => {
+                match ev {
+                    LocalWorkerEvent::HotReloadBuilt { source_time, res } => {
+                        build_task = None;
+                        app.hot_reload_building = false;
+                        last_seen_tui_src = Some(source_time);
+                        match res {
+                            Ok(()) => settle_hot_reload_build(&mut app, &build, started_exe_time),
+                            Err(err) => {
+                                app.set_hot_reload_notice("Hot-reload build failed (kept live TUI)");
+                                app.push_entry(EntryKind::Error, err);
                             }
                         }
-                        Event::Mouse(m) => {
-                            app.handle_mouse(m);
-                        }
-                        _ => {}
                     }
+                    LocalWorkerEvent::FullRestartBuilt(Ok(())) => {
+                        build_task = None;
+                        app.hot_reload_building = false;
+                        let _ = client.send(&ClientCommand::PrepareFullRestart).await;
+                    }
+                    LocalWorkerEvent::FullRestartBuilt(Err(err)) => {
+                        build_task = None;
+                        app.hot_reload_building = false;
+                        app.busy_label = None;
+                        app.busy_since = None;
+                        app.push_entry(EntryKind::Error, err);
+                    }
+                    LocalWorkerEvent::ZoomFinished { action, steps, res } => {
+                        zoom_in_flight = false;
+                        zoom_task = None;
+                        apply_zoom_notice(&mut app, action, steps, res);
+                    }
+                }
+                needs_draw = true;
+            }
+            _ = &mut sleep => {
+                if animating
+                    || app.clipboard_notice.is_some()
+                    || app.hot_reload_notice.is_some()
+                    || app.esc_clear_armed_at.is_some()
+                {
+                    needs_draw = true;
                 }
             }
         }
     }
 
+    input_stop.store(true, Ordering::Relaxed);
+    if let Some(handle) = input_thread {
+        let _ = handle.join();
+    }
     if let Some(handle) = build_task.take() {
+        handle.abort();
+    }
+    if let Some(handle) = zoom_task.take() {
         handle.abort();
     }
 
@@ -3440,6 +3968,33 @@ pub async fn run_tui_client(
             Ok(TuiExit::FullRestart(path))
         }
         LoopState::Running | LoopState::Quit => Ok(TuiExit::Quit),
+    }
+}
+
+async fn handle_terminal_event(
+    ev: Event,
+    app: &mut AppState,
+    client: &mut DaemonClient,
+    build: &Option<RigBuild>,
+    local_tx: &mpsc::UnboundedSender<LocalWorkerEvent>,
+    build_task: &mut Option<JoinHandle<()>>,
+) -> bool {
+    match ev {
+        Event::Key(key) if key.kind == KeyEventKind::Press => {
+            handle_key(key, app, client, build, local_tx, build_task).await;
+            true
+        }
+        Event::Paste(text) => {
+            let count = text.chars().count();
+            app.insert_str(&text);
+            if count > 0 {
+                app.set_clipboard_notice(format!("Pasted {count} chars"));
+            }
+            true
+        }
+        Event::Mouse(m) => app.handle_mouse(m),
+        Event::Resize(_, _) => true,
+        _ => false,
     }
 }
 
@@ -3522,7 +4077,7 @@ async fn handle_key(
             }
             KeyCode::Char(' ' | 'n' | 'N') | KeyCode::Right => {
                 if let Some(ref mut s) = app.bauhaus_showcase {
-                    let cur = s.act_override.unwrap_or_else(|| {
+                    let cur = s.act_override.unwrap_or({
                         (app.spinner_idx / crate::bauhaus::BAUHAUS_ACT_TICKS)
                             % crate::bauhaus::BAUHAUS_ACT_COUNT
                     });
@@ -3533,7 +4088,7 @@ async fn handle_key(
             }
             KeyCode::Char('p' | 'P') | KeyCode::Left => {
                 if let Some(ref mut s) = app.bauhaus_showcase {
-                    let cur = s.act_override.unwrap_or_else(|| {
+                    let cur = s.act_override.unwrap_or({
                         (app.spinner_idx / crate::bauhaus::BAUHAUS_ACT_TICKS)
                             % crate::bauhaus::BAUHAUS_ACT_COUNT
                     });
@@ -3803,13 +4358,17 @@ fn settle_hot_reload_build(
         if app.busy_label.is_some() {
             app.set_hot_reload_notice("Daemon/harness rebuilt: restarting when the turn ends");
         } else if !app.input.is_empty() {
-            app.set_hot_reload_notice("Daemon/harness rebuilt: will auto-restart once input is empty");
+            app.set_hot_reload_notice(
+                "Daemon/harness rebuilt: will auto-restart once input is empty",
+            );
         } else {
             app.set_hot_reload_notice("Daemon/harness rebuilt — restarting automatically...");
         }
         return;
     }
-    if b.built_time().is_some_and(|built| Some(built) <= started_exe_time) {
+    if b.built_time()
+        .is_some_and(|built| Some(built) <= started_exe_time)
+    {
         app.set_hot_reload_notice("TUI is already up to date");
         return;
     }
@@ -3915,7 +4474,11 @@ async fn submit_local_or_daemon(
     build_task: &mut Option<JoinHandle<()>>,
 ) {
     if prompt == "/bauhaus" || prompt.starts_with("/bauhaus ") {
-        let arg = prompt.strip_prefix("/bauhaus").unwrap_or("").trim().to_ascii_lowercase();
+        let arg = prompt
+            .strip_prefix("/bauhaus")
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
         match arg.as_str() {
             "" | "on" | "full" | "gallery" => {
                 app.bauhaus_showcase = Some(BauhausShowcaseState {
@@ -3948,7 +4511,9 @@ async fn submit_local_or_daemon(
             other => {
                 app.push_entry(
                     EntryKind::Error,
-                    format!("Unknown /bauhaus option `{other}`. Use: /bauhaus [1|2|3|4|stage|full|off]"),
+                    format!(
+                        "Unknown /bauhaus option `{other}`. Use: /bauhaus [1|2|3|4|stage|full|off]"
+                    ),
                 );
             }
         }
@@ -4064,16 +4629,23 @@ async fn submit_local_or_daemon(
             help_lines.push_str("\nText editing & selection:\n");
             help_lines.push_str("  Shift+Space / Shift+Enter       Insert newline in input\n");
             help_lines.push_str("  Shift+Arrows / Shift+Home/End   Select text in input (Alt+Shift+Left/Right by word)\n");
-            help_lines.push_str("  Mouse drag (input/transcript)   Select text in input box or transcript\n");
+            help_lines.push_str(
+                "  Mouse drag (input/transcript)   Select text in input box or transcript\n",
+            );
             help_lines.push_str("  Ctrl+A / Cmd+A                  Select all input text\n");
             help_lines.push_str("  Ctrl+C / Alt+C / Cmd+C          Copy active selection (Ctrl+C quits when nothing selected)\n");
             help_lines.push_str("  Ctrl+X / Alt+X / Cmd+X          Cut selected input text\n");
-            help_lines.push_str("  Ctrl+V / Alt+V / Cmd+V          Paste from clipboard (replaces selection)\n");
-            help_lines.push_str("  Backspace / Delete              Delete selected input text (or single char)\n");
+            help_lines.push_str(
+                "  Ctrl+V / Alt+V / Cmd+V          Paste from clipboard (replaces selection)\n",
+            );
+            help_lines.push_str(
+                "  Backspace / Delete              Delete selected input text (or single char)\n",
+            );
             help_lines.push_str("  Esc (while busy)                Stop active agent turn\n");
             help_lines.push_str("  Esc, Esc (while idle)           Clear entire input prompt\n");
             help_lines.push_str("  Alt/Ctrl/Cmd + = / - / 0        Zoom terminal text size in / out / reset (or Ctrl+Scroll)\n");
-            help_lines.push_str("\nProviders & example models (type `/provider <name> ` to browse):\n");
+            help_lines
+                .push_str("\nProviders & example models (type `/provider <name> ` to browse):\n");
             help_lines.push_str("  claude-cli   sonnet, opus, haiku\n");
             help_lines.push_str(
                 "  agy-cli      gemini-4-hydrogen-low|medium|high|xhigh, gemini-4-carbon, gemini-4-argon, claude-opus-4-6-thinking\n",
@@ -4081,8 +4653,11 @@ async fn submit_local_or_daemon(
             help_lines.push_str(
                 "  bridge       gemini-4-neon (localhost HTTP 127.0.0.1:7878 + .codebox/bridge/request.json)\n",
             );
-            help_lines.push_str("  gemini-cli   (default), gemini-2.5-pro, gemini-2.5-flash, gemini-4-neon\n");
-            help_lines.push_str("  codex-cli    (default), gpt-5.3-codex, gpt-5.2-codex, gpt-5-mini\n");
+            help_lines.push_str(
+                "  gemini-cli   (default), gemini-2.5-pro, gemini-2.5-flash, gemini-4-neon\n",
+            );
+            help_lines
+                .push_str("  codex-cli    (default), gpt-5.3-codex, gpt-5.2-codex, gpt-5-mini\n");
             help_lines.push_str("  anthropic / gemini / openai   API providers (require API key)");
             app.push_entry(EntryKind::System, help_lines.trim_end());
             return;
@@ -4116,6 +4691,15 @@ async fn submit_local_or_daemon(
 mod tests {
     use super::*;
 
+    #[test]
+    fn terminal_copy_sequence_is_osc_52_with_the_text_in_base64() {
+        assert_eq!(
+            terminal_copy_sequence("hi there"),
+            "\x1b]52;c;aGkgdGhlcmU=\x07"
+        );
+        assert_eq!(terminal_copy_sequence(""), "\x1b]52;c;\x07");
+    }
+
     /// A scratch workspace laid out like the real one, with the binary stamped one step after the
     /// first-written files so each test can write one file after it.
     struct ScratchWorkspace {
@@ -4125,7 +4709,8 @@ mod tests {
 
     impl ScratchWorkspace {
         fn new(name: &str) -> Self {
-            let root = std::env::temp_dir().join(format!("codebox-stale-{name}-{}", std::process::id()));
+            let root =
+                std::env::temp_dir().join(format!("codebox-stale-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
             let old = SystemTime::now() - Duration::from_secs(1000);
             let built = old + Duration::from_secs(100);
@@ -4171,17 +4756,26 @@ mod tests {
     #[test]
     fn a_test_file_newer_than_the_binary_is_not_stale() {
         let ws = ScratchWorkspace::new("tests-dir");
-        ws.write("crates/codebox-rig-adapter/tests/kernel.rs", ws.after_build());
+        ws.write(
+            "crates/codebox-rig-adapter/tests/kernel.rs",
+            ws.after_build(),
+        );
         ws.write("crates/codebox-cli/tests/cli.rs", ws.after_build());
         let build = ws.build();
-        assert!(!build.is_harness_stale(), "cargo build never compiles tests/, so /restart could not clear this");
+        assert!(
+            !build.is_harness_stale(),
+            "cargo build never compiles tests/, so /restart could not clear this"
+        );
         assert!(!build.is_tui_stale());
     }
 
     #[test]
     fn a_source_file_newer_than_the_binary_is_stale() {
         let ws = ScratchWorkspace::new("src-dir");
-        ws.write("crates/codebox-rig-adapter/src/kernel_session.rs", ws.after_build());
+        ws.write(
+            "crates/codebox-rig-adapter/src/kernel_session.rs",
+            ws.after_build(),
+        );
         assert!(ws.build().is_harness_stale());
         assert!(!ws.build().is_tui_stale());
     }
@@ -4217,7 +4811,10 @@ mod tests {
             ws2.after_build(),
         );
         // The build compiles the changed source, so cargo relinks the binary.
-        ws2.write("target/release/codebox-rig", ws2.after_build() + Duration::from_secs(10));
+        ws2.write(
+            "target/release/codebox-rig",
+            ws2.after_build() + Duration::from_secs(10),
+        );
         let build2 = ws2.build();
         assert!(build2.watch_source_time().is_some());
         assert!(build2.needs_full_restart(DAEMON_FINGERPRINT, started_exe_time2));
@@ -4249,7 +4846,10 @@ mod tests {
             "sonnet".into(),
         );
         settle_hot_reload_build(&mut app, &Some(build), started_exe_time);
-        assert!(!app.pending_full_restart, "a no-op build restarting would start the same binary and loop");
+        assert!(
+            !app.pending_full_restart,
+            "a no-op build restarting would start the same binary and loop"
+        );
         assert!(!app.pending_hot_reload);
     }
 
@@ -4259,10 +4859,12 @@ mod tests {
         assert_eq!(menu.items.len(), TOP_LEVEL_COMMANDS.len());
         assert!(menu.items.iter().any(|i| i.insert_text == "/provider "));
         assert!(menu.items.iter().any(|i| i.insert_text == "/reload"));
-        assert!(!menu
-            .items
-            .iter()
-            .any(|i| i.insert_text.contains("Gemini 4 Neon")));
+        assert!(
+            !menu
+                .items
+                .iter()
+                .any(|i| i.insert_text.contains("Gemini 4 Neon"))
+        );
     }
 
     #[test]
@@ -4270,50 +4872,66 @@ mod tests {
         let prov_menu = compute_completions("/provider ", Path::new("/tmp"));
         assert_eq!(prov_menu.items.len(), PROVIDER_SPECS.len());
         assert!(prov_menu.items.iter().any(|i| i.display_label == "agy-cli"));
-        assert!(prov_menu
-            .items
-            .iter()
-            .any(|i| i.display_label == "claude-cli"));
+        assert!(
+            prov_menu
+                .items
+                .iter()
+                .any(|i| i.display_label == "claude-cli")
+        );
 
         let agy_models = compute_completions("/provider agy-cli ", Path::new("/tmp"));
-        assert!(!agy_models
-            .items
-            .iter()
-            .any(|i| i.display_label == "gemini-4-neon"));
-        assert!(agy_models
-            .items
-            .iter()
-            .any(|i| i.display_label == "gemini-4-hydrogen-high"));
-        assert!(agy_models
-            .items
-            .iter()
-            .any(|i| i.display_label == "gemini-4-hydrogen-low"));
-        assert!(agy_models
-            .items
-            .iter()
-            .any(|i| i.display_label == "gemini-4-hydrogen-xhigh"));
+        assert!(
+            !agy_models
+                .items
+                .iter()
+                .any(|i| i.display_label == "gemini-4-neon")
+        );
+        assert!(
+            agy_models
+                .items
+                .iter()
+                .any(|i| i.display_label == "gemini-4-hydrogen-high")
+        );
+        assert!(
+            agy_models
+                .items
+                .iter()
+                .any(|i| i.display_label == "gemini-4-hydrogen-low")
+        );
+        assert!(
+            agy_models
+                .items
+                .iter()
+                .any(|i| i.display_label == "gemini-4-hydrogen-xhigh")
+        );
 
         let gemini_api_models = compute_completions("/provider gemini ", Path::new("/tmp"));
-        assert!(gemini_api_models
-            .items
-            .iter()
-            .any(|i| i.display_label == "gemini-4-neon"));
+        assert!(
+            gemini_api_models
+                .items
+                .iter()
+                .any(|i| i.display_label == "gemini-4-neon")
+        );
 
         let hydro_filtered = compute_completions("/provider agy-cli hydro", Path::new("/tmp"));
         assert_eq!(hydro_filtered.items.len(), 4);
-        assert!(hydro_filtered
-            .items
-            .iter()
-            .all(|i| i.display_label.contains("hydrogen")));
+        assert!(
+            hydro_filtered
+                .items
+                .iter()
+                .all(|i| i.display_label.contains("hydrogen"))
+        );
     }
 
     #[test]
     fn direct_model_shortcut_and_custom_model_passthrough_work() {
         let hydro = compute_completions("/hydrogen", Path::new("/tmp"));
-        assert!(hydro
-            .items
-            .iter()
-            .any(|i| i.insert_text == "/provider agy-cli gemini-4-hydrogen-high"));
+        assert!(
+            hydro
+                .items
+                .iter()
+                .any(|i| i.insert_text == "/provider agy-cli gemini-4-hydrogen-high")
+        );
 
         let custom = compute_completions("/provider agy-cli my-future-model", Path::new("/tmp"));
         assert!(custom.items.is_empty());
@@ -4321,11 +4939,7 @@ mod tests {
 
     #[test]
     fn tab_opens_palette_and_drills_through_provider_and_model_stages() {
-        let mut app = AppState::new(
-            PathBuf::from("/tmp"),
-            "claude-cli".into(),
-            "sonnet".into(),
-        );
+        let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
         assert!(app.palette_autocomplete());
         assert_eq!(app.input, "/");
 
@@ -4337,14 +4951,18 @@ mod tests {
         assert_eq!(app.input, "/provider agy-cli ");
 
         let models = app.active_completions();
-        assert!(models
-            .items
-            .iter()
-            .any(|i| i.display_label == "gemini-4-hydrogen-high"));
-        assert!(models
-            .items
-            .iter()
-            .any(|i| i.display_label == "gemini-4-hydrogen-xhigh"));
+        assert!(
+            models
+                .items
+                .iter()
+                .any(|i| i.display_label == "gemini-4-hydrogen-high")
+        );
+        assert!(
+            models
+                .items
+                .iter()
+                .any(|i| i.display_label == "gemini-4-hydrogen-xhigh")
+        );
     }
 
     #[test]
@@ -4359,8 +4977,14 @@ mod tests {
         let text = "hello world from codebox";
         let layout = layout_input(text, text.len(), 12);
         assert_eq!(layout.lines.len(), 3);
-        assert_eq!(&text[layout.lines[0].byte_start..layout.lines[0].byte_end], "hello world ");
-        assert_eq!(&text[layout.lines[1].byte_start..layout.lines[1].byte_end], "from codebox");
+        assert_eq!(
+            &text[layout.lines[0].byte_start..layout.lines[0].byte_end],
+            "hello world "
+        );
+        assert_eq!(
+            &text[layout.lines[1].byte_start..layout.lines[1].byte_end],
+            "from codebox"
+        );
         assert_eq!(layout.cursor_row, 2);
         assert_eq!(layout.cursor_col, 0);
 
@@ -4374,10 +4998,22 @@ mod tests {
         let text = "abcdefghijkl\nxy";
         let layout = layout_input(text, text.len(), 5);
         assert_eq!(layout.lines.len(), 4);
-        assert_eq!(&text[layout.lines[0].byte_start..layout.lines[0].byte_end], "abcde");
-        assert_eq!(&text[layout.lines[1].byte_start..layout.lines[1].byte_end], "fghij");
-        assert_eq!(&text[layout.lines[2].byte_start..layout.lines[2].byte_end], "kl");
-        assert_eq!(&text[layout.lines[3].byte_start..layout.lines[3].byte_end], "xy");
+        assert_eq!(
+            &text[layout.lines[0].byte_start..layout.lines[0].byte_end],
+            "abcde"
+        );
+        assert_eq!(
+            &text[layout.lines[1].byte_start..layout.lines[1].byte_end],
+            "fghij"
+        );
+        assert_eq!(
+            &text[layout.lines[2].byte_start..layout.lines[2].byte_end],
+            "kl"
+        );
+        assert_eq!(
+            &text[layout.lines[3].byte_start..layout.lines[3].byte_end],
+            "xy"
+        );
         assert_eq!(layout.cursor_row, 3);
         assert_eq!(layout.cursor_col, 2);
     }
@@ -4424,7 +5060,8 @@ mod tests {
     }
 
     fn render_rows(app: &mut AppState, width: u16, height: u16) -> Vec<String> {
-        let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
+        let mut terminal =
+            Terminal::new(ratatui::backend::TestBackend::new(width, height)).unwrap();
         terminal.draw(|f| draw_ui(f, app)).unwrap();
         let buffer = terminal.backend().buffer();
         (0..height)
@@ -4452,7 +5089,9 @@ mod tests {
     #[test]
     fn draw_ui_caps_the_input_box_and_keeps_the_cursor_row_visible() {
         let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
-        let long: String = (1..=60).map(|i| format!("word{i:02} lorem ipsum ")).collect();
+        let long: String = (1..=60)
+            .map(|i| format!("word{i:02} lorem ipsum "))
+            .collect();
         app.insert_str(&format!("{long}LAST"));
         let rows = render_rows(&mut app, 80, 30);
         let input_rows = input_box_rows(&rows);
@@ -4543,7 +5182,10 @@ mod tests {
             modifiers: KeyModifiers::NONE,
         });
         assert_eq!(app.selected_input_text(), None);
-        assert_eq!(app.selected_transcript_text().as_deref(), Some("hello transcript"));
+        assert_eq!(
+            app.selected_transcript_text().as_deref(),
+            Some("hello transcript")
+        );
     }
 
     #[test]
@@ -4576,7 +5218,11 @@ mod tests {
         assert!(narrow_input_bottom.contains("Context: 4.2k/200k (2%)"));
         assert!(narrow_rows.iter().all(|r| !r.contains("codebox-rig")));
         assert!(narrow_rows.iter().all(|r| !r.contains("Transcript")));
-        assert!(narrow_rows.iter().all(|r| !r.contains("dir:") && !r.contains("perm:") && !r.contains("guard:")));
+        assert!(
+            narrow_rows
+                .iter()
+                .all(|r| !r.contains("dir:") && !r.contains("perm:") && !r.contains("guard:"))
+        );
 
         let wide_rows = render_rows(&mut app, 130, 30);
         let wide_input_bottom = wide_rows.last().unwrap();
@@ -4612,13 +5258,20 @@ mod tests {
             .unwrap();
         assert_eq!(ctx_span.style.fg, Some(crate::theme::active().ctx_warn));
         assert!(ctx_span.style.add_modifier.contains(Modifier::BOLD));
-        assert!(meta_spans.iter().all(|s| s.style.fg != Some(crate::theme::active().divider)));
+        assert!(
+            meta_spans
+                .iter()
+                .all(|s| s.style.fg != Some(crate::theme::active().divider))
+        );
         let meta_text: String = meta_spans.iter().map(|s| s.content.as_ref()).collect();
         assert!(!meta_text.contains("perm="));
         assert!(!meta_text.contains("turns="));
         assert!(!meta_text.contains("guardrails="));
         assert!(!meta_text.contains("touched="));
-        assert!(render_assistant_meta_spans("[perm=workspace_write turns=2 guardrails=0 touched=1]").is_empty());
+        assert!(
+            render_assistant_meta_spans("[perm=workspace_write turns=2 guardrails=0 touched=1]")
+                .is_empty()
+        );
     }
 
     #[test]
@@ -4715,12 +5368,21 @@ mod tests {
 
         assert!(!app.stage_animation);
         let off = render_rows(&mut app, 100, 30);
-        assert!(off.iter().all(|r| !r.contains("T H I N K I N G")), "stage drawn while off");
-        assert!(off.iter().any(|r| r.contains("■▲●")), "badge missing while off");
+        assert!(
+            off.iter().all(|r| !r.contains("T H I N K I N G")),
+            "stage drawn while off"
+        );
+        assert!(
+            off.iter().any(|r| r.contains("■▲●")),
+            "badge missing while off"
+        );
 
         app.stage_animation = true;
         let on = render_rows(&mut app, 100, 30);
-        assert!(on.iter().any(|r| r.contains("T H I N K I N G")), "stage missing while on");
+        assert!(
+            on.iter().any(|r| r.contains("T H I N K I N G")),
+            "stage missing while on"
+        );
         assert!(on.iter().any(|r| r.contains("■▲●")));
     }
 
@@ -4746,7 +5408,10 @@ mod tests {
         let mut app = AppState::new(PathBuf::from("/tmp"), "anthropic".into(), "sonnet".into());
         apply_theme_command(&mut app, "list");
         let listing = app.entries.last().unwrap().text.clone();
-        assert!(listing.contains("bauhaus") && listing.contains("classic"), "{listing}");
+        assert!(
+            listing.contains("bauhaus") && listing.contains("classic"),
+            "{listing}"
+        );
 
         // Re-selecting the active theme exercises the success path without mutating the
         // process-wide theme that other tests read concurrently.
@@ -4766,7 +5431,11 @@ mod tests {
     fn theme_and_animation_completions_are_discoverable() {
         let dir = PathBuf::from("/tmp");
         let themes = compute_completions("/theme ", &dir);
-        let names: Vec<&str> = themes.items.iter().map(|i| i.display_label.as_str()).collect();
+        let names: Vec<&str> = themes
+            .items
+            .iter()
+            .map(|i| i.display_label.as_str())
+            .collect();
         let registered: Vec<&str> = crate::theme::all().iter().map(|t| t.name).collect();
         assert_eq!(names, registered);
         assert!(themes.items.iter().all(|i| i.runnable));
@@ -4785,11 +5454,20 @@ mod tests {
         assert_eq!(parse_zoom_command(""), Ok(None));
         assert_eq!(parse_zoom_command("in"), Ok(Some((TerminalZoom::In, 1))));
         assert_eq!(parse_zoom_command("+ 3"), Ok(Some((TerminalZoom::In, 3))));
-        assert_eq!(parse_zoom_command("out 2"), Ok(Some((TerminalZoom::Out, 2))));
+        assert_eq!(
+            parse_zoom_command("out 2"),
+            Ok(Some((TerminalZoom::Out, 2)))
+        );
         assert_eq!(parse_zoom_command("-"), Ok(Some((TerminalZoom::Out, 1))));
-        assert_eq!(parse_zoom_command("reset"), Ok(Some((TerminalZoom::Reset, 1))));
+        assert_eq!(
+            parse_zoom_command("reset"),
+            Ok(Some((TerminalZoom::Reset, 1)))
+        );
         assert_eq!(parse_zoom_command("0"), Ok(Some((TerminalZoom::Reset, 1))));
-        assert_eq!(parse_zoom_command("in 99"), Ok(Some((TerminalZoom::In, 10))));
+        assert_eq!(
+            parse_zoom_command("in 99"),
+            Ok(Some((TerminalZoom::In, 10)))
+        );
         assert!(parse_zoom_command("in 0").is_err());
         assert!(parse_zoom_command("in abc").is_err());
         assert!(parse_zoom_command("bogus").is_err());
@@ -4885,6 +5563,79 @@ mod tests {
     }
 
     #[test]
+    fn pending_zoom_coalesces_cancels_and_resets() {
+        let mut pending = PendingZoom::default();
+        assert_eq!(pending.take(), None);
+
+        pending.push(TerminalZoom::In, 1);
+        pending.push(TerminalZoom::In, 2);
+        assert_eq!(pending.take(), Some((TerminalZoom::In, 3)));
+        assert_eq!(pending.take(), None);
+
+        pending.push(TerminalZoom::In, 2);
+        pending.push(TerminalZoom::Out, 2);
+        assert_eq!(pending.take(), None);
+
+        pending.push(TerminalZoom::Out, 15);
+        assert_eq!(pending.take(), Some((TerminalZoom::Out, 10)));
+
+        pending.push(TerminalZoom::In, 3);
+        pending.push(TerminalZoom::Reset, 1);
+        pending.push(TerminalZoom::In, 2);
+        assert_eq!(pending.take(), Some((TerminalZoom::Reset, 1)));
+        assert_eq!(pending.take(), Some((TerminalZoom::In, 2)));
+        assert_eq!(pending.take(), None);
+    }
+
+    #[test]
+    fn styled_cache_reused_across_width_changes() {
+        let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
+        app.push_entry(
+            EntryKind::Assistant {
+                meta: "[10 tok]".to_string(),
+            },
+            "A long paragraph with **bold** text and `inline_code` that wraps differently at narrower widths.",
+        );
+
+        let wide = app.wrapped_transcript_lines(80);
+        let styled_ver = app.styled_cache.as_ref().unwrap().entries_version;
+        let narrow = app.wrapped_transcript_lines(24);
+
+        assert!(narrow.len() > wide.len());
+        assert_eq!(
+            app.styled_cache.as_ref().unwrap().entries_version,
+            styled_ver
+        );
+        assert_eq!(app.transcript_cache.as_ref().unwrap().inner_width, 24);
+    }
+
+    #[test]
+    fn mouse_scroll_moves_transcript_by_one_line() {
+        let mut app = AppState::new(PathBuf::from("/tmp"), "claude-cli".into(), "sonnet".into());
+        app.last_transcript_inner = Rect::new(0, 1, 80, 20);
+        app.scroll_offset = 10;
+        app.auto_scroll = true;
+
+        let changed = app.handle_mouse(MouseEvent {
+            kind: MouseEventKind::ScrollUp,
+            column: 5,
+            row: 5,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert!(changed);
+        assert!(!app.auto_scroll);
+        assert_eq!(app.scroll_offset, 9);
+
+        app.handle_mouse(MouseEvent {
+            kind: MouseEventKind::ScrollDown,
+            column: 5,
+            row: 5,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert_eq!(app.scroll_offset, 10);
+    }
+
+    #[test]
     fn transcript_tags_dividers_and_bridge_animation_render_cleanly() {
         let mut app = AppState::new(
             PathBuf::from("/tmp"),
@@ -4907,8 +5658,16 @@ mod tests {
 
         // First entry has no leading divider; User tag is bold red.
         assert_eq!(plain[0], "User");
-        assert_eq!(lines[0].spans[0].style.fg, Some(crate::theme::active().tag_user));
-        assert!(lines[0].spans[0].style.add_modifier.contains(Modifier::BOLD));
+        assert_eq!(
+            lines[0].spans[0].style.fg,
+            Some(crate::theme::active().tag_user)
+        );
+        assert!(
+            lines[0].spans[0]
+                .style
+                .add_modifier
+                .contains(Modifier::BOLD)
+        );
 
         // Dividers separate User, Agent, and System entries.
         let divider_count = plain
@@ -4975,7 +5734,11 @@ mod tests {
         assert!(app.is_esc_clear_armed());
         let armed_rows = render_rows(&mut app, 90, 24);
         assert!(armed_rows.iter().any(|r| r.contains("Esc again to clear")));
-        assert!(armed_rows.iter().any(|r| r.contains("Press Esc again to clear input")));
+        assert!(
+            armed_rows
+                .iter()
+                .any(|r| r.contains("Press Esc again to clear input"))
+        );
 
         let t1 = t0 + Duration::from_millis(300);
         assert_eq!(app.handle_escape_at(t1), EscAction::ClearedInput);
@@ -5018,5 +5781,83 @@ mod tests {
         assert_eq!(app.handle_escape_at(expired), EscAction::CancelTurn);
         assert_eq!(app.input, "/he");
         assert!(!app.is_esc_clear_armed());
+    }
+
+    #[test]
+    fn scrollbar_position_marker_tracks_history_endpoints_and_midpoint() {
+        assert_eq!(scroll_position_track_row(0, 100, 20, false, true), 0);
+        assert_eq!(scroll_position_track_row(100, 100, 20, false, true), 19);
+        assert_eq!(scroll_position_track_row(50, 100, 20, false, true), 10);
+        // When everything fits on screen, auto_scroll pins the marker to the bottom.
+        assert_eq!(scroll_position_track_row(0, 0, 15, true, true), 14);
+        assert_eq!(scroll_position_track_row(0, 0, 15, false, true), 0);
+    }
+
+    #[test]
+    fn scrollbar_renders_current_position_and_colored_entry_markers() {
+        let mut app = AppState::new(
+            PathBuf::from("/tmp/proj"),
+            "bridge".into(),
+            "gemini-4-neon".into(),
+        );
+        // Initial entry is EntryKind::System (yellow). Add tall entries so they separate cleanly.
+        app.push_entry(EntryKind::User, "line1\nline2\nline3\nline4\nline5\nline6");
+        app.push_entry(
+            EntryKind::Assistant { meta: "ok".into() },
+            "a1\na2\na3\na4\na5\na6\na7\na8",
+        );
+        app.push_entry(EntryKind::Error, "err1\nerr2\nerr3\nerr4\nerr5");
+        app.push_entry(EntryKind::User, "u2\nu3\nu4\nu5\nu6\nu7");
+
+        let width: u16 = 80;
+        let height: u16 = 24;
+        let backend = ratatui::backend::TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+
+        // 1. Scrolled to the very back (top of history): `◀` at the first scrollbar row.
+        app.auto_scroll = false;
+        app.scroll_offset = 0;
+        terminal.draw(|f| draw_ui(f, &mut app)).unwrap();
+        let sb_x = width - 1;
+        let sb_top = app.last_transcript_inner.y;
+        let sb_bottom = sb_top + app.last_transcript_inner.height - 1;
+        let buf = terminal.backend().buffer();
+        let theme = crate::theme::active();
+
+        let top_cell = buf.cell((sb_x, sb_top)).unwrap();
+        assert_eq!(top_cell.symbol(), "◀");
+        assert_eq!(top_cell.fg, theme.scrollbar_thumb);
+
+        // Colored markers appear along the rest of the scrollbar track.
+        let mut saw_user = false;
+        let mut saw_agent = false;
+        let mut saw_error = false;
+        for y in (sb_top + 1)..=sb_bottom {
+            let c = buf.cell((sb_x, y)).unwrap();
+            if c.symbol() == "▪" && c.fg == theme.tag_user {
+                saw_user = true;
+            }
+            if c.symbol() == "▪" && c.fg == theme.tag_agent {
+                saw_agent = true;
+            }
+            if c.symbol() == "×" && c.fg == theme.tag_error {
+                saw_error = true;
+            }
+        }
+        assert!(saw_user, "expected red user marker on scrollbar");
+        assert!(saw_agent, "expected agent marker on scrollbar");
+        assert!(saw_error, "expected error marker on scrollbar");
+
+        // 2. Scrolled to the latest (bottom): `◀` moves to the bottom row and System (yellow) shows at top.
+        app.auto_scroll = true;
+        terminal.draw(|f| draw_ui(f, &mut app)).unwrap();
+        let buf = terminal.backend().buffer();
+        let bottom_cell = buf.cell((sb_x, sb_bottom)).unwrap();
+        assert_eq!(bottom_cell.symbol(), "◀");
+        assert_eq!(bottom_cell.fg, theme.scrollbar_thumb);
+
+        let top_after = buf.cell((sb_x, sb_top)).unwrap();
+        assert_eq!(top_after.symbol(), "▪");
+        assert_eq!(top_after.fg, theme.tag_system);
     }
 }

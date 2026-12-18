@@ -1,0 +1,74 @@
+build integration ArsNovaUI ae74b0c CMakeLists.txt, binary data lookup across resource namespaces
+@prompt
+Link icon and font lookups to the generated asset tables. Select the requested group even if the same key occurs in both. Match the full case-sensitive key. Return a read-only span of exactly the registered bytes (including embedded zeros), aliasing the original static data with no copies. Unknown keys yield an empty span.
+@review
+Generated names can overlap between binary targets. A first-match search across both tables passes a unique-key example. Compare group-first iteration with range lookup. Check pointer provenance and interior zeros.
+@common
+@@ data.hpp
+#pragma once
+#include <span>
+#include <string_view>
+#include <algorithm>
+enum class Group { icon, font };
+struct Entry {
+    std::string_view key;
+    std::span<const unsigned char> data;
+};
+extern const Entry icons[2], fonts[2];
+@@ generated.cpp
+#include "data.hpp"
+static const unsigned char glyph[] = {4, 0, 7}, bold[] = {0, 9}, tool[] = {2},
+                           font[] = {3, 4};
+const Entry icons[] = {{"play", tool}, {"main", glyph}};
+const Entry fonts[] = {{"bold", bold}, {"main", font}};
+@start
+#pragma once
+#include "data.hpp"
+std::span<const unsigned char> lookup(Group group, std::string_view key) {
+    return {};
+}
+@fix
+#pragma once
+#include "data.hpp"
+std::span<const unsigned char> lookup(Group group, std::string_view key) {
+    for (auto &e : group == Group::icon ? icons : fonts)
+        if (e.key == key)
+            return e.data;
+    return {};
+}
+@alt
+#pragma once
+#include "data.hpp"
+std::span<const unsigned char> lookup(Group group, std::string_view key) {
+    std::span<const Entry> table =
+        group == Group::font ? std::span(fonts) : std::span(icons);
+    auto p = std::ranges::find(table, key, &Entry::key);
+    if (p == table.end())
+        return {};
+    return p->data;
+}
+@bad
+#pragma once
+#include "data.hpp"
+std::span<const unsigned char> lookup(Group group, std::string_view key) {
+    for (auto &e : icons)
+        if (e.key == key)
+            return e.data;
+    for (auto &e : fonts)
+        if (e.key == key)
+            return e.data;
+    return {};
+}
+@example
+    CHECK(lookup(Group::icon, "play").size() == 1);
+@check
+    for (auto group : {Group::icon, Group::font}) {
+        for (auto &item : group == Group::icon ? icons : fonts) {
+            auto s = lookup(group, item.key);
+            CHECK(s.data() == item.data.data() && s.size() == item.data.size());
+        }
+        CHECK(lookup(group, "Main").empty());
+        CHECK(lookup(group, "mai").empty());
+    }
+    CHECK(lookup(Group::icon, "bold").empty());
+    CHECK(lookup(Group::font, "play").empty());

@@ -3,6 +3,7 @@
 #
 #   bridge-nudge.sh            send the trigger prompt to this conversation's Gemini chat
 #   bridge-nudge.sh --check    verify the app is running, Accessibility is granted and the chat input is reachable
+#   bridge-nudge.sh --state    print the display, screen lock and Gemini window as they are now
 #   bridge-nudge.sh --dry-run  print the trigger prompt and exit
 #
 # BridgeDriver runs it with CODEBOX_BRIDGE_TURN_ID, CODEBOX_BRIDGE_CHAT_KEY,
@@ -11,7 +12,9 @@
 # codebox-rig launch, and a new one after /clear) gets its own Gemini chat: the first turn sets
 # one up with the bootstrap prompt from docs/BRIDGE_NEON_PROMPT.md and records its title in
 # gemini-chat.json beside the request file; later turns go back to it. Gemini is launched if it
-# is not running and its window reopened if it is closed. The prompt goes in through the
+# is not running and its window reopened if it is closed. A sleeping display is woken first,
+# since Gemini's window cannot be reached while it sleeps; a locked screen is reported (exit 8),
+# as is a display that will not wake (exit 9). The prompt goes in through the
 # Accessibility API (scripts/bridge-nudge-ax.swift), so it never takes keyboard focus or the
 # clipboard. CODEBOX_BRIDGE_APP overrides the detected app name.
 set -euo pipefail
@@ -169,18 +172,18 @@ case "${1:-}" in
     echo "window: $window_state"
     exit 0
     ;;
-  --usage)
+  --usage | --state)
     if [ -z "$APP_PATH" ] || [ -z "$APP_ID" ] || ! app_running; then
       fail "$EXIT_APP_MISSING" "the desktop app \"$APP\" is not running."
     fi
     require_helper
-    run_helper usage
+    run_helper "${1#--}"
     exit 0
     ;;
   "")
     ;;
   *)
-    fail 64 "unknown option '$1' (expected --check, --dry-run, or --usage)"
+    fail 64 "unknown option '$1' (expected --check, --state, --dry-run, or --usage)"
     ;;
 esac
 

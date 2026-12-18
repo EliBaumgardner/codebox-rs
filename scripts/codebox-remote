@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# codebox-remote: work on the development PC from this laptop. Nothing is edited or built here.
+#
+# Usage: codebox-remote [project]        attach the project's tmux session on the PC, making it when absent
+#        codebox-remote shell            a login shell on the PC
+#        codebox-remote sessions         the tmux sessions running on the PC
+#        codebox-remote status           host, disk, toolchain, build and provider readiness, one "name: value" a line
+#        codebox-remote build [project]  cargo build --release in the project; exits with cargo's status
+#        codebox-remote test [project]   cargo test --workspace in the project; exits with cargo's status
+#        codebox-remote help
+#
+# The host and the default project come from ~/.config/codebox-remote/config, written as
+#   HOST=user@host
+#   PROJECTS=src
+#   PROJECT=codebox-rs
+# or from CODEBOX_REMOTE_HOST, CODEBOX_REMOTE_PROJECTS and CODEBOX_REMOTE_PROJECT, which win.
+# A project is a folder under PROJECTS in the remote home folder. CODEBOX_REMOTE_CONFIG names
+# another config file. When the PC cannot be reached the command stops with status 3; it never
+# falls back to a copy on this machine. A wrong argument or an unknown project is status 2.
+set -euo pipefail
+
+EXIT_USAGE=2
+EXIT_UNREACHABLE=3
+SSH_OPTIONS=(-o ConnectTimeout=8 -o ServerAliveInterval=30 -o ServerAliveCountMax=4)
+
+say() { printf '%s\n' "$*" >&2; }
+fail() { say "codebox-remote: $2"; exit "$1"; }
+
+usage() { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+load_config() {
+  local file="${CODEBOX_REMOTE_CONFIG:-$HOME/.config/codebox-remote/config}" name value
+  HOST="" PROJECTS="src" PROJECT=""
+  if [ -r "$file" ]; then
+    while IFS='=' read -r name value || [ -n "$name" ]; do
+      case "$name" in
+        HOST) HOST="$value" ;;
+        PROJECTS) PROJECTS="$value" ;;
+        PROJECT) PROJECT="$value" ;;
+      esac
+    done < "$file"
+  fi
+  HOST="${CODEBOX_REMOTE_HOST:-$HOST}"
+  PROJECTS="${CODEBOX_REMOTE_PROJECTS:-$PROJECTS}"
+  PROJECT="${CODEBOX_REMOTE_PROJECT:-$PROJECT}"
+  [ -n "$HOST" ] || fail "$EXIT_USAGE" "no host is set: write HOST=user@host in $file or set CODEBOX_REMOTE_HOST"
+  plain_name "$PROJECTS" || fail "$EXIT_USAGE" "PROJECTS must be one folder name of letters, digits, '.', '_' and '-': '$PROJECTS'"
+}
+
+# True for a name that is safe to put in a remote command line unquoted.
+plain_name() {
+  case "$1" in
+    ""|.|..|-*|*[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+}
+
+# Runs ssh and turns a connection failure (ssh's own status 255) into EXIT_UNREACHABLE.
+remote() {
+  local status=0
+  ssh "${SSH_OPTIONS[@]}" "$@" || status=$?
+  if [ "$status" -eq 255 ]; then
+    fail "$EXIT_UNREACHABLE" "cannot reach $HOST. Is the PC on and is Tailscale connected? Nothing was done on this machine."
+  fi
+  return "$status"
+}
+
+# Sets project to the argument or the configured default, and stops unless its folder is on the PC.
+choose_project() {
+  project="${1:-$PROJECT}"
+  [ -n "$project" ] || fail "$EXIT_USAGE" "no project named and no PROJECT in the config"
+  plain_name "$project" || fail "$EXIT_USAGE" "a project is one folder name of letters, digits, '.', '_' and '-': '$project'"
+  if ! remote -o BatchMode=yes "$HOST" "test -d \"\$HOME/$PROJECTS/$project\""; then
+    local known
+    known="$(remote -o BatchMode=yes "$HOST" "ls -1 \"\$HOME/$PROJECTS\" 2>/dev/null" | tr '\n' ' ')"
+    fail "$EXIT_USAGE" "no project '$project' under ~/$PROJECTS on $HOST (there: ${known:-none})"
+  fi
+}
+
+attach() {
+  choose_project "${1:-}"
+  # tmux turns '.' and ':' in a session name into '_', so the name is made plain here.
+  local session="${project//./_}"
+  # -A attaches when the session exists, so a second launch joins the first one's session.
+  remote -t "$HOST" "cd \"\$HOME/$PROJECTS/$project\" && exec tmux new-session -A -s $session"
+}
+
+run_in_project() {
+  local command="$1"
+  choose_project "${2:-}"
+  remote -o BatchMode=yes "$HOST" "bash -lc 'cd \"\$HOME/$PROJECTS/$project\" && $command'"
+}
+
+sessions() {
+  remote -o BatchMode=yes "$HOST" "tmux list-sessions 2>/dev/null || echo 'no sessions'"
+}
+
+status() {
+  remote -o BatchMode=yes "$HOST" "PROJECTS=$PROJECTS PROJECT=$PROJECT bash -ls" <<'REMOTE'
+have() { command -v "$1" >/dev/null 2>&1; }
+echo "host: $(hostname)"
+echo "account: $(whoami)"
+echo "disk_free: $(df -h --output=avail "$HOME" | tail -1 | tr -d ' ')"
+echo "rustc: $(have rustc && rustc --version | cut -d' ' -f2 || echo absent)"
+echo "tmux: $(have tmux && tmux -V | cut -d' ' -f2 || echo absent)"
+echo "sessions: $(tmux list-sessions 2>/dev/null | wc -l | tr -d ' ')"
+if [ -n "$PROJECT" ]; then
+  dir="$HOME/$PROJECTS/$PROJECT"
+  echo "project: $([ -d "$dir" ] && echo "$dir" || echo absent)"
+  rig="$dir/target/release/codebox-rig"
+  echo "release_build: $([ -x "$rig" ] && date -r "$rig" '+%Y-%m-%d %H:%M' || echo absent)"
+fi
+echo "claude_cli: $(have claude && echo present || echo absent)"
+echo "model_server: $(curl -s -m 4 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health 2>/dev/null || echo unreachable)"
+if have codebox-rig && codebox-rig --check-local-model >/dev/null 2>&1; then
+  echo "model_access: coder authenticated"
+else
+  echo "model_access: unverified"
+fi
+REMOTE
+}
+
+main() {
+  case "${1:-}" in
+    help|-h|--help) usage; exit 0 ;;
+  esac
+  load_config
+  case "${1:-}" in
+    shell) [ $# -eq 1 ] || fail "$EXIT_USAGE" "shell takes no argument"; remote -t "$HOST" ;;
+    sessions) [ $# -eq 1 ] || fail "$EXIT_USAGE" "sessions takes no argument"; sessions ;;
+    status) [ $# -eq 1 ] || fail "$EXIT_USAGE" "status takes no argument"; status ;;
+    build) [ $# -le 2 ] || fail "$EXIT_USAGE" "build takes one project at most"; run_in_project "cargo build --release" "${2:-}" ;;
+    test) [ $# -le 2 ] || fail "$EXIT_USAGE" "test takes one project at most"; run_in_project "cargo test --workspace" "${2:-}" ;;
+    *) [ $# -le 1 ] || fail "$EXIT_USAGE" "unknown command '$1' (see: codebox-remote help)"; attach "${1:-}" ;;
+  esac
+}
+
+main "$@"

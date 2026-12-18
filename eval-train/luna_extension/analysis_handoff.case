@@ -1,0 +1,304 @@
+concurrency integration Kit-Cat 2e1b94d CorpusLoader.h, worker completion and cancellation
+@prompt
+Connect parallel file readers to the message-thread corpus sink. On the UI thread, start(count) supersedes the previous request and hands out one completion function per file, in input order. Each may be called concurrently, repeatedly, or after replacement or loader destruction. Accept only its first value. A null optional indicates failure. A worker must never publish. poll() on the UI thread returns false until every result of the current request is in and false if there is no pending request. Once ready, consume the request, invoke the configured sink synchronously exactly once, then return true. Empty batches are immediately ready.
+On success concatenate file buffers in input order. If any fail, return no samples and the smallest failing zero-based index. The sink may call poll or start recursively. Do not hold a lock across publication. Do not retain canceled or delivered file data in stale callbacks. Only completions run concurrently with UI operations, including loader destruction. Preserve the configured sink's mutable state. One loader per UI instance.
+@review
+The UI has exclusive ownership of which batch is current. A completion either uses a weak batch lease or checks a generation against weak shared state. Clearing the batch only after calling the sink erases a replacement triggered by the sink. Test a reentrant publication, old callbacks and reverse-order errors with duplicate submissions from real threads.
+@common
+#pragma once
+#include <functional>
+#include <vector>
+#include <optional>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <algorithm>
+#include <map>
+using Samples = std::vector<int>;
+using Value = std::optional<Samples>;
+struct Outcome {
+    Samples data;
+    int failure = -1;
+    bool operator==(const Outcome &) const = default;
+};
+using Done = std::function<void(Value)>;
+using Sink = std::function<void(Outcome)>;
+@start
+@@ loader.hpp
+#pragma once
+#include "context.hpp"
+class Loader {
+  public:
+    explicit Loader(Sink s) : publish(std::move(s)) {}
+    std::vector<Done> start(unsigned count);
+    bool poll();
+
+  private:
+    Sink publish;
+    Outcome pending;
+    unsigned left = 0;
+};
+@@ deliver.cpp
+#include "loader.hpp"
+std::vector<Done> Loader::start(unsigned count) {
+    pending = {};
+    left = count;
+    return std::vector<Done>(count, [this](Value v) {
+        if (v)
+            pending.data.insert(pending.data.end(), v->begin(), v->end());
+        --left;
+    });
+}
+bool Loader::poll() {
+    if (left)
+        return false;
+    publish(pending);
+    return true;
+}
+@fix
+@@ loader.hpp
+#pragma once
+#include "context.hpp"
+class Loader {
+  public:
+    explicit Loader(Sink s) : publish(std::move(s)) {}
+    std::vector<Done> start(unsigned count);
+    bool poll();
+
+  private:
+    Sink publish;
+    struct Batch {
+        std::mutex lock;
+        std::map<unsigned, Value> received;
+        unsigned total;
+    };
+    std::shared_ptr<Batch> active;
+};
+@@ deliver.cpp
+#include "loader.hpp"
+std::vector<Done> Loader::start(unsigned count) {
+    active = std::make_shared<Batch>();
+    active->total = count;
+    std::vector<Done> jobs;
+    for (unsigned i = 0; i < count; ++i)
+        jobs.push_back([w = std::weak_ptr<Batch>(active), i](Value v) {
+            if (auto batch = w.lock()) {
+                std::lock_guard g(batch->lock);
+                batch->received.try_emplace(i, std::move(v));
+            }
+        });
+    return jobs;
+}
+bool Loader::poll() {
+    if (!active)
+        return false;
+    Outcome result;
+    {
+        std::lock_guard guard(active->lock);
+        if (active->received.size() != active->total)
+            return false;
+        for (auto &[i, v] : active->received) {
+            if (!v) {
+                result = {{}, (int)i};
+                break;
+            }
+            result.data.insert(result.data.end(), v->begin(), v->end());
+        }
+    }
+    active.reset();
+    publish(std::move(result));
+    return true;
+}
+@alt
+@@ loader.hpp
+#pragma once
+#include "context.hpp"
+class Loader {
+  public:
+    explicit Loader(Sink s) : publish(std::move(s)) {}
+    std::vector<Done> start(unsigned count);
+    bool poll();
+
+  private:
+    Sink publish;
+    struct State {
+        std::mutex guard;
+        size_t epoch = 0;
+        bool pending = false;
+        std::vector<std::optional<Value>> slots;
+    };
+    std::shared_ptr<State> state = std::make_shared<State>();
+};
+@@ deliver.cpp
+#include "loader.hpp"
+std::vector<Done> Loader::start(unsigned count) {
+    std::lock_guard guard(state->guard);
+    state->pending = true;
+    state->slots.assign(count, {});
+    auto generation = ++state->epoch;
+    std::vector<Done> jobs;
+    for (unsigned i = 0; i < count; ++i)
+        jobs.emplace_back(
+            [weak = std::weak_ptr<State>(state), generation, i](Value v) {
+                auto s = weak.lock();
+                if (!s)
+                    return;
+                std::lock_guard g(s->guard);
+                if (s->pending && generation == s->epoch && !s->slots[i])
+                    s->slots[i].emplace(std::move(v));
+            });
+    return jobs;
+}
+bool Loader::poll() {
+    std::unique_lock guard(state->guard);
+    if (!state->pending || std::any_of(state->slots.begin(), state->slots.end(),
+                                       [](auto &item) { return !item; }))
+        return false;
+    state->pending = false;
+    auto values = std::move(state->slots);
+    guard.unlock();
+    Outcome outcome;
+    for (unsigned i = 0; i < values.size(); ++i) {
+        if (!*values[i]) {
+            outcome = {{}, (int)i};
+            break;
+        }
+        auto &v = **values[i];
+        outcome.data.insert(outcome.data.end(), v.begin(), v.end());
+    }
+    publish(std::move(outcome));
+    return true;
+}
+@bad
+@@ loader.hpp
+#pragma once
+#include "context.hpp"
+class Loader {
+  public:
+    explicit Loader(Sink s) : publish(std::move(s)) {}
+    std::vector<Done> start(unsigned count);
+    bool poll();
+
+  private:
+    Sink publish;
+    struct Batch {
+        std::mutex lock;
+        std::map<unsigned, Value> received;
+        unsigned total;
+    };
+    std::shared_ptr<Batch> active;
+};
+@@ deliver.cpp
+#include "loader.hpp"
+std::vector<Done> Loader::start(unsigned count) {
+    active = std::make_shared<Batch>();
+    active->total = count;
+    std::vector<Done> jobs;
+    for (unsigned i = 0; i < count; ++i)
+        jobs.push_back([w = std::weak_ptr<Batch>(active), i](Value v) {
+            if (auto batch = w.lock()) {
+                std::lock_guard g(batch->lock);
+                batch->received.try_emplace(i, std::move(v));
+            }
+        });
+    return jobs;
+}
+bool Loader::poll() {
+    if (!active)
+        return false;
+    Outcome result;
+    {
+        std::lock_guard guard(active->lock);
+        if (active->received.size() != active->total)
+            return false;
+        for (auto &[i, v] : active->received) {
+            if (!v) {
+                result = {{}, (int)i};
+                break;
+            }
+            result.data.insert(result.data.end(), v->begin(), v->end());
+        }
+    }
+    publish(std::move(result));
+    active.reset();
+    return true;
+}
+@example
+    std::vector<Outcome> out;
+    Loader loader([&](Outcome o) { out.push_back(o); });
+    auto run = loader.start(2);
+    run[1](Samples{2});
+    CHECK(!loader.poll());
+    run[0](Samples{1});
+    CHECK(loader.poll() && out == std::vector<Outcome>{{{1, 2}}});
+    CHECK(!loader.poll());
+@check
+    std::vector<Outcome> out;
+    std::vector<Done> late, next;
+    auto ui = std::this_thread::get_id();
+    {
+        Loader loader([&, n = 0](Outcome o) mutable {
+            CHECK(std::this_thread::get_id() == ui);
+            out.push_back(o);
+            if (++n == 1)
+                next = loader.start(3);
+            else
+                CHECK(!loader.poll());
+        });
+        CHECK(!loader.poll());
+        late = loader.start(2);
+        late[0](Samples{1});
+        loader.start(0);
+        late[1](Samples{2});
+        CHECK(loader.poll() && out == std::vector<Outcome>{Outcome{}});
+        next[2]({});
+        next[2](Samples{3});
+        next[0](Samples{});
+        CHECK(!loader.poll());
+        next[1]({});
+        CHECK(loader.poll() && out.back() == Outcome{{}, 1});
+        for (int round = 0; round < 16; round++) {
+            auto jobs = loader.start(24);
+            auto feed = [&](int base) {
+                for (int i = base; i >= 0; i -= 3) {
+                    jobs[i](Samples{round, i});
+                    jobs[i]({});
+                }
+            };
+            std::thread a(feed, 23), b(feed, 22), c(feed, 21);
+            late[0](Samples{88});
+            bool ready = loader.poll();
+            a.join();
+            b.join();
+            c.join();
+            CHECK((ready || loader.poll()) && !loader.poll());
+            Samples want;
+            for (int i = 0; i < 24; i++) {
+                want.push_back(round);
+                want.push_back(i);
+            }
+            CHECK(out.back() == Outcome{want});
+        }
+        CHECK(out.size() == 18);
+        late = loader.start(2);
+    }
+    for (auto &job : late)
+        job(Samples{123});
+    CHECK(out.size() == 18);
+    Loader another([&](Outcome o) { out.push_back(o); });
+    auto obsolete = another.start(16);
+    std::thread worker([&] {
+        for (auto &job : obsolete)
+            job(Samples{8});
+    });
+    auto current = another.start(1);
+    worker.join();
+    CHECK(!another.poll());
+    std::thread first([&] { current[0](Samples{9}); });
+    std::thread duplicate([&] { current[0](Samples{4}); });
+    first.join();
+    duplicate.join();
+    CHECK(another.poll() && !another.poll() && out.size() == 19);
+    CHECK(out.back() == Outcome{{9}} || out.back() == Outcome{{4}});
+@client
+#include "loader.hpp"

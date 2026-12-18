@@ -1,0 +1,107 @@
+{
+  "check": {
+    "calls": 2,
+    "corrections": 0,
+    "delivery": "state-aware",
+    "edits": [
+      "frame_clock.hpp"
+    ],
+    "evidence": "1b0969b437b90b33f96627f445264b17476151cd0113f697a4cc308055df9b85",
+    "grade": "pass",
+    "handoff": "answered",
+    "plan": "54df30b60c7d813004c019e8688d375a737922d4a819cc3e5d96cd27a1482a3e",
+    "release": {
+      "binary": "a401d9187127ecb23bd65b50e0e6a3a823a560b60b466e83bdb3b66cc1eea294",
+      "decision": "aa032f9a769c7c0624ebdd3fd7e7272f1de14685aebe3266b482e2618976df55",
+      "sequence": 1
+    },
+    "search": false,
+    "tokens": 34629
+  },
+  "model": "gpt-6-luna",
+  "effort": "low",
+  "cli": {
+    "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+    "host_sha256": "9b538e1b7d8dcc8163679737a7195ace0b2a0fd5c00a460c403455180e52330f",
+    "version": "codex-cli 0.178.0"
+  },
+  "image": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04",
+  "controller": "1db92590281ca20a97e3c1c9f80a749feb0e2e86b656e91c7f2c50b13ac0ec64",
+  "separate_scripted_controls": {
+    "recovered": {
+      "calls": 3,
+      "edits": [
+        "frame_clock.hpp"
+      ],
+      "scripted": true,
+      "states": [
+        {
+          "changed": [],
+          "correction": false,
+          "editable": [
+            "frame_clock.hpp"
+          ],
+          "phase": "initial"
+        },
+        {
+          "changed": [],
+          "correction": true,
+          "editable": [
+            "frame_clock.hpp"
+          ],
+          "phase": "followup"
+        },
+        {
+          "changed": [
+            "frame_clock.hpp"
+          ],
+          "correction": false,
+          "editable": [
+            "frame_clock.hpp"
+          ],
+          "phase": "followup"
+        }
+      ],
+      "status": "pass"
+    },
+    "no_action": {
+      "calls": 2,
+      "edits": [],
+      "scripted": true,
+      "states": [
+        {
+          "changed": [],
+          "correction": false,
+          "editable": [
+            "frame_clock.hpp"
+          ],
+          "phase": "initial"
+        },
+        {
+          "changed": [],
+          "correction": true,
+          "editable": [
+            "frame_clock.hpp"
+          ],
+          "phase": "followup"
+        }
+      ],
+      "status": "missing_edit"
+    }
+  },
+  "panel_plan": "d586c1b954c4cfcd7bbf799e89077d98b8842dce924ae4483bd85c1dd612ca53",
+  "panel_assignments_dispatched": 0,
+  "solver_seconds": 26.093,
+  "sources": {
+    "luna/production.py": "d64e540a37a50e2984a55e7a7d619f4d9ffb92dfd709bd9e393267135ba0ea80",
+    "drive_luna_production.py": "f030081c830f1cd232868eab07fe99ca6efc6d4cf90bfde88a1390a0fe7e2fc2",
+    "luna/cli_study.py": "f85ff8cf5f531d65c2f61cb9caafdbc4d9e357f52b45f666d0fb2727be046616",
+    "luna/cli_host.py": "353b116571ff2f104c70d4470402b47227c8f8ab6cc489543a45798b4004eac3",
+    "paired/delivery.py": "03766ada2d0c00d9f4d5822bcea8201e22eb574595fd097be1c372b0dda1d077",
+    "luna/report.py": "29a16fb785b748710ce0b4674c5c1bf295a7ff47ff5bf3763c0e3bdea5a6ccaa",
+    "rrsi/transport.py": "c4b47be98ee35270580e4ab20d0948c3b088fe94ff7be5307f4a1a507979d95e",
+    "eval_suite/campaign.py": "7f083b29112be2e90c42f0de3d4ad16b747c4c9d57d76a8f65b011d876b7585d",
+    "advance_luna.py": "72db05b46c6874b2117a3f894de480fd59dd578c2a64f2553846dbcc56641835",
+    "luna/recovery.py": "33a828588cda9d5458cee5a324bffda1cfe4f76a104727e8a865ba7209b8eb10"
+  }
+}

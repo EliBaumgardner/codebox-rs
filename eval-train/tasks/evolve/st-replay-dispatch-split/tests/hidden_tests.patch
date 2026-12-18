@@ -1,8 +1,6 @@
-diff --git a/Tests/Integration/GraphTests.cpp b/Tests/Integration/GraphTests.cpp
-index 37753b1..811d55a 100644
 --- a/Tests/Integration/GraphTests.cpp
 +++ b/Tests/Integration/GraphTests.cpp
-@@ -1722,6 +1722,75 @@ static std::string traversalWithMain(const std::string& mainBody)
+@@ -1722,6 +1722,77 @@
             + mainBody + "\n    }\n};\n";
  }
  
@@ -70,6 +68,8 @@ index 37753b1..811d55a 100644
 +
 +    addEveryPlaybackMechanic(processor);
 +
++    processor.tempoParameter.store(1.0f);
++
 +    processor.snapshots.publishScript(nullptr);
 +
 +    CHECK(playProcessor(processor) == playedBeforeTheSplit);
@@ -78,7 +78,7 @@ index 37753b1..811d55a 100644
  TEST_CASE("the note preview tool pauses the live walk, and a plugin not synced to the host resumes it where it paused", "[graph][playback][preview]")
  {
      constexpr int toolFromBlock  = 100;
-@@ -2552,3 +2621,170 @@ TEST_CASE("a chord wider than a block's MIDI room drops its extra voices, stays
+@@ -2552,3 +2623,170 @@
      CHECK(largestBlockBytes <= NoteBudget::hostReserveBytes);
      CHECK(processor.bridge.notesDropped.load());
  }

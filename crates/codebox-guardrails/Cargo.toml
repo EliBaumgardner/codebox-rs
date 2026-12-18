@@ -11,3 +11,5 @@ regex.workspace = true
 serde.workspace = true
 similar.workspace = true
 thiserror.workspace = true
+tree-sitter.workspace = true
+tree-sitter-cpp.workspace = true

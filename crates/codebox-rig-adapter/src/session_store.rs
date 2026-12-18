@@ -16,10 +16,10 @@
 //!    untruncated transcripts and handpick specific turns into `.codebox/eval-ledger/capsules/`
 //!    while blocking accidental `heldout` leakage.
 
+use crate::RunTraceEvent;
 use crate::cassette::scrub_secrets;
 use crate::ledger::{FailureCapsule, FailureLedger};
-use crate::RunTraceEvent;
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -235,7 +235,10 @@ impl SessionStore {
             (dbx_sessions, "dropbox".to_string())
         } else {
             fs::create_dir_all(&self.cfg.local_archive_dir)?;
-            (self.cfg.local_archive_dir.clone(), "local_archive".to_string())
+            (
+                self.cfg.local_archive_dir.clone(),
+                "local_archive".to_string(),
+            )
         };
 
         let gz_dest = dest_dir.join(format!("{safe}.jsonl.gz"));
@@ -464,7 +467,10 @@ impl SessionStore {
     pub fn find_session_trace(&self, id_or_prefix: &str) -> Result<PathBuf> {
         let needle = id_or_prefix.trim();
         let mut candidates = Vec::new();
-        let mut dirs = vec![self.cfg.active_dir.clone(), self.cfg.local_archive_dir.clone()];
+        let mut dirs = vec![
+            self.cfg.active_dir.clone(),
+            self.cfg.local_archive_dir.clone(),
+        ];
         if let Some(dbx) = self.cfg.dropbox_sessions_dir() {
             dirs.push(dbx);
         }
@@ -494,7 +500,9 @@ impl SessionStore {
         }
 
         match candidates.len() {
-            0 => Err(anyhow!("Session `{needle}` not found in active, local archive, or Dropbox.")),
+            0 => Err(anyhow!(
+                "Session `{needle}` not found in active, local archive, or Dropbox."
+            )),
             1 => Ok(candidates.remove(0)),
             n => Err(anyhow!(
                 "Ambiguous session prefix `{needle}` matched {n} sessions; pass a more specific ID."
@@ -573,7 +581,9 @@ impl SessionStore {
             .unwrap_or_else(|| "workspace".to_string());
 
         // The checkout may have moved since the session. Unpinned cases need curation.
-        let commit = selected.extra.as_ref()
+        let commit = selected
+            .extra
+            .as_ref()
             .and_then(|extra| extra.get("start_commit"))
             .and_then(|value| value.as_str())
             .unwrap_or("unrecorded")
@@ -607,7 +617,12 @@ fn unix_now() -> u64 {
 
 pub(crate) fn clean_head(dir: &Path) -> Option<String> {
     let status = Command::new("git")
-        .args(["--no-optional-locks", "status", "--porcelain", "--ignore-submodules=none"])
+        .args([
+            "--no-optional-locks",
+            "status",
+            "--porcelain",
+            "--ignore-submodules=none",
+        ])
         .current_dir(dir)
         .output()
         .ok()?;
@@ -796,7 +811,9 @@ mod tests {
                 observations: vec![TraceObservation {
                     call_id: "c1".into(),
                     content: "short model view".into(),
-                    full_content: Some("complete untruncated build output line 1\nerror: undefined symbol".into()),
+                    full_content: Some(
+                        "complete untruncated build output line 1\nerror: undefined symbol".into(),
+                    ),
                 }],
                 usage: None,
                 extra: None,
@@ -840,9 +857,11 @@ mod tests {
         );
 
         // Anti-leakage guard: heldout rejected by default
-        assert!(store
-            .promote_to_capsule(sid, None, "build", "linker_error", "heldout", false, &root)
-            .is_err());
+        assert!(
+            store
+                .promote_to_capsule(sid, None, "build", "linker_error", "heldout", false, &root)
+                .is_err()
+        );
 
         // Valid handpick promotion into evolve
         let cap_path = store
@@ -893,7 +912,13 @@ mod tests {
             )
             .unwrap();
             let fifo = sessions_dir.join(format!("{id}.jsonl"));
-            assert!(Command::new("mkfifo").arg(&fifo).status().unwrap().success());
+            assert!(
+                Command::new("mkfifo")
+                    .arg(&fifo)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
             fifos.push(fifo);
         }
 

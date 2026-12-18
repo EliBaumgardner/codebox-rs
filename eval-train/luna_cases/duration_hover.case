@@ -1,0 +1,115 @@
+ui invariant SequenceTree e637b7e DurationArrowGestureTests.cpp, Control release
+@prompt
+With Control held, lock the duration overlay to the first arrow entered, even as hover changes or leaves the canvas. Pressing Control while hovering counts as entry. Clicking empty space with Control releases the lock and clears hover until another move. Releasing Control anywhere, including a toolbar key-up, hides the overlay. Repeated key-down must preserve the lock. move(-1) means no arrow, current returns -1 when hidden.
+@review
+The controller combines hover and keyboard events. Compare distinct hover and locked IDs with a three-state interaction. Re-arming on key repeat moves the overlay. Simulate off-canvas release and a second hover.
+@common
+#pragma once
+#include <optional>
+@start
+#pragma once
+#include "context.hpp"
+class Tool {
+    bool ctrl = false;
+    int hover = -1;
+
+  public:
+    void move(int i) { hover = i; }
+    void control(bool b) { ctrl = b; }
+    void emptyClick() { hover = -1; }
+    int current() const { return ctrl ? hover : -1; }
+};
+@fix
+#pragma once
+#include "context.hpp"
+class Tool {
+    bool down = false;
+    int hover = -1, locked = -1;
+
+  public:
+    void move(int i) {
+        hover = i;
+        if (down && locked == -1)
+            locked = i;
+    }
+    void control(bool b) {
+        if (b != down) {
+            down = b;
+            locked = b ? hover : -1;
+        }
+    }
+    void emptyClick() { hover = locked = -1; }
+    int current() const { return locked; }
+};
+@alt
+#pragma once
+#include "context.hpp"
+class Tool {
+    int over = -1;
+    std::optional<int> held;
+
+  public:
+    void move(int i) {
+        over = i;
+        if (held == -1)
+            held = i;
+    }
+    void control(bool b) {
+        if (!b)
+            held.reset();
+        else if (!held)
+            held = over;
+    }
+    void emptyClick() {
+        over = -1;
+        if (held)
+            held = -1;
+    }
+    int current() const { return held.value_or(-1); }
+};
+@bad
+#pragma once
+#include "context.hpp"
+class Tool {
+    bool down = false;
+    int hover = -1, locked = -1;
+
+  public:
+    void move(int i) {
+        hover = i;
+        if (down && locked == -1)
+            locked = i;
+    }
+    void control(bool b) {
+        if (true) {
+            down = b;
+            locked = b ? hover : -1;
+        }
+    }
+    void emptyClick() { hover = locked = -1; }
+    int current() const { return locked; }
+};
+@example
+    Tool t;
+    t.control(true);
+    t.move(3);
+    t.move(9);
+    CHECK(t.current() == 3);
+@check
+    Tool t;
+    t.move(0);
+    CHECK(t.current() == -1);
+    t.control(true);
+    t.move(8);
+    t.control(true);
+    CHECK(t.current() == 0);
+    t.move(-1);
+    CHECK(t.current() == 0);
+    t.emptyClick();
+    CHECK(t.current() == -1);
+    t.move(7);
+    CHECK(t.current() == 7);
+    t.control(false);
+    CHECK(t.current() == -1);
+    t.control(true);
+    CHECK(t.current() == 7);

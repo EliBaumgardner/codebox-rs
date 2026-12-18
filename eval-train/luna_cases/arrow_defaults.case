@@ -1,0 +1,93 @@
+api integration SequenceTree e637b7e CanvasSettingsTests.cpp, arrow bindings
+@prompt
+When a new connection is added to a parent, use the current canvas defaults for its own duration and pitch binding. Decode each raw binding independently as Manual (0), Distance (1), or Grid (2), defaulting invalid values to Manual. Copy the current scale too. Changes to settings must leave existing arrows alone. Siblings may differ.
+@review
+A connection factory reads canvas settings. Compare enum bounds checks with explicit decoding. Copying the first sibling loses later setting changes. Verify invalid fields and preserved prior defaults.
+@common
+#pragma once
+#include <vector>
+#include <map>
+enum Mode { Manual, Distance, Grid };
+struct Settings {
+    int time, pitch, scale;
+};
+struct Arrow {
+    Mode time, pitch;
+    int scale;
+    bool operator==(const Arrow &) const = default;
+};
+@start
+#pragma once
+#include "context.hpp"
+struct Graph {
+    Settings settings{};
+    std::map<int, std::vector<Arrow>> edges;
+    void add(int parent) { edges[parent].push_back({Manual, Manual, 1}); }
+};
+@fix
+#pragma once
+#include "context.hpp"
+struct Graph {
+    Settings settings{};
+    std::map<int, std::vector<Arrow>> edges;
+    static Mode mode(int n) {
+        return n < 0 || n > 2 ? Manual : static_cast<Mode>(n);
+    }
+    void add(int parent) {
+        edges[parent].push_back(
+            {mode(settings.time), mode(settings.pitch), settings.scale});
+    }
+};
+@alt
+#pragma once
+#include "context.hpp"
+struct Graph {
+    Settings settings{};
+    std::map<int, std::vector<Arrow>> edges;
+    void add(int p) {
+        auto read = [](int n) {
+            switch (n) {
+            case 1:
+                return Distance;
+            case 2:
+                return Grid;
+            default:
+                return Manual;
+            }
+        };
+        auto [t, k, s] = settings;
+        edges[p].emplace_back(read(t), read(k), s);
+    }
+};
+@bad
+#pragma once
+#include "context.hpp"
+struct Graph {
+    Settings settings{};
+    std::map<int, std::vector<Arrow>> edges;
+    static Mode mode(int n) {
+        return n < 0 || n > 2 ? Manual : static_cast<Mode>(n);
+    }
+    void add(int parent) {
+        if (!edges[parent].empty())
+            return edges[parent].push_back(edges[parent].front());
+        edges[parent].push_back(
+            {mode(settings.time), mode(settings.pitch), settings.scale});
+    }
+};
+@example
+    Graph g;
+    g.settings = {2, 1, 50};
+    g.add(1);
+    CHECK(g.edges.at(1).at(0) == Arrow{Grid, Distance, 50});
+@check
+    Graph g;
+    g.settings = {-1, 2, 6};
+    g.add(2);
+    g.settings = {1, 7, 8};
+    g.add(2);
+    g.settings = {2, 0, 9};
+    g.add(3);
+    CHECK(g.edges.at(2) ==
+          std::vector<Arrow>{{Manual, Grid, 6}, {Distance, Manual, 8}});
+    CHECK(g.edges.at(3).at(0) == Arrow{Grid, Manual, 9});

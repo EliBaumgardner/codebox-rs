@@ -8,22 +8,29 @@ pub mod bridge_driver;
 pub mod cassette;
 pub mod checks;
 pub mod claude_cli;
+mod claude_native;
 pub mod cli_driver;
 pub mod compaction;
 pub mod config;
 pub mod directives;
 pub mod flow_gate;
+mod kernel_correction;
 pub mod kernel_directives;
 pub mod kernel_flow;
 pub mod kernel_guardrails;
 mod kernel_hold;
-mod kernel_navigation;
 pub mod kernel_models;
+mod kernel_navigation;
 pub mod kernel_policy;
+pub mod kernel_recovery;
+mod kernel_required;
 pub mod kernel_response;
 pub mod kernel_run;
+mod read_references;
+pub use read_references::ReadSavings;
 pub mod kernel_session;
 pub mod kernel_tools;
+pub mod kernel_verification;
 pub mod kernel_view;
 pub mod ledger;
 pub mod model_driver;
@@ -32,50 +39,54 @@ pub mod provider_usage;
 pub mod session_store;
 pub mod workflow_runner;
 
-pub use checks::{harness_tool_definitions, head_tail_truncate, reply_path_problems, ToolExecutionResult, MAX_STOP_HOLDS};
 pub use bridge_driver::{
-    run_nudge_command, BridgeConfig, BridgeDriver, BridgeSettings, BridgeTurnRequest,
-    DEFAULT_MACOS_NOTIFY_CMD,
+    BridgeConfig, BridgeDriver, BridgeSettings, BridgeTurnRequest, DEFAULT_MACOS_NOTIFY_CMD,
+    run_nudge_command,
 };
-pub use cassette::{scrub_json, scrub_secrets, CassetteEffectLogger, CassetteEffectRecord};
+pub use cassette::{CassetteEffectLogger, CassetteEffectRecord, scrub_json, scrub_secrets};
+pub use checks::{
+    MAX_STOP_HOLDS, ToolExecutionResult, harness_tool_definitions, head_tail_truncate,
+    reply_path_problems,
+};
 pub use claude_cli::{ClaudeCliConfig, ClaudeCliDriver};
 pub use cli_driver::{
-    build_cli_driver, build_cli_driver_with_state, AgyCliBackend, ClaudeCliBackend, CliBackend,
-    CliInvocation, CliSessionState, CodexCliBackend, GeminiCliBackend, SubprocessCliDriver,
+    AgyCliBackend, ClaudeCliBackend, CliBackend, CliInvocation, CliSessionState, CodexCliBackend,
+    GeminiCliBackend, SubprocessCliDriver, build_cli_driver, build_cli_driver_with_state,
 };
 pub use compaction::{
-    compact_messages_if_needed, estimate_message_tokens, extract_side_constraints, mask_stale_observations,
-    CompactionConfig, CompactionReport, ObservationMaskReport, COMPACTION_SAFETY_RESERVE_TOKENS,
-    DEFAULT_COMPACTION_TARGET_TOKENS,
+    COMPACTION_SAFETY_RESERVE_TOKENS, CompactionConfig, CompactionReport,
+    DEFAULT_COMPACTION_TARGET_TOKENS, ObservationMaskReport, compact_messages_if_needed,
+    estimate_message_tokens, extract_side_constraints, mask_stale_observations,
 };
 pub use config::{
     HarnessConfig, ModelProviderConfig, SubagentFactory, TurnClassifierChoice, TurnProfileOverride,
+    default_codebox_dir,
 };
-pub use directives::{ProjectDirectives, DIRECTIVES_TAG, SESSION_STATE_TAG};
+pub use directives::{DIRECTIVES_TAG, ProjectDirectives, SESSION_STATE_TAG};
 pub use flow_gate::flow_tool_event;
-pub use workflow_runner::ModelStageRunner;
-pub use ledger::{assign_split, FailureCapsule, FailureLedger};
+pub use ledger::{FailureCapsule, FailureLedger, assign_split};
 pub use model_driver::{ModelTurnDriver, ModelTurnResponse, ScriptedDriver};
 pub use provider_usage::{
-    compute_sync_provider_usage, estimate_cost_usd, fetch_provider_usage, provider_usage_label,
-    ProviderUsageQuery, ProviderUsageSnapshot,
+    ProviderUsageQuery, ProviderUsageSnapshot, compute_sync_provider_usage, estimate_cost_usd,
+    fetch_provider_usage, provider_usage_label,
 };
 pub use session_store::{
-    detect_dropbox_root, read_trace_events_from_path, truncate_preview, FinalizeReport,
-    SessionMetadata, SessionStore, SessionStoreConfig, SyncReport,
+    FinalizeReport, SessionMetadata, SessionStore, SessionStoreConfig, SyncReport,
+    detect_dropbox_root, read_trace_events_from_path, truncate_preview,
 };
+pub use workflow_runner::ModelStageRunner;
 
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use codebox_guardrails::{AgentRole, GuardVerdict, MovedBlockCheck, TestsDelegationGuard};
 use codebox_runtime::{
-    profile_from_classification, ClassifierOutcome, JevTurnClassifier, PermissionMode, TurnProfile,
-    GUARD_MOVED_BLOCK, GUARD_TESTS_DELEGATION,
+    ClassifierOutcome, GUARD_MOVED_BLOCK, GUARD_TESTS_DELEGATION, JevTurnClassifier,
+    PermissionMode, TurnProfile, profile_from_classification,
 };
-use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TraceToolCall {
@@ -297,7 +308,10 @@ impl TurnPolicyBridge {
 
 pub(crate) fn is_cxx_source_path(path: &Path) -> bool {
     matches!(
-        path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()).as_deref(),
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .as_deref(),
         Some("cpp" | "cc" | "cxx" | "h" | "hpp" | "c")
     )
 }
@@ -347,6 +361,8 @@ pub struct HeadlessRunOutput {
     #[serde(default)]
     pub guardrail_interventions: usize,
     #[serde(default)]
+    pub read_savings: ReadSavings,
+    #[serde(default)]
     pub touched_files: Vec<String>,
     #[serde(default)]
     pub prompt_tokens: u64,
@@ -372,8 +388,14 @@ pub struct HeadlessRunOutput {
 /// The policy the heuristic gives `prompt` in `config`'s project, with the explicit overrides: what a turn runs
 /// under when no classifier is asked.
 pub fn heuristic_turn_policy(prompt: &str, config: &HarnessConfig) -> TurnPolicyBridge {
-    let backend = if detect_cxx_workspace(&config.project_dir) { "cxx" } else { "general" };
-    let profile = config.turn_profile_override.apply_to(TurnProfile::classify_heuristic(prompt, backend));
+    let backend = if detect_cxx_workspace(&config.project_dir) {
+        "cxx"
+    } else {
+        "general"
+    };
+    let profile = config
+        .turn_profile_override
+        .apply_to(TurnProfile::classify_heuristic(prompt, backend));
     let mut policy = TurnPolicyBridge::from_profile_for_project(profile, &config.project_dir);
     policy.classifier = ClassifierOutcome::Heuristic;
     policy
@@ -399,7 +421,11 @@ impl HarnessRunner {
     /// Decides the turn's policy: the classifier `config.turn_classifier` names (Jev with its
     /// confidence floors, or the heuristic), then the explicit overrides. A Jev failure falls
     /// back to the heuristic and is recorded on the bridge, never hidden.
-    pub async fn classify_turn(&mut self, prompt: &str, config: &HarnessConfig) -> TurnPolicyBridge {
+    pub async fn classify_turn(
+        &mut self,
+        prompt: &str,
+        config: &HarnessConfig,
+    ) -> TurnPolicyBridge {
         let backend = if detect_cxx_workspace(&config.project_dir) {
             "cxx"
         } else {
@@ -438,7 +464,6 @@ impl HarnessRunner {
         policy.classifier = outcome;
         policy
     }
-
 }
 
 impl Default for HarnessRunner {
@@ -457,6 +482,8 @@ pub struct SessionSnapshot {
     pub first_prompt_preview: String,
     pub last_prompt: Option<String>,
     pub prompts_completed: usize,
+    #[serde(default)]
+    pub total_read_savings: ReadSavings,
     pub total_guardrail_interventions: usize,
     pub touched_files: Vec<String>,
     #[serde(default)]
@@ -519,10 +546,16 @@ pub struct InteractiveSession {
     /// The last prompt's model steps through a command-line backend: (sent as only the new messages of a
     /// resumed session, sent as the whole conversation). Both zero for a backend that is not a command line.
     pub last_turn_steps: (u64, u64),
+    pub last_read_savings: ReadSavings,
+    pub total_read_savings: ReadSavings,
 }
 
 impl InteractiveSession {
-    pub fn new(session_id: impl Into<String>, config: HarnessConfig, trace_out: Option<PathBuf>) -> Self {
+    pub fn new(
+        session_id: impl Into<String>,
+        config: HarnessConfig,
+        trace_out: Option<PathBuf>,
+    ) -> Self {
         let started_at = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -543,6 +576,8 @@ impl InteractiveSession {
             last_prompt: None,
             prompts_completed: 0,
             total_guardrail_interventions: 0,
+            total_read_savings: ReadSavings::default(),
+            last_read_savings: ReadSavings::default(),
             touched_files: Vec::new(),
             total_prompt_tokens: 0,
             total_completion_tokens: 0,
@@ -579,6 +614,8 @@ impl InteractiveSession {
             last_prompt: snapshot.last_prompt,
             prompts_completed: snapshot.prompts_completed,
             total_guardrail_interventions: snapshot.total_guardrail_interventions,
+            total_read_savings: snapshot.total_read_savings,
+            last_read_savings: ReadSavings::default(),
             touched_files: snapshot.touched_files,
             total_prompt_tokens: snapshot.total_prompt_tokens,
             total_completion_tokens: snapshot.total_completion_tokens,
@@ -605,6 +642,7 @@ impl InteractiveSession {
             last_prompt: self.last_prompt.clone(),
             prompts_completed: self.prompts_completed,
             total_guardrail_interventions: self.total_guardrail_interventions,
+            total_read_savings: self.total_read_savings,
             touched_files: self.touched_files.clone(),
             total_prompt_tokens: self.total_prompt_tokens,
             total_completion_tokens: self.total_completion_tokens,
@@ -628,7 +666,8 @@ impl InteractiveSession {
 
     /// Fresh (non-cached-read) tokens consumed across the session.
     pub fn new_session_tokens(&self) -> u64 {
-        self.total_prompt_tokens.saturating_sub(self.total_cache_read_tokens)
+        self.total_prompt_tokens
+            .saturating_sub(self.total_cache_read_tokens)
             + self.total_completion_tokens
     }
 
@@ -741,6 +780,8 @@ impl InteractiveSession {
     pub fn clear_history(&mut self) {
         self.history.clear();
         self.context_tokens = 0;
+        self.total_read_savings = ReadSavings::default();
+        self.last_read_savings = ReadSavings::default();
         self.total_prompt_tokens = 0;
         self.total_completion_tokens = 0;
         self.total_cache_read_tokens = 0;
@@ -752,11 +793,21 @@ impl InteractiveSession {
         }
     }
 
-    /// How the last prompt's conversation reached a command-line model, for the status line: `None` for a
-    /// backend that is not a command line.
+    /// CLI continuity and repeated reads replaced in the last prompt's requests.
     pub fn last_turn_history_note(&self) -> Option<String> {
         let (resumed, full) = self.last_turn_steps;
-        (resumed + full > 0).then(|| format!("sent={full} full/{resumed} resumed"))
+        let mut notes = Vec::new();
+        if resumed + full > 0 {
+            notes.push(format!("sent={full} full/{resumed} resumed"));
+        }
+        if self.config.turn_profile_override.deduplicate_reads {
+            let stats = self.last_read_savings;
+            notes.push(format!(
+                "read_refs={} bytes_removed={}",
+                stats.references, stats.bytes_removed
+            ));
+        }
+        (!notes.is_empty()).then(|| notes.join(" "))
     }
 
     pub fn cli_session_state_snapshot(&self) -> CliSessionState {
@@ -831,23 +882,46 @@ impl InteractiveSession {
         let policy = self.runner.classify_turn(prompt, &self.config).await;
         let tokio = tokio::runtime::Handle::current();
         let links = kernel_models::SessionLinks {
-            bridge: Some(self.bridge_settings.to_config(&self.config.project_dir, &self.config.provider.model, self.bridge_chat_key())),
+            bridge: Some(self.bridge_settings.to_config(
+                &self.config.project_dir,
+                &self.config.provider.model,
+                self.bridge_chat_key(),
+            )),
             command_line: Some(Arc::clone(&self.cli_session_state)),
         };
-        let run = kernel_run::KernelRun::with_policy(self.config.clone(), &self.session_id, policy, links, tokio.clone()).await?;
+        let run = kernel_run::KernelRun::with_policy(
+            self.config.clone(),
+            &self.session_id,
+            policy,
+            links,
+            tokio.clone(),
+        )
+        .await?;
         let stop = StopOnDrop(Arc::new(std::sync::atomic::AtomicBool::new(false)));
-        let turn = kernel_run::SessionTurn { earlier: self.history.clone(), stop: stop.0.clone() };
+        let turn = kernel_run::SessionTurn {
+            earlier: self.history.clone(),
+            spent: self.total_session_tokens(),
+            stop: stop.0.clone(),
+        };
         let before = self.cli_session_state_snapshot();
-        let (session_id, trace_out, asked) = (self.session_id.clone(), self.trace_out.clone(), prompt.to_string());
-        let ended = tokio::task::spawn_blocking(move || kernel_run::run_session_turn(run, &session_id, &asked, trace_out, tokio, turn))
-            .await
-            .map_err(|failure| anyhow!("the turn's run ended without a result: {failure}"))??;
+        let (session_id, trace_out, asked) = (
+            self.session_id.clone(),
+            self.trace_out.clone(),
+            prompt.to_string(),
+        );
+        let ended = tokio::task::spawn_blocking(move || {
+            kernel_run::run_session_turn(run, &session_id, &asked, trace_out, tokio, turn)
+        })
+        .await
+        .map_err(|failure| anyhow!("the turn's run ended without a result: {failure}"))??;
         self.history = ended.conversation;
         let run_res = ended.output;
         let after = self.cli_session_state_snapshot();
         self.last_turn_steps = (
             after.resumed_steps.saturating_sub(before.resumed_steps),
-            after.full_history_steps.saturating_sub(before.full_history_steps),
+            after
+                .full_history_steps
+                .saturating_sub(before.full_history_steps),
         );
 
         // Propagate any `change_directory` move back into the persistent session.
@@ -857,6 +931,8 @@ impl InteractiveSession {
         }
         self.last_prompt = Some(prompt.to_string());
         self.prompts_completed += 1;
+        self.last_read_savings = run_res.read_savings;
+        self.total_read_savings.add(run_res.read_savings);
         self.total_guardrail_interventions += run_res.guardrail_interventions;
         self.total_prompt_tokens += run_res.prompt_tokens;
         self.total_completion_tokens += run_res.completion_tokens;

@@ -126,7 +126,7 @@ pub use jev::{JevCredential, JevTurnClassifier};
 mod jev {
     use super::TurnClassification;
     use crate::profile::TurnMode;
-    use anyhow::{anyhow, Result};
+    use anyhow::{Result, anyhow};
     use rig_typesafeai::{Choice, ChoiceAnswer, Evaluate, Jev, JevConfig, Noul, NoulAnswer, Query};
     use serde::{Deserialize, Serialize};
     use std::path::PathBuf;
@@ -298,7 +298,8 @@ mod jev {
                 "Does the request ask the agent to change, create or delete files in the project now, rather than only describe, review or plan a change?",
             )
             .map_err(|e| anyhow!("jev writes question: {e}"))?;
-            let state = serde_json::json!({ "request": prompt, "project_language_backend": backend });
+            let state =
+                serde_json::json!({ "request": prompt, "project_language_backend": backend });
             let model = self.jev.evaluation();
             let call = model.evaluate(
                 &state,
@@ -334,11 +335,17 @@ mod jev {
         fn openrouter_keys_go_to_openrouter_with_its_model_name() {
             assert_eq!(
                 route("sk-or-v1-x", Some("https://api.typesafe.ai/v1"), None),
-                (OPENROUTER_ENDPOINT.to_string(), OPENROUTER_MODEL.to_string())
+                (
+                    OPENROUTER_ENDPOINT.to_string(),
+                    OPENROUTER_MODEL.to_string()
+                )
             );
             assert_eq!(
                 route("tj_x", Some("https://api.typesafe.ai/v1"), None),
-                ("https://api.typesafe.ai/v1/systemone".to_string(), DEFAULT_MODEL.to_string())
+                (
+                    "https://api.typesafe.ai/v1/systemone".to_string(),
+                    DEFAULT_MODEL.to_string()
+                )
             );
             assert_eq!(route("sk-or-v1-x", None, Some("m".into())).1, "m");
         }
@@ -353,7 +360,10 @@ mod jev {
                 systemone_endpoint(Some("https://x.test/v1/systemone/")),
                 "https://x.test/v1/systemone"
             );
-            assert_eq!(systemone_endpoint(None), "https://api.typesafe.ai/v1/systemone");
+            assert_eq!(
+                systemone_endpoint(None),
+                "https://api.typesafe.ai/v1/systemone"
+            );
         }
     }
 }
@@ -392,7 +402,10 @@ mod tests {
             heuristic("make the play button larger"),
         );
         assert_eq!(write_profile.mode, TurnMode::Code);
-        assert_eq!(write_profile.permission_mode, PermissionMode::WorkspaceWrite);
+        assert_eq!(
+            write_profile.permission_mode,
+            PermissionMode::WorkspaceWrite
+        );
         assert!(write_profile.guard_active(crate::profile::GUARD_STOP_GATES));
     }
 

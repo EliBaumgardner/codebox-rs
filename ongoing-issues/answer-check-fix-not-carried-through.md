@@ -1,6 +1,6 @@
 # A research answer the answer check sends back is rarely corrected
 
-**Priority:** P1. **Status:** Open. The harness now tells the person when an answer goes out unpassed; the agent still does not carry the check's fix through.
+**Priority:** P1. **Status:** Open. The harness tells the person when an answer goes out unpassed, a reply after a hold replaces the held one, and a call written as an unclosed `<tool_calls>` block now runs (2026-12-18). Still open: in the four-turn replay of 2026-12-18 both research answers went out after `answer_check` sent them back, so the agent still does not carry the check's fix through.
 
 ## What happens
 
@@ -42,6 +42,9 @@ Each fails with its source line put back.
 
 ## What would settle it
 
-- A turn where the agent, told `fixIdeaDone`, rewrites the verdict on the owner's sense of the idea and the check passes it. The directive now says to name both senses and judge by the wider one (changed 2026-12-10; not yet seen live).
-- The driver's repair covering a tool call written as `<tool_calls>` JSON text, with the live case added to its tests.
-- A model that ends without a reply after a hold is sent back once more, instead of the run ending with the held draft and a note.
+- A live turn where the agent, sent back by `answer_check`, corrects the answer and the check passes it. Seen once after SequenceTree's `.claude/CLAUDE.md` stated the term (2026-12-10); not seen in the 2026-12-18 replay, where both research answers were released unpassed.
+
+## Settled
+
+- **The call written as text (2026-12-18).** The live reply was `<tool_calls>[{"name":"run_tree",...}]</tool_calls>` with the call object missing its last `}` (SequenceTree `flow/sessions/.../codebox-rig-headless/history/000010.json`). `parse_optimistic_turn` (`cli_driver.rs`) now closes a block's open containers before asking for a repair turn, which only some backends have. Test: `cli_driver::tests::a_tool_call_block_missing_its_last_brace_is_closed_into_the_call`, which fails with the closing branch removed.
+- **The agent that ends silently after a hold (2026-12-18).** It is no longer sent back. Sending an empty reply back made the model write its whole answer again, which the owner saw as a repeated reply. The held reply is the answer, and the Stop step `answer-unpassed` says when it did not pass. `ask_response` (`kernel_response.rs`) and `answer_with_held` (`kernel_run.rs`); tests `an_empty_reply_after_the_flow_held_one_stands` and `a_reply_after_a_hold_replaces_the_held_one_and_a_held_reply_stands_when_nothing_follows`.

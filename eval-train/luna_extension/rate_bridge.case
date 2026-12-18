@@ -1,0 +1,293 @@
+audio design Kit-Cat 2e1b94d SliceAnalysis.cpp, length and sample-rate interpolation
+@prompt
+Replace the whole-file converter with a streaming stereo-to-mono bridge. reset(sourceHz,targetHz) starts a fresh stream. Each push appends a span of stereo pairs whose mono value is the mean of left and right. Output index j starts at 0 and samples source position j*sourceHz/targetHz. Use cubic Lagrange interpolation on indices i-1 through i+2 where i is the exact floor of that position. Clamp missing endpoint indices to the nearest sample. Before finish, emit every position with i+2 already received and no others (even at integer positions). finish emits the rest with position strictly less than input length, exactly once. Empty streams are legal. Ignore further pushes after finish. reset discards any pending samples.
+Call Sink::emit in order before returning, with no dynamic allocation. Keep Bridge at most 256 bytes, no shared state, and retain no caller pointers. Rates are integers from 8000 through 192000, streams at most 100 million pairs, absolute channel values at most 10. Output tolerance 1e-7. Multiple bridges can be interleaved.
+@review
+The converter coordinates mixing, buffering, rational phase and end handling. Compare an absolute output counter and circular history with a relative clock and shifted taps. Clamping at each chunk's end emits before the rightmost tap has arrived. A whole-file polynomial oracle checks exact counts, independent instances, stream restarts and arbitrary chunk sizes.
+@common
+#pragma once
+#include <span>
+#include <cstdlib>
+#include <array>
+#include <cstdint>
+#include <cmath>
+#include <algorithm>
+struct Stereo {
+    double left, right;
+};
+struct Sink {
+    virtual void emit(double value) = 0;
+};
+@start
+@@ bridge.hpp
+#pragma once
+#include "context.hpp"
+class Bridge {
+  public:
+    void reset(int sourceHz, int targetHz);
+    void push(std::span<const Stereo>, Sink &);
+    void finish(Sink &);
+
+  private:
+    double phase = 0;
+};
+@@ convert.cpp
+#include "bridge.hpp"
+void Bridge::reset(int, int) { phase = 0; }
+void Bridge::push(std::span<const Stereo> block, Sink &sink) {
+    for (auto x : block)
+        sink.emit(x.left);
+}
+void Bridge::finish(Sink &) {}
+@fix
+@@ bridge.hpp
+#pragma once
+#include "context.hpp"
+class Bridge {
+  public:
+    void reset(int sourceHz, int targetHz);
+    void push(std::span<const Stereo>, Sink &);
+    void finish(Sink &);
+
+  private:
+    std::array<double, 4> ring{};
+    long long n = 0, position = 0;
+    int rate = 1, step = 1;
+    bool closed = false;
+    void pump(Sink &, bool);
+};
+@@ convert.cpp
+#include "bridge.hpp"
+void Bridge::reset(int source, int target) {
+    *this = Bridge{};
+    rate = target;
+    step = source;
+}
+void Bridge::push(std::span<const Stereo> block, Sink &out) {
+    if (closed)
+        return;
+    for (auto s : block) {
+        ring[n % 4] = .5 * (s.left + s.right);
+        ++n;
+        pump(out, false);
+    }
+}
+void Bridge::finish(Sink &out) {
+    if (!closed)
+        pump(out, true);
+    closed = true;
+}
+void Bridge::pump(Sink &out, bool tail) {
+    while (position / rate + (tail ? 0 : 2) < n) {
+        long long i = position / rate;
+        double t = double(position % rate) / rate;
+        auto sample = [&](int k) {
+            return ring[std::clamp(i + k, 0LL, n - 1) % 4];
+        };
+        double a = sample(-1), b = sample(0), c = sample(1), d = sample(2);
+        out.emit(-a * t * (t - 1) * (t - 2) / 6 +
+                 b * (t + 1) * (t - 1) * (t - 2) / 2 -
+                 c * (t + 1) * t * (t - 2) / 2 + d * (t + 1) * t * (t - 1) / 6);
+        position += step;
+    }
+}
+@alt
+@@ bridge.hpp
+#pragma once
+#include "context.hpp"
+class Bridge {
+  public:
+    void reset(int sourceHz, int targetHz);
+    void push(std::span<const Stereo>, Sink &);
+    void finish(Sink &);
+
+  private:
+    std::array<double, 4> taps{};
+    int from = 1, to = 1, phase = 0;
+    bool closed = false, empty = true;
+    void feed(double, Sink &);
+};
+@@ convert.cpp
+#include "bridge.hpp"
+void Bridge::reset(int source, int target) {
+    empty = true;
+    closed = false;
+    from = source;
+    to = target;
+    phase = 2 * to;
+}
+void Bridge::feed(double x, Sink &out) {
+    if (empty)
+        taps.fill(x);
+    empty = false;
+    for (int j = 0; j < 3; ++j)
+        taps[j] = taps[j + 1];
+    taps[3] = x;
+    while (phase < to) {
+        double t = 1. + double(phase) / to;
+        double d1 = taps[1] - taps[0], d2 = taps[2] - 2 * taps[1] + taps[0],
+               d3 = taps[3] - 3 * taps[2] + 3 * taps[1] - taps[0];
+        out.emit(taps[0] + t * (d1 + (t - 1) * (d2 / 2 + (t - 2) * d3 / 6)));
+        phase += from;
+    }
+    phase -= to;
+}
+void Bridge::push(std::span<const Stereo> block, Sink &out) {
+    if (!closed)
+        for (auto s : block)
+            feed((s.left + s.right) / 2, out);
+}
+void Bridge::finish(Sink &out) {
+    if (closed || empty) {
+        closed = true;
+        return;
+    }
+    closed = true;
+    feed(taps.back(), out);
+    feed(taps.back(), out);
+}
+@bad
+@@ bridge.hpp
+#pragma once
+#include "context.hpp"
+class Bridge {
+  public:
+    void reset(int sourceHz, int targetHz);
+    void push(std::span<const Stereo>, Sink &);
+    void finish(Sink &);
+
+  private:
+    std::array<double, 4> ring{};
+    long long n = 0, position = 0;
+    int rate = 1, step = 1;
+    bool closed = false;
+    void pump(Sink &, bool);
+};
+@@ convert.cpp
+#include "bridge.hpp"
+void Bridge::reset(int source, int target) {
+    *this = Bridge{};
+    rate = target;
+    step = source;
+}
+void Bridge::push(std::span<const Stereo> block, Sink &out) {
+    if (closed)
+        return;
+    for (auto s : block) {
+        ring[n % 4] = .5 * (s.left + s.right);
+        ++n;
+        pump(out, false);
+    }
+    pump(out, true);
+}
+void Bridge::finish(Sink &out) {
+    if (!closed)
+        pump(out, true);
+    closed = true;
+}
+void Bridge::pump(Sink &out, bool tail) {
+    while (position / rate + (tail ? 0 : 2) < n) {
+        long long i = position / rate;
+        double t = double(position % rate) / rate;
+        auto sample = [&](int k) {
+            return ring[std::clamp(i + k, 0LL, n - 1) % 4];
+        };
+        double a = sample(-1), b = sample(0), c = sample(1), d = sample(2);
+        out.emit(-a * t * (t - 1) * (t - 2) / 6 +
+                 b * (t + 1) * (t - 1) * (t - 2) / 2 -
+                 c * (t + 1) * t * (t - 2) / 2 + d * (t + 1) * t * (t - 1) / 6);
+        position += step;
+    }
+}
+@example
+    Bridge b;
+    b.reset(8000, 16000);
+    Recorder out;
+    Stereo frame{1, 5};
+    b.push({&frame, 1}, out);
+    b.finish(out);
+    CHECK(out.n == 2 && std::abs(out.samples[0] - 3) < 1e-7 &&
+          std::abs(out.samples[1] - 3) < 1e-7);
+@check
+    CHECK(sizeof(Bridge) <= 256);
+    Bridge b, second;
+    Recorder out, other;
+    std::array<Stereo, 1051> source;
+    unsigned seed = 88;
+    for (auto &x : source) {
+        seed = seed * 69069 + 1;
+        x = {int(seed % 101) / 10., -int((seed >> 8) % 101) / 10.};
+    }
+    for (int from : {8000, 44100, 48000, 192000})
+        for (int to : {8000, 32000, 44100, 192000}) {
+            b.reset(from, to);
+            out.n = 0;
+            second.reset(11025, 11025);
+            other.n = 0;
+            auto count = [&](int length) {
+                return (std::max(0, length) * to + from - 1) / from;
+            };
+            int n = 0;
+            while (n < 1051) {
+                int width = std::min(1051 - n, 1 + (n * 7) % 41);
+                b.push({source.data() + n, (size_t)width}, out);
+                n += width;
+                b.push({}, out);
+                CHECK(out.n == count(n - 2));
+                second.push({source.data(), 1}, other);
+            }
+            b.finish(out);
+            b.finish(out);
+            b.push(source, out);
+            CHECK(out.n == count(1051));
+            second.finish(other);
+            CHECK(other.n > 0 &&
+                  std::abs(other.samples[0] -
+                           (source[0].left + source[0].right) / 2) < 1e-7);
+            for (int j = 0; j < out.n; ++j) {
+                long long q = 1LL * j * from;
+                int i = q / to;
+                double t = double(q % to) / to, v = 0;
+                for (int k = -1; k <= 2; ++k) {
+                    auto p = source[std::clamp(i + k, 0, 1050)];
+                    double term = (p.left + p.right) / 2;
+                    for (int l = -1; l <= 2; ++l)
+                        if (k != l)
+                            term *= ((t - l) / (k - l));
+                    v += term;
+                }
+                CHECK(std::abs(v - out.samples[j]) < 1e-7);
+            }
+        }
+    out.n = 0;
+    b.reset(44100, 8000);
+    b.push({source.data(), 2}, out);
+    b.reset(8000, 44100);
+    b.finish(out);
+    CHECK(out.n == 0);
+    b.reset(192000, 96000);
+    out.n = 0;
+    for (int i = 0; i < 48; ++i)
+        b.push(source, out);
+    b.finish(out);
+    CHECK(out.n == 48 * 1051 / 2);
+    for (int i = 0; i < out.n; ++i) {
+        Stereo value = source[(i * 2) % 1051];
+        CHECK(std::abs(out.samples[i] - (value.left + value.right) / 2) < 1e-7);
+    }
+@client
+#include "bridge.hpp"
+struct Recorder : Sink {
+    std::array<double, 26000> samples{};
+    int n = 0;
+    void emit(double x) override {
+        if (n >= 26000)
+            std::abort();
+        samples[n++] = x;
+    }
+};
+@hidden
+#include <cstdlib>
+#include <new>
+void *operator new(std::size_t) { std::abort(); }
+void *operator new[](std::size_t) { std::abort(); }

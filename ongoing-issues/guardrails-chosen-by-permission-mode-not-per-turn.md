@@ -25,7 +25,7 @@
 ## What is built (2026-12-07)
 
 - A flow's turn step may carry `guardrails`, a list of check names per action label (`FlowStep.guardrails`, `crates/codebox-runtime/src/flow/model.rs`). An action with no entry keeps the list its write permission gives.
-- Flow validation refuses a name that is not one of the seven checks (`GUARD_NAMES`, `crates/codebox-runtime/src/profile.rs`) and a step that chooses guardrails without naming its writing actions (`crates/codebox-runtime/src/flow/validate.rs`).
+- Flow validation refuses a name that is not one of the checks in `GUARD_NAMES` (seven when this was built, eleven on 2026-12-14; `crates/codebox-runtime/src/profile.rs`) and a step that chooses guardrails without naming its writing actions (`crates/codebox-runtime/src/flow/validate.rs`).
 - The choice travels with the turn's start (`TurnStart.guardrails`, `flow/harness.rs` `turn_decision`) and `FlowTurn::policy` puts it on the turn's profile before a `--turn-profile` override; the turn's trace records it.
 - Verified by a run, now on the kernel (the loop and `tests/flow_loop.rs` were deleted 2026-12-07): `crates/codebox-rig-adapter/tests/kernel_guardrails.rs`, `the_flow_chooses_the_checks_of_each_turn_by_the_action_of_its_turn_tree`. The same shell write into `Source/` is refused on a turn whose action lists `shell_writes` and goes through on a writing turn whose action lists no check.
 - `crates/codebox-runtime/tests/flow_harness.rs`, `the_flow_chooses_the_guardrails_of_each_action_and_an_unknown_name_is_refused`, covers the runtime side and the misspelt name.

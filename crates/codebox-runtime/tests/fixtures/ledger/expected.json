@@ -347,6 +347,8 @@
     "r003"
    ],
    "cause": "misread",
+   "mechanism": "tree:answer_check",
+   "finding": "scope",
    "baseline": {
     "k": 2,
     "n": 4
@@ -361,7 +363,22 @@
    "label": "fixed",
    "alignment": "r152",
    "unit": "r003",
-   "source": "replay"
+   "source": "replay",
+   "evidence": "run",
+   "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": "r157",
+   "date": "2026-11-10T10:00:00.000000-05:00",
+   "session": "s1",
+   "kind": "replay",
+   "subject": "analyst:agy/hydrogen",
+   "label": "held",
+   "alignment": "r152",
+   "unit": "r001",
+   "source": "replay",
+   "evidence": "run",
+   "evidence_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
   },
   {
    "id": "r154",
@@ -401,7 +418,12 @@
    "session": "s1",
    "kind": "claim",
    "subject": "analyst:agy/hydrogen",
-   "label": "confirmed"
+   "label": "confirmed",
+   "exposures": [
+    "tree:answer_check"
+   ],
+   "started_at": "2026-11-09T10:00:00.000000-05:00",
+   "finding": "scope"
   },
   {
    "id": "r161",
@@ -409,7 +431,12 @@
    "session": "s1",
    "kind": "claim",
    "subject": "analyst:agy/hydrogen",
-   "label": "confirmed"
+   "label": "confirmed",
+   "exposures": [
+    "tree:answer_check"
+   ],
+   "started_at": "2026-11-13T10:00:00.000000-05:00",
+   "finding": "scope"
   },
   {
    "id": "r162",
@@ -418,7 +445,12 @@
    "kind": "claim",
    "subject": "analyst:agy/hydrogen",
    "label": "refuted",
-   "cause": "misread"
+   "cause": "misread",
+   "exposures": [
+    "tree:answer_check"
+   ],
+   "started_at": "2026-11-14T10:00:00.000000-05:00",
+   "finding": "scope"
   },
   {
    "id": "r163",
@@ -426,7 +458,12 @@
    "session": "s1",
    "kind": "claim",
    "subject": "analyst:agy/hydrogen",
-   "label": "confirmed"
+   "label": "confirmed",
+   "exposures": [
+    "tree:answer_check"
+   ],
+   "started_at": "2026-11-15T10:00:00.000000-05:00",
+   "finding": "scope"
   },
   {
    "id": "r164",
@@ -434,7 +471,12 @@
    "session": "s1",
    "kind": "claim",
    "subject": "analyst:agy/hydrogen",
-   "label": "confirmed"
+   "label": "confirmed",
+   "exposures": [
+    "tree:answer_check"
+   ],
+   "started_at": "2026-11-16T10:00:00.000000-05:00",
+   "finding": "scope"
   },
   {
    "id": "r170",
@@ -452,7 +494,8 @@
   "min_n": 4,
   "postfix_days": 14,
   "judge_sample": 2,
-  "realign": true
+  "realign": true,
+  "grading": true
  },
  "loadedIds": [
   "r001",
@@ -490,6 +533,7 @@
   "r151",
   "r152",
   "r153",
+  "r157",
   "r154",
   "r155",
   "r156",
@@ -536,6 +580,7 @@
   "r151": null,
   "r152": null,
   "r153": true,
+  "r157": true,
   "r154": null,
   "r155": null,
   "r156": null,
@@ -889,6 +934,7 @@
    "change": "brief rule",
    "targeted": 1,
    "fixed": 0,
+   "held": false,
    "broke": 0,
    "recurred": 0,
    "baseline": {
@@ -909,6 +955,7 @@
    "change": "",
    "targeted": 1,
    "fixed": 1,
+   "held": true,
    "broke": 0,
    "recurred": 1,
    "baseline": {
@@ -916,10 +963,10 @@
     "n": 4
    },
    "online": {
-    "k": 5,
-    "n": 6
+    "k": 3,
+    "n": 4
    },
-   "state": "unchanged"
+   "state": "inconclusive"
   },
   {
    "id": "r154",
@@ -929,6 +976,7 @@
    "change": "",
    "targeted": 1,
    "fixed": 0,
+   "held": false,
    "broke": 0,
    "recurred": 0,
    "baseline": {
@@ -949,6 +997,7 @@
    "change": "",
    "targeted": 1,
    "fixed": 0,
+   "held": false,
    "broke": 0,
    "recurred": 0,
    "baseline": {
@@ -963,8 +1012,8 @@
   }
  ],
  "statusLines": [
-  "r151 worker:agy/flash (invented): open; replay fixed 0 of 1",
-  "r152 analyst:agy/hydrogen (misread): unchanged; replay fixed 1 of 1; online 5 of 6 [44%-97%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1",
+  "r151 worker:agy/flash (invented): open; replay fixed 0 of 1, no protected success verified",
+  "r152 analyst:agy/hydrogen (misread): inconclusive; replay fixed 1 of 1; online 3 of 4 [30%-95%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1",
   "r154 builder:agy/hydrogen (no cause): waived",
   "r155 orchestrator:claude (reasoning): reverted"
  ],
@@ -1170,7 +1219,7 @@
     "s2"
    ],
    "code": 0,
-   "stdout": "{\"fresh\": \"yes\", \"freshCount\": \"1\", \"freshList\": \"orchestrator:claude reasoning: 1 (r015)\", \"due\": \"yes\", \"dueList\": \"r151 worker:agy/flash (invented): open; replay fixed 0 of 1\", \"treeEval\": \"<tree-eval>\"}\n",
+   "stdout": "{\"fresh\": \"yes\", \"freshCount\": \"1\", \"freshList\": \"orchestrator:claude reasoning: 1 (r015)\", \"due\": \"yes\", \"dueList\": \"r151 worker:agy/flash (invented): open; replay fixed 0 of 1, no protected success verified\", \"treeEval\": \"<tree-eval>\"}\n",
    "stderr": ""
   },
   {
@@ -1234,7 +1283,7 @@
     "status"
    ],
    "code": 0,
-   "stdout": "r151 worker:agy/flash (invented): open; replay fixed 0 of 1\n  change: brief rule\nr152 analyst:agy/hydrogen (misread): unchanged; replay fixed 1 of 1; online 5 of 6 [44%-97%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1\n  change: \nr154 builder:agy/hydrogen (no cause): waived\n  change: \nr155 orchestrator:claude (reasoning): reverted\n  change: \n",
+   "stdout": "r151 worker:agy/flash (invented): open; replay fixed 0 of 1, no protected success verified\n  change: brief rule\nr152 analyst:agy/hydrogen (misread): inconclusive; replay fixed 1 of 1; online 3 of 4 [30%-95%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1\n  change: \nr154 builder:agy/hydrogen (no cause): waived\n  change: \nr155 orchestrator:claude (reasoning): reverted\n  change: \n",
    "stderr": ""
   },
   {
@@ -1244,7 +1293,7 @@
     "--json"
    ],
    "code": 0,
-   "stdout": "{\"id\": \"r151\", \"subject\": \"worker:agy/flash\", \"cause\": \"invented\", \"opened\": \"2026-11-09T10:00:00.000000-05:00\", \"change\": \"brief rule\", \"targeted\": 1, \"fixed\": 0, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 2, \"n\": 3}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"open\"}\n{\"id\": \"r152\", \"subject\": \"analyst:agy/hydrogen\", \"cause\": \"misread\", \"opened\": \"2026-11-09T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 1, \"broke\": 0, \"recurred\": 1, \"baseline\": {\"k\": 2, \"n\": 4}, \"online\": {\"k\": 5, \"n\": 6}, \"state\": \"unchanged\"}\n{\"id\": \"r154\", \"subject\": \"builder:agy/hydrogen\", \"cause\": \"\", \"opened\": \"2026-11-10T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 0, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 0, \"n\": 0}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"waived\"}\n{\"id\": \"r155\", \"subject\": \"orchestrator:claude\", \"cause\": \"reasoning\", \"opened\": \"2026-11-11T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 0, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 0, \"n\": 0}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"reverted\"}\n",
+   "stdout": "{\"id\": \"r151\", \"subject\": \"worker:agy/flash\", \"cause\": \"invented\", \"opened\": \"2026-11-09T10:00:00.000000-05:00\", \"change\": \"brief rule\", \"targeted\": 1, \"fixed\": 0, \"held\": false, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 2, \"n\": 3}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"open\"}\n{\"id\": \"r152\", \"subject\": \"analyst:agy/hydrogen\", \"cause\": \"misread\", \"opened\": \"2026-11-09T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 1, \"held\": true, \"broke\": 0, \"recurred\": 1, \"baseline\": {\"k\": 2, \"n\": 4}, \"online\": {\"k\": 3, \"n\": 4}, \"state\": \"inconclusive\"}\n{\"id\": \"r154\", \"subject\": \"builder:agy/hydrogen\", \"cause\": \"\", \"opened\": \"2026-11-10T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 0, \"held\": false, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 0, \"n\": 0}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"waived\"}\n{\"id\": \"r155\", \"subject\": \"orchestrator:claude\", \"cause\": \"reasoning\", \"opened\": \"2026-11-11T10:00:00.000000-05:00\", \"change\": \"\", \"targeted\": 1, \"fixed\": 0, \"held\": false, \"broke\": 0, \"recurred\": 0, \"baseline\": {\"k\": 0, \"n\": 0}, \"online\": {\"k\": 0, \"n\": 0}, \"state\": \"reverted\"}\n",
    "stderr": ""
   },
   {
@@ -1254,7 +1303,7 @@
     "r152"
    ],
    "code": 0,
-   "stdout": "r152 analyst:agy/hydrogen (misread): unchanged; replay fixed 1 of 1; online 5 of 6 [44%-97%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1\n  change: \n",
+   "stdout": "r152 analyst:agy/hydrogen (misread): inconclusive; replay fixed 1 of 1; online 3 of 4 [30%-95%] of 4 needed vs baseline 2 of 4 [15%-85%]; recurred 1\n  change: \n",
    "stderr": ""
   },
   {
@@ -1377,7 +1426,7 @@
     "a.md,b.md"
    ],
    "code": 0,
-   "stdout": "<id5> open: 1 failures, baseline 8 of 9 [56%-98%]\n",
+   "stdout": "<id5> open: 1 failures, baseline 0 of 0\n",
    "stderr": ""
   },
   {
@@ -1407,28 +1456,28 @@
     "one-off"
    ],
    "code": 0,
-   "stdout": "<id6> waived: 1 failures, baseline 8 of 9 [56%-98%]\n",
+   "stdout": "<id6> waived: 1 failures, baseline 0 of 0\n",
    "stderr": ""
   },
   {
    "argv": [
     "align",
     "replay",
-    "r7b7d24a6",
+    "re6e55dd2",
     "r005",
     "fixed",
     "--note",
     "ok"
    ],
-   "code": 0,
-   "stdout": "<id5> analyst:agy/hydrogen (coverage): replayed; replay fixed 1 of 1; online 0 of 0 of 4 needed vs baseline 8 of 9 [56%-98%]\n",
-   "stderr": ""
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: --evidence needs passing JSONL results for this unit\n"
   },
   {
    "argv": [
     "align",
     "replay",
-    "r7b7d24a6",
+    "re6e55dd2",
     "r001",
     "fixed"
    ],
@@ -1440,7 +1489,7 @@
    "argv": [
     "align",
     "replay",
-    "r7b7d24a6",
+    "re6e55dd2",
     "r005",
     "held"
    ],
@@ -1452,13 +1501,13 @@
    "argv": [
     "align",
     "replay",
-    "r7b7d24a6",
+    "re6e55dd2",
     "r001",
     "held"
    ],
-   "code": 0,
-   "stdout": "<id5> analyst:agy/hydrogen (coverage): replayed; replay fixed 1 of 1; online 0 of 0 of 4 needed vs baseline 8 of 9 [56%-98%]\n",
-   "stderr": ""
+   "code": 2,
+   "stdout": "",
+   "stderr": "ledger: --evidence needs passing JSONL results for this unit\n"
   },
   {
    "argv": [
@@ -1602,8 +1651,8 @@
     "b.md"
    ],
    "baseline": {
-    "k": 8,
-    "n": 9
+    "k": 0,
+    "n": 0
    }
   },
   {
@@ -1618,33 +1667,12 @@
    ],
    "change": "one-off",
    "baseline": {
-    "k": 8,
-    "n": 9
+    "k": 0,
+    "n": 0
    }
   },
   {
    "id": "<id7>",
-   "session": "sess-w",
-   "kind": "replay",
-   "subject": "analyst:agy/hydrogen",
-   "label": "fixed",
-   "alignment": "<id5>",
-   "unit": "r005",
-   "source": "replay",
-   "note": "ok"
-  },
-  {
-   "id": "<id8>",
-   "session": "sess-w",
-   "kind": "replay",
-   "subject": "analyst:agy/hydrogen",
-   "label": "held",
-   "alignment": "<id5>",
-   "unit": "r001",
-   "source": "replay"
-  },
-  {
-   "id": "<id9>",
    "session": "sess-w",
    "kind": "align-event",
    "subject": "worker:agy/flash",
@@ -1851,7 +1879,7 @@
     "stdin": null,
     "code": 2,
     "stdout": "",
-    "stderr": "usage: tree-eval ledger add [-h]\n                            --kind {claim,miss,report,step,judge,outcome,turn,replay,decision,conclusion}\n                            --subject SUBJECT --label LABEL [--unit UNIT]\n                            [--group GROUP] [--predicted PREDICTED]\n                            [--severity SEVERITY] [--source SOURCE]\n                            [--evidence EVIDENCE] [--note NOTE]\n                            [--supersedes SUPERSEDES] [--alignment ALIGNMENT]\n                            [--session SESSION] [--question QUESTION]\n                            [--finding FINDING]\n                            [--cause {context,misread,coverage,invented,scope,reasoning,tooling,noise}]\n                            [--confidence CONFIDENCE] [--cost COST]\ntree-eval ledger add: error: argument --kind: invalid choice: 'nope' (choose from claim, miss, report, step, judge, outcome, turn, replay, decision, conclusion)\n"
+    "stderr": "usage: tree-eval ledger add [-h]\n                            --kind {claim,miss,report,step,judge,outcome,turn,replay,decision,conclusion}\n                            --subject SUBJECT --label LABEL [--unit UNIT]\n                            [--group GROUP] [--predicted PREDICTED]\n                            [--severity SEVERITY] [--source SOURCE]\n                            [--evidence EVIDENCE] [--note NOTE]\n                            [--supersedes SUPERSEDES] [--alignment ALIGNMENT]\n                            [--session SESSION] [--question QUESTION]\n                            [--finding FINDING] [--started-at STARTED_AT]\n                            [--exposure EXPOSURE]\n                            [--cause {context,misread,coverage,invented,scope,reasoning,tooling,noise}]\n                            [--confidence CONFIDENCE] [--cost COST]\ntree-eval ledger add: error: argument --kind: invalid choice: 'nope' (choose from claim, miss, report, step, judge, outcome, turn, replay, decision, conclusion)\n"
    },
    {
     "argv": [
@@ -1863,7 +1891,7 @@
     "stdin": null,
     "code": 2,
     "stdout": "",
-    "stderr": "usage: tree-eval ledger add [-h]\n                            --kind {claim,miss,report,step,judge,outcome,turn,replay,decision,conclusion}\n                            --subject SUBJECT --label LABEL [--unit UNIT]\n                            [--group GROUP] [--predicted PREDICTED]\n                            [--severity SEVERITY] [--source SOURCE]\n                            [--evidence EVIDENCE] [--note NOTE]\n                            [--supersedes SUPERSEDES] [--alignment ALIGNMENT]\n                            [--session SESSION] [--question QUESTION]\n                            [--finding FINDING]\n                            [--cause {context,misread,coverage,invented,scope,reasoning,tooling,noise}]\n                            [--confidence CONFIDENCE] [--cost COST]\ntree-eval ledger add: error: the following arguments are required: --kind, --label\n"
+    "stderr": "usage: tree-eval ledger add [-h]\n                            --kind {claim,miss,report,step,judge,outcome,turn,replay,decision,conclusion}\n                            --subject SUBJECT --label LABEL [--unit UNIT]\n                            [--group GROUP] [--predicted PREDICTED]\n                            [--severity SEVERITY] [--source SOURCE]\n                            [--evidence EVIDENCE] [--note NOTE]\n                            [--supersedes SUPERSEDES] [--alignment ALIGNMENT]\n                            [--session SESSION] [--question QUESTION]\n                            [--finding FINDING] [--started-at STARTED_AT]\n                            [--exposure EXPOSURE]\n                            [--cause {context,misread,coverage,invented,scope,reasoning,tooling,noise}]\n                            [--confidence CONFIDENCE] [--cost COST]\ntree-eval ledger add: error: the following arguments are required: --kind, --label\n"
    },
    {
     "argv": [
@@ -2045,7 +2073,7 @@
     ]
    }
   },
-  "marker": "2026-12-07"
+  "marker": "2026-12-16"
  },
  "usageErrors": [
   {

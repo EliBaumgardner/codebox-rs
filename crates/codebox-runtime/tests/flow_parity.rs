@@ -42,14 +42,20 @@ fn work(name: &str) -> PathBuf {
 }
 
 fn scrub(value: &Value, work: &Path) -> Value {
-    let text = serde_json::to_string(value).unwrap().replace(work.to_str().unwrap(), "<work>");
+    let text = serde_json::to_string(value)
+        .unwrap()
+        .replace(work.to_str().unwrap(), "<work>");
     serde_json::from_str(&text).unwrap()
 }
 
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Number(x), Value::Number(y)) => (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-9,
-        (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+        (Value::Number(x), Value::Number(y)) => {
+            (x.as_f64().unwrap() - y.as_f64().unwrap()).abs() < 1e-9
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q))
+        }
         (Value::Object(x), Value::Object(y)) => {
             x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).is_some_and(|w| same(v, w)))
         }
@@ -69,7 +75,11 @@ fn scope() -> ConditionScope {
 }
 
 fn optional(value: &Value) -> Option<&Value> {
-    if value.get("undefined").is_some() { None } else { Some(value) }
+    if value.get("undefined").is_some() {
+        None
+    } else {
+        Some(value)
+    }
 }
 
 #[test]
@@ -78,20 +88,38 @@ fn conditions_read_and_hold_as_treejevs() {
     let scope = scope();
     for case in fx["readPath"].as_array().unwrap() {
         let got = read_path(case["path"].as_str().unwrap(), &scope);
-        assert_eq!(got.as_ref(), optional(&case["value"]), "readPath {}", case["path"]);
+        assert_eq!(
+            got.as_ref(),
+            optional(&case["value"]),
+            "readPath {}",
+            case["path"]
+        );
     }
     for case in fx["whenHolds"].as_array().unwrap() {
         let when: Option<FlowWhen> = serde_json::from_value(case["when"].clone()).unwrap();
-        assert_eq!(when_holds(when.as_ref(), &scope), case["holds"].as_bool().unwrap(), "when {}", case["when"]);
+        assert_eq!(
+            when_holds(when.as_ref(), &scope),
+            case["holds"].as_bool().unwrap(),
+            "when {}",
+            case["when"]
+        );
     }
     for case in fx["matcherAccepts"].as_array().unwrap() {
         let got = matcher_accepts(case["matcher"].as_str(), optional(&case["tool"]));
-        assert_eq!(got, case["accepts"].as_bool().unwrap(), "matcher {} tool {}", case["matcher"], case["tool"]);
+        assert_eq!(
+            got,
+            case["accepts"].as_bool().unwrap(),
+            "matcher {} tool {}",
+            case["matcher"],
+            case["tool"]
+        );
     }
 }
 
 fn outcome_from(value: &Value) -> LaneOutcome {
-    let strings = |key: &str| -> Vec<String> { serde_json::from_value(value[key].clone()).unwrap_or_default() };
+    let strings = |key: &str| -> Vec<String> {
+        serde_json::from_value(value[key].clone()).unwrap_or_default()
+    };
     LaneOutcome {
         context: strings("context"),
         blocks: strings("blocks"),
@@ -108,20 +136,43 @@ fn command_output_merges_and_hook_output_is_written_as_treejevs() {
     for case in fx["mergeCommandOutput"].as_array().unwrap() {
         let mut outcome = LaneOutcome::default();
         merge_command_output(&mut outcome, case["stdout"].as_str().unwrap());
-        assert_eq!(outcome, outcome_from(&case["outcome"]), "stdout {}", case["stdout"]);
+        assert_eq!(
+            outcome,
+            outcome_from(&case["outcome"]),
+            "stdout {}",
+            case["stdout"]
+        );
     }
-    let outcomes: Vec<LaneOutcome> = fx["outcomes"].as_array().unwrap().iter().map(outcome_from).collect();
+    let outcomes: Vec<LaneOutcome> = fx["outcomes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(outcome_from)
+        .collect();
     for case in fx["toHookOutput"].as_array().unwrap() {
         let event = case["event"].as_str().unwrap();
         let outcome = &outcomes[case["outcome"].as_u64().unwrap() as usize];
         let active = case["active"].as_bool().unwrap();
-        assert_eq!(to_antigravity_hook_output(event, outcome, active), case["agy"], "agy {event} {}", case["outcome"]);
+        assert_eq!(
+            to_antigravity_hook_output(event, outcome, active),
+            case["agy"],
+            "agy {event} {}",
+            case["outcome"]
+        );
         if !case["claude"].is_null() {
-            assert_eq!(to_hook_output(event, outcome, active), case["claude"], "claude {event} {} {active}", case["outcome"]);
+            assert_eq!(
+                to_hook_output(event, outcome, active),
+                case["claude"],
+                "claude {event} {} {active}",
+                case["outcome"]
+            );
         }
     }
     for case in fx["tailLines"].as_array().unwrap() {
-        let got = tail_lines(case["text"].as_str().unwrap(), case["count"].as_u64().unwrap() as usize);
+        let got = tail_lines(
+            case["text"].as_str().unwrap(),
+            case["count"].as_u64().unwrap() as usize,
+        );
         assert_eq!(got, case["tail"].as_str().unwrap(), "{case}");
     }
 }
@@ -130,12 +181,25 @@ fn command_output_merges_and_hook_output_is_written_as_treejevs() {
 fn repair_output_reads_as_treejevs() {
     let fx = expected();
     for case in fx["repair"].as_array().unwrap() {
-        let got = repair_output(case["event"].as_str().unwrap(), "tree \"x\" does not load (in Stop)", case["agent"].as_str().unwrap());
+        let got = repair_output(
+            case["event"].as_str().unwrap(),
+            "tree \"x\" does not load (in Stop)",
+            case["agent"].as_str().unwrap(),
+        );
         assert_eq!(got, case["output"], "{} {}", case["event"], case["agent"]);
     }
-    assert_eq!(repair_notice("r", "claude"), fx["repairNotice"]["claude"].as_str().unwrap());
-    assert_eq!(repair_notice("r", "agy"), fx["repairNotice"]["agy"].as_str().unwrap());
-    assert_eq!(repair_directive("r"), fx["repairNotice"]["directive"].as_str().unwrap());
+    assert_eq!(
+        repair_notice("r", "claude"),
+        fx["repairNotice"]["claude"].as_str().unwrap()
+    );
+    assert_eq!(
+        repair_notice("r", "agy"),
+        fx["repairNotice"]["agy"].as_str().unwrap()
+    );
+    assert_eq!(
+        repair_directive("r"),
+        fx["repairNotice"]["directive"].as_str().unwrap()
+    );
 }
 
 fn plugin_registry(work: &Path) -> PathBuf {
@@ -161,7 +225,10 @@ fn plugin_registry(work: &Path) -> PathBuf {
 fn plugins_ids_keys_and_project_folders_match_treejevs() {
     let fx = expected();
     for pair in fx["pluginEnvName"].as_array().unwrap() {
-        assert_eq!(plugin_env_name(pair[0].as_str().unwrap()), pair[1].as_str().unwrap());
+        assert_eq!(
+            plugin_env_name(pair[0].as_str().unwrap()),
+            pair[1].as_str().unwrap()
+        );
     }
     let work = work("plugins");
     let registry = plugin_registry(&work);
@@ -172,16 +239,28 @@ fn plugins_ids_keys_and_project_folders_match_treejevs() {
         assert_eq!(got.as_deref(), case["path"].as_str(), "{case}");
     }
     for pair in fx["sanitizeTreeId"].as_array().unwrap() {
-        assert_eq!(sanitize_tree_id(pair[0].as_str().unwrap(), 0), pair[1].as_str().unwrap(), "{pair}");
+        assert_eq!(
+            sanitize_tree_id(pair[0].as_str().unwrap(), 0),
+            pair[1].as_str().unwrap(),
+            "{pair}"
+        );
     }
     assert_eq!(sanitize_tree_id("__", 1234), "tree_1234");
     for pair in fx["projectKey"].as_array().unwrap() {
-        assert_eq!(project_key(Path::new(pair[0].as_str().unwrap())), pair[1].as_str().unwrap(), "{pair}");
+        assert_eq!(
+            project_key(Path::new(pair[0].as_str().unwrap())),
+            pair[1].as_str().unwrap(),
+            "{pair}"
+        );
     }
     for case in fx["defaultFlow"].as_array().unwrap() {
         let config = case["config"].as_object().unwrap().clone();
         let flow = default_flow_for(&config, case["explicit"].as_str());
-        assert_same(&serde_json::to_value(&flow).unwrap(), &case["flow"], "default flow");
+        assert_same(
+            &serde_json::to_value(&flow).unwrap(),
+            &case["flow"],
+            "default flow",
+        );
     }
 }
 
@@ -190,11 +269,28 @@ fn the_project_root_is_found_as_treejev_finds_it() {
     let fx = expected();
     let work = work("layouts");
     let layouts: [(&str, &[&str]); 6] = [
-        ("tooling", &["tooling/treejev/config.json", "tooling/treejev/trees/a.json", "src/deep/x.txt"]),
-        ("plain", &["treejev/config.json", "treejev/trees/a.json", "src/x.txt"]),
+        (
+            "tooling",
+            &[
+                "tooling/treejev/config.json",
+                "tooling/treejev/trees/a.json",
+                "src/deep/x.txt",
+            ],
+        ),
+        (
+            "plain",
+            &["treejev/config.json", "treejev/trees/a.json", "src/x.txt"],
+        ),
         ("hidden", &[".treejev/config.json", "sub/y.txt"]),
         ("treesOnly", &["treejev/trees/a.json", "sub/inner/z.txt"]),
-        ("nested", &["tooling/treejev/config.json", "bed/treejev/trees/a.json", "bed/q.txt"]),
+        (
+            "nested",
+            &[
+                "tooling/treejev/config.json",
+                "bed/treejev/trees/a.json",
+                "bed/q.txt",
+            ],
+        ),
         ("none", &["a/b/c.txt"]),
     ];
     for (name, files) in layouts {
@@ -208,7 +304,10 @@ fn the_project_root_is_found_as_treejev_finds_it() {
         let base = work.join(case["layout"].as_str().unwrap());
         let start = base.join(case["start"].as_str().unwrap());
         let root = project_root_for(&start);
-        let relative = root.strip_prefix(&base).map(|p| p.to_str().unwrap().to_string()).unwrap_or_else(|_| root.display().to_string());
+        let relative = root
+            .strip_prefix(&base)
+            .map(|p| p.to_str().unwrap().to_string())
+            .unwrap_or_else(|_| root.display().to_string());
         assert_eq!(relative, case["root"].as_str().unwrap(), "{case}");
     }
 }
@@ -232,7 +331,11 @@ fn reports_and_antigravity_payloads_are_read_as_treejev_reads_them() {
     }
     for case in fx["normalizeAntigravity"].as_array().unwrap() {
         let got = normalize_antigravity_payload(&case["raw"], case["event"].as_str());
-        assert_same(&got, &strip_undefined(&case["payload"]), &format!("agy {}", case["raw"]));
+        assert_same(
+            &got,
+            &strip_undefined(&case["payload"]),
+            &format!("agy {}", case["raw"]),
+        );
     }
 }
 
@@ -262,9 +365,17 @@ fn write_project(dir: &Path, fx: &Value, flow: &Value, config: &Value) {
     fs::create_dir_all(base.join("trees")).unwrap();
     fs::create_dir_all(base.join("flows")).unwrap();
     for (id, tree) in fx["trees"].as_object().unwrap() {
-        fs::write(base.join(format!("trees/{id}.json")), serde_json::to_string_pretty(tree).unwrap()).unwrap();
+        fs::write(
+            base.join(format!("trees/{id}.json")),
+            serde_json::to_string_pretty(tree).unwrap(),
+        )
+        .unwrap();
     }
-    fs::write(base.join("flows/test_flow.json"), serde_json::to_string_pretty(flow).unwrap()).unwrap();
+    fs::write(
+        base.join("flows/test_flow.json"),
+        serde_json::to_string_pretty(flow).unwrap(),
+    )
+    .unwrap();
     fs::write(base.join("config.json"), config.to_string()).unwrap();
     fs::write(dir.join(".treejev.json"), r#"{"evaluationMode": "mock"}"#).unwrap();
 }
@@ -279,25 +390,46 @@ fn flows_validate_and_render_as_treejevs() {
     let work = work("validate");
     let registry = plugin_registry(&work);
     let project = work.join("project");
-    write_project(&project, &fx, &fx["flow"], &json!({"activeFlow": "test_flow"}));
+    write_project(
+        &project,
+        &fx,
+        &fx["flow"],
+        &json!({"activeFlow": "test_flow"}),
+    );
     let trees = project.join("tooling/treejev/trees");
-    let lookup = Lookup { trees: trees.clone(), project: project.clone(), registry };
+    let lookup = Lookup {
+        trees: trees.clone(),
+        project: project.clone(),
+        registry,
+    };
     for case in fx["validate"].as_array().unwrap() {
         let flow: FlowDocument = serde_json::from_value(case["flow"].clone()).unwrap();
         let report = validate_flow(&flow, &lookup);
-        let got = scrub(&json!({"valid": report.valid, "errors": report.errors, "warnings": report.warnings}), &work);
+        let got = scrub(
+            &json!({"valid": report.valid, "errors": report.errors, "warnings": report.warnings}),
+            &work,
+        );
         assert_eq!(got, case["report"], "validate {}", case["name"]);
     }
     let flow: FlowDocument = serde_json::from_value(fx["flow"].clone()).unwrap();
     let load = graph_loader(trees);
-    assert_eq!(render_flow_instructions(&flow, &load), fx["instructions"]["protocol"].as_str().unwrap());
-    assert_eq!(render_cursor_rule(&flow), fx["instructions"]["cursor"].as_str().unwrap());
+    assert_eq!(
+        render_flow_instructions(&flow, &load),
+        fx["instructions"]["protocol"].as_str().unwrap()
+    );
+    assert_eq!(
+        render_cursor_rule(&flow),
+        fx["instructions"]["cursor"].as_str().unwrap()
+    );
     let mentions: Vec<Value> = agent_trees_of(&flow, &load)
         .into_iter()
         .map(|m| json!({"treeId": m.tree_id, "instruction": m.instruction, "source": m.source}))
         .collect();
     assert_eq!(Value::Array(mentions), fx["instructions"]["agentTrees"]);
-    assert_eq!(agent_protocol_file_for(&project), fx["instructions"]["protocolFile"].as_str().unwrap());
+    assert_eq!(
+        agent_protocol_file_for(&project),
+        fx["instructions"]["protocolFile"].as_str().unwrap()
+    );
     let mut hook_trees = hook_run_trees(&flow, &load);
     hook_trees.sort();
     assert_eq!(json!(hook_trees), fx["hookRunTrees"]);
@@ -308,15 +440,28 @@ async fn tree_reports_carry_their_effects_as_treejevs_tool_results_do() {
     let fx = expected();
     let work = work("reports");
     let project = work.join("project");
-    write_project(&project, &fx, &fx["flow"], &json!({"activeFlow": "test_flow"}));
+    write_project(
+        &project,
+        &fx,
+        &fx["flow"],
+        &json!({"activeFlow": "test_flow"}),
+    );
     let trees = project.join("tooling/treejev/trees");
     for case in fx["reportWithEffects"].as_array().unwrap() {
         let tree_id = case["treeId"].as_str().unwrap();
         let graph = load_tree(&trees, tree_id).unwrap();
         let state = serde_json::from_value(case["state"].clone()).unwrap();
         let result = run_tree(&graph, tree_id, &state, &Evaluator::Mock, 50).await;
-        assert_eq!(result.report(), case["plain"].as_str().unwrap(), "{tree_id}");
-        assert_eq!(result.report_with_effects(), case["withEffects"].as_str().unwrap(), "{tree_id}");
+        assert_eq!(
+            result.report(),
+            case["plain"].as_str().unwrap(),
+            "{tree_id}"
+        );
+        assert_eq!(
+            result.report_with_effects(),
+            case["withEffects"].as_str().unwrap(),
+            "{tree_id}"
+        );
     }
 }
 
@@ -352,11 +497,17 @@ fn read_folder(folder: &Path) -> Value {
     if !folder.exists() {
         return Value::Null;
     }
-    let mut names: Vec<String> = fs::read_dir(folder).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> = fs::read_dir(folder)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
     names.sort();
     let mut files = serde_json::Map::new();
     for name in names {
-        files.insert(name.clone(), Value::String(fs::read_to_string(folder.join(&name)).unwrap()));
+        files.insert(
+            name.clone(),
+            Value::String(fs::read_to_string(folder.join(&name)).unwrap()),
+        );
     }
     Value::Object(files)
 }
@@ -384,7 +535,9 @@ async fn hook_sessions_run_as_treejevs() {
         write_project(&dir, &fx, &flow, &config);
         let agent = session["agent"].as_str().unwrap();
         for (index, event) in session["events"].as_array().unwrap().iter().enumerate() {
-            let raw = event["payload"].to_string().replace("<project>", dir.to_str().unwrap());
+            let raw = event["payload"]
+                .to_string()
+                .replace("<project>", dir.to_str().unwrap());
             let mut payload: Value = serde_json::from_str(&raw).unwrap();
             if agent == "agy" {
                 payload = normalize_antigravity_payload(&payload, None);
@@ -402,33 +555,94 @@ async fn hook_sessions_run_as_treejevs() {
             };
             let result = run_lane(&payload, &options).await;
             let what = format!("session {name} event {index}");
-            assert_same(&scrub(&result.output, &work), &event["output"], &format!("{what} output"));
-            assert_eq!(result.failed, event["failed"].as_bool().unwrap(), "{what} failed");
-            let session_id = payload["session_id"].as_str().unwrap_or("unknown").to_string();
-            let turn_file = codebox_runtime::flow::turn_record::turn_record_path(&global, &dir, &session_id);
-            let turn = fs::read_to_string(&turn_file).ok().map(|t| serde_json::from_str::<Value>(&t).unwrap()).unwrap_or(Value::Null);
-            let want_turn = if event["turn"].is_null() { Value::Null } else { normalized_turn(&event["turn"]) };
-            let got_turn = if turn.is_null() { Value::Null } else { normalized_turn(&scrub(&turn, &work)) };
+            assert_same(
+                &scrub(&result.output, &work),
+                &event["output"],
+                &format!("{what} output"),
+            );
+            assert_eq!(
+                result.failed,
+                event["failed"].as_bool().unwrap(),
+                "{what} failed"
+            );
+            let session_id = payload["session_id"]
+                .as_str()
+                .unwrap_or("unknown")
+                .to_string();
+            let turn_file =
+                codebox_runtime::flow::turn_record::turn_record_path(&global, &dir, &session_id);
+            let turn = fs::read_to_string(&turn_file)
+                .ok()
+                .map(|t| serde_json::from_str::<Value>(&t).unwrap())
+                .unwrap_or(Value::Null);
+            let want_turn = if event["turn"].is_null() {
+                Value::Null
+            } else {
+                normalized_turn(&event["turn"])
+            };
+            let got_turn = if turn.is_null() {
+                Value::Null
+            } else {
+                normalized_turn(&scrub(&turn, &work))
+            };
             assert_same(&got_turn, &want_turn, &format!("{what} turn"));
-            let history: Vec<u64> = codebox_runtime::flow::turn_record::read_turn_history(&global, &dir, &session_id).iter().map(|t| t.turn).collect();
+            let history: Vec<u64> =
+                codebox_runtime::flow::turn_record::read_turn_history(&global, &dir, &session_id)
+                    .iter()
+                    .map(|t| t.turn)
+                    .collect();
             assert_eq!(json!(history), event["history"], "{what} history");
             let decision_file = codebox_runtime::flow::lane::turn_decision_path(&temp, &session_id);
-            let decision = fs::read_to_string(decision_file).ok().map(|t| without(&scrub(&serde_json::from_str(&t).unwrap(), &work), "decidedAt")).unwrap_or(Value::Null);
-            assert_same(&decision, &without(&event["decision"], "decidedAt"), &format!("{what} decision"));
-            let repair = without(&scrub(&read_folder(&codebox_runtime::flow::repair::repair_dir(&global, &session_id)), &work), "since");
-            assert_same(&repair, &without(&event["repair"], "since"), &format!("{what} repair"));
+            let decision = fs::read_to_string(decision_file)
+                .ok()
+                .map(|t| {
+                    without(
+                        &scrub(&serde_json::from_str(&t).unwrap(), &work),
+                        "decidedAt",
+                    )
+                })
+                .unwrap_or(Value::Null);
+            assert_same(
+                &decision,
+                &without(&event["decision"], "decidedAt"),
+                &format!("{what} decision"),
+            );
+            let repair = without(
+                &scrub(
+                    &read_folder(&codebox_runtime::flow::repair::repair_dir(
+                        &global,
+                        &session_id,
+                    )),
+                    &work,
+                ),
+                "since",
+            );
+            assert_same(
+                &repair,
+                &without(&event["repair"], "since"),
+                &format!("{what} repair"),
+            );
         }
     }
 }
 
 #[test]
 fn a_real_projects_flow_validates_and_renders_as_treejevs() {
-    let Some(private) = common::private_fixtures("flow") else { return };
-    let Some(trees) = common::private_fixtures("tree_parity/trees") else { return };
-    let fx: Value = serde_json::from_str(&fs::read_to_string(private.join("expected.json")).unwrap()).unwrap();
-    let flow: FlowDocument = serde_json::from_str(&fs::read_to_string(private.join("flow.json")).unwrap()).unwrap();
+    let Some(private) = common::private_fixtures("flow") else {
+        return;
+    };
+    let Some(trees) = common::private_fixtures("tree_parity/trees") else {
+        return;
+    };
+    let fx: Value =
+        serde_json::from_str(&fs::read_to_string(private.join("expected.json")).unwrap()).unwrap();
+    let flow: FlowDocument =
+        serde_json::from_str(&fs::read_to_string(private.join("flow.json")).unwrap()).unwrap();
     let load = graph_loader(trees.clone());
-    assert_eq!(render_flow_instructions(&flow, &load), fx["protocol"].as_str().unwrap());
+    assert_eq!(
+        render_flow_instructions(&flow, &load),
+        fx["protocol"].as_str().unwrap()
+    );
     let mut hook_trees = hook_run_trees(&flow, &load);
     hook_trees.sort();
     assert_eq!(json!(hook_trees), fx["hookRunTrees"]);
@@ -437,12 +651,16 @@ fn a_real_projects_flow_validates_and_renders_as_treejevs() {
         .map(|m| json!({"treeId": m.tree_id, "instruction": m.instruction, "source": m.source}))
         .collect();
     assert_eq!(Value::Array(mentions), fx["agentTrees"]);
-    let home = PathBuf::from(std::env::var("HOME").unwrap());
+    // The recording used a user-scoped CodeBox plugin. Recreate that registry on either host.
+    let registry = plugin_registry(&work("private-flow"));
     let lookup = Lookup {
         trees,
         project: PathBuf::from(fx["project"].as_str().unwrap()),
-        registry: codebox_runtime::flow::plugins::installed_plugins_path(&home),
+        registry,
     };
     let report = validate_flow(&flow, &lookup);
-    assert_eq!(json!({"valid": report.valid, "errors": report.errors, "warnings": report.warnings}), fx["validate"]);
+    assert_eq!(
+        json!({"valid": report.valid, "errors": report.errors, "warnings": report.warnings}),
+        fx["validate"]
+    );
 }
