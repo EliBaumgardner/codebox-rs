@@ -1,0 +1,55 @@
+--- a/crates/codebox-rig-adapter/src/cli_driver.rs
++++ b/crates/codebox-rig-adapter/src/cli_driver.rs
+@@ -796,11 +796,21 @@
+         out.push_str(sys.trim());
+         out.push_str("\n\n");
+     }
++    let can_edit = embedded_system_prompt.is_some_and(|sys| {
++        sys.lines().any(|line| {
++            ["edit", "write", "edit_file", "write_file"]
++                .iter()
++                .any(|name| line.starts_with(&format!("- {name}(")))
++        })
++    });
+     if messages.len() == 1
+         && let Some(Message::User { content }) = messages.first()
+     {
+         let is_plain_text = content.iter().all(|c| matches!(c, UserContent::Text(_)));
+         if is_plain_text {
++            if can_edit {
++                out.push_str("No write has run yet. For requested edits, use the permitted tools or report a blocker.\n");
++            }
+             append_rendered_message(&mut out, 0, &messages[0], true);
+             return out.trim_end().to_string();
+         }
+@@ -813,6 +823,30 @@
+     // answer. The rule for the user's latest message is the response check's (`kernel_response::is_request`).
+     if let Some(at) = messages.iter().rposition(crate::kernel_response::is_request) {
+         let request = crate::kernel_response::request_text(&messages[at]);
++        if can_edit {
++            // State describes tool results only. A successful operation does not prove a current diff.
++            let mut attempted = false;
++            let mut completed = false;
++            for message in messages.iter().skip(at + 1) {
++                if let Message::User { content } = message {
++                    for item in content {
++                        if let UserContent::ToolResult(result) = item
++                            && matches!(result.name.as_str(), "edit" | "write" | "edit_file" | "write_file")
++                        {
++                            attempted = true;
++                            completed |= !result.is_error;
++                        }
++                    }
++                }
++            }
++            let state = match (attempted, completed) {
++                (_, true) => "A write tool reported success. Check the current result before repeating it.",
++                (true, false) => "A write was attempted but no successful write result was recorded.",
++                _ => "No write tool result was recorded for this request.",
++            };
++            out.push_str(state);
++            out.push('\n');
++        }
+         out.push_str(&format!(
+             "\n## The message to answer\nThe user's latest message is Turn {}:\n\n{}\n\nEvery turn before Turn {} has already been answered. Work on Turn {} and the turns after it, and answer Turn {}.\n",
+             at + 1,

@@ -64,6 +64,45 @@ def test_signal_requires_independent_gains_and_reliable_positives():
     assert calibration.assess(plan, report)[0]
 
 
+def test_one_extra_solve_tied_with_one_control_loss_is_not_a_win():
+    plan, report = panel()
+    plan["objective"] = "local_accuracy"
+    for arm in ("control", "probe"):
+        tasks = report["comparisons"][arm]["baseline/evolve"]["tasks"]
+        for name, pair in tasks.items():
+            if name == "0":
+                continue
+            pair["baseline"].update(solved=2, pass_at_1=2 / 3)
+            if arm == "control":
+                pair["candidate"].update(solved=1, pass_at_1=1 / 3)
+    reasons, signal = calibration.assess(plan, report)
+    assert "insufficient independent gains above A/A variation" in reasons
+    assert signal == dict(wins=0, non_tied_families=0, sign_tail=1.0)
+
+
+def test_achievable_signal_depends_on_independent_families():
+    for count, possible in [(4, False), (5, True)]:
+        plan, report = panel(count=count)
+        control = report["comparisons"]["control"]["baseline/evolve"]
+        result = calibration.headroom(plan, control)
+        assert result["attainable"] is possible
+        assert result["best_sign_tail"] == 1 / 2**count
+        control["tasks"]["1"]["candidate"]["solved"] = plan["repeats"]
+        assert calibration.headroom(plan, control)["maximum_wins"] == count - 1
+
+
+def test_local_gain_needs_more_than_spending_or_repetition():
+    plan, report = panel()
+    result = report["comparisons"]["probe"]["baseline/evolve"]
+    result["tokens_delta"] = 200
+    result["total_tokens_delta"] = 3600
+    assert calibration.assess(plan, report)[0]
+    plan["objective"] = "local_accuracy"
+    assert not calibration.assess(plan, report)[0]
+    result["losses"] = ["0"]
+    assert calibration.assess(plan, report)[0]
+
+
 def test_search_blocks_before_proposer_or_build(tmp_path, monkeypatch):
     plan = dict(image="worker", tasks=[dict(split="evolve"), dict(split="val")])
     monkeypatch.setattr(campaign, "plan_from", lambda _: plan)
@@ -114,7 +153,7 @@ def test_compiler_separates_unchanged_reference_and_partial(tmp_path, name):
     tree = tmp_path / "tree"
     shutil.copytree(folder / "workspace", tree)
     before = workers.files(tree)
-    assert workers.verify({}, task, tree, before, tmp_path / "noop")[0] == "fail"
+    assert workers.verify({}, task, tree, before, tmp_path / "noop")[0] == "missing_edit"
     shutil.copytree(folder / "solution", tree, dirs_exist_ok=True)
     assert workers.verify({}, task, tree, before, tmp_path / "good")[0] == "pass"
     if name == "followup":
@@ -308,3 +347,63 @@ def test_gepa_entry_requires_replay_even_before_import(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="missing calibration"):
         gepa_optimize.main()
     assert not (tmp_path / "out").exists()
+
+
+def local_plan(count):
+    plan, _ = panel(count=count)
+    plan.update(
+        objective="local_accuracy",
+        image="worker",
+        arms=dict(baseline=dict(sha256="a"), new=dict(sha256="b")),
+        token_cap=None,
+        max_trials=1000,
+    )
+    return plan
+
+
+def test_preflight_accounts_for_stable_task_families_and_alpha():
+    plan = local_plan(4)
+    check = calibration.preflight(calibration.design(plan))
+    assert check["maximum_wins"] == 4 and check["best_sign_tail"] == 0.0625
+    assert check["reasons"]
+    plan = local_plan(5)
+    dev = plan["tasks"]
+    dev[0]["family"] = dev[1]["family"]
+    check = calibration.preflight(calibration.design(plan))
+    assert check["maximum_wins"] == 5 and not check["reasons"]
+    assert check["attempts"] == 63
+    plan["alpha"] = 0.01
+    assert calibration.preflight(calibration.design(plan))["reasons"]
+    plan["alpha"] = 0.2
+    dev[2]["family"] = dev[1]["family"]
+    assert calibration.preflight(calibration.design(plan))["reasons"]
+
+
+def test_preflight_blocks_impossible_local_runs_without_spending(tmp_path, monkeypatch):
+    monkeypatch.setattr(campaign, "execute", lambda *a, **k: pytest.fail("started trials"))
+    for plan in (local_plan(3), dict(local_plan(5), repeats=2)):
+        receipt = calibration.calibrate(plan, tmp_path / "never")
+        assert not receipt["ready"] and receipt["preflight"]["reasons"]
+        assert not (tmp_path / "never").exists()
+
+
+def test_cli_preflight_never_issues_readiness(monkeypatch, capsys):
+    import run_eval
+    import sys
+
+    monkeypatch.setattr(campaign, "execute", lambda *a, **k: pytest.fail("started trials"))
+    for count, status in [(3, 2), (5, 0)]:
+        monkeypatch.setattr(campaign, "plan_from", lambda path: local_plan(count))
+        monkeypatch.setattr(sys, "argv", ["run_eval.py", "calibrate", "--plan", "p", "--preflight"])
+        with pytest.raises(SystemExit) as result:
+            run_eval.main()
+        assert result.value.code == status
+        output = json.loads(capsys.readouterr().out)
+        assert "ready" not in output and output["maximum_wins"] == count
+
+
+def test_local_proposal_targets_success_and_preserves_budgeted_prompt():
+    goal = rrsi_loop.proposal_goal("local_accuracy")
+    assert "verified C++ task success" in goal and "reducing total tokens" not in goal
+    for objective in ("quality", "tokens"):
+        assert "reducing total tokens" in rrsi_loop.proposal_goal(objective)

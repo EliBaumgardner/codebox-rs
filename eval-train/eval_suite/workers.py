@@ -103,26 +103,60 @@ def _exchange(proc, proxy, prompts, timeout, checkpoint):
             continue
         if path != "/v1/chat/completions":
             raise ValueError("unexpected model endpoint")
-        req = urllib.request.Request(
-            proxy.root_url + path,
-            data=base64.b64decode(encoded),
-            headers={"Content-Type": "application/json"},
-        )
-        try:
-            response = urllib.request.urlopen(req, timeout=timeout)
-        except urllib.error.HTTPError as err:
-            response = err
-        with response:
-            payload = [
-                response.code,
-                response.headers.get_content_type(),
-                base64.b64encode(response.read()).decode(),
-            ]
+        if hasattr(proxy, "relay_chat"):
+            content_type, body = proxy.relay_chat(json.loads(base64.b64decode(encoded, validate=True)))
+            payload = [200, content_type, base64.b64encode(body).decode()]
+        else:
+            req = urllib.request.Request(
+                proxy.root_url + path,
+                data=base64.b64decode(encoded),
+                headers={"Content-Type": "application/json"},
+            )
+            try:
+                response = urllib.request.urlopen(req, timeout=timeout)
+            except urllib.error.HTTPError as err:
+                response = err
+            with response:
+                payload = [
+                    response.code,
+                    response.headers.get_content_type(),
+                    base64.b64encode(response.read()).decode(),
+                ]
         proc.stdin.write(json.dumps(payload).encode() + b"\n")
         proc.stdin.flush()
 
 
-def solve(config, arm, work, prompts, evidence):
+def local_deadlines(config, timeout, now):
+    """A common wall deadline for every follow-up. Default behavior is unchanged."""
+    shell = config.get("shell_timeout", 60)
+    tail = config.get("last_shell_reserve")
+    finish = min(timeout // 2, shell + 35)
+    limits = {}
+    if "correction_files" in config:
+        names = config["correction_files"]
+        if (tail is not None or not config.get("image") or config.get("model") != "coder"
+                or config.get("objective") != "local_accuracy" or "shell_timeout" not in config
+                or finish != shell + 35 or shell < 2 or not isinstance(names, list) or not names
+                or any(not isinstance(name, str) or Path(name).name != name
+                       or Path(name).suffix not in (".hpp", ".cpp") for name in names)
+                or len(set(names)) != len(names)):
+            raise ValueError("invalid isolated correction configuration")
+        contract = dict(editable=names, recheck_seconds=2)
+        if config.get("public_support"):
+            contract["support"] = config["public_support"]
+        limits["CODEBOX_EVAL_CORRECTION_FILES"] = json.dumps(contract)
+        limits["CODEBOX_EVAL_SHELL_FINISH_BY"] = str(now + timeout - 35)
+    if tail is not None:
+        if (type(tail) is not int or not 0 < tail <= shell
+                or "shell_timeout" not in config or tail + 35 > finish):
+            raise ValueError("invalid last shell reserve")
+        finish = tail + 35
+        limits["CODEBOX_EVAL_SHELL_FINISH_BY"] = str(now + timeout - 35)
+    limits["CODEBOX_EVAL_FINISH_BY"] = str(now + timeout - finish)
+    return limits
+
+
+def solve(config, arm, work, prompts, evidence, *, controller_meter=None):
     """Return the external execution status, consumed tokens and actual request count."""
     logs = work / "logs"
     logs.mkdir()
@@ -139,6 +173,9 @@ def solve(config, arm, work, prompts, evidence):
             if digest(Path(arm[key])) != arm[key + "_sha256"]:
                 raise ValueError(f"{key} changed since planning")
             opts.extend([flag, f"/worker/{key}" if image else arm[key]])
+    if "correction_files" in config and (len(prompts) != 1 or controller_meter is None
+            or not config.get("context_window")):
+        raise ValueError("correction requires one metered worker turn")
     snapshots = []
 
     def checkpoint(index):
@@ -158,12 +195,16 @@ def solve(config, arm, work, prompts, evidence):
                     ["docker", "unpause", name], check=True, capture_output=True, timeout=15
                 )
 
-    with TokenAllocationProxy(
+    if controller_meter is not None and not image:
+        raise ValueError("controller relay requires an isolated image")
+    with controller_meter or TokenAllocationProxy(
         config["endpoint"],
         expected_model=model,
         token_limit=config["token_cap"],
         reasoning_effort=config.get("reasoning_effort"),
         max_output_tokens=config.get("max_output_tokens"),
+        context_window=config.get("context_window"),
+        reply_reserve=config.get("reply_reserve"),
         timeout_secs=timeout,
         log_path=evidence / "usage.jsonl",
     ) as meter:
@@ -174,6 +215,24 @@ def solve(config, arm, work, prompts, evidence):
             "CODEBOX_API_KEY": "local",
             "NO_PROXY": "127.0.0.1,localhost",
         }
+        limits = {}
+        if config.get("context_window"):
+            limits["CODEBOX_CONTEXT_WINDOW"] = str(config["context_window"])
+            if config.get("objective") == "local_accuracy":
+                limits["CODEBOX_REPLY_RESERVE"] = str(config["reply_reserve"])
+                # Reserve time for the last shell action and a short final response.
+                # Use one cutoff for every turn in this worker, including follow-ups.
+                limits.update(local_deadlines(config, timeout, int(time.time())))
+                effort = config["reasoning_effort"]
+                if effort == "none":
+                    effort = "off"
+                limits["CODEBOX_REASONING_EFFORT"] = effort
+            else:
+                limits["CODEBOX_MAX_OUTPUT_TOKENS"] = str(config["max_output_tokens"])
+                limits["CODEBOX_EPISODE_TOKENS"] = str(config["token_cap"])
+        if "shell_timeout" in config:
+            limits["CODEBOX_EVAL_SHELL_SECONDS"] = str(config["shell_timeout"])
+        env.update(limits)
         if image:
             cmd = _docker(name, work) + [
                 "-i",
@@ -184,6 +243,8 @@ def solve(config, arm, work, prompts, evidence):
                 "--env",
                 "CODEBOX_API_KEY=local",
             ]
+            for key, value in limits.items():
+                cmd.extend(["--env", f"{key}={value}"])
             for key in ARM_OPTIONS:
                 if arm.get(key):
                     cmd.extend(["-v", f"{arm[key]}:/worker/{key}:ro"])
@@ -277,7 +338,7 @@ def solve(config, arm, work, prompts, evidence):
             pass
     tokens = sum(r.provider_prompt_tokens + r.provider_completion_tokens for r in records)
     observed = tokens
-    status = "timeout" if expired.is_set() else ("ok" if proc.returncode == 0 else "fail")
+    status = "timeout" if expired.is_set() else ("ok" if proc.returncode == 0 else "invalid")
     # A cancelled stream can consume tokens without returning its final usage chunk.
     # Preserve completed calls as a lower bound and withhold the episode total.
     if (
@@ -291,11 +352,11 @@ def solve(config, arm, work, prompts, evidence):
             status = "invalid"
     if status == "ok" and len(snapshots) != len(prompts) - 1:
         status = "violation"
-    if meter.blocked == "invalid stream":
+    if meter.blocked in {"invalid stream", "usage mismatch", "token count unavailable"}:
         status = "invalid"
     elif meter.blocked == "unexpected request":
         status = "violation"
-    elif meter.blocked == "limit" or (tokens is not None and tokens > config["token_cap"]):
+    elif meter.blocked == "limit" or (tokens is not None and config["token_cap"] is not None and tokens > config["token_cap"]):
         status = "limit"
     return {
         "status": status,
@@ -306,6 +367,33 @@ def solve(config, arm, work, prompts, evidence):
     }
 
 
+def _bound_panel_tests(project, seconds):
+    """Bound only executable runs in the grader's disposable panel copy.
+
+    Reserve exit 124 for timeout itself. A test that exits 124 on its own
+    is an ordinary failure. Leave compiler and Docker failures separate.
+    """
+    if type(seconds) is not int or seconds <= 0:
+        raise ValueError("invalid test deadline")
+    original = '"$tmp/test" > "$tmp/output"'
+    for script, code in (("check.sh", 81), ("grade.sh", 82)):
+        path = project / script
+        text = path.read_text()
+        if text.splitlines().count(original) != 1:
+            raise ValueError("unexpected panel test launcher")
+        bounded = (
+            f"""timeout --verbose --kill-after=2s {seconds}s sh -c '"$1" || exit 1' _ "$tmp/test" > "$tmp/output" || {{
+    rc=$?
+    case "$rc" in
+        124) exit {code} ;;
+        125|126|127|137) exit 125 ;;
+        *) exit 1 ;;
+    esac
+}}"""
+        )
+        path.write_text(text.replace(original, bounded))
+
+
 def grade(config, task, tree, evidence):
     """Run evaluator-owned checks in a new workspace without the solver or its build outputs."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -313,6 +401,11 @@ def grade(config, task, tree, evidence):
         project = root / "project"
         shutil.copytree(tree, project)
         shutil.copytree(Path(task["folder"]) / "hidden", project, dirs_exist_ok=True)
+        seconds = config.get("panel_test_seconds")
+        if seconds is not None:
+            if not config.get("image") or task["test_command"] != "sh check.sh && sh grade.sh":
+                raise ValueError("isolated panel checks required")
+            _bound_panel_tests(project, seconds)
         name = None
         cmd = ["sh", "-ec", task["test_command"]]
         if config.get("image"):
@@ -334,7 +427,9 @@ def grade(config, task, tree, evidence):
             except subprocess.TimeoutExpired:
                 _stop(proc, name)
                 return "invalid"
-        if rc in (125, 126, 127):
+        if seconds is not None and rc in (81, 82):
+            return "example_timeout" if rc == 81 else "hidden_timeout"
+        if rc in (125, 126, 127) or (seconds is not None and rc == 137):
             return "invalid"
         return "pass" if rc == 0 else "fail"
 
@@ -417,5 +512,5 @@ def verify(config, task, tree, before, evidence):
             p.unlink()
     if not changed(before, files(clean)):
         (evidence / "verifier.log").write_text("No submitted changes.\n")
-        return "fail", edits
+        return "missing_edit", edits
     return grade(config, task, clean, evidence / "verifier.log"), edits

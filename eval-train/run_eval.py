@@ -12,6 +12,7 @@ Subcommands:
   - `structural`: Level 3 structural diff & cross-layer `#include` coupling analyzer.
   - `pairwise-elo`: Level 3 blind pairwise Elo computation over recorded matches.
   - `baseline-matrix`: Phase D 2x3 factorial matrix scorecard runner (`benchmark_arms.py`).
+  - `rrsi`: Replay, compare selectors, freeze, plan, check-root and operate a versioned study.
   - `rrsi-realign`: Inspect development evidence or propose and evaluate bounded changes.
 """
 
@@ -75,6 +76,10 @@ def parse_turn_profiles(values: list[str] | None) -> dict[str, Path]:
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["rrsi"]:
+        from rrsi.__main__ import main as recursive
+        recursive(sys.argv[2:])
+        return
     parser = argparse.ArgumentParser(
         prog="run_eval.py",
         description="Modular 3-Level / 5-Pillar Evaluation Suite for codebox-rs",
@@ -87,7 +92,10 @@ def main() -> None:
 
     p_cal = sub.add_parser("calibrate", help="Check evaluator discrimination before search")
     p_cal.add_argument("--plan", type=Path, required=True)
-    p_cal.add_argument("--out", type=Path, required=True)
+    destination = p_cal.add_mutually_exclusive_group(required=True)
+    destination.add_argument("--out", type=Path)
+    destination.add_argument("--preflight", action="store_true",
+                             help="Check structural feasibility only, without running trials")
 
     p_campaign = sub.add_parser("campaign", help="Run or resume paired C++ trials and select a candidate")
     p_campaign.add_argument("--plan", type=Path, required=True)
@@ -251,9 +259,14 @@ def main() -> None:
         raise SystemExit(0 if result["complete"] else 2)
 
     if args.cmd == "calibrate":
-        from eval_suite.calibration import calibrate
+        from eval_suite.calibration import calibrate, design, preflight
         from eval_suite.campaign import plan_from
-        result = calibrate(plan_from(args.plan), args.out.resolve())
+        plan = plan_from(args.plan)
+        if args.preflight:
+            check = preflight(design(plan))
+            print(json.dumps(check, indent=2))
+            raise SystemExit(2 if check["reasons"] else 0)
+        result = calibrate(plan, args.out.resolve())
         print(json.dumps(result, indent=2))
         raise SystemExit(0 if result["ready"] else 2)
 

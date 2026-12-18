@@ -44,8 +44,71 @@ def test_baseline_rejects_validation_candidates_and_retries(tmp_path, monkeypatc
         campaign.plan_from(path, baseline_only=True)
 
 
-def test_repeated_baseline_regrades_and_never_optimizes(tmp_path, monkeypatch):
+def test_planning_requires_two_isolated_builds_and_no_protected_data(tmp_path, monkeypatch):
+    from plan_calibration import planning_panel
+
     path, config = make_plan(tmp_path, monkeypatch)
+    config.pop("token_cap")
+    config.pop("reasoning_effort", None)
+    config.pop("max_output_tokens")
+    config.update(objective="local_accuracy", model="coder", context_window=16384,
+                  reply_reserve=4096, max_trials=6, endpoint="http://127.0.0.1:8080/v1")
+    campaign.write(path, config)
+    monkeypatch.delenv("CODEBOX_EVAL_DESKTOP", raising=False)
+    with pytest.raises(ValueError, match="isolated desktop"):
+        planning_panel(path)
+    monkeypatch.setenv("CODEBOX_EVAL_DESKTOP", "1")
+    with pytest.raises(ValueError, match="development cases"):
+        planning_panel(path)
+    config["tasks"] = [dict(folder=str(ROOT / "tasks/campaign/cpp_sign"), family="sign")]
+    campaign.write(path, config)
+    plan = planning_panel(path)
+    assert plan["arms"]["control"] == plan["arms"]["baseline"]
+    assert plan["token_cap"] is None
+    assert plan["reasoning_effort"] == "xhigh"
+    for effort in ("xhigh", "medium"):
+        campaign.write(path, dict(config, reasoning_effort=effort))
+        assert planning_panel(path)["reasoning_effort"] == effort
+    for bad in (dict(token_cap=128000), dict(max_output_tokens=4096),
+                dict(reply_reserve=16384), dict(max_trials=3), dict(retries=1)):
+        campaign.write(path, dict(config, **bad))
+        with pytest.raises(ValueError):
+            planning_panel(path)
+
+
+def test_planning_stops_on_invalid_and_preserves_reservation(tmp_path, monkeypatch):
+    from plan_calibration import planning_panel
+
+    path, config = make_plan(tmp_path, monkeypatch)
+    monkeypatch.setenv("CODEBOX_EVAL_DESKTOP", "1")
+    config.pop("token_cap")
+    config.pop("max_output_tokens")
+    config.update(objective="local_accuracy", model="coder", context_window=16384,
+                  reply_reserve=4096, max_trials=6, endpoint="http://127.0.0.1:8080/v1",
+                  tasks=[dict(folder=str(ROOT / "tasks/campaign/cpp_sign"), family="sign")])
+    campaign.write(path, config)
+    plan = planning_panel(path)
+    monkeypatch.setattr(workers, "qualify", lambda *args: None)
+    calls = iter(["fail", "timeout"])
+    monkeypatch.setattr(workers, "trial", lambda *args: dict(status=next(calls), tokens=50))
+    out = tmp_path / "out"
+    out.mkdir()
+    for _ in range(2):
+        with pytest.raises(ValueError, match="unusable planning trial .*timeout"):
+            campaign._run(plan, out)
+    assert len(list(out.glob("trials/*/*/reserved.json"))) == 2
+
+
+@pytest.mark.parametrize("local", [False, True])
+def test_repeated_baseline_regrades_and_never_optimizes(tmp_path, monkeypatch, local):
+    path, config = make_plan(tmp_path, monkeypatch)
+    if local:
+        monkeypatch.setenv("CODEBOX_EVAL_DESKTOP", "1")
+        config.pop("token_cap")
+        config.pop("max_output_tokens")
+        config.update(objective="local_accuracy", model="coder", context_window=16384,
+                      reply_reserve=4096, reasoning_effort="medium", endpoint="http://127.0.0.1:8080/v1")
+        campaign.write(path, config)
     original_grade = workers.grade
     monkeypatch.setattr(workers, "grade", lambda plan, *args: original_grade({}, *args))
 
@@ -59,6 +122,9 @@ def test_repeated_baseline_regrades_and_never_optimizes(tmp_path, monkeypatch):
             provider_prompt_tokens=40,
             provider_completion_tokens=10,
         )
+        if local:
+            record.update(original_prompt_tokens=18000, omitted_messages=2, counted_prompt_tokens=40,
+                          requested_output_tokens=16384, reserved_output_tokens=16344, reasoning_effort="medium")
         (evidence / "usage.jsonl").write_text(json.dumps(record) + "\n")
         return dict(status="ok", tokens=50, calls=1)
 
@@ -119,3 +185,44 @@ def test_passing_first_checkpoint_cannot_replace_final_submission(tmp_path, monk
     campaign.write(trial / "result.json", dict(row, observed_tokens=5))
     with pytest.raises(ValueError, match="metering"):
         calibration.audit(plan, tmp_path)
+
+
+def test_missing_is_neither_a_wrong_edit_nor_a_pass():
+    from eval_suite.comparison import edit_counts
+
+    def row(i, status, edits):
+        return dict(arm="baseline", task="task", repeat=i, status=status, edits=edits)
+
+    rows = [
+        row(0, "pass", ["main.cpp"]),
+        row(1, "fail", ["main.cpp"]),
+        row(2, "missing_edit", []),
+        row(3, "fail", []),  # frozen legacy evidence
+        row(4, "pass", ["main.cpp"]),
+    ]
+    counts = edit_counts(rows, {"task.4.baseline"})
+    assert counts == dict(
+        passed_edits=1, failed_edits=1, missing_edits=2, invalid_attempts=1,
+        submitted_edits=2, submitted_accuracy=0.5, submission_rate=0.4, success_per_attempt=0.2,
+    )
+    assert edit_counts(rows[2:4])["submitted_accuracy"] is None
+
+
+def test_unchanged_submissions_survive_the_full_audit_and_keep_cost(tmp_path, monkeypatch):
+    path, _ = make_plan(tmp_path, monkeypatch)
+    grade = workers.grade
+    monkeypatch.setattr(workers, "grade", lambda plan, *args: grade({}, *args))
+
+    def no_change(plan, arm, work, prompts, evidence):
+        usage = dict(model=plan["model"], status_code=200, usage_observed=True,
+                     provider_prompt_tokens=40, provider_completion_tokens=10)
+        (evidence / "usage.jsonl").write_text(json.dumps(usage) + "\n")
+        return dict(status="ok", tokens=50, calls=1)
+
+    monkeypatch.setattr(workers, "solve", no_change)
+    result = baseline.measure(path, tmp_path / "out")
+    assert result["complete"] and not result["invalid"]
+    assert result["tasks"]["cpp_version"]["statuses"] == {"missing_edit": 3}
+    assert result["submitted_accuracy"] is None and result["submission_rate"] == 0
+    assert result["missing_edits"] == 3 and result["observed_tokens"] == 150
+    assert result["passed_edits"] == result["failed_edits"] == 0

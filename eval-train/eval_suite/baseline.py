@@ -4,6 +4,7 @@ import fcntl
 from collections import Counter
 
 from . import calibration, campaign
+from .comparison import edit_counts, edit_status
 
 
 def summarize(plan, rows, invalid):
@@ -25,7 +26,8 @@ def summarize(plan, rows, invalid):
             split=task["split"],
             family=task["family"],
             verified_repeats=sorted(verified),
-            statuses=dict(Counter(r["status"] for r in attempts)),
+            statuses=dict(Counter(edit_status(r) for r in attempts)),
+            **edit_counts(attempts, invalid),
             observed_tokens=sum(r.get("observed_tokens", r["tokens"]) or 0 for r in attempts),
             unknown_usage=sum(r["tokens"] is None for r in attempts),
         )
@@ -34,14 +36,16 @@ def summarize(plan, rows, invalid):
     observed = sum(t["observed_tokens"] for t in details.values())
     complete = not invalid and all(
         type(r["tokens"]) is int
-        and 0 < r["tokens"] <= plan["token_cap"]
-        and r["status"] in {"pass", "fail"}
+        and r["tokens"] > 0
+        and (plan["token_cap"] is None or r["tokens"] <= plan["token_cap"])
+        and r["status"] in {"pass", "fail", "missing_edit"}
         for r in rows
     )
     return dict(
         run=campaign.fingerprint(plan),
         complete=complete,
         attempts=n,
+        **edit_counts(rows, invalid),
         verified_passes=solved,
         verified_fraction=solved / n,
         observed_tokens=observed,

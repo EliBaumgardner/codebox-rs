@@ -52,6 +52,10 @@ def controls():
         "retention_loss_rejected": not outcome("0123", 40),
         "expensive_gain_rejected": not outcome("014", 61),
         "unknown_cost_rejected": not outcome("014", None),
+        "local_gain": outcome("014", 120, objective="local_accuracy"),
+        "local_tie_rejected": not outcome("04", 40, objective="local_accuracy"),
+        "local_loss_rejected": not outcome("0123", 40, objective="local_accuracy"),
+        "local_unknown_rejected": not outcome("014", None, objective="local_accuracy"),
     }
 
 
@@ -77,6 +81,34 @@ def design(plan):
     )
 
 
+def sign_limit(plan):
+    return min(plan["alpha"], 0.05)
+
+
+def preflight(panel):
+    """Optimistic structural bound for a calibration panel, before any workers run."""
+    dev = [t for t in panel["tasks"] if t["split"] == "evolve"]
+    families = len({t["family"] for t in dev})
+    # Accuracy needs one all-pass baseline task. That task alone cannot gain.
+    # Its family can still gain if another task belongs to the same family.
+    wins = min(families, len(dev) - int(panel["objective"] != "tokens"))
+    best_tail = 0.5 ** wins
+    reasons = []
+    if panel["repeats"] < 3:
+        reasons.append("need at least three attempts per task")
+    if best_tail > sign_limit(panel):
+        reasons.append("too few independent opportunities even with perfect gains")
+    return dict(
+        attempts=len(panel["tasks"]) * len(panel["arms"]) * panel["repeats"],
+        development_tasks=len(dev),
+        development_families=families,
+        maximum_wins=wins,
+        best_sign_tail=best_tail,
+        sign_limit=sign_limit(panel),
+        reasons=reasons,
+    )
+
+
 def assess(plan, report):
     """Conservative search readiness screen. Family is the independent unit."""
     reasons = []
@@ -95,7 +127,8 @@ def assess(plan, report):
     if aa["eligible"]:
         reasons.append("identical harness would qualify on development")
     if any(
-        r["losses"] or r["regressions"] or r["tokens_delta"] > 0 or r["total_tokens_delta"] > 0
+        r["losses"] or r["regressions"]
+        or (plan["objective"] != "local_accuracy" and (r["tokens_delta"] > 0 or r["total_tokens_delta"] > 0))
         for r in probe.values()
     ):
         reasons.append("observed loss, violation or increased spend")
@@ -110,9 +143,12 @@ def assess(plan, report):
         reasons.append("development baseline at floor")
     if not any(t["baseline"]["all_pass"] for t in dev["tasks"].values()):
         reasons.append("no stable development success")
-    metric = "pass_at_1" if plan["objective"] == "quality" else "tokens"
-    direction = 1 if metric == "pass_at_1" else -1
-    margins = defaultdict(float)
+    metric = "solved"
+    direction = 1
+    if plan["objective"] == "tokens":
+        metric = "tokens"
+        direction = -1
+    margins = defaultdict(int)
     for task in plan["tasks"]:
         if task["split"] != "evolve":
             continue
@@ -126,9 +162,28 @@ def assess(plan, report):
     n = sum(v != 0 for v in margins.values())
     wins = sum(v > 0 for v in margins.values())
     tail = sum(comb(n, j) for j in range(wins, n + 1)) / 2**n
-    if tail > min(plan["alpha"], 0.05):
+    if tail > sign_limit(plan):
         reasons.append("insufficient independent gains above A/A variation")
     return reasons, dict(wins=wins, non_tied_families=n, sign_tail=tail)
+
+
+def headroom(plan, comparison):
+    if comparison.get("problems") or plan["objective"] == "tokens":
+        raise ValueError("planning requires complete accuracy measurements")
+    margins = defaultdict(int)
+    for task in plan["tasks"]:
+        if task["split"] != "evolve":
+            continue
+        pair = comparison["tasks"][task["id"]]
+        baseline = pair["baseline"]["solved"]
+        deviation = abs(pair["candidate"]["solved"] - baseline)
+        margins[task["family"]] += plan["repeats"] - baseline - deviation
+    wins = sum(value > 0 for value in margins.values())
+    losses = sum(value < 0 for value in margins.values())
+    n = wins + losses
+    tail = sum(comb(n, k) for k in range(wins, n + 1)) / 2**n
+    return dict(maximum_margins=dict(margins), maximum_wins=wins, unavoidable_losses=losses,
+                best_sign_tail=tail, attainable=tail <= sign_limit(plan))
 
 
 def audit(plan, out):
@@ -145,9 +200,10 @@ def audit(plan, out):
                     trial = out / "trials" / key / "0"
                     row = campaign.read(trial / "result.json")
                     if (
-                        row["status"] not in {"pass", "fail"}
+                        row["status"] not in {"pass", "fail", "missing_edit"}
                         or type(row["tokens"]) is not int
-                        or not 0 < row["tokens"] <= plan["token_cap"]
+                        or row["tokens"] <= 0
+                        or (plan["token_cap"] is not None and row["tokens"] > plan["token_cap"])
                         or row["passed"] is not (row["status"] == "pass")
                     ):
                         invalid.append(key)
@@ -177,6 +233,34 @@ def audit(plan, out):
                         != row["tokens"]
                     ):
                         raise ValueError(f"invalid metering for {key}")
+                    if plan.get("context_window"):
+                        remaining = plan["token_cap"]
+                        for call in calls:
+                            prompt = call["provider_prompt_tokens"]
+                            completion = call["provider_completion_tokens"]
+                            room = plan["context_window"] - prompt
+                            reserved = call.get("reserved_output_tokens")
+                            if remaining is None:
+                                requested = call.get("requested_output_tokens")
+                                original_count = call.get("original_prompt_tokens")
+                                omitted = call.get("omitted_messages")
+                                if (plan["objective"] != "local_accuracy"
+                                        or type(original_count) is not int or original_count < prompt
+                                        or type(omitted) is not int or omitted < 0
+                                        or (omitted == 0) != (original_count == prompt)
+                                        or type(requested) is not int
+                                        or not 0 < requested <= plan["context_window"]
+                                        or reserved != min(room, requested)
+                                        or call.get("reasoning_effort") not in (plan["reasoning_effort"], "none")):
+                                    raise ValueError(f"invalid local generation settings for {key}")
+                            else:
+                                room = min(room, remaining - prompt, plan["max_output_tokens"])
+                                remaining -= prompt + completion
+                            if (call.get("counted_prompt_tokens") != prompt
+                                    or type(reserved) is not int
+                                    or not 0 < reserved <= room
+                                    or completion > reserved):
+                                raise ValueError(f"invalid request reservation for {key}")
                     checks = []
                     commands = [*task.get("checkpoints", []), task["test_command"]]
                     for index, command in enumerate(commands, 1):
@@ -188,6 +272,10 @@ def audit(plan, out):
                         status, _ = workers.verify(
                             plan, dict(task, test_command=command), tree, original, dest
                         )
+                        # Historical workers labelled unchanged snapshots "fail".
+                        # Only accept this conversion when a fresh diff confirms it.
+                        if status == "missing_edit" and row["status"] == "fail" and row.get("edits") == []:
+                            status = "fail"
                         checks.append(status)
                         if status != "pass":
                             break
@@ -215,6 +303,10 @@ def audit(plan, out):
 
 def calibrate(plan, out, *, replay=False):
     panel = design(plan)
+    if not replay and panel["objective"] == "local_accuracy":
+        check = preflight(panel)
+        if check["reasons"]:
+            return dict(ready=False, preflight=check, reasons=check["reasons"])
     synthetic = controls()
     if not all(synthetic.values()):
         raise ValueError("known candidate discrimination failed")
