@@ -37,3 +37,5 @@ For a future eligible V2 development study, add the optional `finalist` manifest
 Only an independently tested development winner is recorded. Invalid builds, missing slots, observed protected failure, hard violations or signals of harm cannot earn another comparison. A noisy early parent vote has no power to select which frozen proposal is tested. The controller locks one executable before observing confirmation. No runner-up can replace it. The additional reservation is separate from root, lane, proposal and build costs. Preflight prices each scheduled native attempt at its full token cap. The historical simulator charges sampled spend up to a total ceiling. A simulated budget is not an authorization or a sufficient native reservation.
 
 Keep the independent parent test, private work and release gates separate. Read the [validation record](../results/2026-12-17-winner.md) before considering any use.
+
+See [the installed operator](production-evaluator.md) for remote comparison and verification.

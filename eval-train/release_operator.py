@@ -210,7 +210,7 @@ class Operator:
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--operator", required=True)
-    p.add_argument("--developer", default="codebox@llm-server")
+    p.add_argument("--developer", default="codebox-developer")
     sub = p.add_subparsers(dest="action", required=True)
     start = sub.add_parser("start")
     for k in ("patch", "target", "image"):

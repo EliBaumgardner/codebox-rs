@@ -58,8 +58,8 @@ def main():
         help="Exposed development task. Omit to freeze a panel without running it.",
     )
     parser.add_argument("output", type=Path)
-    parser.add_argument("--operator", default="eli@llm-server")
-    parser.add_argument("--developer", default="codebox@llm-server")
+    parser.add_argument("--operator", default="codebox-operator")
+    parser.add_argument("--developer", default="codebox-developer")
     args = parser.parse_args()
     if not all(x.is_absolute() for x in (args.controller, args.panel, args.output)):
         parser.error("use absolute evaluator paths")
