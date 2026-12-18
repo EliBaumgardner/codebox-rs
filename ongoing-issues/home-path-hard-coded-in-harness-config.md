@@ -1,6 +1,6 @@
 # The evaluation scripts hard-code one person's home folder
 
-- **Status:** Open until the published history is rewritten. No tracked file holds the path since 2026-12-18 (`git grep -l "/Users/<owner>"` returns nothing on both hosts). The owner approved rewriting the history on 2026-12-18; the rewrite is built and checked, and waits until no other session pushes (*What is left*).
+- **Status:** Open until the published history is rewritten. No tracked file holds the path since 2026-12-18 (`git grep -l "/Users/<owner>"` returns nothing on both hosts). The owner approved rewriting the history on 2026-12-18; the rewrite is rebuilt at the current tip and waits for the force-push, which the owner runs or allows (*What is left*).
 - **Priority:** P2. Defaults that only work on one machine, and a personal path published in the repository.
 - **Confidence:** Verified (measured with the command below).
 - **Found:** 2026-12-07, at `c149f0d`
@@ -21,9 +21,9 @@
 
 ## What is left
 
-The path is in all 35 commits of `origin/main` (file contents only; no commit message). A mirror rewritten with `git filter-repo --replace-text` (`/Users/<owner>` to `/Users/dev`) holds 35 commits, none with the path, with messages and dates unchanged (`e5e44bf` becomes `fa870c6`, `ee36b48` becomes `c256596`). It and the steps that finish the job are in the owner's `~/.local/share/codebox-merge-backup-20261218/` (`finish-history-rewrite.sh`: a force-push with a lease on `ee36b48`, then each checkout's `HEAD` moved to the rewritten commit with its working tree untouched, and the PC's unpushed `9951f1e` replayed onto it).
+The path is in the file contents of the published history, in no commit message. The rewrite is `git filter-repo --replace-text` (`/Users/<owner>` to `/Users/dev`), with messages and dates unchanged. Its mirror, commit map and `finish-history-rewrite.sh` are in the owner's `~/.local/share/codebox-merge-backup-20261218/`. The script force-pushes with a lease on the tip the mirror was taken from, then moves each checkout's `HEAD` to the rewritten commit and leaves its working tree as it is.
 
-It waits because a Codex session was pushing to `main` on 2026-12-18: a push after the rewrite from a clone with the old history conflicts with every rewritten commit. Run the script once no other session pushes; the lease makes it fail, changing nothing, if `main` has moved.
+The first mirror, taken at `ee36b48`, was superseded on 2026-12-18 when the PC's working tree was committed and pushed, and the mirror was rebuilt at the new tip. That day an agent's run of the force-push was refused by the session's permission check, so the owner runs it or allows it. Run it when no other session pushes: a push after the rewrite from a clone with the old history conflicts with every rewritten commit. The lease makes it fail, changing nothing, if `main` has moved; rebuild the mirror from `origin/main` then.
 
 The sections below are the issue as first logged.
 
