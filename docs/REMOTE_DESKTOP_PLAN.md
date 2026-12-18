@@ -47,7 +47,7 @@ Complete each phase before depending on it. Record the date, operator, host, inp
 
 ### 3. Prove the Linux harness
 
-Run the [desktop build checks](REMOTE_DESKTOP_RUNBOOK.md#build-and-check-the-harness). Resolve the [Mac-specific CodeBox path](../ongoing-issues/home-path-hard-coded-in-harness-config.md) for any external refactoring tools. Test a disposable C++ project with a read-only question, a permitted edit, a refused edit, a compiler check and a follow-up that preserves the first fix. Verify actual files, trace, provider counts and session archive. Confirm clipboard behavior separately. Keep AppleScript, Swift and desktop app bridges on the Mac until a supported connection is tested.
+Run the [desktop build checks](REMOTE_DESKTOP_RUNBOOK.md#build-and-check-the-harness). For any external refactoring tools, set `TREEJEV_PLUGIN_CODEBOX` to CodeBox's folder; without it the harness uses `~/Documents/GitHub/CodeBox`, then the plugin registry (`default_codebox_dir` in `crates/codebox-rig-adapter/src/config.rs`). Test a disposable C++ project with a read-only question, a permitted edit, a refused edit, a compiler check and a follow-up that preserves the first fix. Verify actual files, trace, provider counts and session archive. Confirm clipboard behavior separately. Keep AppleScript, Swift and desktop app bridges on the Mac until a supported connection is tested.
 
 Verify a named tmux session across laptop disconnect, network loss and reconnect during a turn. Check keyboard input, color, resize, cancellation, scrollback, project identity and duplicate prevention. Test daemon reattachment separately (a mid-turn TUI reload and a `daemon.rs` restart passed live on the Mac on 2026-12-18). Record what happens after a PC reboot.
 
