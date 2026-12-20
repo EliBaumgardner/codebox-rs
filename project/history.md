@@ -10,3 +10,4 @@ Use this page when reproducing a named result, resolving a discrepancy or recove
 
 - December 19, 2026. Decision 93 restored the paired development baseline and separated it from the decision to accept a candidate. No release change.
 - December 19, 2026. Consolidated the active guidance, results and session reading list. The complete evidence log remains available on demand. Documentation changes did not issue a new measurement.
+- Restored subsystem-level explanations as short, linked pages. The architecture, operations, evidence and evaluation indexes share canonical files through relative symlinks. The default reading set remains six pages.

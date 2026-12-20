@@ -1,16 +1,16 @@
 # Evaluation operator index
 
-Choose a page by the task. [Current results](../../project/latest-results.md) and [decision rules](decisions.md) give the evidence and its scope.
+Use the [methodology](../../docs/EVALUATION_METHODOLOGY.md) to choose the claim and [current decisions](decisions.md) to interpret it. These pages describe different scopes of evidence.
 
-| Task | Procedure |
+| Task | Guides |
 |---|---|
-| Define a claim and controls | [Methodology](../../docs/EVALUATION_METHODOLOGY.md) and [execution checklist](../EVALUATION_PLAYBOOK.md) |
-| Compare versions on the same families | [Paired detection](paired-screen.md) |
-| Assess one locked proposal | [Independent comparison](winner-study.md) |
-| Identify the installed bench | [Luna operator](luna-production.md) |
-| Replay a rule and check its price | [Reach](reach.md) and [accounting](generation-cost.md) |
-| Inspect objective-specific evidence | [Offline scoring](objectives.md) |
-| Distinguish search and release | [Recursive controller](rrsi.md) and [promotion](promotion.md) |
-| Record a result | [Record schema](../results/RECORD_SCHEMA.md) |
+| Define the comparison | [Study design](design.md), [objectives](objectives.md), [case selection](selection.md) |
+| Trace one C++ attempt | [Worker isolation](worker.md), [work orders](work-orders.md), [grading](grading.md), [logging](logging.md) |
+| Compare a situation rule | [Trigger states](rules.md), [bank reuse](bank.md), [reach](reach.md), [fresh pairs](pairing.md) |
+| Interpret a gain | [Paired detection](paired-screen.md), [independent acceptance](winner-study.md), [worked numbers](../../docs/evidence/README.md) |
+| Audit an installation | [Luna bench](luna-production.md), [route controls](routes.md), [read-only report](report.md) |
+| Investigate a stopped run | [Accounting](generation-cost.md), [journal](journal.md), [recursive search](rrsi.md) |
+| Review a release | [Five decisions](promotion.md), [compiled campaign](campaign.md), [recovery](release-recovery.md) |
+| Preserve the finding | [Record schema](../../eval-train/results/RECORD_SCHEMA.md), [publication](../../project/README.md#updating-the-record) |
 
-The separate `../guide/` directory holds byte-exact inputs to replay code. They are excluded from the reading list. [History and recovery](../../project/history.md) explains how to reproduce an earlier decision.
+The separate `eval-train/guide/` directory contains fixed inputs to replay code. Use [the evidence log](../../project/history.md) to reproduce a specific prior study.

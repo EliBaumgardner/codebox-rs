@@ -98,6 +98,37 @@ def test_current_results_reject_retired_entries_and_missing_evidence():
         )
 
 
+TOPIC_DIRS = (
+    "docs/architecture",
+    "docs/evidence",
+    "docs/operations",
+    "eval-train/current",
+)
+
+
+def test_topic_links_are_relative_and_resolve_inside_the_checkout():
+    shortcuts = {
+        "project/architecture": "docs/architecture",
+        "project/evaluation": "eval-train/current",
+        "project/evidence": "docs/evidence",
+        "project/operations": "docs/operations",
+        "project/issues.md": "ongoing-issues/README.md",
+        "project/architecture.md": "docs/ARCHITECTURE.md",
+        "project/methodology.md": "docs/EVALUATION_METHODOLOGY.md",
+        "docs/evaluation": "eval-train/current",
+    }
+    for alias, destination in shortcuts.items():
+        entry = ROOT / alias
+        assert entry.is_symlink() and not entry.readlink().is_absolute()
+        assert entry.resolve(strict=True) == ROOT / destination
+    for folder in TOPIC_DIRS:
+        for entry in (ROOT / folder).glob("*.md"):
+            if entry.is_symlink():
+                assert not entry.readlink().is_absolute()
+                assert entry.resolve(strict=True).is_relative_to(ROOT)
+                assert entry.resolve().parent != entry.parent
+
+
 def test_active_links_and_sections():
     files = [
         ROOT / n
@@ -112,18 +143,29 @@ def test_active_links_and_sections():
     for folder in (
         "project",
         "docs",
-        "eval-train/current",
+        *TOPIC_DIRS,
+        "project/architecture",
+        "project/evaluation",
+        "project/evidence",
+        "project/operations",
+        "docs/evaluation",
         "eval-train/results",
         "ongoing-issues",
     ):
         files.extend((ROOT / folder).glob("*.md"))
+    edges = {}
     for path in files:
         for link in re.findall(r"\]\(([^)]+)\)", path.read_text()):
             if link.startswith(("https://", "http://", "mailto:")):
                 continue
             relative, _, section = unquote(link).partition("#")
-            target = (path.parent / relative) if relative else path
+            target = (
+                Path(os.path.normpath(path.parent / relative)) if relative else path
+            )
             assert target.exists(), (str(path), link)
+            assert target.resolve().is_relative_to(ROOT), (str(path), link)
+            if target.suffix == ".md":
+                edges.setdefault(path.resolve(), set()).add(target.resolve())
             if section and target.suffix == ".md":
                 headings = re.findall(r"^#+ (.+)$", target.read_text(), re.M)
                 anchors = {
@@ -131,3 +173,41 @@ def test_active_links_and_sections():
                     for h in headings
                 }
                 assert section in anchors, (str(path), link)
+
+    # A working file link is insufficient if the topic is orphaned.
+    pending = [ROOT / "project/README.md"]
+    seen = set()
+    while pending:
+        current = pending.pop()
+        if current not in seen:
+            seen.add(current)
+            pending.extend(edges.get(current, set()))
+    topics = {
+        page.resolve() for folder in TOPIC_DIRS for page in (ROOT / folder).glob("*.md")
+    }
+    assert not topics - seen
+
+
+def test_delivery_walkthrough_preserves_the_first_look_decision():
+    base = ROOT / "eval-train/results"
+    report = json.loads((base / "2026-12-17-positive-controls.json").read_text())
+    result = report["scores"]["observed"]["verified"]
+    page = (ROOT / "docs/evidence/delivery.md").read_text()
+    assert result["signal"] == "continue" and not result["nominate"]
+    assert result["p_gain"] > 0.01 and f"{result['p_gain']:.6f}" in page
+    original, revised = (result["observed_passes"][arm] for arm in ("old", "new"))
+    assert f"{revised - original + result['lost_passes']} cases" in page
+
+
+def test_live_cost_walkthrough_reconciles_both_sums():
+    receipt = ROOT / "eval-train/results/2026-12-19-rrsi-luna/evidence.json"
+    data = json.loads(receipt.read_text())
+    page = (ROOT / "docs/evidence/cost.md").read_text()
+    parts = [
+        data["spend"][k]["tokens"] for k in ("parent", "proposal", "rule", "retry")
+    ]
+    usage = [data["totals"][k] for k in ("fresh", "cached", "output")]
+    assert sum(parts) == sum(usage) == data["totals"]["tokens"]
+    assert all(
+        f"{amount:,}" in page for amount in parts + usage + [sum(parts), sum(parts[2:])]
+    )

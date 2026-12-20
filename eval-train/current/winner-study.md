@@ -1,6 +1,6 @@
 # Independent candidate comparison
 
-The [selector](../rrsi/winner.py) assesses a frozen candidate on independent work. A single preselected proposal goes directly to confirmation. Competing proposals share development cases, then the controller freezes one winner. Do not retest a runner-up after opening confirmation.
+The [selector](../../eval-train/rrsi/winner.py) assesses a frozen candidate on independent work. A single preselected proposal goes directly to confirmation. Competing proposals share development cases, then the controller freezes one winner. Do not retest a runner-up after opening confirmation.
 
 ## Evidence
 
@@ -11,8 +11,8 @@ The [selector](../rrsi/winner.py) assesses a frozen candidate on independent wor
 
 ## Reference design
 
-The [archived counts](../results/2026-12-17-winner.json) use 258 primary families, three attempts per arm, 210 protected attempts per arm and a 78-family recheck. This is 2,436 assignments if one area is rechecked. The modeled ceiling of 2,592 includes spare capacity. Native validation must reserve all possible recheck panels and keep their lineages disjoint. The model resampled 45 historical families and provides no new independent projects.
+The [archived counts](../../eval-train/results/2026-12-17-winner.json) use 258 primary families, three attempts per arm, 210 protected attempts per arm and a 78-family recheck. This is 2,436 assignments if one area is rechecked. The modeled ceiling of 2,592 includes spare capacity. Native validation must reserve all possible recheck panels and keep their lineages disjoint. The model resampled 45 historical families and provides no new independent projects.
 
-Use the [current evidence](../../project/latest-results.md#accepting-a-frozen-proposal) for interpretation. In [winner_study.py](../rrsi/winner_study.py) the five-point area loss offset elsewhere is named `cascade`. The `hidden` scenario uses ten points. The ordinary budget did not resolve the five-point risk. Compare alternatives at equal cost.
+Use the [current evidence](../../project/latest-results.md#accepting-a-frozen-proposal) for interpretation. In [winner_study.py](../../eval-train/rrsi/winner_study.py) the five-point area loss offset elsewhere is named `cascade`. The `hidden` scenario uses ten points. The ordinary budget did not resolve the five-point risk. Compare alternatives at equal cost. See [the hidden-loss example](../../docs/evidence/acceptance.md).
 
-The [native adapter](../rrsi/winner_native.py) consumes verified assignments. The offline `python3 -B run_eval.py rrsi winner-study --help` command documents the frozen inputs. Keep discovery, conditional acceptance, inheritance and release rates separate.
+The [native adapter](../../eval-train/rrsi/winner_native.py) consumes verified assignments. The offline `python3 -B run_eval.py rrsi winner-study --help` command documents the frozen inputs. Keep discovery, conditional acceptance, inheritance and release rates separate.

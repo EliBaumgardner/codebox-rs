@@ -9,7 +9,7 @@ Fixed-panel simulation on 45 C++ families. The precision profile checks both ver
 - Five-point signal, seed 20261227 scored 1,740/2,000
 - Five-point signal, seed 20261228 scored 1,744/2,000
 
-87.0% and 87.2% detection before cost and protection. Unchanged versions signaled a gain in 79/2,000 and 68/2,000. Repeats do not establish transfer.
+87.0% and 87.2% detection before cost and protection. Unchanged versions signaled a gain in 79/2,000 and 68/2,000. Repeats do not establish transfer. [Schedule](evidence/precision.md).
 
 [Record](../eval-train/results/records/2026-12-19-precision.json) and [Data](../eval-train/results/2026-12-19-precision/checks-precision.json) for `restore-paired-evidence-20261219`.
 
@@ -22,7 +22,7 @@ Independent simulation with 258 primary families resampled from 45, a protected 
 - unchanged proposal accepted, threes scored 101/3,000
 - unchanged proposal accepted, singly scored 97/3,000
 
-90.5% and 79.6% of broad five-point gains passed. When other gains concealed a five-point loss in one area, 17.2% and 21.9% passed. Neither rate estimates live inheritance.
+90.5% and 79.6% of broad five-point gains passed. When other gains concealed a five-point loss in one area, 17.2% and 21.9% passed. Neither rate estimates live inheritance. [Failure scenario](evidence/acceptance.md).
 
 [Record](../eval-train/results/records/2026-12-17-independent-evaluator.json) and [Data](../eval-train/results/2026-12-17-winner.json) for `independent-winner-20261217`.
 
@@ -33,7 +33,7 @@ Luna Low, 48 families, three attempts per version. Independent checks and final 
 - original adapter scored 94/144
 - state-aware adapter scored 111/144
 
-The adapter gained 17 verified deliveries on the same runs, p = 0.0101. Eleven previous passes were lost. A net gain alone cannot authorize release.
+The adapter gained 17 verified deliveries on the same runs, p = 0.0101. Eleven previous passes were lost. The exact p-value exceeded the first-look threshold of 0.01. This reanalysis did not qualify the adapter for release. [First-look decision](evidence/delivery.md).
 
 [Record](../eval-train/results/records/2026-12-17-verified-delivery.json) for `rrsi-controls-20261217`.
 
@@ -45,7 +45,7 @@ The instruction reached all six failed-check follow-ups. Both continued pairs in
 - Rule on continued failures scored 0/2
 - Same-state unchanged retries scored 0/2
 
-The four unstarted cases could no longer supply the five required wins. Retain the parent. The run used 1,551,624 tokens including the proposal. This partial comparison cannot price a successful rule.
+The four unstarted cases could no longer supply the five required wins. Retain the parent. The run used 1,551,624 tokens including the proposal. This partial comparison cannot price a successful rule. [Case audit](evidence/luna.md).
 
 [Record](../eval-train/results/records/2026-12-19-rrsi-luna.json) and [Data](../eval-train/results/2026-12-19-rrsi-luna/evidence.json) for `luna-rule-live-20261219`.
 
@@ -53,6 +53,6 @@ The four unstarted cases could no longer supply the five required wins. Retain t
 
 Simulation on a separate exposed bank of 286 runs. Exact stopping cut mean spend for an unchanged rule from 4.54M to 0.72M tokens.
 
-Sampling cut a useful rule from 4.81M to 3.41M tokens while hidden-loss acceptance rose from 18.4% to 20.9%. This modeled a 6.22-point gain on a different adapter.
+Sampling cut a useful rule from 4.81M to 3.41M tokens while hidden-loss acceptance rose from 18.4% to 20.9%. This modeled a 6.22-point gain on a different adapter. [Ledger walkthrough](evidence/cost.md).
 
 [Record](../eval-train/results/records/2026-12-19-reach-cost.json) and [Data](../eval-train/results/reach-cost-20261219/sim-entered.json) for `reach-cost-20261219`.

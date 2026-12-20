@@ -15,11 +15,11 @@ These are recorded identities. Recheck the [operator and controller](../eval-tra
 
 ## What the evidence supports
 
-**Detection works under the paired precision schedule.** On 45 fixed families it detected five-point gains in 87.0% and 87.2% of simulations. Both lower interval endpoints exceeded 85%. These are development signals before cost and protection. Repeats improve precision on the same panel.
+**Detection works under the paired precision schedule.** On 45 fixed families it detected five-point gains in 87.0% and 87.2% of simulations. Both lower interval endpoints exceeded 85%. These are development signals before cost and protection. See [the calculation](evidence/precision.md).
 
-**Independent acceptance is a different measure.** A separate comparison accepted 90.5% and 79.6% of simulated gains under two sampling methods. It also accepted 17.2% and 21.9% of proposals hiding a five-point loss in one area. See [counts and conditions](latest-results.md).
+**Independent acceptance is a different measure.** A separate comparison accepted 90.5% and 79.6% of simulated gains under two sampling methods. It also accepted 17.2% and 21.9% of proposals hiding a five-point loss in one area. See [worked comparison](evidence/acceptance.md).
 
-**The latest live Luna rule did not advance.** The parent delivered 34/48 repairs. The rule reached six failed checks. Neither of two continued assertion failures was resolved by either arm. Compiler recovery was unmeasured. Keep the parent and leave the stopped generation closed.
+**The latest live Luna rule did not advance.** The parent delivered 34/48 repairs. The rule reached six failed checks. Neither of two continued assertion failures was resolved by either arm. Compiler recovery was unmeasured. [Case evidence](evidence/luna.md) explains the stop. Keep the parent and leave the stopped generation closed.
 
 ## Current boundary
 

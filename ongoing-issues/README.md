@@ -2,6 +2,8 @@
 
 Read the entry for the component being changed. Verify it against the current route before treating it as a reproduced fault. P0 means unsafe effects or crashes, P1 means the behavior fails, P2 means a workaround exists and P3 covers maintenance. The [log](../project/history.md) explains how to recover original cases.
 
+For a concrete report, follow [turn policy](../docs/architecture/policy.md), [file effects](../docs/architecture/guards.md) and [delivery checks](../eval-train/current/grading.md) before assigning a cause.
+
 ## Delivery and policy
 
 - **P1. Repeated edits.** A worker can keep modifying an already passing artifact until its deadline. Check the public receipt, actual files, independent grade and native closing reply. Keep an example that passes publicly but still requires a correction.
@@ -13,6 +15,8 @@ Read the entry for the component being changed. Verify it against the current ro
 - **P2. Classification.** Measure clear edit requests and read-only controls together. An edit request routed to read-only can fail without violating permissions.
 
 ## Tools and transports
+
+Check [provider behavior](../docs/architecture/providers.md) and [C++ verification](../docs/architecture/cpp.md) against the actual route.
 
 - **P1. Desktop bridge.** Verify reply delivery after failed window operations, off-screen mentions and display recovery. Keep display-dependent checks separate from local transport fixtures.
 - **P2. Gemini CLI.** Full-history resend remains a cost concern. Test actual resume support before changing the continuity contract. Use distinct first and subsequent prompts.

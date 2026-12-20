@@ -24,3 +24,7 @@ __pycache__/
 !/docs/ARCHITECTURE.md
 ._*
 /.analyst/evals/ledger.jsonl
+!/docs/architecture/
+!/docs/evidence/
+!/docs/operations/
+!/docs/evaluation

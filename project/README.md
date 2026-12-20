@@ -5,12 +5,22 @@ Read the sections that match the task. The active checkout is on the PC. Verify 
 | Question | Current source |
 |---|---|
 | What runs and what remains unresolved? | [State](state.md) |
-| How does the harness work? | [System architecture](../docs/ARCHITECTURE.md) |
-| How do we evaluate a change? | [Methodology](../docs/EVALUATION_METHODOLOGY.md) |
+| How does the harness work? | [System architecture](architecture.md) |
+| How do we evaluate a change? | [Methodology](methodology.md) |
 | Which decisions govern the comparison? | [Evaluation rules](../eval-train/current/decisions.md) |
 | What do the measurements establish? | [Current results](latest-results.md) |
 
-These five documents and this page are the full default evaluation reading list. [Operator procedures](../eval-train/current/README.md) and [engineering procedures](../AGENT_PROCEDURES.md) are task-specific. Consult the [log](history.md) only for a named historical question.
+These five documents and this page form the default reading list. Open a topic below as needed. These shortcuts are relative symlinks to the maintained guides.
+
+| Browse here | Follow a specific question |
+|---|---|
+| [Architecture](architecture/README.md) | [Why did the turn stop?](architecture/handoff.md) |
+| [Operations](operations/README.md) | [Which installation ran?](operations/identity.md) |
+| [Evaluation](evaluation/README.md) | [What changed at the first affected request?](evaluation/reach.md) |
+| [Evidence](evidence/README.md) | [What do the detection rates measure?](evidence/precision.md) |
+| [Open issues](issues.md) | [Which controls reproduce the problem?](operations/verify.md) |
+
+See [engineering procedures](../AGENT_PROCEDURES.md) for implementation work and [the log](history.md) for a named historical question.
 
 ## Updating the record
 
