@@ -1,26 +1,25 @@
-# Ongoing issues
+# Open engineering issues
 
-Problems found in the harness that are not fixed yet, one file per issue. How to add, update and close an entry is in [`../AGENT_PROCEDURES.md`](../AGENT_PROCEDURES.md), *Logging an issue*. What the harness is meant to be is the plan ([`../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md`](../docs/archive/IMPLEMENTATION_PLAN_COMPLETED.md)) and what is built is [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md); both are local files, as *Documents* in the procedures explains.
+Read the entry for the component being changed. Verify it against the current route before treating it as a reproduced fault. P0 means unsafe effects or crashes, P1 means the behavior fails, P2 means a workaround exists and P3 covers maintenance. The [log](../project/history.md) explains how to recover original cases.
 
-| Issue | Priority | Status |
-|---|---|---|
-| [Attribute macros block valid C++ syntax](macro-attributes-block-native-syntax.md) | P2 | Fixed in the working tree (2026-12-18), all ten canary cases right; waits for the promotion canary on the evaluator account |
-| [Catch2 test macros fail the syntax gate on valid test files](test-macros-fail-the-syntax-gate.md) | P2 | Open: 73 of SequenceTree's test files rejected |
-| [CLI rewrites a passing repair until the deadline](cli-repeats-passing-edit.md) | P1 | Open. See the Luna CLI study. |
-| [CLI turns ended without requesting worker tools](cli-tool-catalog-missing-edits.md) | P1 | Open. See the Luna CLI study. |
-| [The Luna test host finds no tools in the current tool catalog](luna-host-misses-tools-on-current-source.md) | P1 | Closed on the production bench, 2026-12-19. All 79 live parent calls carried ten tools. |
-| [The decision runtime's remaining connections: owed trees and checks, and four tools](decision-runtime-connections-open.md) | P1 | Open: tree runtime, measurement tools, flow runtime and the eval ledger done; turn floor measured; connected to the agent loop in-process for projects that name a harness flow; the turn tree's owed trees and checks, claims/paths/replay and doctor open |
-| [A research answer the answer check sends back is rarely corrected](answer-check-fix-not-carried-through.md) | P1 | Open: unpassed answers are marked, a reply after a hold replaces the held one, and an unclosed `<tool_calls>` block runs (2026-12-18); in the 2026-12-18 replay both research answers were still released unpassed |
-| [A research conversation gives a different list of parts each turn](research-answers-change-between-turns.md) | P1 | Open: the method and the project's flow now give the agent the principle and what stands in for the agy workers (live, one run: turn 2 kept turn 1's parts and named its withdrawn claims); turn 1 is still not built from a full search, and no check holds a silent change, since no decision-model wording held one on the measured cases |
-| [The agent does not follow the criteria a request states: untested feasibility, unmet criteria unreported, a substitute built](feasibility-not-tested-and-substitute-passed-as-done.md) | P1 | Partly fixed: earlier messages, feasibility and criteria steps and the system-prompt procedure built; test split 9 to 11 of 15 with no regression; two live cases still pass, bridge not replayed |
-| [A desktop bridge turn ended whenever one operation on Gemini's window failed](desktop-bridge-turn-ends-when-a-window-operation-fails.md) | P1 | Fixed in the working tree on both machines on 2026-12-13, not committed: one window operation per request, failed nudges retried, a new chat's menus opened on screen (the cause of exit 7, measured); later nudges still go without the @-mention off screen, the `--display` check is not rerun |
-| [The harness is hand-written where Rig's harness crates provide it](loop-hand-written-where-rig-provides.md) | P1 | Open: owner's direction is to integrate (2026-12-07); inventory done, the flow's tool gate verified as a plugin on Rig's kernel; nothing moved yet, order of work in the file |
-| [Guardrails are chosen by permission mode, not per turn by the policy](guardrails-chosen-by-permission-mode-not-per-turn.md) | P1 | Open, partly fixed: a project's flow can now choose each action's checks (tested); no flow sets them yet, a project with no flow gets one fixed list per permission mode, and the tool tier is not built |
-| [The Gemini command line is sent the whole conversation at every step](gemini-cli-resends-whole-history.md) | P2 | Blocked: Google refuses the owner's account for Gemini CLI; `codex-cli` was fixed to resume on 2026-12-18 |
-| [Jev classifier escalates clear edit requests to read-only](classifier-writes-floor-escalates-clear-edits.md) | P2 | Open for projects with no harness flow, needs measurement on labelled prompts |
-| [Removed-definition check counts calls to other classes' methods of the same name](orphaned-caller-matches-bare-names.md) | P2 | Open, settled by the plan: clangd, measured against CodeBox's fixtures |
-| [Public items that nothing outside tests uses](public-items-used-only-in-tests.md) | P3 | Open, each item checked against the plan |
-| [The declaration-groups check has not been seen opening a line in a live turn, and no profile switches it on](declaration-groups-not-run-live.md) | P2 | Open: two live turns on 2026-12-09 reached only its unsure note, which the agent acted on; a live turn where the harness opens a line and two measurements owed |
-| [The project's full gates have had no live run, and three unit checks are not declared](project-style-checks-not-run-live.md) | P2 | Open: the grouping unit check tells with the edit and holds at the end, run live on 2026-12-09 (code grouped in 6 of 6 turns); the full gates' live run and three more unit checks owed |
+## Delivery and policy
 
-Priorities: **P0** wrong output, crashes, unsafe writes; **P1** a mechanism that does not do its job; **P2** wrong or misleading behaviour with a workaround; **P3** polish and hygiene.
+- **P1. Repeated edits.** A worker can keep modifying an already passing artifact until its deadline. Check the public receipt, actual files, independent grade and native closing reply. Keep an example that passes publicly but still requires a correction.
+- **P1. Missing edits.** Distinguish an incomplete tool catalog, a read-only classification and a valid work order with no edit. Check both the [CLI host](../eval-train/luna/cli_host.py) and the worker. The installed Luna catalog fix is verified. A text-only response still cannot deliver an edit.
+- **P1. Flow coverage.** Audit the project's owed trees, checks and tools through [the flow plugin](../crates/codebox-rig-adapter/src/kernel_flow.rs). A registered tool does not prove that its decision ran.
+- **P1. Correcting a held answer.** Confirm that a rewritten response addresses the failed criterion, replaces the held answer and reports any unresolved limit. Check unsupported feasibility claims and substituted outcomes.
+- **P1. Research continuity.** Revisit the exact earlier claim when a follow-up changes a list or conclusion. Require observed evidence and an explanation of what changed.
+- **P1. Per-turn guard selection.** Verify the active guard list with and without project flows. Keep explicit permission bounds independent of inferred task type.
+- **P2. Classification.** Measure clear edit requests and read-only controls together. An edit request routed to read-only can fail without violating permissions.
+
+## Tools and transports
+
+- **P1. Desktop bridge.** Verify reply delivery after failed window operations, off-screen mentions and display recovery. Keep display-dependent checks separate from local transport fixtures.
+- **P2. Gemini CLI.** Full-history resend remains a cost concern. Test actual resume support before changing the continuity contract. Use distinct first and subsequent prompts.
+- **P2. Attribute macros.** The development parser has a fix. Keep deployment and the canary separate. Test valid Luau attributes alongside malformed source and unrelated macros.
+- **P2. Test macros.** Check valid Catch2 declarations alongside adjacent syntax errors in [the native backend](../crates/codebox-cxx/src/native_cxx.rs).
+- **P2. Removed definitions.** Bare-name matching can confuse unrelated methods. Include same-name methods on different classes and a true orphan.
+- **P2. Style gates.** Verify full project gates and grouping checks on changed lines under the actual profile, including a control that should pass.
+- **P3. Public API.** Verify external use before narrowing items used only in tests. Check downstream tools and project consumers.
+
+Record new issues with priority, component, evidence, confidence, remaining work and a discriminating control. Remove resolved entries after verification. Keep historical evidence in Git.

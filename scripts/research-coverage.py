@@ -1,22 +1,8 @@
 #!/usr/bin/env python3
-"""Measure how much of CodeBox's record a session has read, and hold answers that hide it.
+"""Check the current reading list and protect the decision log.
 
-The record is every earlier Claude Code and Codex conversation about the harness or its
-evaluation on this machine, plus the procedure, guide, result and issue documents of the
-active checkout. A source counts as read when the session's transcript shows a tool call
-that opens it: a Read of the file, or a shell command that prints it (cat, sed, head, tail,
-less, jq, awk, python3) and names it. Listing or searching (ls, find, grep -l, wc) does not
-count, nor does a command that sends its output to a file.
-
-  status   print the coverage line and the unread sources in date order
-  inventory print every source in the record
-  gate     Stop hook: exit 2 when the session works on the project's direction, has not
-           read the whole record, and the answer does not state its coverage or proposes
-           a direction anyway; or when the session changed the decision log and
-           `scripts/results.py --check` fails (state.md or the latest-results page is behind)
-
-The inventory is fixed per session in ~/.codebox/research/<session>.json, so the count an
-answer states is the count the gate checks.
+status and inventory use project/current.json. The Stop hook inspects only
+the requesting session. Do not crawl prior conversations or trust old caches.
 """
 import glob
 import json
@@ -27,18 +13,9 @@ import sys
 
 HOME = os.path.expanduser("~")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CACHE = os.path.join(HOME, ".codebox", "research")
 PC = "codebox@llm-server"
 PC_REPO = "~/src/codebox-rs"
 
-# A conversation belongs to the record when it ran in a codebox-rs checkout or one of the owner's
-# messages names the harness, its evaluation or its improvement loop.
-TOPIC = re.compile(
-    r"codebox-r[si]|codebox-rig|codebox rig|\brrsi\b|eval-train|recursive self|self.improv|luna low|\bgepa\b|"
-    r"improvement system|evaluat\w* (system|framework)|(agent|own|rust|rig|coding|new) harness|"
-    r"harness (eval|bench|test)|opencode",
-    re.I,
-)
 # The gate applies once an owner message in the session asks about evaluation or the project's direction.
 # The first alternatives are the ones the TreeJev codebox-evaluation-context step already uses.
 ACTIVATE = re.compile(
@@ -47,23 +24,6 @@ ACTIVATE = re.compile(
     r"continue (the |our |that |this )?(previous |last )?session",
     re.I,
 )
-# Workspaces that evaluation runs create; their transcripts are runs, not conversations.
-RUN_DIRS = re.compile(r"private-var|private-tmp|bench-out|codebox-mat|codebox-claude-ref", re.I)
-DOC_GLOBS = [
-    "project/*.md",
-    "AGENTS.md",
-    "AGENTS.override.md",
-    "AGENT_PROCEDURES.md",
-    "eval-train/EVALUATION_PLAYBOOK.md",
-    "eval-train/evaluation_decisions.json",
-    "eval-train/guide/*.md",
-    "eval-train/results/*.md",
-    "docs/EVALUATION_*.md",
-    "docs/INTEGRATION_AND_EVAL_ROADMAP.md",
-    "docs/ARCHITECTURE.md",
-    "docs/FUTURE_AVENUES.md",
-    "ongoing-issues/*.md",
-]
 READ_VERB = re.compile(r"(^|[\s;|&('\"])(cat|sed|head|tail|less|more|jq|awk|python3?|digest\S*)(\s|$)")
 LIST_ONLY = re.compile(r"^\s*(ls|find|wc|grep\s+-\w*l\w*|stat|test|file)\b")
 # Output sent to a file was written, not read; 2> and >& only move error output.
@@ -99,78 +59,16 @@ def owner_messages(path):
                         yield d.get("timestamp", ""), text
 
 
-def conversation_id(path):
-    name = os.path.basename(path)[: -len(".jsonl")]
-    m = re.search(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$", name)
-    return m.group(1) if m else name
-
-
-def session_cwd(kind, path):
-    if kind == "claude":
-        return os.path.basename(os.path.dirname(path))
-    try:
-        with open(path, errors="ignore") as f:
-            return json.loads(f.readline()).get("payload", {}).get("cwd", "")
-    except (OSError, ValueError):
-        return ""
-
-
-def conversations(current):
-    paths = []
-    for d in glob.glob(os.path.join(HOME, ".claude", "projects", "*")):
-        if not RUN_DIRS.search(os.path.basename(d)):
-            paths += [("claude", p) for p in glob.glob(os.path.join(d, "*.jsonl"))]
-    paths += [("codex", p) for p in glob.glob(os.path.join(HOME, ".codex", "sessions", "*", "*", "*", "*.jsonl"))]
-    found = []
-    for kind, path in paths:
-        cid = conversation_id(path)
-        if cid == current:
-            continue
-        msgs = list(owner_messages(path))
-        if msgs and (re.search("codebox-rs", session_cwd(kind, path), re.I) or any(TOPIC.search(t) for _, t in msgs)):
-            first = re.sub(r"\s+", " ", msgs[0][1])[:100]
-            found.append({"kind": kind, "id": cid, "path": path, "date": msgs[0][0][:16], "first": first})
-    found.sort(key=lambda c: c["date"])
-    return found
-
-
-def documents():
-    """The documents of the active checkout: the PC when it answers, this checkout otherwise."""
-    pattern = " ".join(DOC_GLOBS)
-    try:
-        out = subprocess.run(
-            ["ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes", PC,
-             f"cd {PC_REPO} && for f in {pattern}; do [ -f \"$f\" ] && [ ! -L \"$f\" ] && echo \"$f\"; done"],
-            capture_output=True, text=True, timeout=20,
-        )
-        names = out.stdout.split() if out.returncode == 0 else []
-        where = "pc"
-    except (OSError, subprocess.SubprocessError):
-        names = []
-    if not names:
-        names = sorted({os.path.relpath(p, REPO) for g in DOC_GLOBS for p in glob.glob(os.path.join(REPO, g))
-                        if not os.path.islink(p)})
-        where = "local"
-    return [{"kind": "doc", "id": n, "where": where} for n in sorted(set(names))]
-
-
 def inventory(session):
-    path = os.path.join(CACHE, f"{session}.json")
-    if os.path.exists(path):
-        with open(path) as f:
-            return json.load(f)
-    inv = {"conversations": conversations(session), "documents": documents()}
-    ids = [c["id"] for c in inv["conversations"]]
-    for c in inv["conversations"]:
-        # The shortest prefix that names this conversation alone, at least eight characters.
-        n = 8
-        while n < len(c["id"]) and sum(1 for i in ids if i.startswith(c["id"][:n])) > 1:
-            n += 1
-        c["key"] = c["id"][:n]
-    os.makedirs(CACHE, exist_ok=True)
-    with open(path, "w") as f:
-        json.dump(inv, f, indent=1)
-    return inv
+    """Read the shared manifest each time so updates reach existing sessions."""
+    with open(os.path.join(REPO, "project", "current.json")) as handle:
+        names = json.load(handle)["read"]
+    if not names or len(names) != len(set(names)):
+        raise ValueError("empty or duplicate context list")
+    for name in names:
+        if not os.path.isfile(os.path.join(REPO, name)):
+            raise ValueError("missing current source: " + name)
+    return {"documents": [{"kind": "doc", "id": n} for n in names]}
 
 
 def tool_inputs(transcript):
@@ -256,9 +154,8 @@ def coverage(session, transcript):
     inv = inventory(session)
     calls = reading_calls(transcript)
     blob = "\n".join(calls)
-    unread = [c for c in inv["conversations"] if c["key"] not in blob]
-    unread += [d for d in inv["documents"] if d["id"] not in blob]
-    total = len(inv["conversations"]) + len(inv["documents"])
+    unread = [d for d in inv["documents"] if d["id"] not in blob]
+    total = len(inv["documents"])
     return total - len(unread), total, unread
 
 
@@ -267,9 +164,7 @@ def line(read, total):
 
 
 def describe(item):
-    if item["kind"] == "doc":
-        return f"document {item['id']}"
-    return f"{item['date']} {item['kind']} {item['path']} ({item['first']})"
+    return f"document {item['id']}"
 
 
 def find_transcript(session):
@@ -315,7 +210,7 @@ def gate():
                 "State gate (codebox-rs AGENTS.md): this session changed eval-train/evaluation_decisions.json and "
                 "`python3 scripts/results.py --check` on the active checkout fails:\n" + complaint + "\n"
                 "Add the result record, run `python3 scripts/results.py`, rewrite project/state.md so its opening line "
-                "names the newest decision, add the history line, then answer.\n"
+                "names the newest decision, review project/current.json, then answer.\n"
             )
             return 2
     mode = ""
@@ -343,7 +238,7 @@ def gate():
         "Research gate (codebox-rs AGENTS.md, Research before deciding): this session works on the project's "
         f"direction and has read {read} of {total} sources in its record. The answer is held because "
         + " and ".join(problem)
-        + ". Keep reading in date order from the first unread source, then answer. An answer before the record "
+        + ". Read the missing current sources, then answer. An answer before the record "
         "is read states the coverage line, names what is unread and what that leaves unknown, and proposes "
         f"nothing. `python3 {os.path.abspath(__file__)} status {session}` lists every source. First unread:\n" + first + "\n"
     )
@@ -358,12 +253,12 @@ def main():
     args = [a for a in sys.argv[2:] if not a.startswith("--")]
     if args:
         session = args[0]
-    if not session:
+    if not session and cmd != "inventory":
         sys.stderr.write("usage: research-coverage.py status|inventory <session-id>\n")
         return 1
     if cmd == "inventory":
         inv = inventory(session)
-        for item in inv["conversations"] + inv["documents"]:
+        for item in inv["documents"]:
             print(describe(item))
         return 0
     transcript = find_transcript(session)

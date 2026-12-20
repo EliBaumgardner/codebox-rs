@@ -1,10 +1,10 @@
 # Operating the development PC from a laptop
 
-Use the Mac terminal to work on the Linux PC. The [migration plan](REMOTE_DESKTOP_PLAN.md) records which checks are complete. Local inference works for the development and evaluator accounts. Full evaluator qualification is pending.
+Use the Mac terminal to work on the Linux PC. See [the current system](../project/state.md) for deployment status. Local inference works for the development and evaluator accounts. Full evaluator qualification is pending.
 
 ## Managed PC releases
 
-Use [the promotion procedure](../eval-train/guide/promotion.md) to change a managed binary. Direct release builds and reloads can change the same path outside the transaction. Check the release digest and active sessions before deployment. Investigate any unexpected change before continuing.
+Use [the promotion procedure](../eval-train/current/promotion.md) to change a managed binary. Direct release builds and reloads can change the same path outside the transaction. Check the release digest and active sessions before deployment. Investigate any unexpected change before continuing.
 
 ## Daily use
 
@@ -70,7 +70,7 @@ PROJECT=codebox-rs
 | `codebox-remote shell` | A login shell on the PC |
 | `codebox-remote sessions` | The tmux sessions running there |
 | `codebox-remote status` | Host, account, free disk, toolchain, release timestamp, model health and authenticated discovery |
-| `codebox-remote build [project]`, `codebox-remote test [project]` | Run `cargo build --release` or `cargo test --workspace` in the selected project and return Cargo's exit status |
+| `codebox-remote build [project]`, `codebox-remote test [project]` | Run `cargo build --bin codebox-rig` or `cargo test --workspace` in the selected project and return Cargo's exit status |
 
 - An unknown project or a wrong argument exits with status 2 and makes no session.
 - When the PC cannot be reached the command exits with status 3. It never works on a copy on the laptop.
@@ -97,7 +97,7 @@ New tmux sessions open in the project folder. On the PC, `~/.local/bin/codebox-r
 | Provider | State for the `codebox` account |
 |---|---|
 | `openai` against the local model | The default command uses the OpenAI-compatible endpoint at `http://127.0.0.1:8080/v1` with alias `coder`. Inference stays on the PC. No subscription CLI login is required. |
-| `claude-cli`, `agy-cli`, `gemini-cli`, `codex-cli` | Not installed for this account. Each needs its CLI installed and signed in by the owner. |
+| `claude-cli`, `agy-cli`, `gemini-cli`, `codex-cli` | Check availability on the selected host. Each needs its own CLI and sign-in. |
 | `bridge` | Run through the Mac launcher. The PC bridge reaches the Mac desktop app through SSH. |
 
 The turn classifier uses its own settings in `~/.treejev/config.json`. Keep credentials out of Git, prompts, plans and shell history. Do not run the harness as an administrator.
@@ -132,58 +132,18 @@ The default daemon socket directory is `${TMPDIR:-/tmp}/codebox-rig` unless `COD
 Run from `~/src/codebox-rs` on the PC. The Mac shortcuts `codebox-remote build` and `codebox-remote test` cover the first two commands only. For a long build that must survive a disconnect, run it inside the project tmux session.
 
 ```bash
-cargo build --release
+cargo build --bin codebox-rig
 cargo test --workspace
 cargo xtask check-boundaries
 cargo clippy -p codebox-guardrails -p codebox-runtime -p codebox-cxx -p codebox-rig-adapter --all-targets
 cargo clippy -p codebox-cli --all-targets
 ```
 
-- **Verification on 2026-12-13.** Both hosts were at `b67c269` with local changes. The Mac launcher tests passed. The PC reported Rust 1.100.1, tmux 3.6, a release build and model health 200. `codebox-remote test` exited 101. Running `cargo test --workspace --no-fail-fast` on the PC gave 307 passes and one machine-specific parity failure (`flow_parity`, fixed in the working tree the same day). Boundaries passed and both Clippy commands exited 0 with warnings.
-- **Evaluator tests.** The earlier PC run stopped at collection without the Polyglot fixture. Since 2026-12-18 that test module skips when `POLYGLOT_DIR` is unset. On the Mac, from `eval-train/`, `python3 -m pytest -q tests` passed 106 tests with Python 3.13 and `POLYGLOT_DIR` pointing to benchmark revision `7e0611e`. These are suite tests. The December 15 development checkout passed all 140 evaluator tests with the pinned fixture and the PC Python environment. This does not qualify model performance.
-- **After moving a checkout.** Build in the final directory. The earlier rename left stale paths in binaries, disabled automatic reload and caused 27 fixture failures. If paths still reference the old folder, stop active builds, preserve pinned binaries and rebuild affected workspace packages in both profiles. Use a fresh Cargo target directory if existing artifacts must be retained.
 - **PC prerequisites.** `tmux build-essential clang clangd clang-tidy clang-format clang-tools libclang-dev python3-clang cmake ninja-build pkg-config python3-venv python3-pip` from apt, and stable Rust from rustup for the `codebox` account. apt's own cargo is older than the workspace's `rust-version`.
-- **Earlier live check.** The PC model used a disposable C++ project (`~/scratch/cpp-probe`) where a read-only question was answered with the right lines, an edit asked for in read-only mode changed no file, an edit in write mode changed `Meter::peak` and the project built, and a follow-up in the same session changed `Meter::average` and kept the first change.
-- **Earlier CodeBox check.** The migration record reports 159 passing tests on both hosts. On the probe project `refactor.init`, `show`, `callers`, `refs`, `smell`, `tidy`, `encap` (with its rebuild) and `undo` ran.
 
-## Run an isolated baseline
+## Isolated evaluations
 
-**Provider checks passed.** The December 12 experiment used PC inference with Mac-hosted workers. The December 13 checks used the PC for inference, isolated solvers and independent grading. The binaries and images differ. No performance comparison follows. Use only public development and retention cases here. Keep validation and private confirmation data out of the development account.
-
-For local accuracy, set `"objective": "local_accuracy"`, `"context_window": 16384`, `"reply_reserve": 4096`, `"reasoning_effort": "medium"` and `"retries": 0`. Omit `token_cap` and `max_output_tokens`. The service must support this window. Count input and generation together per request. Total usage may exceed the window over successive calls. Preserve the worker deadline. The former 1,024 output and 128,000 episode caps apply only to historical budgeted comparisons. Keep those results separate.
-
-Before scheduling model work, review [the evidence and stopping rules](EVALUATION_METHODOLOGY.md#feasibility-before-inference). For calibration run `python3 run_eval.py calibrate --plan plan.json --preflight` from the pinned evaluator with `CODEBOX_EVAL_DESKTOP=1`. A valid design can still be underpowered. Keep diagnostic probes separate from a full calibration. Use a new run ID when any input changes. The controller alone contacts the fixed local endpoints. Do not enable desktop mode for mock provider tests.
-
-The evaluator operator can reserve the idle model and run a metered check from the independent snapshot.
-
-```bash
-cd "$HOME/controller/codebox-rs/eval-train" || exit 1
-export CODEBOX_EVAL_DESKTOP=1
-python3 check_desktop_model.py
-```
-
-Expect `coder` with input and output counts. The [meter](../eval-train/eval_suite/token_proxy.py) reads the evaluator key on the controller for the fixed local chat endpoint. The isolated solver receives a placeholder. The [check](../eval-train/check_desktop_model.py) verifies streaming usage. Unset `CODEBOX_EVAL_DESKTOP` before switching to another endpoint.
-
-The December 13 operator snapshot holds a controller subset and two public fixtures. The [provider image](../eval-train/docker/Dockerfile.provider-check) supports standalone C++ only. See `~/plans/provider-01-protocol.json`, `~/runs/provider-01-cpp_version/` (18,656 tokens) and `~/runs/provider-01-cpp_followup/` (29,714 tokens). Both attempts passed, including both session checkpoints. Each ran once. The [evaluation playbook](../eval-train/EVALUATION_PLAYBOOK.md) describes the broader evidence needed before search.
-
-For a full campaign, complete these steps under the separate evaluator account.
-
-1. Pin an independently reviewed checkout at `~/controller/codebox-rs`. Record the controller revision, Linux binary hash, fixture hashes, model digest and worker image ID. Require a clean controller and immutable inputs. Provide the [worker image](../eval-train/docker/Dockerfile.worker) and its [SequenceTree base](../eval-train/docker/Dockerfile.sequencetree-base) through the evaluator account. Verify that the developer cannot edit them or read private evidence.
-2. Prepare Python 3.12 or newer with the locked dependencies and development extras. Run the suite with the approved Polyglot checkout. Check that unchanged and intentionally broken submissions fail, reference and alternative fixes pass, and both session checkpoints run. Verify Docker isolation, pause and resume, metered inference and timeout cleanup before spending a full panel budget.
-3. Reserve the model for one campaign. Pause interactive inference and competing jobs. Verify the endpoint, served model revision and final streaming usage with the authorized client. A service health check alone is insufficient. Keep authentication in the evaluator transport, outside the solver. Stop if the transport is unavailable.
-4. Prepare `~/plans/desktop-01.json` from [the baseline example](../eval-train/baseline.example.json) using absolute binary and task paths. Relative paths resolve from the plan file. Pin one baseline arm, zero retries, task families, repeat count, order seed, budgets and stopping rules before running. Keep sessions separate from single prompts.
-5. Start from the evaluator account in a persistent terminal. Pick a fresh run ID for every new plan.
-
-```bash
-cd "$HOME/controller/codebox-rs/eval-train" || exit 1
-export CODEBOX_EVAL_DESKTOP=1
-python3 run_eval.py baseline --plan "$HOME/plans/desktop-01.json" --out "$HOME/runs/desktop-01"
-```
-
-6. Check the exit code, frozen `plan.json`, control logs, reservations, `usage.jsonl` records, `baseline.json` and `positives.json`. Exit 0 means complete evidence. Exit 2 with an incomplete report requires investigation. A missing report can indicate a command or setup failure. Charge failures, retain partial usage and report unknown totals. Compare the number of trial records to tasks times repeats.
-7. After a disconnect, check for a live job before resuming. Reuse the exact command and output directory only for the same frozen run. Preserve interrupted attempts. Use a new directory for any changed input. Export reviewed summaries only. Release the model reservation when the process ends.
-
-Report verified passes, per-task losses, all-repeat successes, total provider tokens and cost per verified success when complete. A baseline cannot demonstrate a candidate improvement. Require [paired calibration](EVALUATION_METHODOLOGY.md#calibration-before-search) against a manual change and an identical-build control before starting search. A change in hardware, controller, model, fixtures or budget requires new evidence.
+Use the [execution checklist](../eval-train/EVALUATION_PLAYBOOK.md) and [operator index](../eval-train/current/README.md). Keep private inputs, workload reservations and signed decisions under the evaluator account. Verify that the solver cannot read them. Confirm the exact worker image, tool policy and route before dispatch. Access checks do not authorize a campaign.
 
 ## Roll back without losing work
 

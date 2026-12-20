@@ -1,0 +1,62 @@
+{
+  "decision": "restore-paired-evidence-20261219",
+  "read": [
+    "project/README.md",
+    "project/state.md",
+    "project/latest-results.md",
+    "docs/ARCHITECTURE.md",
+    "docs/EVALUATION_METHODOLOGY.md",
+    "eval-train/current/decisions.md"
+  ],
+  "topics": {
+    "Paired development sensitivity": {
+      "id": "restore-paired-evidence-20261219",
+      "summary": "On 45 fixed families with repeated draws the precision test detected 87.0% and 87.2% of modeled five-point gains. Verify cost and hidden losses separately."
+    },
+    "Production evaluator": {
+      "id": "luna-rule-live-20261219",
+      "summary": "Keep the current parent. The rule reached six follow-ups and resolved neither tested assertion. Verify installed identities before reuse."
+    },
+    "Production Luna repair default": {
+      "id": "luna-production-recheck-20261217",
+      "summary": "Use the state-aware recheck profile with header linkage checks. Production approval is separate."
+    }
+  },
+  "results": [
+    {
+      "id": "2026-12-19-precision",
+      "title": "Detecting a five-point gain",
+      "scope": "Fixed-panel simulation on 45 C++ families. The precision profile checks both versions after 6, 12 and 30 draws per family. Each family has one paired difference.",
+      "limit": "87.0% and 87.2% detection before cost and protection. Unchanged versions signaled a gain in 79/2,000 and 68/2,000. Repeats do not establish transfer.",
+      "evidence": "results/2026-12-19-precision/checks-precision.json"
+    },
+    {
+      "id": "2026-12-17-independent-evaluator",
+      "title": "Accepting a frozen proposal",
+      "scope": "Independent simulation with 258 primary families resampled from 45, a protected panel and a weakest-area recheck. The two methods keep attempts in threes or draw them individually.",
+      "limit": "90.5% and 79.6% of broad five-point gains passed. When other gains concealed a five-point loss in one area, 17.2% and 21.9% passed. Neither rate estimates live inheritance.",
+      "evidence": "results/2026-12-17-winner.json"
+    },
+    {
+      "id": "2026-12-17-verified-delivery",
+      "title": "Verified C++ repair delivery",
+      "scope": "Luna Low, 48 families, three attempts per version. Independent checks and final handoff are required.",
+      "limit": "The adapter gained 17 verified deliveries on the same runs, p = 0.0101. Eleven previous passes were lost. A net gain alone cannot authorize release."
+    },
+    {
+      "id": "2026-12-19-rrsi-luna",
+      "title": "Latest live Luna generation",
+      "scope": "The instruction reached all six failed-check follow-ups. Both continued pairs involved assertions. Neither side resolved either fault. Compiler recovery remains unknown.",
+      "limit": "The four unstarted cases could no longer supply the five required wins. Retain the parent. The run used 1,551,624 tokens including the proposal. This partial comparison cannot price a successful rule.",
+      "evidence": "results/2026-12-19-rrsi-luna/evidence.json"
+    },
+    {
+      "id": "2026-12-19-reach-cost",
+      "title": "Cost of testing a clean-pass rule",
+      "scope": "Simulation on a separate exposed bank of 286 runs. Exact stopping cut mean spend for an unchanged rule from 4.54M to 0.72M tokens.",
+      "limit": "Sampling cut a useful rule from 4.81M to 3.41M tokens while hidden-loss acceptance rose from 18.4% to 20.9%. This modeled a 6.22-point gain on a different adapter.",
+      "evidence": "results/reach-cost-20261219/sim-entered.json",
+      "show_arms": false
+    }
+  ]
+}

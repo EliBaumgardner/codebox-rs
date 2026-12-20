@@ -1,1 +1,0 @@
-../docs/EVALUATION_METHODOLOGY.md

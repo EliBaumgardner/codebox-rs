@@ -1,0 +1,105 @@
+{
+  "checkpoint": "08509d36581fe81421eb5cf28f12737de9ff1950",
+  "archived": {
+    "2026-12-15-exercise-saturation": {
+      "eval-train/results/2026-12-15-calibration-review.md": "3df44fb5a8909893bf45e1687f4d2cea407a69df90a153c1880a1dd65b0da742"
+    },
+    "2026-12-16-luna-baseline": {
+      "eval-train/guide/luna-cli2.md": "c5c69d58e103d8362b42b64964ee273ec4b03392d937b51da54ae541d0021cd9"
+    },
+    "2026-12-16-state-aware-adapter": {
+      "eval-train/guide/paired-result.md": "3c3046c0fa9063eeae483de434605ce701c49867c8d731591050feba0f80b2d2",
+      "eval-train/guide/paired-screen.md": "4a0086bfdf4d6eeacf43fc999cd99221f4b5a8dfdf43f054c9ca49b4b1e0510b"
+    },
+    "2026-12-17-independent-evaluator": {
+      "eval-train/results/2026-12-17-winner.md": "5fa7b33a1a1aaf04b8cac45618f4a225f575426d8dc8b4ac3dc8f90c14148858"
+    },
+    "2026-12-17-round-one": {
+      "eval-train/results/2026-12-17-round-one.md": "3196a68f82ba6e233183fd2d94bd275403b637085776b701cb8a846a7326bbab"
+    },
+    "2026-12-17-verified-delivery": {
+      "eval-train/results/2026-12-17-positive-controls.md": "f814d502e84ed9c9992af17b79abde364e5b1c111aaefecc3e1da5d998c9a503"
+    },
+    "2026-12-18-claude-cli-tool-calls": {
+      "eval-train/results/2026-12-18-claude-cli-tool-calls.md": "9e14a4d76dacf31b5b4ec72aee7de96549b586c99ad5303293c340b8267004bf"
+    },
+    "2026-12-18-guarded-rebuild": {
+      "eval-train/results/2026-12-18-guarded-rebuild.md": "f96d0ec927c5401a28ecb4df875f8373956bf20e18ab7c87a5fb1d5b58b6f689"
+    },
+    "2026-12-18-local-multigen": {
+      "eval-train/guide/local-gen.md": "8b6eba63397e357e44ce1dc1304c5099ce7985ed36966d6116c492b1edb35ea4"
+    },
+    "2026-12-18-multigen-offline": {
+      "eval-train/results/2026-12-18-multigen.md": "b690a2bb44b77e238662947cfdfda9e2edddbfcb59a448a0aa36a70cfa5bde59",
+      "eval-train/guide/multigen.md": "5e3228e2f3b6bd92557e8b415c18e1a296cd873d8da6cf188ff8116f67ac694e"
+    },
+    "2026-12-18-reach-control": {
+      "eval-train/results/2026-12-18-reach.md": "6736d7e34f38ff1bface97c55960a9b8985138941dbe7c91cacd75564b832820",
+      "eval-train/guide/reach.md": "d10967bbb0ff3493e9cd7b9cc1e564b14a2e4d31a2f63bbbb576a97ac693cfef"
+    },
+    "2026-12-18-reach-decision": {
+      "eval-train/results/2026-12-18-reach.md": "6736d7e34f38ff1bface97c55960a9b8985138941dbe7c91cacd75564b832820",
+      "eval-train/guide/reach.md": "d10967bbb0ff3493e9cd7b9cc1e564b14a2e4d31a2f63bbbb576a97ac693cfef"
+    },
+    "2026-12-18-reach": {
+      "eval-train/results/2026-12-18-reach.md": "6736d7e34f38ff1bface97c55960a9b8985138941dbe7c91cacd75564b832820",
+      "eval-train/guide/reach.md": "d10967bbb0ff3493e9cd7b9cc1e564b14a2e4d31a2f63bbbb576a97ac693cfef"
+    },
+    "2026-12-19-acceptance": {
+      "eval-train/results/2026-12-19-acceptance.md": "a07d03a28d894139ac36f8171ee9c54da14c35baadc0c898bfcb291ffe8add5e",
+      "eval-train/guide/acceptance.md": "d0d179168019fc6fc8b540f6fb1fdf5b974af80a5943a90c3802e002b1e8ecf2"
+    },
+    "2026-12-19-generation": {
+      "eval-train/results/2026-12-19-generation.md": "e6982ef6f19bf00bc09e8c084ce3db3f52ee98426e2e06154fa39b7007e0123c",
+      "eval-train/guide/reach.md": "d10967bbb0ff3493e9cd7b9cc1e564b14a2e4d31a2f63bbbb576a97ac693cfef"
+    },
+    "2026-12-19-objective-coverage": {
+      "eval-train/results/2026-12-19-rrsi-luna.md": "68c5f2eb3273023f92b73997de29046f99fcf27f63e437185ce81ca6f6e04d2d",
+      "eval-train/guide/decisions.md": "bbbf913b4bb0b86b0bf8758dd54ae04b511bee055f7a91828bdae878de4c9642"
+    },
+    "2026-12-19-objectives-audit": {
+      "eval-train/results/2026-12-19-objectives.md": "ece680fc2bec42b775693c107f5a5aa6d168ed65c593cbc32f96e89047c31cc8",
+      "eval-train/guide/objectives.md": "6d937771d254e59bf2444e297d2fd962e4d47874041fc70022735d40f6891eac"
+    },
+    "2026-12-19-objectives": {
+      "eval-train/results/2026-12-19-objectives.md": "ece680fc2bec42b775693c107f5a5aa6d168ed65c593cbc32f96e89047c31cc8",
+      "eval-train/guide/objectives.md": "6d937771d254e59bf2444e297d2fd962e4d47874041fc70022735d40f6891eac"
+    },
+    "2026-12-19-precision": {
+      "eval-train/results/2026-12-19-precision.md": "0c67107d497d7adbb685aec4eefd5a3edb65f80981102a4cbd8ce5f4e4f55f7c",
+      "eval-train/results/2026-12-17-winner.md": "5fa7b33a1a1aaf04b8cac45618f4a225f575426d8dc8b4ac3dc8f90c14148858",
+      "eval-train/guide/paired-screen.md": "4a0086bfdf4d6eeacf43fc999cd99221f4b5a8dfdf43f054c9ca49b4b1e0510b"
+    },
+    "2026-12-19-prompt-cache": {
+      "eval-train/results/2026-12-19-prompt-cache.md": "d6454cda7072c44649bb44180ef7467f421cc04d185ea6b7e67c92e378d2f50b"
+    },
+    "2026-12-19-reach-cost": {
+      "eval-train/results/2026-12-19-reach-cost.md": "bd630535123c2f2b5ef32fcf096e40c1fcd85ccb81188e89088c263ee2f40da8"
+    },
+    "2026-12-19-rrsi-luna": {
+      "eval-train/results/2026-12-19-rrsi-luna.md": "68c5f2eb3273023f92b73997de29046f99fcf27f63e437185ce81ca6f6e04d2d"
+    },
+    "2026-12-19-rule-proposer": {
+      "eval-train/results/2026-12-19-rule-proposer.md": "cbece502be7462c85ef0ad09971ed386cee3f65599f22156b7c5fcd442b646d8"
+    },
+    "2026-12-17-recheck-profile": {
+      "eval-train/guide/luna-production.md": "4b18746b5e4f0325c77664ec596dfc83e4cf06e18a373ada52d707429b75c3c3"
+    }
+  },
+  "protocols": {
+    "behavior-memory.md": "3eaf434553fc0ea63cecc4d74ae0d02070a5b3a04cbe3c59b89a37c7e86baaf8",
+    "checkpoint.md": "e8f39d9d5df24f708dffd5c40bec2ab614add3a043af8e80b06f475849bc977f",
+    "guarded-rebuild.md": "2b98dd80d4cfdd006eefee8884c654d17e2a230b71a2428846dc4f627f88b340",
+    "positive-controls.md": "5180198eca107d7179e60b59a64a1729d6d95c270cfd680b56a9c1d3111a8014",
+    "public-witness.md": "a48a5e1158e090b8edcb422fa97a1b56fa601959432c8f380d1dd6a766744cc2",
+    "rebuild-components.md": "e4792f651efcbfa960b67326b45bab870413000cf4b9c02cbf8b52dfd33ef2fd",
+    "repair-retention.md": "9ffd231d4f6471a51918e97992af61e17e39a6902fb8c09f929be8e62267f547",
+    "review-recovery.md": "f9129489d2b7a76ee76cda63b3d4e2752d8a88e57d71ecf1602590f16d7b0506",
+    "round-one.md": "40cd9fb8f85ef77b63746cf0785a153865a200fe578d220c89b5bdab8f921de2",
+    "rrsi-discovery.md": "9195123d105422f658afe3af602280655db7b79b54f49d5ca5af2f2d1c4f558e",
+    "rrsi-validation.md": "f7fd6a84333604cd2c3fee88bc0cac80cb6116efce572c35b0dfd98acc03f7b4",
+    "slate-budget.md": "69a96b7cd9c0385fb22bf2422636f6334084eeaad73ac97bcbc82823a5f8b0bc",
+    "slate.md": "9eb0978457af496ce5d8cfb0a8ca1384115c3fa2988609650f16ab234e9da407",
+    "stability.md": "bf8b38ecf3e1df03d06cf7974988b71bc42203f525cad97dad993d0cef6cc213"
+  }
+}

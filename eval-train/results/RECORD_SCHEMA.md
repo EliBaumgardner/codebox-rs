@@ -1,6 +1,6 @@
 # Result records
 
-Every test or simulation that informs a decision writes one record, `records/<date>-<short-name>.json`, in the same session as its decision log entry. `python3 scripts/results.py` checks every record and rebuilds [latest results](../../project/latest-results.md) from them; never edit that page by hand. The long write-up stays in `results/<date>-<name>.md`; the record holds the numbers a later session needs to update its view and plan the next test.
+Every measurement that informs an evaluation decision needs a record in `records/<date>-<short-name>.json`. The [current selection](../../project/current.json) lists the result IDs to display. The generator validates the complete store and renders only the selected results.
 
 ## Fields
 
@@ -19,12 +19,12 @@ Every test or simulation that informs a decision writes one record, `records/<da
 | `verdict` | yes | One of `gain`, `no_gain`, `loss`, `inconclusive`, `qualified`, `not_qualified`, `adopted`, `stopped`. |
 | `summary` | yes | One line: the result a later session should remember. |
 | `limits` | yes | List: what the result does not show. |
-| `planning` | no | One line: what this means for the size or design of the next test. Shown under "Measurement baselines". |
+| `planning` | no | One line: what this means for the size or design of the next test. Retained in the record. |
 | `supersedes` | no | Ids of records whose conclusion this one replaces. Superseded records leave the current list. |
 | `artifacts` | yes | Paths relative to `eval-train/` of the write-up and data. |
 
-## When a session finishes a test
+## Publication
 
-1. Write the record and the decision log entry.
-2. Run `python3 scripts/results.py` and fix any error it reports.
-3. Rewrite [state](../../project/state.md) if the result changes the stage, a block or a hold.
+Follow [the update procedure](../../project/README.md#updating-the-record). Each selected result has an ID, title, scope and limit. An optional evidence link must be in its artifacts. Set `show_arms` to false for a narrative cost comparison. Superseded IDs cannot be selected. Keep full data separate from the short current interpretation.
+
+Missing evidence fails validation. The only historical exception is a previously indexed Markdown file whose bytes match its pinned Git object. A shallow checkout needs the [documentation checkpoint](../../project/history.md) for those checks.

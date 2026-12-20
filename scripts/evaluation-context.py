@@ -1,4 +1,4 @@
-"""Show evaluation decisions across all work, or inspect an explicit historical lineage."""
+"""Validate the entire log. Print current topics unless history was requested."""
 
 import argparse
 import hashlib
@@ -174,12 +174,10 @@ def overview(records, root, versions, start=None):
 
 
 def render(report, detail):
-    print(
-        f"Evaluation log. {report['shown']} of {report['total']} decisions. Latest entry: {report['latest']}"
-    )
+    print(f"Checked {report['total']} decisions. Latest entry {report['latest']}.")
     if report["history"]:
         print(
-            "HISTORICAL lineage only. Run without an ID for all parallel and later decisions."
+            "HISTORICAL lineage only. Run without an ID for current decisions."
         )
     if report["alerts"]:
         print(
@@ -199,6 +197,8 @@ def render(report, detail):
             print("  ", rate)
         if measurement.get("file"):
             print("  ", measurement["file"])
+    if not report["records"]:
+        return
     print("\nDecision history. Earlier entries may have been superseded.")
     for row in report["records"]:
         print(f"{row['date']}  {row['id']}  {row['decision']}")
@@ -208,6 +208,27 @@ def render(report, detail):
             for field in ("scope", "reason", "reopen", "evidence", "session"):
                 if row.get(field):
                     print(f"  {field}: {row[field]}")
+
+
+def active(report, spec):
+    """Filter presentation only, after checking all decisions and evidence for drift."""
+    topics = {t["topic"]: t for t in report["topics"]}
+    alerts = list(report["alerts"])
+    if report["latest"] != spec["decision"]:
+        alerts.append("Unreviewed decision. Update project/current.json and project/state.md.")
+    chosen = []
+    for name in spec["topics"]:
+        if name not in topics:
+            alerts.append("Unknown current topic: " + name)
+        elif topics[name]["id"] != spec["topics"][name]["id"]:
+            alerts.append("Review the updated topic in project/current.json: " + name)
+        else:
+            item = topics[name]
+            entry = dict(topic=name, id=item["id"], summary=spec["topics"][name]["summary"])
+            if "measurement" in item:
+                entry["measurement"] = item["measurement"]
+            chosen.append(entry)
+    return dict(report, records=[], supersessions={}, topics=chosen, alerts=alerts, shown=0)
 
 
 def main():
@@ -220,6 +241,7 @@ def main():
             file=sys.stderr,
         )
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--history", action="store_true", help="include the full historical log")
     parser.add_argument("decision", nargs="?", help="explicit historical lineage only")
     parser.add_argument(
         "--detail",
@@ -242,6 +264,8 @@ def main():
         )
         records = json.loads((ROOT / "evaluation_decisions.json").read_text())
         report = overview(records, ROOT, versions, args.decision)
+        if not args.decision and not args.history:
+            report = active(report, json.loads((ROOT.parent / "project/current.json").read_text()))
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.error(str(error))
     if args.json:
