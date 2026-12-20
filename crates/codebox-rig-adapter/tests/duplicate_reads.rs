@@ -43,7 +43,10 @@ fn keeps_one_copy_and_retains_the_full_transcript() {
             end.matches("Same full read").count(),
             if enabled { 2 } else { 0 }
         );
-        assert!(end.rfind(MARK) > end.rfind("Same full read"));
+        if enabled {
+            // The first copy stays whole so the request up to it is the prefix the provider cached.
+            assert!(end.find(MARK) < end.find("Same full read"), "{end}");
+        }
         assert_eq!(sent(&k, 1).matches(MARK).count(), 1);
     }
 }
@@ -67,8 +70,17 @@ fn skipped_when_cut_or_short() {
 }
 
 #[test]
-fn command_line_keeps_the_prefix_and_batches_can_repeat_ids() {
-    for provider in ["codex-cli", "agy-cli", "claude-cli", "gemini-cli", "bridge"] {
+fn every_route_keeps_the_prefix_and_batches_can_repeat_ids() {
+    for provider in [
+        "codex-cli",
+        "agy-cli",
+        "claude-cli",
+        "gemini-cli",
+        "bridge",
+        "openai",
+        "anthropic",
+        "gemini",
+    ] {
         let dir = plain_project();
         fs::write(dir.join("notes.txt"), body()).unwrap();
         let mut config = HarnessConfig::for_project(&dir);
@@ -134,6 +146,7 @@ fn trace_retains_each_read_and_json_counts_only_outgoing_references() {
         response: None,
         models,
         choice: SCRIPTED.into(),
+        session_id: None,
     };
     let output = codebox_rig_adapter::kernel_run::run_on_kernel(
         run,

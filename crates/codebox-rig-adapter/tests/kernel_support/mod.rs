@@ -447,6 +447,7 @@ impl Kernel {
             response,
             models,
             choice: choice.to_string(),
+            session_id: None,
         };
         add_harness(&mut app, run, runtime.handle().clone());
         app.add_observer(

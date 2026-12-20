@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-19-objectives",
+  "date": "2026-12-19",
+  "decision": "objective-shadow-20261219",
+  "sessions": [
+    "codex 01a290f1"
+  ],
+  "question": "Can the fixed objective screen detect a five-point gain and stop hidden harm?",
+  "kind": "simulation",
+  "workload": {
+    "name": "Synthetic development search over 48 families in six areas",
+    "families": 48,
+    "attempts_per_arm": "512 starts per scenario and horizon",
+    "exposed": true
+  },
+  "solver": "none",
+  "arms": [
+    {
+      "name": "First target detected at three rounds",
+      "passes": 12,
+      "attempts": 512
+    },
+    {
+      "name": "Any hidden-loss nomination at three rounds",
+      "passes": 57,
+      "attempts": 512
+    }
+  ],
+  "comparison": {
+    "test": "Fixed family sign test with area and observed protection vetoes",
+    "effect": "First sensitivity 0 to 12 of 512. Hidden-loss nominations 57 to 74 of 512 across five horizons",
+    "p": null,
+    "noise": "Assumed 45/135 discordance"
+  },
+  "verdict": "not_qualified",
+  "summary": "Keep objective evaluation in shadow. The logging fixture detected the omitted cancellation with zero additional solves. The fixed delivery screen missed both sensitivity and hidden-loss requirements at all five horizons.",
+  "limits": [
+    "Synthetic costs and homogeneous area effects. No live acceptance, independent confirmation, semantic retrieval gain or transfer evidence."
+  ],
+  "artifacts": [
+    "results/2026-12-19-objectives.md",
+    "results/2026-12-19-objectives/design.json",
+    "results/2026-12-19-objectives/study.json",
+    "results/2026-12-19-objectives/report.json",
+    "guide/objectives.md"
+  ]
+}

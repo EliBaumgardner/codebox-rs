@@ -1,0 +1,37 @@
+{
+  "build": {
+    "args": [
+      "--turn-profile",
+      "/worker/profile.toml"
+    ],
+    "binary": "/home/evaluator/runs/luna-cli2.9feElPeC/codebox-rig",
+    "mount_sha256": [
+      "ebe9c85a3de64c6a23e22fabf2a082508671bb6b4acc62efc2fd440c6a144f32"
+    ],
+    "mounts": [
+      [
+        "/home/evaluator/runs/reach.Zu3ilBJx/profiles/no-stop-gates.toml",
+        "/worker/profile.toml"
+      ]
+    ],
+    "sha256": "a172ea0857f5c483b3fefe53c654033d479ed03fd026117be371d24f63be8271"
+  },
+  "by_situation": {
+    "no_tool_call": {
+      "families": 19,
+      "runs": 44,
+      "stored_failures": 9,
+      "stored_passes": 35,
+      "tokens": 2545003
+    }
+  },
+  "errors": 0,
+  "identical": 242,
+  "live_tokens_one_continuation_each": 2545003,
+  "most_gain_points": 3.15,
+  "most_loss_points": 12.24,
+  "reach": 44,
+  "reach_share": 0.1538,
+  "runs": 286,
+  "whole_run_tokens_same_runs": 13460914
+}

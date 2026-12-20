@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-18-reach",
+  "date": "2026-12-18",
+  "decision": "reach-evaluation-20261218",
+  "sessions": [
+    "claude a64060d7"
+  ],
+  "question": "Can a candidate be judged for far fewer tokens, without worse decisions, by measuring it only on the stored runs where its build sends the model a different request?",
+  "kind": "simulation",
+  "workload": {
+    "name": "286 stored unchanged Luna Low attempts replayed through seven builds, then 2,000 simulated decisions per case",
+    "families": 48,
+    "attempts_per_arm": 286,
+    "exposed": true
+  },
+  "solver": "none",
+  "arms": [
+    {
+      "name": "unchanged harness runs reproduced exactly by replay",
+      "passes": 286,
+      "attempts": 286
+    },
+    {
+      "name": "useful no-edit rule accepted inside its reach",
+      "passes": 1997,
+      "attempts": 2000,
+      "tokens": 1421500
+    },
+    {
+      "name": "same rule accepted by whole runs against the stored rate",
+      "passes": 323,
+      "attempts": 400,
+      "tokens": 7502535
+    },
+    {
+      "name": "rules with no effect accepted inside their reach",
+      "passes": 16,
+      "attempts": 8000
+    },
+    {
+      "name": "rules with no effect accepted by whole runs",
+      "passes": 420,
+      "attempts": 1600
+    }
+  ],
+  "comparison": {
+    "test": "net passes among reached runs at least 2 points of all runs and a one-sided sign test at 0.05; whole-run arm uses three fresh attempts per family against the stored pass rate with the same margin",
+    "effect": "mean tokens per candidate 1659660 inside the reach against 6953827 by whole runs; accepted with no gain or harm 0.04% against 8.2%; tokens per accepted gain of 2 points or more 13.7 million against 60.2 million",
+    "p": null,
+    "noise": "two identical CodeBox copies differed on 45 of 135 whole-run pairs; variation from the same saved state is not yet measured"
+  },
+  "verdict": "inconclusive",
+  "summary": "Replay reproduces the unchanged harness on 286 of 286 stored runs at zero tokens and prices a candidate at 0.5 to 3.1 million simulated tokens against about 7 million for whole runs, with almost no acceptance of rules without effect; no live continuation has been run.",
+  "limits": [
+    "No model was called; the live continuation path is tested only with a scripted host.",
+    "True candidate effects and the parent's variation from a saved state are assumed.",
+    "Rules acting after a rule finding or a failed public check were rarely accepted even when useful.",
+    "A candidate that changes the first request reaches every run and saves nothing.",
+    "The 48 families are exposed development work."
+  ],
+  "planning": "Before any live candidate: unchanged-harness control from about 30 saved states (ceiling 2 million tokens), then one candidate with a known whole-run result judged inside its reach (ceiling 3 million).",
+  "artifacts": [
+    "results/2026-12-18-reach.md",
+    "guide/reach.md",
+    "results/reach-study/cost.json",
+    "reach.py",
+    "reach_cost.py",
+    "reach_selftest.py"
+  ]
+}

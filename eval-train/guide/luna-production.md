@@ -1,6 +1,20 @@
 # Testing the installed CodeBox release with Luna Low
 
-## Production repair default
+## Current bench installation, December 19
+
+The Mac operator at `~/.local/share/codebox-luna/production` resolves to `1f5c388dc4187ed0`.
+Its `controller-path` points to `/home/evaluator/runs/luna-bench.3hmWYLTR/controller`.
+The Mac manifest matches this controller. The recheck profile and header policy remain in force.
+The rollback pair is `61c00a1bc42e1cd4` and its original controller, both retained.
+
+The installed and staged signed-reference plans and offline evaluator outputs matched byte for byte.
+The verified reference is still sequence 1. The desktop launcher is unmanaged (`ad75a900`),
+so the signed-release driver must still refuse a desktop comparison. Keep the release checks intact.
+The [Luna generation](../results/2026-12-19-rrsi-luna.md) used the installed operator's
+isolated development worker and the separately identified current source build.
+Use [the current record](reach.md#current-luna-record-december-19) for compatible situation rules.
+
+## Production repair default at the December 17 installation
 
 The owner approved the `recheck` profile on December 17. Run the Mac operator from `~/.local/share/codebox-luna/production` with the matching evaluator at `/home/evaluator/runs/luna-production-winner.4trtnJja/controller`. The signed executable stays at sequence 1. Clear any explicit repair profile override to use this default. For one invocation with the prior behavior, prefix the Mac command with `CODEBOX_LUNA_REPAIR_PROFILE=control`. This also restores the earlier guard configuration. Never export a repair profile for unrelated work.
 

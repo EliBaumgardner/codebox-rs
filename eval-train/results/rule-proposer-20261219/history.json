@@ -1,0 +1,12 @@
+[
+ {
+  "situation": null,
+  "mechanism": "On follow-up turns, add one sentence under the Conversation heading: after an edit succeeds, check any reported findings against the stated criteria and resolve them before concluding.",
+  "reason": "Changed 252 of 286 stored runs from the second request on. In a live comparison it lost a pass to an identical copy of the unchanged harness."
+ },
+ {
+  "situation": null,
+  "mechanism": "Turn off the gate that refuses a closing reply while design-rule findings are open.",
+  "reason": "Changed 44 stored runs. No failure became a pass and 2 passes became failures."
+ }
+]

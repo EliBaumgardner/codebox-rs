@@ -74,6 +74,7 @@ fn required_edit_finishes_only_on_a_current_tool_diff() {
             response: None,
             models,
             choice: SCRIPTED.into(),
+            session_id: None,
         };
         let trace = dir.join("trace.jsonl");
         let out = run_on_kernel(
@@ -211,6 +212,7 @@ fn worker_requests_complete_context_and_enforces_the_repair_scope() {
             response: None,
             models,
             choice: SCRIPTED.into(),
+            session_id: None,
         };
         let out = run_on_kernel(run, "review", "Fix twice.", None, rt.handle().clone()).unwrap();
         let requests = model.requests();
@@ -251,6 +253,7 @@ fn worker_requests_complete_context_and_enforces_the_repair_scope() {
         response: None,
         models,
         choice: SCRIPTED.into(),
+        session_id: None,
     };
     let out = run_on_kernel(
         run,
@@ -363,6 +366,7 @@ fn worker_recovers_a_cut_off_edit_with_and_without_a_landed_sibling() {
             response: None,
             models,
             choice: SCRIPTED.into(),
+            session_id: None,
         };
         let out = run_on_kernel(run, "required", "Fix twice.", None, rt.handle().clone()).unwrap();
         let requests = model.requests();

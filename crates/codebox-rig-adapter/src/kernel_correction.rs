@@ -15,7 +15,7 @@ use rig_tools::{
 };
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -61,10 +61,7 @@ pub(crate) enum Next {
 }
 
 fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
+    crate::eval_clock::now_secs()
 }
 
 fn fingerprint(path: &Path) -> Result<ContentHash> {

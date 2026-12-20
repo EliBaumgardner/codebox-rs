@@ -39,6 +39,7 @@ impl View {
             response: None,
             models,
             choice: SCRIPTED.to_string(),
+            session_id: None,
         };
         let report = add_terminal_view(
             &mut app,

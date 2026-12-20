@@ -1,0 +1,70 @@
+{
+  "id": "2026-12-19-rule-proposer",
+  "date": "2026-12-19",
+  "decision": "rule-proposer-20261219",
+  "sessions": [
+    "claude 975cbfc4"
+  ],
+  "question": "Does the proposal step, moved from free Rust in rendering windows to situation rules checked before they run, give Luna a change that alters requests where intended?",
+  "kind": "live",
+  "workload": {
+    "name": "286 stored unchanged Luna Low runs (December 16 adapter record) replayed through the rule-ready parent",
+    "families": 48,
+    "attempts_per_arm": 286,
+    "exposed": true
+  },
+  "solver": "GPT-6 Luna Low as proposer; no solver call",
+  "arms": [
+    {
+      "name": "rule-ready parent with no rule: runs replayed identically",
+      "passes": 286,
+      "attempts": 286,
+      "tokens": 0
+    },
+    {
+      "name": "Luna proposal calls that returned a usable rule on the first try",
+      "passes": 4,
+      "attempts": 4,
+      "tokens": 59919
+    },
+    {
+      "name": "December 19 Rust-window proposals with any effect on a request",
+      "passes": 0,
+      "attempts": 2,
+      "tokens": 62600
+    }
+  ],
+  "comparison": {
+    "test": "zero-token replay and reach.py screen; reached runs compared with the runs the bank says entered the rule's situation",
+    "effect": "Luna's screened rule reached 23 of 286 runs (8 stored failures, 15 passes), exactly the predicted runs; probe rules reached 23 of 23 and 239 of 238 predicted",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "adopted",
+  "summary": "The proposal step works on situation rules: 4 of 4 Luna Low calls gave a usable rule first time, the parent with rule support replays 286 of 286 runs identically, and a rule changes requests only in the runs that entered its situation; no rule has been continued on the model.",
+  "limits": [
+    "No rule was continued on the model, so nothing is known about whether a rule helps.",
+    "All four rules chose the failed-public-check situation, whose reach holds 8 failures against 6 net passes needed and where the unchanged harness lost 3 of 8 passes by chance.",
+    "The stored record is the December 16 test adapter's, not the current state-aware route; its 34 no-edit failures are out of reach of any rule.",
+    "The kernel and the bank disagree on the finding state in 8 of 239 runs.",
+    "Tests ran on the Mac; the PC has identical files and no pytest.",
+    "The 48 families are exposed development work."
+  ],
+  "planning": "A rule's reach and live cost are known at zero tokens before any model call (about 1.1 million tokens for the failed-check situation, 0.4 million for the clean-pass situation); the next live generation needs a record on the current Luna route and the owner's ceiling.",
+  "artifacts": [
+    "results/2026-12-19-rule-proposer.md",
+    "results/rule-proposer-20261219/situation-rules-on-frozen-root.patch",
+    "results/rule-proposer-20261219/kernel_situation.rs",
+    "results/rule-proposer-20261219/evidence.json",
+    "results/rule-proposer-20261219/history.json",
+    "results/rule-proposer-20261219/luna-1.json",
+    "results/rule-proposer-20261219/luna-2.json",
+    "results/rule-proposer-20261219/luna-3.json",
+    "results/rule-proposer-20261219/luna-4.json",
+    "results/rule-proposer-20261219/screens.json",
+    "results/rule-proposer-20261219/surface.sh",
+    "results/rule-proposer-20261219/rules_build.py",
+    "rrsi/rules.py",
+    "rule_generation.py"
+  ]
+}

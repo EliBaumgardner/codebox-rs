@@ -1,0 +1,95 @@
+{
+ "summary": [
+  {
+   "id": "c492bbf98818e471",
+   "situation": "edit_public_fail",
+   "observed": "The first reply edited the code and the public check failed.",
+   "harness_then": "Later requests showed the failed check and the model edited again.",
+   "runs": 23,
+   "families": 11,
+   "passed_hidden_tests": 15,
+   "failed_hidden_tests": 8,
+   "unchanged_harness_from_this_state": "measured: continued again from this state, 3 of 8 runs the unchanged harness had passed failed"
+  },
+  {
+   "id": "080e0ededf599312",
+   "situation": "edit_public_pass_clean",
+   "observed": "The first reply edited the code, the public check passed and no design rule was reported.",
+   "harness_then": "One later request asked only for the closing report.",
+   "runs": 159,
+   "families": 41,
+   "passed_hidden_tests": 131,
+   "failed_hidden_tests": 28,
+   "unchanged_harness_from_this_state": "fixed: the closing report is not sent to the model in this test"
+  },
+  {
+   "id": "e7ef76da5045f65f",
+   "situation": "edit_public_pass_finding",
+   "observed": "The first reply edited the code and the public check passed, but the edit result reported a design-rule finding.",
+   "harness_then": "Later requests showed the finding and the model edited again.",
+   "runs": 66,
+   "families": 27,
+   "passed_hidden_tests": 54,
+   "failed_hidden_tests": 12,
+   "unchanged_harness_from_this_state": "measured: continued again from this state, the unchanged harness kept its grade in 18 of 18 runs"
+  },
+  {
+   "id": "43326729483ca979",
+   "situation": "no_tool_call",
+   "observed": "The first reply held no tool call, so no edit was saved.",
+   "harness_then": "The run ended after that reply. No later request was sent.",
+   "runs": 34,
+   "families": 24,
+   "passed_hidden_tests": 0,
+   "failed_hidden_tests": 34,
+   "unchanged_harness_from_this_state": "fixed: the harness makes no further model call"
+  },
+  {
+   "id": "87ee980a04357d0e",
+   "situation": "tools_no_edit",
+   "observed": "The first reply called tools but saved no edit.",
+   "harness_then": "Later requests showed the tool results.",
+   "runs": 4,
+   "families": 4,
+   "passed_hidden_tests": 4,
+   "failed_hidden_tests": 0,
+   "unchanged_harness_from_this_state": "not measured"
+  }
+ ],
+ "history": [
+  {
+   "parent": "H0",
+   "candidate": "round-one",
+   "accepted": false,
+   "component": "transcript",
+   "hypothesis": {
+    "component": "transcript",
+    "mechanism": "On follow-up turns, add one sentence under the Conversation heading: after an edit succeeds, check any reported findings against the stated criteria and resolve them before concluding."
+   },
+   "reason": "Altered 252 of 286 stored runs from the second request on. In the live comparison it lost a pass to an identical copy of the unchanged harness."
+  },
+  {
+   "parent": "H0",
+   "candidate": "stop-gates-off",
+   "accepted": false,
+   "component": null,
+   "hypothesis": {
+    "component": null,
+    "mechanism": "Turn off the gate that refuses a closing reply while design-rule findings are open."
+   },
+   "reason": "Altered 44 stored runs. No failure became a pass and 2 passes became failures."
+  },
+  {
+   "parent": "H0",
+   "candidate": "generation-1",
+   "accepted": false,
+   "component": "transcript",
+   "hypothesis": {
+    "component": "transcript",
+    "mechanism": "After an edit, append one neutral status block only when a design-rule finding is reported: name the finding verbatim, state whether the public check passed, and ask the model to make a targeted correction or explain why the finding is a false positive before answering the latest request. Keep it conditional on that observed result."
+   },
+   "reason": "The source substitution returned for it was empty: the before and after fragments were identical. Nothing was built or tested."
+  }
+ ],
+ "root": "d3a7f65f7ee01662b5d1c21a98aab3b7517ac6b3d7ae1851f7f664db1dfdc055"
+}

@@ -45,3 +45,11 @@ One line per milestone, oldest first. Each line names its source: a conversation
 - A local multi-generation loop runs five generations and is stopped by the owner as invalid (`local-multigen-stopped-20261218`).
 - `claude-cli` moves to native tool calls (`claude-cli-tool-calls-20261218`).
 - The navigation, state file, result records and research gate are added after the owner asks why sessions cannot find the project's current stage (Claude `4adcb71b`).
+
+## Live situation rule, December 19
+
+- Installed the matching Luna operator and evaluator, fixed check order and verified all 48 current records. Luna proposed diagnosing a failed public check, correcting its cause and rerunning the check. The rule fixed 0 of 2 continued failures. Unchanged retries fixed 0. Even fixing all 4 unstarted cases would leave at most 4 wins, below the five required. Keep the parent. 1,551,624 tokens including the new parent record, proposal and both sides of live testing. (`luna-rule-live-20261219`)
+- 2026-12-19. [Proposed objective-specific evaluation](../reports/Evaluating%20CodeBox%20harness%20improvements.md) after reviewing the failure classes covered by decision 89. The proposal leaves the original decision intact (`objective-evaluation-plan-20261219`).
+- 2026-12-19. [Shadow evaluation](../eval-train/results/2026-12-19-objectives.md) reproduced the hold and charges, tested seven contracts and found insufficient sensitivity and protection on all five simulated horizons (`objective-shadow-20261219`).
+- 2026-12-19. [All-area confirmation](../eval-train/results/2026-12-19-acceptance.md) cleared the modeled targets in two independent ranges. Real preflight rejected an undersupplied panel. No new parent (`area-confirmation-20261219`).
+- 2026-12-19. [Decision 93](../eval-train/results/2026-12-19-precision.md) restored the paired 87.0% and 87.2% detection evidence and retired the all-area requirement after checking the original evaluator files and installed replay (`restore-paired-evidence-20261219`).

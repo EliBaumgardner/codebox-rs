@@ -1,0 +1,10 @@
+{
+ "mechanism": "After an edit, append one neutral status block only when a design-rule finding is reported: name the finding verbatim, state whether the public check passed, and ask the model to make a targeted correction or explain why the finding is a false positive before answering the latest request. Keep it conditional on that observed result.",
+ "evidence": "e7ef76da5045f65f",
+ "prediction": "The next request should include an explicit finding and induce a targeted correction or explanation before the closing response. The trace gains a conditional status block after the tool result; runs without a finding retain their existing prompt.",
+ "alternative": "The finding may be benign, or the model may already address it without guidance. The status block could prompt unnecessary edits or leave the outcome unchanged.",
+ "falsifier": "Replay this finding state and compare continued runs: the proposal is falsified if it does not improve outcomes over unchanged continuation, or causes more regressions than gains.",
+ "risk": "May encourage needless edits to passing code or misinterpret an ambiguous finding. It cannot help runs that make no edit or never receive a later request.",
+ "cost": "Adds a short conditional rendered-text block and token cost only on finding states; no extra call, tool, permission, or check.",
+ "component": "transcript"
+}

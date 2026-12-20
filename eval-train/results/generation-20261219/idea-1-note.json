@@ -1,0 +1,4 @@
+{
+ "note": "The evidence field came back as a sentence naming one supplied id; the controller kept the id and left every other field as written.",
+ "evidence_as_written": "Evidence e7ef76da5045f65f: the edit passed the public check but reported a design-rule finding; later requests exposed the finding and the model edited again. Continuing unchanged from this state kept its grade in 18/18 runs, so the effect remains uncertain."
+}

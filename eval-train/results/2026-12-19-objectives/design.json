@@ -1,0 +1,31 @@
+{
+  "authority": false,
+  "base": 0.7083333333333334,
+  "discordance": 0.3333333333333333,
+  "families": 48,
+  "horizons": [
+    3,
+    10,
+    25,
+    50,
+    100
+  ],
+  "limit": 12000,
+  "minimum": 0.02,
+  "scenarios": [
+    "target",
+    "null",
+    "hidden",
+    "protected",
+    "cost_only",
+    "expensive",
+    "missing",
+    "slow_loss",
+    "dormant"
+  ],
+  "scope": "delivery development",
+  "seed": 20261219092,
+  "sha256": "47a9afdffc80769443bc1eb7fadc627c0600fb709cf01c6e2d73652085d91943",
+  "starts": 512,
+  "version": "6dafd93dd0df40953cc693e53fccdefd0cd1d070d413d33fe85e0c8ac3353ed7"
+}

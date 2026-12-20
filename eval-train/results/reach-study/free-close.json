@@ -1,0 +1,70 @@
+{
+ "runs": 286,
+ "closing_reports_answered_without_model": 236,
+ "runs_with_one": 236,
+ "tokens_before": 13460914,
+ "tokens_after": 8745155,
+ "passes_before": 206,
+ "passes_after": 204,
+ "same_saved_files": 280,
+ "grade_changed": [
+  {
+   "stored": "pass",
+   "now": "fail"
+  },
+  {
+   "stored": "fail",
+   "now": "pass"
+  },
+  {
+   "stored": "pass",
+   "now": "fail"
+  },
+  {
+   "stored": "pass",
+   "now": "fail"
+  }
+ ],
+ "need_model": 0,
+ "new_record_replay": {
+  "with_option": 286,
+  "without_option": 286
+ },
+ "candidates": {
+  "no-stop-gates": {
+   "reach": 44,
+   "settled_without_model": 44,
+   "wins": 0,
+   "losses": 2,
+   "need_model": 0,
+   "live_tokens_one_continuation_each": 0
+  },
+  "no-post-edit": {
+   "reach": 83,
+   "settled_without_model": 2,
+   "wins": 0,
+   "losses": 0,
+   "need_model": 81,
+   "live_tokens_one_continuation_each": 3625287
+  },
+  "round-child": {
+   "reach": 252,
+   "settled_without_model": 157,
+   "wins": 0,
+   "losses": 0,
+   "need_model": 95,
+   "live_tokens_one_continuation_each": 4071914
+  }
+ },
+ "stop_gates_off_decision": {
+  "decision": "hold",
+  "reasons": [
+   "net gain -2 runs, needs 6",
+   "sign test 1 above 0.05",
+   "1 losses in families the parent always passed"
+  ],
+  "wins": 0,
+  "losses": 2,
+  "live_tokens": 0
+ }
+}

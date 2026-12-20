@@ -1,4 +1,9 @@
 //! Replace only redundant whole reads in the fitted request, never in the saved conversation.
+//!
+//! The later copy is the one replaced, on every route, so the request up to it stays the text the provider
+//! already cached. Replacing the earlier copy rewrote a message near the start and broke every provider's
+//! prefix cache from there on. The replacement is recomputed for each request after it is fitted, and nothing
+//! after it drops a message, so a reference always has its full read earlier in the same request.
 use rig_core::conversation::{Author, CallRef, Conversation};
 use rig_core::message::{Message, ToolResultContent, UserContent};
 use rig_core::tool::{FilesRead, content_hash};
@@ -19,14 +24,10 @@ impl ReadSavings {
 
 #[derive(bevy_ecs::prelude::Resource)]
 pub(crate) struct ReadReferences {
-    pub preserve_prefix: bool,
     pub savings: ReadSavings,
 }
 
-fn duplicate_positions(
-    history: &Conversation,
-    preserve_prefix: bool,
-) -> HashMap<(usize, usize), String> {
+fn duplicate_positions(history: &Conversation) -> HashMap<(usize, usize), String> {
     // A call id can repeat between replies. Resolve it against this reply's facts only.
     let mut previous = HashMap::new();
     let mut replacements = HashMap::new();
@@ -94,24 +95,17 @@ fn duplicate_positions(
             }
             let path = call.function.arguments["path"].as_str().expect("read path");
             let here = (next.index, part);
-            if let Some((older, old_hash, old_body)) =
+            if let Some((_, old_hash, old_body)) =
                 previous.insert(file.path.clone(), (here, file.hash.clone(), body))
                 && old_hash == file.hash
                 && old_body == body
             {
-                // Resumed drivers may already have sent the first copy. For fitted API
-                // histories keep the newest copy so dropping an old exchange stays safe.
-                let (at, direction) = if preserve_prefix {
-                    (here, "earlier")
-                } else {
-                    (older, "later")
-                };
                 let reference = format!(
-                    "[Same full read of {path:?}, sha256 {}. See {direction} full read.]",
+                    "[Same full read of {path:?}, sha256 {}. See earlier full read.]",
                     file.hash.0
                 );
                 if reference.len() < body.len() {
-                    replacements.insert(at, reference);
+                    replacements.insert(here, reference);
                 }
             }
         }
@@ -120,8 +114,8 @@ fn duplicate_positions(
     replacements
 }
 
-pub(crate) fn replace_duplicates(history: &mut Conversation, preserve_prefix: bool) -> ReadSavings {
-    let mut replacements = duplicate_positions(history, preserve_prefix);
+pub(crate) fn replace_duplicates(history: &mut Conversation) -> ReadSavings {
+    let mut replacements = duplicate_positions(history);
     let mut savings = ReadSavings::default();
     if !replacements.is_empty() {
         history.edit_each(Author::plugin("duplicate_reads"), |entry| {

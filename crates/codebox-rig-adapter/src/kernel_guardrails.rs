@@ -47,6 +47,10 @@ use crate::{TurnPolicyBridge, is_cxx_source_path};
 /// Who the guardrails' decisions and feedback are recorded as coming from.
 pub const GUARD_AUTHOR: &str = "codebox-guardrails";
 
+/// Both checks append to the edit result. Adding a situation rule must not reorder their messages.
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct PostEditFeedback;
+
 const HOLD_NAME: &str = "the harness's guardrails";
 
 /// The bundled declaration-group model, read once.
@@ -140,7 +144,7 @@ impl Plugin for GuardrailsPlugin {
             )
             .add_systems(
                 AgentPass,
-                (note_changes, apply_post_edit).in_set(ReviewSystems::Edit),
+                (note_changes, apply_post_edit.in_set(PostEditFeedback)).in_set(ReviewSystems::Edit),
             )
             .add_systems(AgentPass, ask_stop_findings.in_set(ReviewSystems::Act));
     }

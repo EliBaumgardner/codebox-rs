@@ -25,16 +25,14 @@ REQUIRED = ["id", "date", "decision", "sessions", "question", "kind", "workload"
             "artifacts"]
 
 
-def decision_ids():
+def decision_order():
     data = json.loads(LOG.read_text())
     entries = data if isinstance(data, list) else data.get("decisions", [])
-    return {entry.get("id") for entry in entries}
+    return {entry["id"]: index for index, entry in enumerate(entries)}
 
 
 def last_decision():
-    data = json.loads(LOG.read_text())
-    entries = data if isinstance(data, list) else data.get("decisions", [])
-    return entries[-1]["id"]
+    return next(reversed(decision_order()))
 
 
 def check(path, known):
@@ -85,11 +83,17 @@ def arm_text(arm):
 
 
 def render(records):
+    # Same-day studies follow the ledger, including corrections to earlier results.
+    order = decision_order()
+
+    def newest(record):
+        return record["date"], order[record["decision"]], record["id"]
+
     superseded = {old for rec in records for old in rec.get("supersedes", [])}
     current = sorted((r for r in records if r["id"] not in superseded),
-                     key=lambda r: (r["date"], r["id"]), reverse=True)
+                     key=newest, reverse=True)
     older = sorted((r for r in records if r["id"] in superseded),
-                   key=lambda r: (r["date"], r["id"]), reverse=True)
+                   key=newest, reverse=True)
     out = [
         "# Latest evaluation results",
         "",
@@ -124,7 +128,7 @@ def render(records):
     if planning:
         out += ["## Measurement baselines", "",
                 "What a new test has to beat or afford, from the current records.", ""]
-        for rec in sorted(planning, key=lambda r: (r["date"], r["id"]), reverse=True):
+        for rec in sorted(planning, key=newest, reverse=True):
             out.append(f"- {rec['planning']} (`{rec['id']}`)")
         out.append("")
     if older:
@@ -137,7 +141,7 @@ def render(records):
 
 
 def main():
-    known = decision_ids()
+    known = decision_order()
     records, errors = [], []
     for path in sorted(RECORDS.glob("*.json")):
         rec, errs = check(path, known)

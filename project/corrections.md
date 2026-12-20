@@ -17,6 +17,10 @@ The record is every earlier session about the harness, from the first, plus the 
 - 2026-12-17, Codex `01a284d5`: "i thought we already increased the detection previously, which was shown in the simulation."
 - 2026-12-18, Codex `01a284d5`: "why do you continue to reference outdated data to form opinions? ... do we need to keep a running count of the latest changes to evaluation statistics so you can remeber whats current? you consistently forget newer sessions and point out things in older sessiosn we already corrected."
 
+- 2026-12-19, Claude `29ca9ac3`: "why are you asking me this question?? you are quoting and relying on stale data, please actually look at the fucking documentation" and "we got token usage down to 1 mil today! are you even TRYING?" (the session quoted 99 to 118 of 144, replaced by 94 to 111, and priced a re-recording the reach procedure does not need)
+
+- 2026-12-19, session `01a290f1`. "we CAN detect over 80 percent of 5 point imrpovements." Recover the [paired precision numbers and their repeat schedule](../eval-train/results/2026-12-19-precision.md) before evaluating another design. A one-pair comparison cannot replace this reference. Verify the same budget and endpoint before claiming an improvement.
+
 [State](state.md) and [latest results](latest-results.md) are that running count.
 
 ## 3. Do not re-run settled work
@@ -52,3 +56,13 @@ The record is every earlier session about the harness, from the first, plus the 
 
 - 2026-12-18, Codex `01a284d5`: "we should unify the evaluation mechanism for sure. make sure that the improvements we make are a part of the system we actually using."
 - 2026-12-14, Claude `2f29ce7e`: "I am fine with some amount of increased usage as long as it improves accuracy and is less usage than a standard claude session solving the same problems."
+
+## 9. A step that produces nothing is broken: stop and find the cause
+
+Do not carry a failed step forward and record what comes out as a result. Check every step against the newest state, the newest guide and the work other sessions have in progress before running it, and say what was checked.
+
+- 2026-12-19, Claude `29ca9ac3`: "i dont understand why you just let a broke test continue on like that. if luna is not making edits, then how the fuck is the rrsi system going to work at all? WHY cant you just put in more effort here, i really need double verifaction on every ste that it is really n tune with the absolute latest sate and progression of ideas we have established" (Luna returned an empty edit and then dead code; the session built it, replayed it and logged a "hold")
+
+## 10. A failed design stops promotion, not the implementation task
+
+- 2026-12-19, session `01a290f1`. The owner asked for full implementation and continued improvement when the acceptance mechanism failed. Keep the protection thresholds, diagnose the limiting condition and test alternatives. Separate empirical failure, missing evidence, unaffordable experiments and deployment authority. The [follow-up](../eval-train/results/2026-12-19-acceptance.md) records the correction and result.

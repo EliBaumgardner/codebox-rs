@@ -326,6 +326,17 @@ class TokenAllocationProxy:
     def _observe_reply(self, response: bytes) -> None:
         """Optional in-memory response measurements before the worker resumes."""
 
+    # A meter that answers some calls itself, or changes a request before it is sent, sets this.
+    rewrites_requests = False
+
+    def _answer(self, body: dict, counted: int | None):
+        """A stored or fixed answer for this metered call as (status, headers, bytes), or None to ask the
+        provider. May change `body` (for example to add a seed) when `rewrites_requests` is set."""
+        return None
+
+    def _observe_call(self, body: dict, status: int, headers: dict, response: bytes, alloc, answered: bool) -> None:
+        """Called once per metered chat call after its usage is recorded."""
+
     def _record(self, alloc: WireTokenAllocation) -> None:
         with self._lock:
             self.records.append(alloc)
@@ -459,6 +470,7 @@ class TokenAllocationProxy:
                 length = int(self.headers.get("Content-Length", "0") or "0")
                 raw_body = self.rfile.read(length) if length > 0 else b""
                 counted = None
+                answer = None
                 if method == "POST" and "chat/completions" in self.path:
                     raw_body = _ask_for_stream_usage(raw_body)
                 if proxy.expected_model is not None:
@@ -488,7 +500,12 @@ class TokenAllocationProxy:
                             self.send_error(403, proxy.blocked)
                             return
                         counted, original, omitted = reservation
-                    if proxy.context_window is not None or proxy.max_output_tokens is not None or proxy.reasoning_effort is not None:
+                    answer = proxy._answer(body, counted)
+                    if proxy.blocked:
+                        self.send_error(403, proxy.blocked)
+                        return
+                    if (proxy.context_window is not None or proxy.max_output_tokens is not None
+                            or proxy.reasoning_effort is not None or proxy.rewrites_requests):
                         raw_body = json.dumps(body).encode()
                 target = proxy._upstream_url(self.path)
                 fwd_headers = {
@@ -508,14 +525,17 @@ class TokenAllocationProxy:
                 resp_bytes = b""
                 resp_headers: dict[str, str] = {"Content-Type": "application/json"}
                 try:
-                    with _open_upstream(req, proxy.timeout_secs, proxy._desktop_key) as resp:
-                        status = resp.status
-                        resp_bytes = resp.read()
-                        resp_headers = {
-                            k: v
-                            for k, v in resp.headers.items()
-                            if k.lower() not in ("transfer-encoding", "connection", "content-length")
-                        }
+                    if answer is not None:
+                        status, resp_headers, resp_bytes = answer
+                    else:
+                        with _open_upstream(req, proxy.timeout_secs, proxy._desktop_key) as resp:
+                            status = resp.status
+                            resp_bytes = resp.read()
+                            resp_headers = {
+                                k: v
+                                for k, v in resp.headers.items()
+                                if k.lower() not in ("transfer-encoding", "connection", "content-length")
+                            }
                 except urllib.error.HTTPError as err:
                     status = err.code
                     resp_bytes = err.read()
@@ -555,11 +575,15 @@ class TokenAllocationProxy:
                             alloc.reasoning_effort = req_json.get("reasoning_effort")
                             if proxy.full_window:
                                 alloc.reasoning_budget_tokens = req_json.get("reasoning_budget_tokens")
-                            if (not alloc.usage_observed or alloc.provider_prompt_tokens != counted
-                                    or alloc.provider_completion_tokens > alloc.reserved_output_tokens):
+                            # A reply the meter answered itself (a stored reply) did not come from the provider: its
+                            # counts are the stored call's, and clock text the digest neutralises can change the count.
+                            if answer is None and (not alloc.usage_observed or alloc.provider_prompt_tokens != counted
+                                                   or alloc.provider_completion_tokens > alloc.reserved_output_tokens):
                                 proxy.blocked = "usage mismatch"
                         proxy._observe_reply(resp_bytes)
                         proxy._record(alloc)
+                        if proxy.expected_model is not None:
+                            proxy._observe_call(req_json, status, resp_headers, resp_bytes, alloc, answer is not None)
 
                 self.send_response(status)
                 for k, v in resp_headers.items():

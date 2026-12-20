@@ -2147,5 +2147,421 @@
       "benchmarks/claude-cli-tool-calls/"
     ],
     "reopen": "A claude-cli run that invents a tool result or loses accuracy against the text protocol on the same benchmark."
+  },
+  {
+    "id": "reach-evaluation-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "local-multigen-stopped-20261218",
+      "rrsi-multigen-hold-20261218",
+      "rrsi-effort-20261218"
+    ],
+    "updates": {
+      "Candidate evidence": "reach-evaluation-20261218"
+    },
+    "session": [
+      "a64060d7-7d23-4b61-8ee3-3dcdaea30abc"
+    ],
+    "decision": "Judge an RRSI candidate inside its reach: replay the stored replies through the candidate build at zero model tokens, stop at the first request whose digest differs, and run the model only from those states. The offline tools (reach.py bank, replay, screen; reach_cost.py) are built and verified. The live continuation (reach.py continue) is built and tested with a scripted host only. No model was called. Live search, H0 and signed sequence 1 are unchanged.",
+    "scope": "Luna Low CodeBox development runs of luna-cli2.9feElPeC (286 complete unchanged attempts, 48 exposed families). Candidates are turn-profile files or harness executables. A candidate that changes the first request reaches every run and is outside the saving. Simulation and replay only: no live acceptance, inheritance or release authority.",
+    "reason": "Owner correction of 2026-12-18: a looser threshold on whole-run scores (about 7 million tokens per candidate) was a surface change. In the stored runs the first reply fixed the final code in about seven of ten runs, the first request is identical across all six attempts of every family, and 77% of outcome variance is the same task rerun, so whole runs mostly re-roll a reply a candidate cannot influence. Replay reproduced the unchanged harness on 286 of 286 runs (734 digests), proved a second executable identical, and measured the reach of five real candidates from 15% to 100%. The round-one generated edit never changes the first request and could not affect the 34 runs without an edit. Simulated cost is 1.66 million tokens per candidate (0.5 to 3.1) against 6.95 million for whole runs with a stored baseline; rules without effect were accepted 16 times in 8,000 against 420 in 1,600.",
+    "evidence": [
+      "results/2026-12-18-reach.md",
+      "results/records/2026-12-18-reach.json",
+      "results/reach-study/",
+      "guide/reach.md",
+      "reach.py",
+      "reach_cost.py",
+      "reach_selftest.py"
+    ],
+    "reopen": "The unchanged harness fails to reproduce its record; the same-state control shows a stored result is not a usable parent sample where the simulation assumed it is; or a candidate judged both inside its reach and by whole runs disagrees beyond the whole-run noise. Before any live candidate the owner approves the control (ceiling 2 million tokens) and the agreement check (ceiling 3 million)."
+  },
+  {
+    "id": "reach-promotion-rule-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "reach-evaluation-20261218",
+      "rrsi-effort-20261218",
+      "rrsi-multigen-hold-20261218"
+    ],
+    "updates": {
+      "Candidate evidence": "reach-promotion-rule-20261218"
+    },
+    "session": [
+      "a64060d7-7d23-4b61-8ee3-3dcdaea30abc"
+    ],
+    "decision": "Make the whole promotion decision from stored runs. Answer a request that only asks for the closing report without the model (reach.py --free-close). Apply the full rule to one sweep (reach.py decide): net gain and sign test, no area losing two runs net, no loss in a family the parent always passed, an added pass costing at most two parent passes, hold on any unsettled run. Write the accepted build's record for the next candidate (reach.py inherit). Offline tools and simulation only. Live search, H0 and signed sequence 1 are unchanged.",
+    "scope": "Luna Low CodeBox development runs of luna-cli2.9feElPeC, 286 attempts on 48 exposed families. The added-pass price rule is a proposal against the current rule (no increase in tokens per verified repair). No live acceptance, inheritance or release authority.",
+    "reason": "Owner correction of 2026-12-18: reach evaluation cut only the main comparison of a promotion decision. One 72-family decision is 840 repairs (about 39.5 million tokens), 567 of them re-running versions that are not the candidate. Measured without the model: closing reports are 236 calls and 35.0% of stored tokens, and answering them with a fixed sentence left the grade unchanged in 282 of 286 runs (three passes lost, one gained); the resulting record reproduces itself on 286 of 286 runs; turning the stop gates off was decided at zero tokens (no wins, two losses); the round-one generated edit settled 157 of 252 reached runs without the model. Simulated whole decision: 736997 to 1561423 tokens per candidate, a hidden five-point loss in one area accepted 0 to 2.6% of the time against 46% under the gain test alone, and the current price rule accepted a useful no-edit fix 0.4% of the time against 72% for the added-pass rule.",
+    "evidence": [
+      "results/2026-12-18-reach.md",
+      "results/records/2026-12-18-reach-decision.json",
+      "results/reach-study/free-close.json",
+      "results/reach-study/cost-full-lower.json",
+      "results/reach-study/cost-full-upper.json",
+      "guide/reach.md",
+      "reach.py",
+      "reach_cost.py",
+      "reach_selftest.py"
+    ],
+    "reopen": "The unchanged-harness control shows that a run continued from a saved state fails often enough that the area or protected rule would hold unchanged candidates; a candidate judged this way and by whole runs disagrees beyond whole-run noise; or closing replies on new work change saved files much more often than 6 in 236."
+  },
+  {
+    "id": "reach-control-20261218",
+    "date": "2026-12-18",
+    "extends": [
+      "reach-promotion-rule-20261218",
+      "local-multigen-stopped-20261218"
+    ],
+    "updates": {
+      "Candidate evidence": "reach-control-20261218"
+    },
+    "session": [
+      "a64060d7-7d23-4b61-8ee3-3dcdaea30abc"
+    ],
+    "decision": "The owner approved one live control on Luna with a 2 million token ceiling; it ran and used 1,422,945 tokens. Read a loss as harm in runs reached after a reply that saved no edit, a clean edit or a flagged design rule. Do not judge a candidate that acts after a failed public check against the stored result alone. reach.py difference reports what a candidate's harness did differently. No candidate was run live. Live search, H0 and signed sequence 1 are unchanged.",
+    "scope": "Thirty stored runs of luna-cli2.9feElPeC continued from the state after their first reply with the unchanged harness and free closing reports; Luna Low through Codex CLI 0.178.0 on December 18. Development evidence on exposed families. No acceptance, inheritance or release authority.",
+    "reason": "The simulated promotion decision assumed how the unchanged harness behaves when continued from a saved state. Measured: after a flagged design rule 18 of 18 runs kept their grade although 11 saved different files; after a failed public check 3 of 8 stored passes failed; after reads with no edit 1 of 2 changed. All four changes were losses (one-sided 0.0625). With the measured rates a useful rule acting after a flagged design rule is accepted 33% of the time in simulation instead of 0.4%, limited by its 11 reachable failures.",
+    "evidence": [
+      "results/2026-12-18-reach.md",
+      "results/records/2026-12-18-reach-control.json",
+      "results/reach-study/control-summary.json",
+      "results/reach-study/cost-control-observed.json",
+      "results/reach-study/difference.json",
+      "guide/reach.md"
+    ],
+    "reopen": "A larger control shows grades changing after a flagged design rule or a clean edit; a repeat finds more losses than gains again, which would point to model drift and require a fresh record; or a candidate judged this way and by whole runs disagrees beyond whole-run noise."
+  },
+  {
+    "id": "reach-generation-20261219",
+    "date": "2026-12-19",
+    "extends": [
+      "reach-control-20261218",
+      "reach-promotion-rule-20261218"
+    ],
+    "updates": {
+      "Candidate evidence": "reach-generation-20261219"
+    },
+    "session": [
+      "29ca9ac3-d2ac-478b-be27-c82cf6f85be1"
+    ],
+    "decision": "The owner asked for one complete generation with Luna on the December 18 procedure. It ran and the generated change is held. Luna Low wrote one source substitution in the transcript renderer; it built and passed the workspace tests; replayed against the stored record it sent identical requests in 286 of 286 runs, so reach.py decide held it at zero test tokens (net gain 0, 6 needed). No run was continued on the model. Live search, H0 and signed sequence 1 are unchanged.",
+    "scope": "One proposal round that produced a buildable change, after one round that returned an empty edit; parent is the frozen December 17 root (source d3a7f65f, binary 4d1db0e2) and its stored record of 286 Luna Low runs with free closing reports; Luna Low through Codex CLI 0.178.0 as proposer on December 19. Development evidence on exposed families. No acceptance, inheritance or release authority.",
+    "reason": "Four proposal calls used 62,600 tokens. Round 1 returned identical before and after fragments and was rejected unbuilt. Round 2 added a sentence under a condition that looks for the marker [POST_EDIT_CHECK] in assistant messages; the harness writes that marker in tool results, so the condition never held and no request changed. The unchanged root rebuilt to the stored binary byte for byte in a clean cache before the child was built. Separately, today's PC source (384d9fb4) changes the first request in all 286 stored runs by one sentence in the tool catalog, so the stored record judges candidates built on the frozen root only; and 353,516 Luna tokens were spent in this session on eight repairs of today's source for a re-recording the procedure does not need.",
+    "evidence": [
+      "results/2026-12-19-generation.md",
+      "results/records/2026-12-19-generation.json",
+      "results/generation-20261219/decision.json",
+      "results/generation-20261219/screen.json",
+      "results/generation-20261219/change.patch",
+      "guide/reach.md"
+    ],
+    "reopen": "A generated change whose replay alters requests in runs that hold at least 6 stored failures, which then goes to the live step; or a decision to move the parent to today's source, which needs a new stored record first."
+  },
+  {
+    "id": "reach-generation-void-20261219",
+    "date": "2026-12-19",
+    "extends": [
+      "reach-generation-20261219"
+    ],
+    "updates": {
+      "Candidate evidence": "reach-generation-void-20261219"
+    },
+    "session": [
+      "29ca9ac3-d2ac-478b-be27-c82cf6f85be1"
+    ],
+    "decision": "Owner correction: the December 19 generation should have been stopped when Luna returned no usable edit. It is void as a test. It says nothing about the harness, the reach test or whether Luna can propose. No further generation runs through the Rust-window proposer (rrsi/propose.py) against the December 16 record until the faults below are closed. Live search, H0 and signed sequence 1 are unchanged.",
+    "scope": "The two proposal rounds of reach-generation-20261219 and the stored record they were judged against. Read from the source of the frozen root, the stored proposal calls and the stored studies. No model call.",
+    "reason": "Round 1 returned an empty edit. Round 2's condition calls request_text on assistant messages; that function returns an empty string for anything but a user message (kernel_response.rs 202-203), so the added lines are dead code. The session saw the mismatch before the build and went on. Causes: the proposer is shown one 1,594-character window with no types, no compiler and no replay result; nothing reviews an edit before it is built; a rendering-window edit cannot express a rule for one situation (blocker 6, generation-cost Phase 6, situation rules in progress on December 19); the session's prompt told Luna that a first-request change could not be tested, which is the only way to reach the 34 no-edit runs, the largest group of stored failures; and the stored record was made with the December 16 test adapter, whose no-edit failures the state-aware adapter already removed (0 of 144 stored runs against 17 of 144).",
+    "evidence": [
+      "results/2026-12-19-generation.md",
+      "results/records/2026-12-19-generation.json",
+      "results/generation-20261219/change.patch",
+      "results/generation-20261219/idea-2.json",
+      "guide/reach.md",
+      "guide/generation-cost.md"
+    ],
+    "reopen": "A proposal step that is shown the zero-token replay of its change before the change is accepted, on a rule surface where a change reaches one observed situation, judged against a stored record made on the current Luna test route."
+  },
+  {
+    "id": "rule-proposer-20261219",
+    "date": "2026-12-19",
+    "extends": [
+      "reach-generation-void-20261219"
+    ],
+    "updates": {
+      "Candidate evidence": "rule-proposer-20261219"
+    },
+    "session": [
+      "975cbfc4-4f86-4748-bd46-57d27ec4a2c1"
+    ],
+    "decision": "The RRSI proposer writes situation rules (when.<situation> = \"message\" in the turn profile) instead of free Rust in the three rendering windows. rrsi/rules.py builds the evidence and checks each answer before anything runs; rule_generation.py returns the reason for an unusable answer to the model, up to three calls. The parent for the December 16 record is the frozen December 17 root plus the situation-rule support only (source 80ceb07f, binary e86a9466). luna/cli_host.py reads the current tool catalog and fails on a catalog it cannot read. The hold of reach-generation-void-20261219 on the Rust-window proposer stays. A live generation still needs a stored record on the current Luna test route and the owner's token ceiling.",
+    "scope": "The proposal step and the Luna test host. Four Luna Low proposal calls (59,919 tokens) and zero-token replays of the 286 stored runs. No solver call, no candidate continued, no change to H0, the installed evaluator or production.",
+    "reason": "The December 19 proposer failed for reasons the rule surface removes: it wrote Rust against one source window without the types it called (round 2's condition was never true, round 1 returned an empty substitution), nothing checked an edit before the build, and the windows cannot express a rule for one situation. With rules, 4 of 4 calls gave a usable rule first time. The rule-ready parent replays 286 of 286 runs identically with no rule; probe rules reached exactly the runs the bank predicts (23 of 23; 238 of 238 plus 1); Luna's first rule reached 23 runs holding 8 stored failures. The fixed catalog reads all 718 stored requests as before and today's first request as 10 tools instead of 0.",
+    "evidence": [
+      "results/2026-12-19-rule-proposer.md",
+      "results/records/2026-12-19-rule-proposer.json",
+      "results/rule-proposer-20261219/screens.json",
+      "results/rule-proposer-20261219/luna-1.json",
+      "rrsi/rules.py",
+      "rule_generation.py",
+      "luna/cli_host.py"
+    ],
+    "reopen": "A rule continued on the model whose reach verdict disagrees with a whole-run check; rules that keep choosing situations that cannot clear the bar (state the best net gain after chance losses per situation); or a proposer on another model that cannot return a usable rule in three calls."
+  },
+  {
+    "id": "reach-cost-20261219",
+    "date": "2026-12-19",
+    "extends": [
+      "rule-proposer-20261219",
+      "reach-control-20261218"
+    ],
+    "updates": {
+      "Candidate evidence": "reach-cost-20261219"
+    },
+    "session": [
+      "975cbfc4-4f86-4748-bd46-57d27ec4a2c1"
+    ],
+    "decision": "Testing a situation rule uses three cost controls. (1) The proposer is shown each situation's price (rrsi.rules.price: every stored failure and protected pass plus the fewest other passes that could still accept) and rule_generation.py propose --ceiling refuses a rule above the ceiling or one that cannot accept. (2) reach.py continue --sequential stops as soon as no remaining outcome can change the decision; --early-accept advances only once every reached pass has settled (the old e-value accept could fire on wins alone); --sample-passes runs every failure and protected pass, then the fewest other passes for which the rule could still advance, bounds the unrun losses exactly (hypergeometric, alpha/2) and tests at alpha/2, and runs every pass on any break. --sample-protected stays off: it weakens the zero-loss guard and is the owner's call. (3) The Phase 4 gate reads: acceptance of a hidden one-area loss no worse than the fixed rule on the same case. Caching (one-shot ephemeral Luna calls, a per-process prompt_cache_key) and the fixed per-call block (54,758 characters, 26,236 trimmed) are measured only: both change the model's input and need a new stored record and the owner's approval. No zero-token fact narrows edit_public_pass_clean.",
+    "scope": "The proposal step, reach.py continue and its simulation. Zero model tokens (a local capture server stood in for the provider). No candidate continued; no change to H0, the installed evaluator, production or the Luna host.",
+    "reason": "Simulated on the stored record with 2,000 seeds per case: exact stopping cuts a no-effect clean-pass rule from 4.54M to 0.72M tokens with no decision change, and sampling cuts a useful rule from 4.81M to 3.41M; sampling raises acceptance of a hidden one-area loss from 18.4% to 20.9%, which the fixed rule already accepts 17 to 23% of the time there, so the earlier '0 to 2.6%' gate figure (the December 18 case, whose useful part gained 2.10 points against 4.71 here) does not bound it. 21 run facts, sanitizer and debug builds of the public example, compiler warnings, TF-IDF retrieval over other families and public-example coverage all fail to separate the 43 clean-pass failures (family-level AUC 0.50 to 0.62, intervals including 0.5): each failing family fails the same untested stated requirement in every failing run.",
+    "evidence": [
+      "results/2026-12-19-reach-cost.md",
+      "results/records/2026-12-19-reach-cost.json",
+      "results/reach-cost-20261219/sim-entered.json",
+      "results/reach-cost-20261219/facts.jsonl",
+      "results/reach-cost-20261219/facts_probe.jsonl",
+      "results/reach-cost-20261219/request-sizes.json",
+      "reach.py",
+      "reach_noise.py",
+      "reach_sim.py",
+      "rrsi/rules.py",
+      "rule_generation.py"
+    ],
+    "reopen": "A live staged test that advances a rule a full continuation then holds; cache hits on lone calls; a requirement reader (an independent model listing stated requirements the public example leaves untested) reaching within-family AUC 0.70 on the 70 failure-pass pairs; or the owner choosing to pool protected passes."
+  },
+  {
+    "id": "reach-cost-correction-20261219",
+    "date": "2026-12-19",
+    "supersedes": [
+      "reach-cost-20261219"
+    ],
+    "supersession_scope": "Only the statements on caching and fixed per-call input. The cost controls, the Phase 4 gate and the fact search in reach-cost-20261219 stand.",
+    "updates": {
+      "Candidate evidence": "reach-cost-correction-20261219"
+    },
+    "session": [
+      "975cbfc4-4f86-4748-bd46-57d27ec4a2c1"
+    ],
+    "decision": "Withdrawn: the claim that Luna's cached input depends on parallel calls. It rested on lone calls showing no hits, and a lone rule-proposal call read 12,416 cached tokens while the calls 8 seconds either side of it, with the same prefix, read none. What stands: 831 of 884 calls in the 12-worker luna-cli2 study and 1 of 9 lone calls on 2026-12-19 read cached input. OpenAI documents routing by a prefix hash, prompt_cache_key and load, and Codex 0.178 sends a new key per process; the data do not separate those causes. Fixed input per call is stated per route: codex-cli 57,145 characters (captured with the CodexCliBackend flags), the Luna host 54,758 (26,236 trimmed), claude-cli about 1,450 (an SDK line and an environment block; the CLI marks the system text for caching), the Rig API routes none, the Gemini CLI unmeasured. The harness sets no Anthropic cache markers on the API route (rig-core adds cache_control only for caller-set cache points). Changing either still changes the model's input and needs a new stored record and the owner's approval.",
+    "scope": "Statements in the reach-cost result, its record, guide/decisions.md, guide/reach.md, guide/generation-cost.md and project/state.md. Zero model tokens: the CLI requests were captured with a local server answering HTTP 400. No code, evaluator or production change.",
+    "reason": "Owner correction, 2026-12-19: an absence of hits in a small test does not show caching cannot apply, and the harness is model-agnostic, so overhead must be stated for every route.",
+    "evidence": [
+      "results/2026-12-19-reach-cost.md",
+      "results/records/2026-12-19-reach-cost.json",
+      "results/reach-cost-20261219/route-captures.json",
+      "results/rule-proposer-20261219",
+      "results/generation-20261219/proposal-usage.json"
+    ],
+    "reopen": "A test of lone Luna calls with a fixed prompt_cache_key against a new key per process; a captured Gemini CLI request; a measurement of llama-server prefix reuse on the local route."
+  },
+  {
+    "id": "prompt-cache-20261219",
+    "date": "2026-12-19",
+    "supersedes": [
+      "reach-cost-correction-20261219"
+    ],
+    "supersession_scope": "Only the statement that the harness sets no Anthropic cache markers on the API route. The rest of reach-cost-correction-20261219 stands.",
+    "updates": {
+      "Candidate evidence": "prompt-cache-20261219",
+      "Prompt cache on the provider interface": "prompt-cache-20261219"
+    },
+    "headline": "Candidate evidence stands as in reach-cost-correction-20261219 (cache hits do not need parallel calls; why lone Luna calls mostly miss is unresolved; fixed input per call is stated per route), except one statement: Rig 0.47.2 already sent Anthropic's cache marker for catalogued Claude models. The harness now asks every API route for its prompt cache with one key per session, keeps the earlier copy of a repeated read on every route, and moves the local route's shared tool-text limit in steps.",
+    "session": [
+      "975cbfc4-4f86-4748-bd46-57d27ec4a2c1"
+    ],
+    "decision": "Adopted in the harness: kernel_cache.rs asks each turn call on an API route for cache retention Short unless the model's catalog entry lists retentions without it, and keys every agent of a session by a digest of the session id through Rig's CacheKey; read_references.rs keeps the earlier full read on every route; compaction.rs settled_limit puts the shared tool-text limit on steps a factor of the square root of two apart. Command-line and bridge routes are unchanged. Corrected: the earlier record said the harness sends no Anthropic cache markers on the API route; captured requests show Rig sent the marker for Opus 5.5, Sonnet 5.5 and Sonnet 4.6 and none for Haiku 5.5, and sent OpenAI the agent id, new per app, as prompt_cache_key. That statement was inferred from code, with no request captured.",
+    "scope": "Rust harness (codebox-rig-adapter) on the Mac checkout, the PC checkout and the packaged Mac client, built from the committed tree plus these changes only. Zero model tokens: requests went to a local server answering HTTP 400. No evaluator, operator or signed-release change.",
+    "reason": "Owner request, 2026-12-19: implement a session cache setting in the provider interface, mapped per provider, and keep compaction from breaking the cached prefix, because model-agnostic improvements transfer across providers.",
+    "evidence": [
+      "results/2026-12-19-prompt-cache.md",
+      "results/records/2026-12-19-prompt-cache.json",
+      "results/reach-cost-20261219/route-captures.json"
+    ],
+    "reopen": "A live measurement of cached input tokens per provider with the session key against a new key per app; a measurement of llama-server prefix reuse on the local route; a stored local-coder run whose replay matters more than the stepped limit's lost text.",
+    "extends": [
+      "reach-cost-correction-20261219"
+    ]
+  },
+  {
+    "id": "luna-rule-live-20261219",
+    "date": "2026-12-19",
+    "updates": {
+      "Candidate evidence": "luna-rule-live-20261219",
+      "Production evaluator": "luna-rule-live-20261219",
+      "Signed release": "luna-rule-live-20261219",
+      "Independent proposal acceptance": "luna-rule-live-20261219",
+      "First parent acceptance": "luna-rule-live-20261219"
+    },
+    "headline": "Luna proposed diagnosing a failed public check, correcting its cause and rerunning the check. The rule fixed 0 of 2 continued failures. Unchanged retries fixed 0. Even fixing all 4 unstarted cases would leave at most 4 wins, below the five required. Keep the parent. Installed bench 1f5c388d, isolated executable 68906f94. Signed sequence 1 preserved. The unmanaged desktop is ad75a900. Neither the independent nor first-parent acceptance rate is established for this controller.",
+    "decision": "Luna proposed diagnosing a failed public check, correcting its cause and rerunning the check. The rule fixed 0 of 2 continued failures. Unchanged retries fixed 0. Even fixing all 4 unstarted cases would leave at most 4 wins, below the five required. Keep the parent. 1,551,624 tokens including the new parent record, proposal and both sides of live testing.",
+    "scope": "One exposed Luna Low generation on the production bench using an isolated current-source build. No desktop comparison, release, private evaluation or automatic search.",
+    "reason": "The case list and grades belong to this run. Both sides replayed exactly before the first different request. The four unrelated changes in the initial screen were an ordering defect. Rebuilding the kernel with a common schedule restored the exact parent and left six intended differences.",
+    "session": [
+      "01a29099-4c40-79b0-bc10-a5d5031f09ae"
+    ],
+    "evidence": [
+      "results/2026-12-19-rrsi-luna.md",
+      "results/records/2026-12-19-rrsi-luna.json",
+      "results/2026-12-19-rrsi-luna/evidence.json",
+      "guide/reach.md",
+      "guide/luna-production.md"
+    ],
+    "reopen": "Reopen for a distinct mechanism that reaches enough failures and passes the unchanged replay and isolated request check. A different model, host, profile or executable requires verification before using this bank. Reassess the independent and first-parent rates only on matching controller and qualification fingerprints with applicable evidence.",
+    "extends": [
+      "prompt-cache-20261219",
+      "reach-cost-20261219",
+      "rule-proposer-20261219",
+      "desktop-recheck-20261218",
+      "production-winner-20261217",
+      "independent-winner-20261217",
+      "rebuild-parent-replay-20261218"
+    ]
+  },
+  {
+    "id": "objective-evaluation-plan-20261219",
+    "date": "2026-12-19",
+    "extends": [
+      "luna-rule-live-20261219"
+    ],
+    "updates": {
+      "Evaluation methodology planning": "objective-evaluation-plan-20261219"
+    },
+    "headline": "Proposed objective-specific evaluation and independent regression checks. No policy change or new generation.",
+    "decision": "Record the plan for shadow evaluation only. Keep the current evaluator, parent, live hold and release gates.",
+    "session": [
+      "01a29099-4c40-79b0-bc10-a5d5031f09ae"
+    ],
+    "scope": "Review of decision 89 and external research. No changes to grades, selection, budgets, production or deployment.",
+    "reason": "Both observed continuations tested assertion failures. None covered a compiler error. No claim of improved recovery or retrieval performance follows.",
+    "evidence": [
+      "../reports/Evaluating CodeBox harness improvements.md",
+      "../research_notes/Evaluating CodeBox harness improvements/case_selection.md",
+      "guide/decisions.md",
+      "results/2026-12-19-rrsi-luna.md",
+      "results/2026-12-19-rrsi-luna/evidence.json",
+      "results/records/2026-12-19-objective-coverage.json"
+    ],
+    "reopen": "Consider adoption only after independent observers pass positive and adverse controls, paired accounting is verified, and the frozen policy meets its qualification targets. Retain exact selection unless retrieval adds useful coverage or lowers cost without missing mandatory cases."
+  },
+  {
+    "id": "objective-shadow-20261219",
+    "date": "2026-12-19",
+    "extends": [
+      "objective-evaluation-plan-20261219"
+    ],
+    "related": [
+      "luna-rule-live-20261219",
+      "rrsi-multigen-hold-20261218"
+    ],
+    "updates": {
+      "Evaluation methodology planning": "objective-shadow-20261219",
+      "Objective evaluation development": "objective-shadow-20261219"
+    },
+    "headline": "Keep objective evaluation in shadow. The logging fixture detected the omitted cancellation with zero additional solves. The fixed delivery screen missed both sensitivity and hidden-loss requirements at all five horizons.",
+    "decision": "Retain the existing parent, installed controller, exact event matching and live hold. Restrict objective scoring to offline evidence.",
+    "session": [
+      "01a290f1-9983-7272-98f7-893a8d83e5c0"
+    ],
+    "scope": "Archived Luna reanalysis, scripted property controls and simulated delivery screening. No new live model run or installation.",
+    "reason": "At three rounds, 12 of 512 first gains were detected and 57 of 512 searches nominated an unsafe candidate under hidden loss. No horizon met both project bounds.",
+    "evidence": [
+      "results/2026-12-19-objectives.md",
+      "results/2026-12-19-objectives/design.json",
+      "results/2026-12-19-objectives/study.json",
+      "results/2026-12-19-objectives/report.json",
+      "guide/objectives.md",
+      "results/records/2026-12-19-objectives.json",
+      "results/records/2026-12-19-objectives-audit.json"
+    ],
+    "reopen": "Require audited independent receipts on each claimed route, disjoint work and operational margins. Revisit qualification only after the full development design clears both bounds. Keep confirmation, pilot and release authority separate."
+  },
+  {
+    "id": "area-confirmation-20261219",
+    "date": "2026-12-19",
+    "extends": [
+      "objective-shadow-20261219"
+    ],
+    "related": [
+      "rrsi-multigen-hold-20261218",
+      "independent-winner-20261217"
+    ],
+    "updates": {
+      "Objective evaluation development": "area-confirmation-20261219",
+      "Broad delivery confirmation": "area-confirmation-20261219"
+    },
+    "headline": "All-area delivery confirmation passed the simulated 80% sensitivity and 5% risk limits in two independent ranges. It requires 25,440 families per candidate. The available bank has 48 exposed families. No live admission.",
+    "decision": "Accept the replicated simulation finding only. Keep the new policy offline. Reject live admission on supply, price and absent transfer evidence. Keep the installed operator, existing parent and V2 rules.",
+    "session": [
+      "01a290f1-9983-7272-98f7-893a8d83e5c0"
+    ],
+    "scope": "One independent first-attempt pair per family with an H0 comparison and all six area tests. Simulated shifts and prices. Other objectives and providers do not inherit this result.",
+    "reason": "A failed initial design calls for continued development. The new rule reached 89.47% worst sensitivity lower bound and 1.065% maximum unsafe upper bound. Same-size comparisons show the role of added information. The historical panel cannot establish the broad claim.",
+    "evidence": [
+      "results/2026-12-19-acceptance.md",
+      "guide/acceptance.md",
+      "results/2026-12-19-acceptance/design.json",
+      "results/2026-12-19-acceptance/dev.json",
+      "results/2026-12-19-acceptance/qualification.json",
+      "results/2026-12-19-acceptance/cost.json",
+      "results/2026-12-19-acceptance/supply.json",
+      "results/2026-12-19-acceptance/routes.jsonl",
+      "results/records/2026-12-19-acceptance.json",
+      "../project/corrections.md"
+    ],
+    "reopen": "Require a measured feasible reservation, disjoint work, current observer controls and an independently replicated meaningful gain before pilot review. If evidence is too expensive, test cheaper designs without relaxing the limits."
+  },
+  {
+    "id": "restore-paired-evidence-20261219",
+    "date": "2026-12-19",
+    "extends": [
+      "paired-development-rule",
+      "independent-winner-20261217",
+      "rebuild-independent-replay-20261218",
+      "objective-evaluation-plan-20261219",
+      "area-confirmation-20261219"
+    ],
+    "related": [
+      "research-continuity-20261217",
+      "objective-shadow-20261219",
+      "luna-rule-live-20261219"
+    ],
+    "supersedes": [
+      "area-confirmation-20261219"
+    ],
+    "supersession_scope": "Retire the all-area design as a qualification or workload requirement. Preserve its historical simulation, route checks and implementation audit.",
+    "updates": {
+      "Objective evaluation development": "restore-paired-evidence-20261219",
+      "Broad delivery confirmation": "restore-paired-evidence-20261219",
+      "Paired development sensitivity": "restore-paired-evidence-20261219"
+    },
+    "headline": "The paired precision screen detected a five-point gain in 87.0% and 87.2% of simulations on 45 families. Keep this development reference. Retire the 25,440-family design. Affordable protection against hidden losses remains unresolved.",
+    "decision": "Retain the original paired precision evidence and independent winner checks for their respective questions. Withdraw the comparison of 2.34% with 89.47% as evidence of evaluator improvement. Leave live search and production unchanged.",
+    "session": [
+      "01a290f1-9983-7272-98f7-893a8d83e5c0"
+    ],
+    "scope": "Correction from original stored records only. No new seeds, model calls or policy deployment.",
+    "reason": "The previous comparison discarded repeats and changed protection into six required improvements. More evidence does not isolate a mechanism. At equal confirmation size the old fixed screen detected 10000 gains versus 9903 for the challenger.",
+    "evidence": [
+      "results/2026-12-19-precision.md",
+      "results/2026-12-19-precision/checks-precision.json",
+      "guide/paired-screen.md",
+      "results/2026-12-17-winner.md",
+      "results/2026-12-17-winner.json",
+      "results/2026-12-19-acceptance/cost.json",
+      "results/records/2026-12-19-precision.json",
+      "guide/decisions.md"
+    ],
+    "reopen": "Require a comparison against the applicable incumbent on matched exposure, attempts, price, endpoints and opportunities. Preserve the 80% sensitivity lower bound and 5% unsafe upper bound for full-search qualification. A fixed-task detection result alone cannot qualify transfer."
   }
 ]

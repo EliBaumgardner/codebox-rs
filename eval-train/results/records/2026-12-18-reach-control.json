@@ -1,0 +1,72 @@
+{
+  "id": "2026-12-18-reach-control",
+  "date": "2026-12-18",
+  "decision": "reach-control-20261218",
+  "sessions": [
+    "claude a64060d7"
+  ],
+  "question": "When the unchanged harness is continued live from a saved state, does it end with the grade its stored run had?",
+  "kind": "live",
+  "workload": {
+    "name": "30 stored Luna Low runs continued from the state after their first reply",
+    "families": 24,
+    "attempts_per_arm": 30,
+    "exposed": true
+  },
+  "solver": "GPT-6 Luna Low",
+  "arms": [
+    {
+      "name": "continued after a flagged design rule, same grade as stored",
+      "passes": 18,
+      "attempts": 18,
+      "tokens": 749138
+    },
+    {
+      "name": "continued after a failed public check, same grade as stored",
+      "passes": 7,
+      "attempts": 10,
+      "tokens": 641113
+    },
+    {
+      "name": "continued after reads with no edit, same grade as stored",
+      "passes": 1,
+      "attempts": 2,
+      "tokens": 32694
+    },
+    {
+      "name": "continued runs that passed",
+      "passes": 21,
+      "attempts": 30,
+      "tokens": 1422945
+    },
+    {
+      "name": "the same runs as stored",
+      "passes": 25,
+      "attempts": 30
+    }
+  ],
+  "comparison": {
+    "test": "each continued run against its own stored grade; one-sided sign test on the changed runs",
+    "effect": "26 of 30 kept their grade; 4 passes became failures and no failure became a pass; none of 18 changed after a flagged design rule, 3 of 10 after a failed public check",
+    "p": 0.0625,
+    "noise": "this is the noise measurement: same-state variation of the unchanged harness"
+  },
+  "verdict": "inconclusive",
+  "summary": "Continued live from the same saved state, the unchanged harness kept its grade in 18 of 18 runs after a flagged design rule and lost 3 of 8 stored passes after a failed public check; 1,422,945 Luna tokens.",
+  "limits": [
+    "Thirty runs; a flip rate of up to about 15% after a flagged design rule is not excluded.",
+    "All four changes were losses, so model drift since December 16 is neither shown nor excluded.",
+    "No candidate was tested.",
+    "The 48 families are exposed development work."
+  ],
+  "planning": "Losses can be read as harm after a no-edit reply, a clean edit or a flagged design rule; a candidate acting after a failed public check needs the parent continued alongside it.",
+  "artifacts": [
+    "results/2026-12-18-reach.md",
+    "guide/reach.md",
+    "results/reach-study/control-summary.json",
+    "results/reach-study/cost-control-observed.json",
+    "results/reach-study/difference.json",
+    "reach.py",
+    "reach_cost.py"
+  ]
+}

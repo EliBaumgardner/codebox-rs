@@ -9,6 +9,34 @@ from . import controller, evidence, planning, qualification
 
 def operate(args):
     action = args.action
+    if action == "acceptance-study":
+        return qualification.acceptance_study(args)
+    if action == "confirm-delivery":
+        return controller.confirm_delivery(read(args.lock), args.digest, read(args.observations))
+    if action == "objective-score":
+        from .objectives import verify, score
+        lock = read(args.lock)
+        frozen = verify(lock, args.digest)
+        records = read(args.observations)
+        reviewed = []
+        for pair in records:
+            arms = {side: score(frozen["objective"], pair[side]["observer"], pair[side]["outcome"])
+                    for side in ("parent", "child")}
+            reviewed.append(dict(pair, **arms))
+        return controller.shadow_claim(lock, args.digest, reviewed)
+    if action == "objective-report":
+        from objective_report import archive
+        from .objective_fixtures import logging_fixture, controls
+        return dict(archive(args.archive), logging=logging_fixture(), controls=controls())
+    if action in ("objective-design", "objective-study"):
+        from .objectives import save
+        if action == "objective-design":
+            lock = qualification.shadow_design()
+            save(args.out, lock)
+            return lock
+        result = qualification.shadow_evaluate(read(args.design), args.digest)
+        save(args.out, result)
+        return {k: result[k] for k in ("qualified", "failed", "status")}
     if action == "refine":
         from . import refine
 
@@ -164,6 +192,31 @@ def record_hold(args, report):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="run_eval.py rrsi")
     commands = parser.add_subparsers(dest="action", required=True)
+    studies = commands.add_parser("acceptance-study").add_subparsers(dest="phase",required=True)
+    for phase in ("freeze","develop","qualify"):
+        study = studies.add_parser(phase)
+        if phase != "freeze":
+            study.add_argument("design",type=Path)
+            study.add_argument("digest")
+            study.add_argument("--jobs",type=int,default=4)
+        if phase == "qualify":
+            study.add_argument("development",type=Path)
+            study.add_argument("selection")
+        study.add_argument("out",type=Path)
+    delivery = commands.add_parser("confirm-delivery")
+    delivery.add_argument("lock", type=Path)
+    delivery.add_argument("digest")
+    delivery.add_argument("observations", type=Path)
+    scoring = commands.add_parser("objective-score")
+    scoring.add_argument("lock", type=Path)
+    scoring.add_argument("digest")
+    scoring.add_argument("observations", type=Path)
+    commands.add_parser("objective-report").add_argument("archive", type=Path)
+    commands.add_parser("objective-design").add_argument("out", type=Path)
+    shadow = commands.add_parser("objective-study")
+    shadow.add_argument("design", type=Path)
+    shadow.add_argument("digest")
+    shadow.add_argument("out", type=Path)
     experiment = commands.add_parser(
         "refine", help="Offline matched recursive refinement on audited controls"
     )

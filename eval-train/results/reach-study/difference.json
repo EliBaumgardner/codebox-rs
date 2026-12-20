@@ -1,0 +1,37 @@
+{
+ "no-stop-gates": {
+  "runs": 44,
+  "groups": {
+   "the run ended; the parent went on after stop gate message": {
+    "runs": 44,
+    "settled_without_model": 44
+   }
+  }
+ },
+ "no-post-edit": {
+  "runs": 83,
+  "groups": {
+   "result of edit changed; gone: [POST_EDIT_CHECK]": {
+    "runs": 4,
+    "settled_without_model": 0
+   },
+   "result of edit changed; gone: [POST_EDIT_CHECK] [VIOLATION]": {
+    "runs": 68,
+    "settled_without_model": 1
+   },
+   "result of write changed; gone: [POST_EDIT_CHECK] [VIOLATION]": {
+    "runs": 11,
+    "settled_without_model": 1
+   }
+  }
+ },
+ "round-child": {
+  "runs": 252,
+  "groups": {
+   "prompt text between the pieces changed": {
+    "runs": 252,
+    "settled_without_model": 157
+   }
+  }
+ }
+}

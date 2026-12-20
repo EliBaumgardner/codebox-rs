@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-19-objective-coverage",
+  "date": "2026-12-19",
+  "decision": "objective-evaluation-plan-20261219",
+  "sessions": [
+    "codex 01a29099"
+  ],
+  "question": "Which kinds of failed check did the saved Luna comparison cover?",
+  "kind": "reanalysis",
+  "workload": {
+    "name": "Eligible public-check failures in decision 89",
+    "families": 6,
+    "attempts_per_arm": "3 eligible cases of each type",
+    "exposed": true
+  },
+  "solver": "Luna Low records only, no new calls",
+  "arms": [
+    {
+      "name": "Assertion cases with a live pair",
+      "passes": 2,
+      "attempts": 3
+    },
+    {
+      "name": "Compiler cases with a live pair",
+      "passes": 0,
+      "attempts": 3
+    }
+  ],
+  "comparison": {
+    "test": "Coverage audit of saved public diagnostics and paired receipts",
+    "effect": "One of two failure classes observed live. Counts describe coverage only",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "inconclusive",
+  "summary": "Both observed continuations tested assertion failures. None covered a compiler error. No claim of improved recovery or retrieval performance follows.",
+  "limits": [
+    "No new model performance measurement or change to the original hold. No independent qualification of the plan."
+  ],
+  "artifacts": [
+    "guide/decisions.md",
+    "results/2026-12-19-rrsi-luna.md",
+    "results/2026-12-19-rrsi-luna/evidence.json"
+  ]
+}

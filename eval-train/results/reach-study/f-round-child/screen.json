@@ -1,0 +1,85 @@
+{
+  "build": {
+    "args": [],
+    "binary": "/home/evaluator/runs/round.95WaXrnY/child/rig",
+    "free_close": true,
+    "keep_requests": false,
+    "mount_sha256": [],
+    "mounts": [],
+    "record": true,
+    "sha256": "86adaa7b32f6936590ef58aadd452d3ea7494ea53f4f0ca078c547cafeb4d4dc"
+  },
+  "by_area": {
+    "api": {
+      "runs": 39,
+      "stored_failures": 11,
+      "stored_passes": 28
+    },
+    "audio": {
+      "runs": 43,
+      "stored_failures": 4,
+      "stored_passes": 39
+    },
+    "build": {
+      "runs": 45,
+      "stored_failures": 10,
+      "stored_passes": 35
+    },
+    "concurrency": {
+      "runs": 38,
+      "stored_failures": 5,
+      "stored_passes": 33
+    },
+    "plugin": {
+      "runs": 41,
+      "stored_failures": 9,
+      "stored_passes": 32
+    },
+    "ui": {
+      "runs": 46,
+      "stored_failures": 9,
+      "stored_passes": 37
+    }
+  },
+  "by_situation": {
+    "edit_public_fail": {
+      "families": 11,
+      "runs": 23,
+      "stored_failures": 8,
+      "stored_passes": 15,
+      "tokens": 1096898
+    },
+    "edit_public_pass_clean": {
+      "families": 41,
+      "runs": 159,
+      "stored_failures": 28,
+      "stored_passes": 131,
+      "tokens": 35311
+    },
+    "edit_public_pass_finding": {
+      "families": 27,
+      "runs": 66,
+      "stored_failures": 12,
+      "stored_passes": 54,
+      "tokens": 2733438
+    },
+    "tools_no_edit": {
+      "families": 4,
+      "runs": 4,
+      "stored_failures": 0,
+      "stored_passes": 4,
+      "tokens": 206267
+    }
+  },
+  "closing_reports_free": 157,
+  "errors": 0,
+  "identical": 34,
+  "live_tokens_one_continuation_each": 4071914,
+  "most_gain_points": 16.78,
+  "most_loss_points": 71.33,
+  "reach": 252,
+  "reach_share": 0.8811,
+  "resolved_without_model": 157,
+  "runs": 286,
+  "whole_run_tokens_same_runs": 8745155
+}

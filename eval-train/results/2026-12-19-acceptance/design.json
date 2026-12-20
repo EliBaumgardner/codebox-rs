@@ -1,0 +1,65 @@
+{
+  "candidates": [
+    8,
+    512,
+    2048,
+    4096,
+    5120
+  ],
+  "deployment": false,
+  "development": [
+    12001,
+    12002
+  ],
+  "development_starts": 1024,
+  "discordance": [
+    0.3333333333333333,
+    0.5
+  ],
+  "family_error": 0.05,
+  "final_starts": 10000,
+  "first_effect": 0.05,
+  "first_lower": 0.8,
+  "horizons": [
+    3,
+    10,
+    25,
+    50,
+    100
+  ],
+  "independent": [
+    82513461,
+    162543771
+  ],
+  "independent_replications": 2,
+  "max_per_assignment": 120,
+  "method": "exact conditional sign in all six areas, two lanes",
+  "minimum": 0.02,
+  "numpy": "2.3.5",
+  "policy": "area-confirmation-v1",
+  "protected": 96,
+  "reference": 0.7083333333333334,
+  "scenarios": [
+    "target",
+    "alternative",
+    "null",
+    "drift",
+    "hidden",
+    "cumulative",
+    "protected",
+    "intermittent",
+    "mixed",
+    "expensive",
+    "missing",
+    "cost_only",
+    "overfit",
+    "dormant",
+    "sustained",
+    "slow_loss"
+  ],
+  "scipy": "1.16.3",
+  "screen": 128,
+  "sha256": "a8e36edebe092759c9bda23891ccc0ad4abe5bd37d4df9f898dd98823c38fb4e",
+  "unsafe_upper": 0.05,
+  "version": "608511a5c511ebc0bdb3d09cf45e2bfe8b39f8436cfdfe35995ed51991bbe5e2"
+}

@@ -103,6 +103,7 @@ fn one_correction_checks_the_actual_diff_and_reports_the_recheck() {
             response: None,
             models,
             choice: SCRIPTED.into(),
+            session_id: None,
         };
         let out = run_on_kernel(
             run,
@@ -278,6 +279,7 @@ fn truncated_prose_has_one_guarded_first_edit_on_the_original_clock() {
             response: None,
             models,
             choice: SCRIPTED.into(),
+            session_id: None,
         };
         let out = run_on_kernel(
             run,
@@ -400,6 +402,7 @@ fn direct_local_retry_is_opt_in_and_edits_only_current_reads() {
             response: None,
             models,
             choice: SCRIPTED.into(),
+            session_id: None,
         };
         let out = run_on_kernel(
             run,

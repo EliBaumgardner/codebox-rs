@@ -1,0 +1,289 @@
+{
+  "cli": {
+    "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+    "host_sha256": "81fe368f9a3ade50a76c6ea4719aa44f518a26ef2307e61cb387eaf47a070349",
+    "repair_profile": "recheck",
+    "version": "codex-cli 0.178.0"
+  },
+  "controller": "de1aa8deca98dfc35f6acecbe27872606585f5576091fd8325be15ce180615a1",
+  "decision": {
+    "allowances": "fixed",
+    "alpha": 0.05,
+    "area_allowance": null,
+    "by_area": {
+      "api": {
+        "losses": 0,
+        "wins": 0
+      },
+      "audio": {
+        "losses": 0,
+        "wins": 0
+      },
+      "concurrency": {
+        "losses": 0,
+        "wins": 0
+      },
+      "plugin": {
+        "losses": 0,
+        "wins": 0
+      },
+      "ui": {
+        "losses": 0,
+        "wins": 0
+      }
+    },
+    "decision": "hold",
+    "e_value": null,
+    "gain_p": 1.0,
+    "live_tokens": 91989,
+    "losses": 0,
+    "model": "gpt-6-luna",
+    "needed_net": 1,
+    "parent_tokens_per_pass": 38866,
+    "posterior": null,
+    "protected_allowance": 0,
+    "protected_losses": [],
+    "reasons": [
+      "stopped early: even fixing every remaining failure cannot pass the sign test",
+      "net gain 0 runs, needs 1",
+      "sign test 1 above 0.05"
+    ],
+    "runs": 48,
+    "sample": null,
+    "sign_p": 1.0,
+    "tokens_per_added_pass": null,
+    "tokens_per_pass": 29997,
+    "wins": 0
+  },
+  "files": {
+    "bank.json": "387d124453313ed65497f405ff54e611be78fe2066263d6809e8d2069a42d97c",
+    "calibration.json": "c0843d66e6b61e5c42e7a7bae450ee640aff70add149b0a85275431d7fbe5fbc",
+    "candidate.toml": "dc6bf9f56d8ecd26ee4f58e727b586c0b725a0c727e00f535c25f2278cf465da",
+    "decision.json": "3d095275130c2e9219a61079f268dbcdc471b6dc78aaba2cb76ca6216c801ff0",
+    "installed-plan/plan.json": "188630481bb4bd508360c2329d996ba0bd8a278611d1f87f2dec9bd21efa16ce",
+    "installed-replay/results.json": "1216c783b19ff13d479563667c8e5ebc220d68fe618491124efea1af0b537ea7",
+    "limit-audit/audit.json": "2a7814eec703ad9724aaf3c0a03181939d395499ee63d1fb5f716f3117052012",
+    "lineage.json": "390b00d9bc8adf0dd560145a20d0f93d1dd5c631b74afba37c43971a5216fa2b",
+    "live/continue.json": "bfc53f65c67601ae31b12d1355b8ec2b872cf9589076877c6f28ef781cb82b18",
+    "parent/ledger.json": "63c847b13117ed061b6d642b0eaf3f569dbf3d39c9db48d53e35c1b7179b9723",
+    "parent/plan.json": "86757e346f0eddef484553d9686b129be81a741e1aaae8727683b36ba3e87cd1",
+    "proposal-facts.json": "55eb8d3c33ea276e86a95eee2b7ac4f3ca9938c9afac9455c85e4d98cb46904e",
+    "proposal/rule.json": "11d3bef803927f6ec97d2ebdbd893277f22e24ae873b2e050fa3d02eb7661835",
+    "proposal/usage.json": "71838bf5912df925b6e9089a4a1550d446173a72ed76e253484b460e34b5ce04",
+    "reconciled.json": "bb06411be420f07c2d022f1ec5a6a7b8b1235149cf05bb2acee3d89ebd082c2d",
+    "stable-parent/plan.json": "bf8df8f8fb79366c95db05aab2d26ca8048d083f0f47dc0d629ade0b05ee727b",
+    "stable-screen/replay.json": "e6f1d3984b85cd7e1de5360b2fe4f18fc0225d099b69a94822cc979dd130d1d4",
+    "stable-snapshot.json": "6fccab2d0dcf6d514a80a75d4fab1677508431717a102a9229118acc87874bf8",
+    "stable-unchanged/replay.json": "d7bf604ad292b6c25586834950c3b71e780a3c875dd3153e3dcd9916fb2305ee",
+    "usage-summary.json": "9b34e65d92d45634e61b20a17d4475d1cc82f42064c04f22175cfb643df6cb0e"
+  },
+  "generation": 1,
+  "manifest": "1f5c388dc4187ed0109eccc16cdf66bde9ff4b50fafd27496c221db791c296d4",
+  "model": "gpt-6-luna",
+  "pairs": [
+    {
+      "retry": {
+        "changed_from_stored": false,
+        "further_edits": 0,
+        "handoff": "answered",
+        "shell_calls": 0,
+        "status": "fail",
+        "tokens": 16358
+      },
+      "rule": {
+        "changed_from_stored": true,
+        "further_edits": 2,
+        "handoff": "answered",
+        "shell_calls": 2,
+        "status": "fail",
+        "tokens": 53657
+      },
+      "task": "onset_delay"
+    },
+    {
+      "retry": {
+        "changed_from_stored": true,
+        "further_edits": 4,
+        "handoff": "call_limit",
+        "shell_calls": 4,
+        "status": "fail",
+        "tokens": 106528
+      },
+      "rule": {
+        "changed_from_stored": true,
+        "further_edits": 1,
+        "handoff": "answered",
+        "shell_calls": 1,
+        "status": "fail",
+        "tokens": 38332
+      },
+      "task": "critical_routes"
+    }
+  ],
+  "parent": {
+    "cached": 805211,
+    "calls": 79,
+    "edits": 48,
+    "fail": 14,
+    "free": 40,
+    "fresh": 483717,
+    "functional_pass": 34,
+    "incomplete": 3,
+    "output": 32512,
+    "pass": 34,
+    "profile_control": 31,
+    "profile_scoped": 48,
+    "public_pass_failed": 9,
+    "tokens": 1321440,
+    "unchanged": 48
+  },
+  "qualification": "1d82f69c0247f21a7bb373f02b93f3cd9599c637354f73da4a779e2e7ec23762",
+  "reasoning": "low",
+  "recorded_binary": "ae55de85ca1b45fb5b592844abbcfc141d7ee62c754ab5828f595b8cf4c085fa",
+  "recorded_source": "df17b6d6cee974d9be58e5a51571cdf8da84b559ce0503de9f4b5d07182e92a4",
+  "replays": {
+    "ordered-screen": {
+      "different": 6,
+      "errors": 0,
+      "total": 48
+    },
+    "ordered-unchanged": {
+      "different": 7,
+      "errors": 0,
+      "total": 48
+    },
+    "screen": {
+      "different": 10,
+      "errors": 0,
+      "total": 48
+    },
+    "stable-screen": {
+      "different": 6,
+      "errors": 0,
+      "total": 48
+    },
+    "stable-unchanged": {
+      "different": 0,
+      "errors": 0,
+      "total": 48
+    },
+    "unchanged": {
+      "different": 0,
+      "errors": 0,
+      "total": 48
+    }
+  },
+  "route": "state-aware",
+  "rule": {
+    "alternative": "A broader instruction to review changes after any edit could help, but the unchecked-edit situation reaches only two failures and puts two passes at risk; it also has no measured best net gain.",
+    "call": "call-0",
+    "falsifier": "Replay shows fewer than five more failures converted to passes than passes converted to failures, or the instruction does not change subsequent edits and check outcomes.",
+    "mechanism": "A failure-triggered instruction prompts targeted diagnosis and a correction cycle immediately after the public check fails, where the run still has an opportunity to improve the implementation.",
+    "message": "After a failed check, use its output to identify the failing behavior and trace it to the smallest relevant cause. Make a focused correction, then rerun the check. If the failure is unclear, inspect the implementation and compare it with the stated requirements before changing code.",
+    "prediction": "This situation reaches six stored failures and no stored passes at risk. The measured best net gain is unavailable, so the evidence does not establish that this rule can meet the required five-run improvement.",
+    "risk": "The data do not report best_net_gain_if_every_failure_is_fixed for this situation. Its 335321-token cheapest_valid is within budget, but eligibility still depends on the required net gain.",
+    "situation": "edit_public_fail"
+  },
+  "screen": {
+    "by_area": {
+      "api": {
+        "runs": 2,
+        "stored_failures": 2,
+        "stored_passes": 0
+      },
+      "audio": {
+        "runs": 1,
+        "stored_failures": 1,
+        "stored_passes": 0
+      },
+      "build": {
+        "runs": 2,
+        "stored_failures": 2,
+        "stored_passes": 0
+      },
+      "ui": {
+        "runs": 1,
+        "stored_failures": 1,
+        "stored_passes": 0
+      }
+    },
+    "by_situation": {
+      "edit_public_fail": {
+        "families": 6,
+        "runs": 6,
+        "stored_failures": 6,
+        "stored_passes": 0,
+        "tokens": 335321
+      }
+    },
+    "closing_reports_free": 39,
+    "errors": 0,
+    "identical": 42,
+    "live_tokens_one_continuation_each": 335321,
+    "most_gain_points": 12.5,
+    "most_loss_points": 0.0,
+    "reach": 6,
+    "reach_share": 0.125,
+    "resolved_without_model": 0,
+    "runs": 48,
+    "whole_run_tokens_same_runs": 1321440
+  },
+  "spend": {
+    "parent": {
+      "cached": 805211,
+      "calls": 79,
+      "free": 40,
+      "fresh": 483717,
+      "output": 32512,
+      "tokens": 1321440
+    },
+    "proposal": {
+      "cached": 0,
+      "calls": 1,
+      "fresh": 15050,
+      "output": 259,
+      "tokens": 15309
+    },
+    "retry": {
+      "cached": 56448,
+      "calls": 6,
+      "fresh": 62842,
+      "output": 3596,
+      "tokens": 122886
+    },
+    "rule": {
+      "cached": 59904,
+      "calls": 5,
+      "fresh": 30795,
+      "output": 1290,
+      "tokens": 91989
+    }
+  },
+  "stop": {
+    "after": 44,
+    "decision": "hold",
+    "not_started": [
+      "response_args.0.A",
+      "voice_match.0.A",
+      "archive_order.0.A",
+      "box_drag.0.A"
+    ],
+    "reason": "even fixing every remaining failure cannot pass the sign test"
+  },
+  "totals": {
+    "cached": 921563,
+    "calls": 91,
+    "free": 40,
+    "fresh": 592404,
+    "output": 37657,
+    "tokens": 1551624
+  },
+  "verification": {
+    "decision_reproduced": true,
+    "sign_test_rechecked": true,
+    "token_ceiling": 6000000,
+    "unchanged_replay": true
+  },
+  "verified_binary": "68906f94220f28ab7c097daebf92855415b1f8f5495cd5c999f517c6bb419b74",
+  "verified_source": "a1aa9c069fdf9496de958cf10e6496cd607c5e41e061258cbcf3fcb7f81a4ab2"
+}

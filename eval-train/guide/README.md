@@ -2,6 +2,12 @@
 
 Every document in this folder, by the question it answers. Where the project stands is in [state](../../project/state.md), not here; the full navigation is [project/README.md](../../project/README.md). Add a line here for each new guide document.
 
+**[Objective evaluator in shadow](objectives.md).** Reproduce the saved comparison, inspect route limits and run offline development checks.
+
+**Original evaluation plan.** [Test what each CodeBox change promises](../../reports/Evaluating%20CodeBox%20harness%20improvements.md). Seven objectives, independent checks, case selection, validation and rollout. The current rules remain in force.
+
+- [Paired detection and regression risk](../results/2026-12-19-precision.md) distinguishes the established signal from the [retired all-area design](acceptance.md).
+
 ## Current rules
 
 - [Current decisions](decisions.md): the evaluation rules in force, newest first.

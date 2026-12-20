@@ -1,0 +1,25 @@
+{
+  "build": {
+    "args": [],
+    "binary": "/home/evaluator/runs/reach.Zu3ilBJx/gen1/g2/child/rig",
+    "free_close": true,
+    "keep_requests": true,
+    "mount_sha256": [],
+    "mounts": [],
+    "record": true,
+    "sha256": "ba4902c8a6d6f6516c4c6a243f74ac9873ad60d3827228f65199931b452cea4e"
+  },
+  "by_area": {},
+  "by_situation": {},
+  "closing_reports_free": 236,
+  "errors": 0,
+  "identical": 286,
+  "live_tokens_one_continuation_each": 0,
+  "most_gain_points": 0.0,
+  "most_loss_points": 0.0,
+  "reach": 0,
+  "reach_share": 0.0,
+  "resolved_without_model": 0,
+  "runs": 286,
+  "whole_run_tokens_same_runs": 8745155
+}

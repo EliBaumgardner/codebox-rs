@@ -1,0 +1,52 @@
+{
+  "id": "2026-12-19-precision",
+  "date": "2026-12-19",
+  "decision": "restore-paired-evidence-20261219",
+  "sessions": [
+    "codex 01a290f1"
+  ],
+  "question": "What did the paired precision screen already demonstrate?",
+  "kind": "reanalysis",
+  "workload": {
+    "name": "Archived fixed-panel precision simulation",
+    "families": 45,
+    "attempts_per_arm": "6, 12 and up to 30 repeats per family",
+    "exposed": true
+  },
+  "solver": "none",
+  "arms": [
+    {
+      "name": "Five-point signal, seed 20261227",
+      "passes": 1740,
+      "attempts": 2000
+    },
+    {
+      "name": "Five-point signal, seed 20261228",
+      "passes": 1744,
+      "attempts": 2000
+    }
+  ],
+  "comparison": {
+    "test": "Paired family sign randomization with prescheduled looks",
+    "effect": "95% simulation interval lower endpoints 85.45% and 85.66% before cost and protection",
+    "p": null,
+    "noise": "False gain signals on unchanged versions were 79/2,000 and 68/2,000."
+  },
+  "verdict": "qualified",
+  "summary": "The paired precision screen detected a five-point gain in 87.0% and 87.2% of simulations on 45 families. Keep this development reference. Retire the 25,440-family design. Affordable protection against hidden losses remains unresolved.",
+  "planning": "Retain the paired development signal of 87.0% and 87.2% for five points under its original schedule. Compare independent acceptance and hidden-loss risk separately at matched cost.",
+  "limits": [
+    "The qualification is for development detection only. No estimates of new-family transfer or live parent acceptance. The all-area comparison changed the workload and endpoint."
+  ],
+  "supersedes": [
+    "2026-12-19-acceptance"
+  ],
+  "artifacts": [
+    "results/2026-12-19-precision.md",
+    "results/2026-12-19-precision/checks-precision.json",
+    "guide/paired-screen.md",
+    "results/2026-12-17-winner.md",
+    "results/2026-12-17-winner.json",
+    "results/2026-12-19-acceptance/cost.json"
+  ]
+}

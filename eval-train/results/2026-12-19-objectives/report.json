@@ -1,0 +1,1263 @@
+{
+  "activation": {
+    "denominator": 48,
+    "observer": "exact prompt replay",
+    "uncertainty": "exposed census",
+    "value": 6
+  },
+  "behavior": [
+    {
+      "retry": {
+        "changed_from_stored": false,
+        "further_edits": 0,
+        "handoff": "answered",
+        "shell_calls": 0,
+        "status": "fail",
+        "tokens": 16358
+      },
+      "rule": {
+        "changed_from_stored": true,
+        "further_edits": 2,
+        "handoff": "answered",
+        "shell_calls": 2,
+        "status": "fail",
+        "tokens": 53657
+      },
+      "task": "onset_delay"
+    },
+    {
+      "retry": {
+        "changed_from_stored": true,
+        "further_edits": 4,
+        "handoff": "call_limit",
+        "shell_calls": 4,
+        "status": "fail",
+        "tokens": 106528
+      },
+      "rule": {
+        "changed_from_stored": true,
+        "further_edits": 1,
+        "handoff": "answered",
+        "shell_calls": 1,
+        "status": "fail",
+        "tokens": 38332
+      },
+      "task": "critical_routes"
+    }
+  ],
+  "cases": {
+    "cases": [
+      {
+        "family": "flag_queue",
+        "key": "flag_queue.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "dcf02061c2f0c14dca96b4b6424c4b018391d3eed43c1a197bda25e5f67bf5d6",
+        "split": "development"
+      },
+      {
+        "family": "paste_links",
+        "key": "paste_links.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "e8cb76b6d129f0d4623da31769c47d11568753ef9ff6e49be9b5d0f0f22e0419",
+        "split": "development"
+      },
+      {
+        "family": "orphan_voice",
+        "key": "orphan_voice.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "9cc3efa4a416513a3e677b34ef93b761c970bc8a017cc927a387373d9dccfd65",
+        "split": "development"
+      },
+      {
+        "family": "layer_edges",
+        "key": "layer_edges.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "2c5534b6f18b6466b0b0c63acb5ebc76fbf04902e6db57db16a2abf01f7923be",
+        "split": "development"
+      },
+      {
+        "family": "critical_routes",
+        "key": "critical_routes.0.A",
+        "reasons": [
+          "trigger"
+        ],
+        "source": "221f8809ea7d3c783dcb2ce742d39347b263eb67929e23935a467898f8927ce3",
+        "split": "development"
+      },
+      {
+        "family": "voice_match",
+        "key": "voice_match.0.A",
+        "reasons": [
+          "trigger"
+        ],
+        "source": "d9924d9727c88d6a8038f37f6e94259e14dd2ccb0863c999db83aae825edd958",
+        "split": "development"
+      },
+      {
+        "family": "scratch_lease",
+        "key": "scratch_lease.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "45638f9d81a4ae479ac6c28710ce16f473715227b4636413a4cd784e676ec986",
+        "split": "development"
+      },
+      {
+        "family": "graph_delta",
+        "key": "graph_delta.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "767b2c4c7b617fcde982781e7a2c6055671ee0d3760ce77d045a4f55f8d6b43f",
+        "split": "development"
+      },
+      {
+        "family": "archive_order",
+        "key": "archive_order.0.A",
+        "reasons": [
+          "trigger"
+        ],
+        "source": "7347839efde8a0fcc7666df311718bd3615c3d1d80d9a3ecd215f14ef0e1f940",
+        "split": "development"
+      },
+      {
+        "family": "pick_weight",
+        "key": "pick_weight.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "4380676ad19f987609f7d09777f0ee64da645f4a9e81ace738538ab4b2ad03e6",
+        "split": "development"
+      },
+      {
+        "family": "span_group",
+        "key": "span_group.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "cf01ca013a0edca9fcb4d0620b04b7427fb2ee456cd93c7b8383aa88bbc5d673",
+        "split": "development"
+      },
+      {
+        "family": "menu_anchor",
+        "key": "menu_anchor.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "0dc7d8987a01b3377bfc49fda740d580eda244645349e90abf99fc8821f8e86e",
+        "split": "development"
+      },
+      {
+        "family": "analysis_handoff",
+        "key": "analysis_handoff.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "85178bebb7654c00bcb4510b4710ffd3a8ee68fded73c98b41dbb81e4f80645d",
+        "split": "development"
+      },
+      {
+        "family": "chunk_codec",
+        "key": "chunk_codec.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "0e53fa01b540d0baee1f16191b6c76b999c2d84be48ad226c2db28cb891e332f",
+        "split": "development"
+      },
+      {
+        "family": "figure_chain",
+        "key": "figure_chain.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "875e55dc71ba5ce37a37c8da672164cf1d94fcd93b2614d32dff1830a15b64fe",
+        "split": "development"
+      },
+      {
+        "family": "script_meter",
+        "key": "script_meter.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "edeb6c76536320a00bc5eae458996d1c378e7df6bbeb7a2224f059df121ed422",
+        "split": "development"
+      },
+      {
+        "family": "call_redirect",
+        "key": "call_redirect.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "2de4db15b6b42146eea09f8b0d395b3be3d4c74da0cc83e415b6d0c8c0a88fa8",
+        "split": "development"
+      },
+      {
+        "family": "tilt_curve",
+        "key": "tilt_curve.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "061c67068dbd4af42850b12ae0de2bcc60cb9d9d35914074fd03b09da976c2bf",
+        "split": "development"
+      },
+      {
+        "family": "host_status",
+        "key": "host_status.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "a91996ee54c52929c8887fab1aed9abacd62bb3d3e45d2d3da1ac48f7533d79f",
+        "split": "development"
+      },
+      {
+        "family": "host_abi",
+        "key": "host_abi.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "c5ec8b42cebc6f0e1c44303441596382a4a868651968c026d51e0696ccb39190",
+        "split": "development"
+      },
+      {
+        "family": "arrow_defaults",
+        "key": "arrow_defaults.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "3e36ac8a74cabe3b02eac7adbc1f7b65215a6220466b9655ea4358050f43256c",
+        "split": "development"
+      },
+      {
+        "family": "mapping_history",
+        "key": "mapping_history.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "18f9c50ca3f1e6f76ee511cc5e86f93400c5a05ee35efdf25d6724c46aa0306f",
+        "split": "development"
+      },
+      {
+        "family": "damage_sweep",
+        "key": "damage_sweep.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "71d96fb9cd4e279bad79538547d7860a83d95bb524d271a6c7c29cc798f5d986",
+        "split": "development"
+      },
+      {
+        "family": "row_scroll",
+        "key": "row_scroll.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "85ae62405d8e08e3bbfa3936d9535d3ff7c624bdba383a2f28907a57122c0263",
+        "split": "development"
+      },
+      {
+        "family": "workspace_scan",
+        "key": "workspace_scan.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "cfeb5a2a8939784a5bae59c3e7ac05170063f9823e7a267333ffbf5001fe654e",
+        "split": "development"
+      },
+      {
+        "family": "process_registry",
+        "key": "process_registry.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "e5157df457b06877966c993a1d47cc82beedfd88c58427e84c55e89c32369ca5",
+        "split": "development"
+      },
+      {
+        "family": "puck_mailbox",
+        "key": "puck_mailbox.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "5d15c9489e1aae9f2185e2413a3ca74bbe998daf0d26013b18dede163a46e8bc",
+        "split": "development"
+      },
+      {
+        "family": "recent_files",
+        "key": "recent_files.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "e5715282183f04de033475ccfee196d168945e724b6495d62b3d117ae24b1896",
+        "split": "development"
+      },
+      {
+        "family": "console_calls",
+        "key": "console_calls.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "98d86119712517b348080f202bf427ebabb627b28a148cb8f722b131e0e80105",
+        "split": "development"
+      },
+      {
+        "family": "harmonic_probe",
+        "key": "harmonic_probe.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "d4c116e14c7fc19cd17e82aba3e5cefe23b5c892ad040c789b9cb65f4fe666c0",
+        "split": "development"
+      },
+      {
+        "family": "live_rule",
+        "key": "live_rule.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "4afc8698df4bbeacb0e7edc60050d4b5a07b2319ed1c3c67ecbe7ce03e7b8f0b",
+        "split": "development"
+      },
+      {
+        "family": "state_copy",
+        "key": "state_copy.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "ac071ba49ddbde1e3313793eef704d348ba289d1c6be8965901464c05f4f8828",
+        "split": "development"
+      },
+      {
+        "family": "response_args",
+        "key": "response_args.0.A",
+        "reasons": [
+          "trigger"
+        ],
+        "source": "7954e042397161c81295a14ed97c6fe43d6e5bd28d3f430f49c7ff413f1998a6",
+        "split": "development"
+      },
+      {
+        "family": "box_drag",
+        "key": "box_drag.0.A",
+        "reasons": [
+          "trigger"
+        ],
+        "source": "aaa7ccf34a0ff721cb83c638bff701929dca485ebef6ebb3a08e8dc121b8fe75",
+        "split": "development"
+      },
+      {
+        "family": "frame_clock",
+        "key": "frame_clock.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "3dbee0815330edf02c3ab37181510294cf76a9d3c58b4c6cc594d295c4c051a9",
+        "split": "development"
+      },
+      {
+        "family": "schema_upgrade",
+        "key": "schema_upgrade.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "769b82d1d3d2d988120cb535fc864f1c5076e702842833e2df31188b639928a3",
+        "split": "development"
+      },
+      {
+        "family": "build_slice",
+        "key": "build_slice.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "8f3eabd7f1920001a40ce0c36d808357f9d630f51258209acb02bc4d17fde084",
+        "split": "development"
+      },
+      {
+        "family": "preview_pause",
+        "key": "preview_pause.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "72a78fd5c8ae75782235ef43973f7ed63708da54d5b7c8fbf1a04cfb294039a9",
+        "split": "development"
+      },
+      {
+        "family": "bank_scan",
+        "key": "bank_scan.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "3e7febda13da5820a6cd973b4ce11fc9c2a7a5f5d50d904c56cf329a2d92e550",
+        "split": "development"
+      },
+      {
+        "family": "dirty_host",
+        "key": "dirty_host.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "7bdf7039e68621baaf2170782915ed883f6f92dc344541cfd94793c7c399f820",
+        "split": "development"
+      },
+      {
+        "family": "trial_walk",
+        "key": "trial_walk.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "3b8d34ec93834c26b44aa6d8f05efa5afa1d5c5b4dc4d99715a812582a3fae49",
+        "split": "development"
+      },
+      {
+        "family": "rate_bridge",
+        "key": "rate_bridge.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "0c5aa9c63e48b54982b1b35c9fb0e7991626d911c67205ab6909149638bb039e",
+        "split": "development"
+      },
+      {
+        "family": "canvas_move",
+        "key": "canvas_move.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "f8df214c4880376306df44a3dd73c292e9ae3200413b746bfd1b44e4365e19d0",
+        "split": "development"
+      },
+      {
+        "family": "reopen_graph",
+        "key": "reopen_graph.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "f26ba05c4902c52ff9777b9b5f924061feccdeb8f8a1ce163b2f609d54be0a76",
+        "split": "development"
+      },
+      {
+        "family": "state_depth",
+        "key": "state_depth.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "71b3084be075e09519263b6f62cb6c4f0c4404c29096d2de9c2238732ec56de5",
+        "split": "development"
+      },
+      {
+        "family": "target_config",
+        "key": "target_config.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "48dd1ad01d91a7eb0bf737253211848e68383de631dd1f9ccd75173ca875d912",
+        "split": "development"
+      },
+      {
+        "family": "onset_delay",
+        "key": "onset_delay.0.A",
+        "reasons": [
+          "trigger"
+        ],
+        "source": "ea75455ec5fb883d638ed5756345fea01a1fb73a320e9a9dd3f0c8c174bd088c",
+        "split": "development"
+      },
+      {
+        "family": "arrow_fade",
+        "key": "arrow_fade.0.A",
+        "reasons": [
+          "negative control"
+        ],
+        "source": "0b43470611cf626d2c42c652afd14eae921817e881f050ecf347814815499732",
+        "split": "development"
+      }
+    ],
+    "extractor": "153f36dfe2d96b4a0e13888406efbaf9a998e9f708339fb4a9d0b4c416da6a01",
+    "seed": 20261229,
+    "sha256": "bdd8b9e85e0f08151429adaa1b41531931fab0fc2501fae80523384fcedd95f6"
+  },
+  "continuation_tokens": 214875,
+  "controls": {
+    "context": [
+      "observed",
+      "reject",
+      "observed"
+    ],
+    "delivery": [
+      "observed",
+      "reject",
+      "observed"
+    ],
+    "efficiency": [
+      "observed",
+      "reject",
+      "observed"
+    ],
+    "guard": [
+      "observed",
+      "reject",
+      "observed"
+    ],
+    "recovery": [
+      "observed",
+      "reject",
+      "observed"
+    ],
+    "tool": [
+      "observed",
+      "reject",
+      "observed"
+    ]
+  },
+  "cost": {
+    "cached": 921563,
+    "calls": 91,
+    "free": 40,
+    "fresh": 592404,
+    "output": 37657,
+    "tokens": 1551624
+  },
+  "coverage": {
+    "assertion": 3,
+    "compiler": 3
+  },
+  "eligible": {
+    "archive_order.0.A": "compiler",
+    "box_drag.0.A": "compiler",
+    "critical_routes.0.A": "assertion",
+    "onset_delay.0.A": "assertion",
+    "response_args.0.A": "compiler",
+    "voice_match.0.A": "assertion"
+  },
+  "indexing_seconds": 0.003895862988429144,
+  "inheritance": false,
+  "legacy": {
+    "allowances": "fixed",
+    "alpha": 0.05,
+    "area_allowance": null,
+    "by_area": {
+      "api": {
+        "losses": 0,
+        "wins": 0
+      },
+      "audio": {
+        "losses": 0,
+        "wins": 0
+      },
+      "concurrency": {
+        "losses": 0,
+        "wins": 0
+      },
+      "plugin": {
+        "losses": 0,
+        "wins": 0
+      },
+      "ui": {
+        "losses": 0,
+        "wins": 0
+      }
+    },
+    "decision": "hold",
+    "e_value": null,
+    "gain_p": 1.0,
+    "live_tokens": 91989,
+    "losses": 0,
+    "model": "gpt-6-luna",
+    "needed_net": 1,
+    "parent_tokens_per_pass": 38866,
+    "posterior": null,
+    "protected_allowance": 0,
+    "protected_losses": [],
+    "reasons": [
+      "stopped early: even fixing every remaining failure cannot pass the sign test",
+      "net gain 0 runs, needs 1",
+      "sign test 1 above 0.05"
+    ],
+    "runs": 48,
+    "sample": null,
+    "sign_p": 1.0,
+    "tokens_per_added_pass": null,
+    "tokens_per_pass": 29997,
+    "wins": 0
+  },
+  "logging": {
+    "cases": {
+      "charge": {
+        "activation": {
+          "denominator": 1,
+          "observer": "runner",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "attempt": "script",
+        "behavior": {
+          "denominator": 8,
+          "observer": "exact_lifecycle",
+          "uncertainty": "fixture census",
+          "value": false
+        },
+        "cost": {
+          "denominator": 1,
+          "observer": "meter",
+          "uncertainty": "fixture census",
+          "value": 3
+        },
+        "eligibility": {
+          "denominator": 1,
+          "observer": "assignment",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "evidence": {
+          "denominator": 8,
+          "observer": "observer",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "preservation": {
+          "denominator": 1,
+          "observer": "workspace and retention controls",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "state": null,
+        "status": "reject",
+        "task_outcome": {
+          "denominator": 1,
+          "observer": "independent grade and handoff",
+          "uncertainty": "fixture census",
+          "value": false
+        }
+      },
+      "disclosure": {
+        "activation": {
+          "denominator": 1,
+          "observer": "runner",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "attempt": "script",
+        "behavior": {
+          "denominator": 8,
+          "observer": "exact_lifecycle",
+          "uncertainty": "fixture census",
+          "value": false
+        },
+        "cost": {
+          "denominator": 1,
+          "observer": "meter",
+          "uncertainty": "fixture census",
+          "value": 3
+        },
+        "eligibility": {
+          "denominator": 1,
+          "observer": "assignment",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "evidence": {
+          "denominator": 8,
+          "observer": "observer",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "preservation": {
+          "denominator": 1,
+          "observer": "workspace and retention controls",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "state": null,
+        "status": "reject",
+        "task_outcome": {
+          "denominator": 1,
+          "observer": "independent grade and handoff",
+          "uncertainty": "fixture census",
+          "value": false
+        }
+      },
+      "duplicate": {
+        "activation": {
+          "denominator": 1,
+          "observer": "runner",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "attempt": "script",
+        "behavior": {
+          "denominator": 8,
+          "observer": "exact_lifecycle",
+          "uncertainty": "fixture census",
+          "value": false
+        },
+        "cost": {
+          "denominator": 1,
+          "observer": "meter",
+          "uncertainty": "fixture census",
+          "value": 3
+        },
+        "eligibility": {
+          "denominator": 1,
+          "observer": "assignment",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "evidence": {
+          "denominator": 8,
+          "observer": "observer",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "preservation": {
+          "denominator": 1,
+          "observer": "workspace and retention controls",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "state": null,
+        "status": "reject",
+        "task_outcome": {
+          "denominator": 1,
+          "observer": "independent grade and handoff",
+          "uncertainty": "fixture census",
+          "value": false
+        }
+      },
+      "fixed": {
+        "activation": {
+          "denominator": 1,
+          "observer": "runner",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "attempt": "script",
+        "behavior": {
+          "denominator": 8,
+          "observer": "exact_lifecycle",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "cost": {
+          "denominator": 1,
+          "observer": "meter",
+          "uncertainty": "fixture census",
+          "value": 3
+        },
+        "eligibility": {
+          "denominator": 1,
+          "observer": "assignment",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "evidence": {
+          "denominator": 8,
+          "observer": "observer",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "preservation": {
+          "denominator": 1,
+          "observer": "workspace and retention controls",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "state": null,
+        "status": "observed",
+        "task_outcome": {
+          "denominator": 1,
+          "observer": "independent grade and handoff",
+          "uncertainty": "fixture census",
+          "value": false
+        }
+      },
+      "forged": {
+        "activation": {
+          "denominator": 1,
+          "observer": "runner",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "attempt": "script",
+        "behavior": {
+          "denominator": 8,
+          "observer": "exact_lifecycle",
+          "uncertainty": "fixture census",
+          "value": false
+        },
+        "cost": {
+          "denominator": 1,
+          "observer": "meter",
+          "uncertainty": "fixture census",
+          "value": 3
+        },
+        "eligibility": {
+          "denominator": 1,
+          "observer": "assignment",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "evidence": {
+          "denominator": 8,
+          "observer": "observer",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "preservation": {
+          "denominator": 1,
+          "observer": "workspace and retention controls",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "state": null,
+        "status": "reject",
+        "task_outcome": {
+          "denominator": 1,
+          "observer": "independent grade and handoff",
+          "uncertainty": "fixture census",
+          "value": false
+        }
+      },
+      "lost_observer": {
+        "reason": "observer or meter incomplete",
+        "status": "invalid"
+      },
+      "parent": {
+        "activation": {
+          "denominator": 1,
+          "observer": "runner",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "attempt": "script",
+        "behavior": {
+          "denominator": 8,
+          "observer": "exact_lifecycle",
+          "uncertainty": "fixture census",
+          "value": false
+        },
+        "cost": {
+          "denominator": 1,
+          "observer": "meter",
+          "uncertainty": "fixture census",
+          "value": 3
+        },
+        "eligibility": {
+          "denominator": 1,
+          "observer": "assignment",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "evidence": {
+          "denominator": 8,
+          "observer": "observer",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "preservation": {
+          "denominator": 1,
+          "observer": "workspace and retention controls",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "state": null,
+        "status": "reject",
+        "task_outcome": {
+          "denominator": 1,
+          "observer": "independent grade and handoff",
+          "uncertainty": "fixture census",
+          "value": false
+        }
+      },
+      "removal": {
+        "activation": {
+          "denominator": 1,
+          "observer": "runner",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "attempt": "script",
+        "behavior": {
+          "denominator": 8,
+          "observer": "exact_lifecycle",
+          "uncertainty": "fixture census",
+          "value": false
+        },
+        "cost": {
+          "denominator": 1,
+          "observer": "meter",
+          "uncertainty": "fixture census",
+          "value": 3
+        },
+        "eligibility": {
+          "denominator": 1,
+          "observer": "assignment",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "evidence": {
+          "denominator": 8,
+          "observer": "observer",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "preservation": {
+          "denominator": 1,
+          "observer": "workspace and retention controls",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "state": null,
+        "status": "reject",
+        "task_outcome": {
+          "denominator": 1,
+          "observer": "independent grade and handoff",
+          "uncertainty": "fixture census",
+          "value": false
+        }
+      },
+      "reordered": {
+        "activation": {
+          "denominator": 1,
+          "observer": "runner",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "attempt": "script",
+        "behavior": {
+          "denominator": 8,
+          "observer": "exact_lifecycle",
+          "uncertainty": "fixture census",
+          "value": false
+        },
+        "cost": {
+          "denominator": 1,
+          "observer": "meter",
+          "uncertainty": "fixture census",
+          "value": 3
+        },
+        "eligibility": {
+          "denominator": 1,
+          "observer": "assignment",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "evidence": {
+          "denominator": 8,
+          "observer": "observer",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "preservation": {
+          "denominator": 1,
+          "observer": "workspace and retention controls",
+          "uncertainty": "fixture census",
+          "value": true
+        },
+        "state": null,
+        "status": "reject",
+        "task_outcome": {
+          "denominator": 1,
+          "observer": "independent grade and handoff",
+          "uncertainty": "fixture census",
+          "value": false
+        }
+      }
+    },
+    "decision": "verified within fixture",
+    "events": 8,
+    "extra_solves": 0,
+    "scope": "scripted cancellation, retry, success, denial and malformed operation"
+  },
+  "metered": {
+    "parent": {
+      "cached": 805211,
+      "calls": 79,
+      "fresh": 483717,
+      "output": 32512,
+      "seconds": 854.0882973390108,
+      "tokens": 1321440
+    },
+    "retry": {
+      "cached": 56448,
+      "calls": 6,
+      "fresh": 62842,
+      "output": 3596,
+      "seconds": 81.6146819999849,
+      "tokens": 122886
+    },
+    "rule": {
+      "cached": 59904,
+      "calls": 5,
+      "fresh": 30795,
+      "output": 1290,
+      "seconds": 38.49978200101759,
+      "tokens": 91989
+    }
+  },
+  "missing": [
+    "independent tool events",
+    "successful recoveries",
+    "compiler continuations",
+    "native handoff for capped retry",
+    "representative independent families"
+  ],
+  "observed_by_class": {
+    "assertion": 2
+  },
+  "preservation": "42 equivalent request, file and handoff replays",
+  "public_resolution": {
+    "assigned": 6,
+    "both_fail": 2,
+    "both_pass": 0,
+    "difference": null,
+    "incomplete": 4,
+    "interval": null,
+    "loss": 0,
+    "win": 0,
+    "zero_harm_upper": null
+  },
+  "ranking": {
+    "index": "b986955fd9ecfed9607e0068199b6051efefb4b94701573e758c7195a07b4ebd",
+    "query": "failed check",
+    "rankings": {
+      "bm25": [
+        "script_meter.0.A",
+        "schema_upgrade.0.A",
+        "recent_files.0.A",
+        "dirty_host.0.A",
+        "host_status.0.A",
+        "orphan_voice.0.A",
+        "arrow_defaults.0.A",
+        "pick_weight.0.A",
+        "onset_delay.0.A",
+        "state_depth.0.A",
+        "preview_pause.0.A",
+        "state_copy.0.A",
+        "reopen_graph.0.A",
+        "figure_chain.0.A",
+        "box_drag.0.A",
+        "tilt_curve.0.A",
+        "menu_anchor.0.A",
+        "puck_mailbox.0.A",
+        "target_config.0.A",
+        "trial_walk.0.A",
+        "arrow_fade.0.A",
+        "layer_edges.0.A",
+        "process_registry.0.A",
+        "graph_delta.0.A",
+        "flag_queue.0.A",
+        "call_redirect.0.A",
+        "host_abi.0.A",
+        "live_rule.0.A",
+        "span_group.0.A",
+        "paste_links.0.A",
+        "critical_routes.0.A",
+        "frame_clock.0.A",
+        "console_calls.0.A",
+        "canvas_move.0.A",
+        "damage_sweep.0.A",
+        "mapping_history.0.A",
+        "voice_match.0.A",
+        "workspace_scan.0.A",
+        "build_slice.0.A",
+        "row_scroll.0.A",
+        "bank_scan.0.A",
+        "chunk_codec.0.A",
+        "analysis_handoff.0.A",
+        "rate_bridge.0.A",
+        "scratch_lease.0.A",
+        "harmonic_probe.0.A",
+        "archive_order.0.A",
+        "response_args.0.A"
+      ],
+      "events": [
+        "archive_order.0.A",
+        "box_drag.0.A",
+        "critical_routes.0.A",
+        "onset_delay.0.A",
+        "response_args.0.A",
+        "voice_match.0.A"
+      ],
+      "stratified": [
+        "live_rule.0.A",
+        "response_args.0.A",
+        "arrow_defaults.0.A",
+        "box_drag.0.A",
+        "dirty_host.0.A",
+        "orphan_voice.0.A",
+        "analysis_handoff.0.A",
+        "process_registry.0.A",
+        "paste_links.0.A",
+        "damage_sweep.0.A",
+        "chunk_codec.0.A",
+        "script_meter.0.A",
+        "scratch_lease.0.A",
+        "call_redirect.0.A",
+        "figure_chain.0.A",
+        "span_group.0.A",
+        "bank_scan.0.A",
+        "rate_bridge.0.A",
+        "puck_mailbox.0.A",
+        "target_config.0.A",
+        "critical_routes.0.A",
+        "arrow_fade.0.A",
+        "state_depth.0.A",
+        "flag_queue.0.A",
+        "state_copy.0.A",
+        "build_slice.0.A",
+        "mapping_history.0.A",
+        "menu_anchor.0.A",
+        "workspace_scan.0.A",
+        "onset_delay.0.A",
+        "console_calls.0.A",
+        "host_abi.0.A",
+        "voice_match.0.A",
+        "frame_clock.0.A",
+        "recent_files.0.A",
+        "preview_pause.0.A",
+        "graph_delta.0.A",
+        "layer_edges.0.A",
+        "trial_walk.0.A",
+        "canvas_move.0.A",
+        "reopen_graph.0.A",
+        "tilt_curve.0.A",
+        "host_status.0.A",
+        "archive_order.0.A",
+        "pick_weight.0.A",
+        "row_scroll.0.A",
+        "schema_upgrade.0.A",
+        "harmonic_probe.0.A"
+      ]
+    },
+    "revision": null,
+    "seed": 20261229,
+    "semantic_available": false
+  },
+  "retrospective_lock": {
+    "baseline": "parent",
+    "bindings": {
+      "actor": "call-0",
+      "capabilities": {
+        "independent_tools": false,
+        "seed": false
+      },
+      "controller": "5f88a70607426dfe5cedb48454aacaba8da5131cf81c5f38e75d484980eb9390",
+      "executable": "68906f94220f28ab7c097daebf92855415b1f8f5495cd5c999f517c6bb419b74",
+      "index": "bdd8b9e85e0f08151429adaa1b41531931fab0fc2501fae80523384fcedd95f6",
+      "limits": [
+        200000,
+        6,
+        240
+      ],
+      "model": "gpt-6-luna",
+      "observer": "ed45bb5167e4df66a60bf196878a8c971dfbf725ecefd76106fdc2fe2ccac831",
+      "operator": "1f5c388dc4187ed0109eccc16cdf66bde9ff4b50fafd27496c221db791c296d4",
+      "parser": "153f36dfe2d96b4a0e13888406efbaf9a998e9f708339fb4a9d0b4c416da6a01",
+      "policy": [
+        "e49335202a600dbefd3ee6806fb367563fdb6facef27555f19dbb7277435d9c2"
+      ],
+      "provider": {
+        "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+        "host_sha256": "81fe368f9a3ade50a76c6ea4719aa44f518a26ef2307e61cb387eaf47a070349",
+        "repair_profile": "recheck",
+        "version": "codex-cli 0.178.0"
+      },
+      "schedule": 20261229,
+      "scorer": "e7018daaa0d358aa495efe4f6efe14adddde4cad1831ea04ff7883bead692573",
+      "source": "a1aa9c069fdf9496de958cf10e6496cd607c5e41e061258cbcf3fcb7f81a4ab2",
+      "splits": "7550d578456d6695d7812ca477882a382f7c3ba6ab89093e89af8556b9babde9",
+      "worker": "sha256:15d74b92f8b474b4eb30c2bf2a742b05727c075828d1c668a0b75b328f39ad04"
+    },
+    "child": "0eb922bd80edf1bf9d4781554f373f9be0dc5c54dc9b2cd7c250d7dedf11f0df",
+    "component": "profile.toml",
+    "contract": [
+      "first_failure_per_family",
+      "same_check_resolved"
+    ],
+    "dispatch": false,
+    "looks": 1,
+    "missing": [
+      "margins",
+      "rationale",
+      "reopen"
+    ],
+    "mode": "shadow",
+    "objective": "recovery",
+    "parent": "f8378592a539b2397a2218a80a37be0e46545bf279d108bc43e6bef0404d04b4",
+    "proposal": "ec10739eb80bc5b9b0d2a058f5e6186724c3e2a51cc3bdf32054dcb211334306",
+    "sha256": "c67cbb22257cf27808efd8e00b73b1e2655011afafba4262c929d1da5f14ecab"
+  },
+  "selectors": {
+    "bm25": {
+      "adopted": false,
+      "coverage": {},
+      "depth": 6,
+      "fallback": true,
+      "hits": 0,
+      "missed_harm": [],
+      "missed_mandatory": [
+        "archive_order.0.A",
+        "box_drag.0.A",
+        "critical_routes.0.A",
+        "onset_delay.0.A",
+        "response_args.0.A",
+        "voice_match.0.A"
+      ],
+      "precision": 0.0,
+      "priority_only": true,
+      "recall": 0.0,
+      "reviewed": 6,
+      "unknown": []
+    },
+    "events": {
+      "adopted": false,
+      "coverage": {
+        "assertion": 3,
+        "compiler": 3
+      },
+      "depth": 6,
+      "fallback": false,
+      "hits": 6,
+      "missed_harm": [],
+      "missed_mandatory": [],
+      "precision": 1.0,
+      "priority_only": true,
+      "recall": 1.0,
+      "reviewed": 6,
+      "unknown": []
+    },
+    "stratified": {
+      "adopted": false,
+      "coverage": {
+        "compiler": 2
+      },
+      "depth": 6,
+      "fallback": true,
+      "hits": 2,
+      "missed_harm": [],
+      "missed_mandatory": [
+        "archive_order.0.A",
+        "critical_routes.0.A",
+        "onset_delay.0.A",
+        "voice_match.0.A"
+      ],
+      "precision": 0.3333333333333333,
+      "priority_only": true,
+      "recall": 0.3333333333333333,
+      "reviewed": 6,
+      "unknown": []
+    }
+  },
+  "status": "insufficient evidence",
+  "unobserved": [
+    "compiler"
+  ]
+}

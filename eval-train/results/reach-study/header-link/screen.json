@@ -1,0 +1,51 @@
+{
+  "build": {
+    "args": [
+      "--turn-profile",
+      "/worker/profile.toml"
+    ],
+    "binary": "/home/evaluator/runs/luna-cli2.9feElPeC/codebox-rig",
+    "mount_sha256": [
+      "e49335202a600dbefd3ee6806fb367563fdb6facef27555f19dbb7277435d9c2"
+    ],
+    "mounts": [
+      [
+        "/home/evaluator/runs/reach.Zu3ilBJx/profiles/header-link.toml",
+        "/worker/profile.toml"
+      ]
+    ],
+    "sha256": "a172ea0857f5c483b3fefe53c654033d479ed03fd026117be371d24f63be8271"
+  },
+  "by_situation": {
+    "edit_public_fail": {
+      "families": 10,
+      "runs": 22,
+      "stored_failures": 8,
+      "stored_passes": 14,
+      "tokens": 1473800
+    },
+    "edit_public_pass_clean": {
+      "families": 38,
+      "runs": 144,
+      "stored_failures": 26,
+      "stored_passes": 118,
+      "tokens": 2587532
+    },
+    "edit_public_pass_finding": {
+      "families": 27,
+      "runs": 64,
+      "stored_failures": 10,
+      "stored_passes": 54,
+      "tokens": 4082914
+    }
+  },
+  "errors": 0,
+  "identical": 56,
+  "live_tokens_one_continuation_each": 8144246,
+  "most_gain_points": 15.38,
+  "most_loss_points": 65.03,
+  "reach": 230,
+  "reach_share": 0.8042,
+  "runs": 286,
+  "whole_run_tokens_same_runs": 13460914
+}

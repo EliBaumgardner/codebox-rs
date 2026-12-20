@@ -1,0 +1,46 @@
+{
+ "proposal-1/hypothesis": {
+  "input": 16126,
+  "cached": 0,
+  "output": 311,
+  "seconds": 8.3,
+  "host": {
+   "version": "codex-cli 0.178.0",
+   "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+   "host_sha256": "4a6dee3969e967f6569004bc2cef30082d2c6b957de24366a8c8e0575100f938"
+  }
+ },
+ "proposal-1/edit": {
+  "input": 14571,
+  "cached": 0,
+  "output": 37,
+  "seconds": 3.2,
+  "host": {
+   "version": "codex-cli 0.178.0",
+   "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+   "host_sha256": "4a6dee3969e967f6569004bc2cef30082d2c6b957de24366a8c8e0575100f938"
+  }
+ },
+ "proposal-2/hypothesis": {
+  "input": 16381,
+  "cached": 0,
+  "output": 231,
+  "seconds": 6.6,
+  "host": {
+   "version": "codex-cli 0.178.0",
+   "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+   "host_sha256": "4a6dee3969e967f6569004bc2cef30082d2c6b957de24366a8c8e0575100f938"
+  }
+ },
+ "proposal-2/edit": {
+  "input": 14628,
+  "cached": 0,
+  "output": 315,
+  "seconds": 8.2,
+  "host": {
+   "version": "codex-cli 0.178.0",
+   "cli_sha256": "0c74a23811249746933bfb63fa345d14486cd88f199701b600ea503466e27532",
+   "host_sha256": "4a6dee3969e967f6569004bc2cef30082d2c6b957de24366a8c8e0575100f938"
+  }
+ }
+}

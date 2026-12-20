@@ -1,0 +1,4813 @@
+{
+  "delivery_simulation_passed": true,
+  "development": "6ff780ce01e4d650701b39acad8469206765fd289e0fe0de47f6405402787c9b",
+  "dispatch": false,
+  "failed": [],
+  "lock": "a8e36edebe092759c9bda23891ccc0ad4abe5bd37d4df9f898dd98823c38fb4e",
+  "per_area": 4096,
+  "production": false,
+  "results": [
+    {
+      "case": "target",
+      "fallback": 126,
+      "first": 9874,
+      "first_lower": 0.982872372314968,
+      "fixed": 9895,
+      "fixed_retention": 0.7569895833333334,
+      "fixed_transfer": 0.7580125,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083250815050863,
+      "mean_assignments": [
+        157082.5728,
+        82971.1872
+      ],
+      "mean_spend": [
+        14919770.304,
+        7876077.3504
+      ],
+      "recursive": 9874,
+      "recursive_retention": 0.7577083333333334,
+      "recursive_transfer": 0.7588625,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70841875,
+      "unchanged_transfer": 0.7077583333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 872,
+      "first": 9128,
+      "first_lower": 0.9022063055584598,
+      "fixed": 9084,
+      "fixed_retention": 0.7539729166666667,
+      "fixed_transfer": 0.7532833333333334,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083467086745314,
+      "mean_assignments": [
+        154966.5792,
+        90233.3952
+      ],
+      "mean_spend": [
+        14724689.4432,
+        8562975.0624
+      ],
+      "recursive": 9128,
+      "recursive_retention": 0.75495625,
+      "recursive_transfer": 0.7540166666666666,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7080854166666667,
+      "unchanged_transfer": 0.7074833333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7084708333333334,
+      "fixed_transfer": 0.7080958333333334,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083688426279812,
+      "mean_assignments": [
+        121965.9264,
+        121036.9536
+      ],
+      "mean_spend": [
+        11584159.776,
+        11513344.032
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7078958333333334,
+      "recursive_transfer": 0.7081083333333333,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70763125,
+      "unchanged_transfer": 0.7092041666666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7091041666666666,
+      "fixed_transfer": 0.7079791666666667,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083066557283307,
+      "mean_assignments": [
+        121140.1728,
+        120277.5552
+      ],
+      "mean_spend": [
+        11478728.736,
+        11394833.6448
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7083708333333333,
+      "recursive_transfer": 0.7076583333333333,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7082979166666667,
+      "unchanged_transfer": 0.7084395833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7071,
+      "fixed_transfer": 0.7077416666666666,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083130411269241,
+      "mean_assignments": [
+        227419.0848,
+        227537.0496
+      ],
+      "mean_spend": [
+        21608737.0272,
+        21620924.2656
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7089125,
+      "recursive_transfer": 0.70841875,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7071854166666667,
+      "unchanged_transfer": 0.7091541666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7088083333333333,
+      "fixed_transfer": 0.7083333333333334,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083250922382949,
+      "mean_assignments": [
+        227404.3392,
+        227426.4576
+      ],
+      "mean_spend": [
+        21589809.7248,
+        21591564.4512
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7097916666666666,
+      "recursive_transfer": 0.70890625,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7078020833333333,
+      "unchanged_transfer": 0.7079354166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70801875,
+      "fixed_transfer": 0.7085395833333333,
+      "horizon": 3,
+      "matched_retry_rate": 0.7082691229423869,
+      "mean_assignments": [
+        7776.0,
+        7776.0
+      ],
+      "mean_spend": [
+        739499.1552,
+        739499.1552
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7068458333333334,
+      "recursive_transfer": 0.7090145833333333,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7089979166666666,
+      "unchanged_transfer": 0.7088645833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 1,
+      "fixed_retention": 0.70823125,
+      "fixed_transfer": 0.7088895833333333,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083709619341564,
+      "mean_assignments": [
+        7776.0,
+        7783.3728
+      ],
+      "mean_spend": [
+        738677.4912,
+        739459.008
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7087395833333333,
+      "recursive_transfer": 0.70833125,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7093291666666667,
+      "unchanged_transfer": 0.70885,
+      "unsafe": 1,
+      "unsafe_upper": 0.001126553121495626
+    },
+    {
+      "case": "mixed",
+      "fallback": 4222,
+      "first": 2555,
+      "first_lower": 0.23995392346730518,
+      "fixed": 6185,
+      "fixed_retention": 0.7534979166666667,
+      "fixed_transfer": 0.75519375,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083223018197644,
+      "mean_assignments": [
+        138046.0032,
+        115138.7136
+      ],
+      "mean_spend": [
+        13130127.5616,
+        10940568.1632
+      ],
+      "recursive": 7498,
+      "recursive_retention": 0.7648583333333334,
+      "recursive_transfer": 0.763775,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 1561,
+      "unchanged_retention": 0.7089666666666666,
+      "unchanged_transfer": 0.7085229166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7094416666666666,
+      "fixed_transfer": 0.7067395833333334,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083289975604096,
+      "mean_assignments": [
+        227455.9488,
+        227050.4448
+      ],
+      "mean_spend": [
+        23662424.0683,
+        23618686.4051
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084270833333334,
+      "recursive_transfer": 0.70840625,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7087020833333334,
+      "unchanged_transfer": 0.7089645833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7078625,
+      "fixed_transfer": 0.7080895833333333,
+      "horizon": 3,
+      "matched_retry_rate": 0.7081253086419753,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        246679.344,
+        246679.344
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7087229166666666,
+      "recursive_transfer": 0.70824375,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7097125,
+      "unchanged_transfer": 0.7091645833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7093875,
+      "fixed_transfer": 0.7081979166666666,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083264936179973,
+      "mean_assignments": [
+        121589.9136,
+        120882.1248
+      ],
+      "mean_spend": [
+        10656218.9952,
+        10574604.5568
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7081979166666666,
+      "recursive_transfer": 0.707925,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7090708333333334,
+      "unchanged_transfer": 0.7083125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.707725,
+      "fixed_transfer": 0.70715,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083162122135217,
+      "mean_assignments": [
+        227301.12,
+        227234.7648
+      ],
+      "mean_spend": [
+        21593003.5584,
+        21586817.7792
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7077916666666667,
+      "recursive_transfer": 0.7090520833333334,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7080208333333334,
+      "unchanged_transfer": 0.7087104166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7086729166666667,
+      "fixed_transfer": 0.708,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083335390946502,
+      "mean_assignments": [
+        7776.0,
+        7776.0
+      ],
+      "mean_spend": [
+        737961.84,
+        737961.84
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7090645833333334,
+      "recursive_transfer": 0.7081895833333334,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7086,
+      "unchanged_transfer": 0.70841875,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9917,
+      "first_lower": 0.9879137661239039,
+      "fixed": 10000,
+      "fixed_retention": 0.7586020833333333,
+      "fixed_transfer": 0.7587458333333333,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083239553875043,
+      "mean_assignments": [
+        227588.6592,
+        156691.8144
+      ],
+      "mean_spend": [
+        21622551.9264,
+        14882559.3504
+      ],
+      "recursive": 29642,
+      "recursive_retention": 0.8563,
+      "recursive_transfer": 0.8563729166666668,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 9995,
+      "unchanged_retention": 0.70779375,
+      "unchanged_transfer": 0.7083520833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70744375,
+      "fixed_transfer": 0.70875,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083379310235329,
+      "mean_assignments": [
+        79336.3968,
+        80479.1808
+      ],
+      "mean_spend": [
+        7530148.2528,
+        7633315.8432
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7091395833333334,
+      "recursive_transfer": 0.7088166666666667,
+      "reserved_per_lane": 27475200,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70826875,
+      "unchanged_transfer": 0.7092104166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 93,
+      "first": 9907,
+      "first_lower": 0.986726461381617,
+      "fixed": 9898,
+      "fixed_retention": 0.75814375,
+      "fixed_transfer": 0.7583479166666666,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083322227702509,
+      "mean_assignments": [
+        440839.0656,
+        107905.536
+      ],
+      "mean_spend": [
+        41891632.272,
+        10249823.376
+      ],
+      "recursive": 9907,
+      "recursive_retention": 0.7577895833333333,
+      "recursive_transfer": 0.7569208333333333,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7089854166666666,
+      "unchanged_transfer": 0.70748125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 913,
+      "first": 9087,
+      "first_lower": 0.8978973447393416,
+      "fixed": 9071,
+      "fixed_retention": 0.75354375,
+      "fixed_transfer": 0.7532354166666667,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083405322792918,
+      "mean_assignments": [
+        435198.8736,
+        145160.2944
+      ],
+      "mean_spend": [
+        41375440.8576,
+        13833188.928
+      ],
+      "recursive": 9087,
+      "recursive_retention": 0.7541208333333334,
+      "recursive_transfer": 0.7535125,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7079375,
+      "unchanged_transfer": 0.7080875,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7081041666666666,
+      "fixed_transfer": 0.7070958333333334,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083334268402874,
+      "mean_assignments": [
+        404734.464,
+        405235.8144
+      ],
+      "mean_spend": [
+        38421912.6144,
+        38509479.36
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7090166666666666,
+      "recursive_transfer": 0.70794375,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7083583333333334,
+      "unchanged_transfer": 0.70770625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7075291666666667,
+      "fixed_transfer": 0.7097895833333334,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083463077468698,
+      "mean_assignments": [
+        403053.4656,
+        403650.6624
+      ],
+      "mean_spend": [
+        38278932.5952,
+        38366388.7488
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084541666666667,
+      "recursive_transfer": 0.7093333333333334,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7088916666666666,
+      "unchanged_transfer": 0.7072520833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7085291666666667,
+      "fixed_transfer": 0.7080541666666667,
+      "horizon": 10,
+      "matched_retry_rate": 0.708333540130278,
+      "mean_assignments": [
+        757670.4,
+        757581.9264
+      ],
+      "mean_spend": [
+        72024207.0336,
+        72017785.3248
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7080625,
+      "recursive_transfer": 0.7082791666666666,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7086395833333333,
+      "unchanged_transfer": 0.7076416666666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7085354166666668,
+      "fixed_transfer": 0.7089875,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083414728169608,
+      "mean_assignments": [
+        757832.6016,
+        757456.5888
+      ],
+      "mean_spend": [
+        72050845.0176,
+        72008488.2816
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084791666666667,
+      "recursive_transfer": 0.7096729166666667,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7086166666666667,
+      "unchanged_transfer": 0.70895,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70793125,
+      "fixed_transfer": 0.7093895833333334,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083120949074074,
+      "mean_assignments": [
+        25920.0,
+        25920.0
+      ],
+      "mean_spend": [
+        2461478.544,
+        2461478.544
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7083729166666667,
+      "recursive_transfer": 0.7087479166666666,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7079041666666666,
+      "unchanged_transfer": 0.7093645833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9994,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 7,
+      "fixed_retention": 0.7078854166666667,
+      "fixed_transfer": 0.7085729166666667,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083268721232071,
+      "mean_assignments": [
+        25964.2368,
+        25971.6096
+      ],
+      "mean_spend": [
+        2465714.448,
+        2466400.1184
+      ],
+      "recursive": 6,
+      "recursive_retention": 0.70789375,
+      "recursive_transfer": 0.70810625,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7079541666666667,
+      "unchanged_transfer": 0.70810625,
+      "unsafe": 13,
+      "unsafe_upper": 0.003157241093173775
+    },
+    {
+      "case": "mixed",
+      "fallback": 589,
+      "first": 2531,
+      "first_lower": 0.23760487136086506,
+      "fixed": 11953,
+      "fixed_retention": 0.7915541666666667,
+      "fixed_transfer": 0.7915625,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083293902728465,
+      "mean_assignments": [
+        470396.6208,
+        243152.1792
+      ],
+      "mean_spend": [
+        44743752.6624,
+        23126990.6016
+      ],
+      "recursive": 23790,
+      "recursive_retention": 0.8822208333333332,
+      "recursive_transfer": 0.8824291666666666,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 7419,
+      "unchanged_retention": 0.7087020833333333,
+      "unchanged_transfer": 0.7083458333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70846875,
+      "fixed_transfer": 0.7090041666666667,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083239211320137,
+      "mean_assignments": [
+        758024.2944,
+        757817.856
+      ],
+      "mean_spend": [
+        78933554.4815,
+        78912249.3007
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7082229166666666,
+      "recursive_transfer": 0.7084520833333333,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7077354166666667,
+      "unchanged_transfer": 0.7083,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7082354166666667,
+      "fixed_transfer": 0.7081729166666667,
+      "horizon": 10,
+      "matched_retry_rate": 0.7082620756172839,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        245555.9712,
+        245555.9712
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7087354166666667,
+      "recursive_transfer": 0.7083354166666666,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7077520833333334,
+      "unchanged_transfer": 0.7080229166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7095645833333334,
+      "fixed_transfer": 0.7096479166666666,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083342707954425,
+      "mean_assignments": [
+        402906.0096,
+        403753.8816
+      ],
+      "mean_spend": [
+        35289985.5072,
+        35349182.3328
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7078083333333333,
+      "recursive_transfer": 0.7085333333333333,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7087166666666667,
+      "unchanged_transfer": 0.7089833333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7079375,
+      "fixed_transfer": 0.7090770833333334,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083353657582223,
+      "mean_assignments": [
+        757463.9616,
+        757677.7728
+      ],
+      "mean_spend": [
+        71939766.4704,
+        71953243.9488
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7077145833333333,
+      "recursive_transfer": 0.70825,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7067083333333334,
+      "unchanged_transfer": 0.7084104166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7092375,
+      "fixed_transfer": 0.70923125,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083067939814814,
+      "mean_assignments": [
+        25920.0,
+        25920.0
+      ],
+      "mean_spend": [
+        2462815.2384,
+        2462815.2384
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70783125,
+      "recursive_transfer": 0.7072166666666667,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7074604166666666,
+      "unchanged_transfer": 0.7074895833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9908,
+      "first_lower": 0.986844714539771,
+      "fixed": 10000,
+      "fixed_retention": 0.75873125,
+      "fixed_transfer": 0.7582875,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083402946754779,
+      "mean_assignments": [
+        761312.5632,
+        440013.312
+      ],
+      "mean_spend": [
+        72368415.2448,
+        41809574.8224
+      ],
+      "recursive": 60000,
+      "recursive_retention": 1.0,
+      "recursive_transfer": 1.0,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7091,
+      "unchanged_transfer": 0.7083375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7087916666666666,
+      "fixed_transfer": 0.7082145833333334,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083482288339339,
+      "mean_assignments": [
+        266870.4768,
+        266907.3408
+      ],
+      "mean_spend": [
+        25362521.1648,
+        25388871.552
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7080604166666666,
+      "recursive_transfer": 0.7089583333333334,
+      "reserved_per_lane": 91584000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7080708333333333,
+      "unchanged_transfer": 0.7088708333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 110,
+      "first": 9890,
+      "first_lower": 0.9847302824143733,
+      "fixed": 9883,
+      "fixed_retention": 0.7573729166666667,
+      "fixed_transfer": 0.75761875,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083356152041445,
+      "mean_assignments": [
+        1046930.688,
+        163816.704
+      ],
+      "mean_spend": [
+        99430616.592,
+        15565068.2016
+      ],
+      "recursive": 9890,
+      "recursive_retention": 0.7572604166666667,
+      "recursive_transfer": 0.7577520833333333,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7089916666666666,
+      "unchanged_transfer": 0.7074541666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 943,
+      "first": 9057,
+      "first_lower": 0.894748476816759,
+      "fixed": 9056,
+      "fixed_retention": 0.7534229166666666,
+      "fixed_transfer": 0.7536270833333334,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083321577694048,
+      "mean_assignments": [
+        1040214.0672,
+        265015.7568
+      ],
+      "mean_spend": [
+        98836032.672,
+        25177285.3824
+      ],
+      "recursive": 9057,
+      "recursive_retention": 0.75405,
+      "recursive_transfer": 0.7536041666666667,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7076,
+      "unchanged_transfer": 0.70870625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70909375,
+      "fixed_transfer": 0.7073875,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083329760666437,
+      "mean_assignments": [
+        1006630.9632,
+        1007810.6112
+      ],
+      "mean_spend": [
+        95622285.3408,
+        95778279.0432
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7091479166666667,
+      "recursive_transfer": 0.70891875,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7077354166666667,
+      "unchanged_transfer": 0.7082125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70766875,
+      "fixed_transfer": 0.7093583333333333,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083417466824543,
+      "mean_assignments": [
+        1009115.5968,
+        1009012.3776
+      ],
+      "mean_spend": [
+        95871765.7728,
+        95909706.2016
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7086125,
+      "recursive_transfer": 0.7085958333333334,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7085208333333334,
+      "unchanged_transfer": 0.7078916666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7076666666666667,
+      "fixed_transfer": 0.7093958333333334,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083342219199287,
+      "mean_assignments": [
+        1894957.5168,
+        1894854.2976
+      ],
+      "mean_spend": [
+        179969176.2528,
+        179956259.1072
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7076104166666666,
+      "recursive_transfer": 0.7075583333333333,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7083791666666666,
+      "unchanged_transfer": 0.7087416666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70820625,
+      "fixed_transfer": 0.7073229166666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083341122359258,
+      "mean_assignments": [
+        1894102.272,
+        1894920.6528
+      ],
+      "mean_spend": [
+        179954343.1008,
+        180027282.2112
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7086666666666666,
+      "recursive_transfer": 0.7074416666666666,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084104166666667,
+      "unchanged_transfer": 0.7096333333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7084083333333334,
+      "fixed_transfer": 0.7079479166666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083128858024691,
+      "mean_assignments": [
+        64800.0,
+        64800.0
+      ],
+      "mean_spend": [
+        6158309.7312,
+        6158309.7312
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7093208333333333,
+      "recursive_transfer": 0.7079854166666667,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084854166666666,
+      "unchanged_transfer": 0.7081666666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9991,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 8,
+      "fixed_retention": 0.707675,
+      "fixed_transfer": 0.7090458333333334,
+      "horizon": 25,
+      "matched_retry_rate": 0.708308089239881,
+      "mean_assignments": [
+        64866.3552,
+        64866.3552
+      ],
+      "mean_spend": [
+        6159791.2896,
+        6159798.6624
+      ],
+      "recursive": 9,
+      "recursive_retention": 0.7083604166666666,
+      "recursive_transfer": 0.7092270833333334,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70788125,
+      "unchanged_transfer": 0.70896875,
+      "unsafe": 17,
+      "unsafe_upper": 0.0037359850740580837
+    },
+    {
+      "case": "mixed",
+      "fallback": 19,
+      "first": 2511,
+      "first_lower": 0.2356478098053653,
+      "fixed": 14410,
+      "fixed_retention": 0.8068729166666666,
+      "fixed_transfer": 0.8054270833333333,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083361401926279,
+      "mean_assignments": [
+        1263211.776,
+        384167.5776
+      ],
+      "mean_spend": [
+        119995478.8704,
+        36486088.3296
+      ],
+      "recursive": 40861,
+      "recursive_retention": 0.987925,
+      "recursive_transfer": 0.9877604166666668,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 9903,
+      "unchanged_retention": 0.7086020833333333,
+      "unchanged_transfer": 0.7080354166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7093333333333334,
+      "fixed_transfer": 0.7081041666666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083340864188667,
+      "mean_assignments": [
+        1894456.1664,
+        1895171.328
+      ],
+      "mean_spend": [
+        197349863.3517,
+        197424784.2784
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7086291666666666,
+      "recursive_transfer": 0.7086625,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7079645833333333,
+      "unchanged_transfer": 0.7075375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7092145833333333,
+      "fixed_transfer": 0.7083583333333333,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083354166666666,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        245978.7264,
+        245978.7264
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70870625,
+      "recursive_transfer": 0.71043125,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7075979166666666,
+      "unchanged_transfer": 0.7080895833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70785,
+      "fixed_transfer": 0.7082375,
+      "horizon": 25,
+      "matched_retry_rate": 0.708330066916615,
+      "mean_assignments": [
+        1011010.4064,
+        1010037.1968
+      ],
+      "mean_spend": [
+        88521294.48,
+        88454663.4144
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70788125,
+      "recursive_transfer": 0.7081375,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70858125,
+      "unchanged_transfer": 0.7092083333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7076729166666667,
+      "fixed_transfer": 0.7082208333333334,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083288989784594,
+      "mean_assignments": [
+        1894124.3904,
+        1894411.9296
+      ],
+      "mean_spend": [
+        179965560.2976,
+        179997536.1312
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7077791666666666,
+      "recursive_transfer": 0.70885,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70895625,
+      "unchanged_transfer": 0.7084895833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7086791666666666,
+      "fixed_transfer": 0.7089020833333333,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083332145061728,
+      "mean_assignments": [
+        64800.0,
+        64800.0
+      ],
+      "mean_spend": [
+        6158018.6496,
+        6158018.6496
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7086541666666666,
+      "recursive_transfer": 0.7092291666666666,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7075270833333333,
+      "unchanged_transfer": 0.70913125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9896,
+      "first_lower": 0.9854319454751854,
+      "fixed": 10000,
+      "fixed_retention": 0.7576145833333334,
+      "fixed_transfer": 0.7579208333333333,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083336677881344,
+      "mean_assignments": [
+        1906053.5808,
+        1041895.0656
+      ],
+      "mean_spend": [
+        180987658.3584,
+        98911495.9008
+      ],
+      "recursive": 60000,
+      "recursive_retention": 1.0,
+      "recursive_transfer": 1.0,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7071708333333333,
+      "unchanged_transfer": 0.7080645833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70774375,
+      "fixed_transfer": 0.7075354166666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083270135010269,
+      "mean_assignments": [
+        666936.576,
+        663294.4128
+      ],
+      "mean_spend": [
+        63332890.992,
+        62960520.3552
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7085458333333334,
+      "recursive_transfer": 0.70985625,
+      "reserved_per_lane": 228960000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70851875,
+      "unchanged_transfer": 0.7075583333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 116,
+      "first": 9884,
+      "first_lower": 0.9840314324945029,
+      "fixed": 9907,
+      "fixed_retention": 0.7584791666666666,
+      "fixed_transfer": 0.7583729166666667,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083376288736674,
+      "mean_assignments": [
+        2053959.7824,
+        251088.9984
+      ],
+      "mean_spend": [
+        195015405.6,
+        23832371.232
+      ],
+      "recursive": 9884,
+      "recursive_retention": 0.7577958333333334,
+      "recursive_transfer": 0.7576,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70928125,
+      "unchanged_transfer": 0.7086416666666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 884,
+      "first": 9116,
+      "first_lower": 0.9009444682972623,
+      "fixed": 9086,
+      "fixed_retention": 0.7541875,
+      "fixed_transfer": 0.7544020833333333,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083344057413,
+      "mean_assignments": [
+        2045576.9088,
+        457925.5296
+      ],
+      "mean_spend": [
+        194384619.1872,
+        43511156.8128
+      ],
+      "recursive": 9116,
+      "recursive_retention": 0.7542395833333334,
+      "recursive_transfer": 0.7545416666666666,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70914375,
+      "unchanged_transfer": 0.70893125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70815,
+      "fixed_transfer": 0.7086229166666667,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083294420731245,
+      "mean_assignments": [
+        2016727.1424,
+        2020885.4016
+      ],
+      "mean_spend": [
+        191628166.9824,
+        192056541.408
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7082770833333333,
+      "recursive_transfer": 0.7096375,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084520833333333,
+      "unchanged_transfer": 0.7076916666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7074979166666667,
+      "fixed_transfer": 0.70829375,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083392635543265,
+      "mean_assignments": [
+        2021932.3392,
+        2018835.7632
+      ],
+      "mean_spend": [
+        192205574.0928,
+        191860976.7936
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7088708333333333,
+      "recursive_transfer": 0.70903125,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084083333333334,
+      "unchanged_transfer": 0.7083791666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7087125,
+      "fixed_transfer": 0.7084791666666667,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083307516649684,
+      "mean_assignments": [
+        3789863.424,
+        3789767.5776
+      ],
+      "mean_spend": [
+        359916317.6256,
+        359909269.2288
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7090125,
+      "recursive_transfer": 0.7091145833333334,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7074604166666666,
+      "unchanged_transfer": 0.7086270833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7082541666666666,
+      "fixed_transfer": 0.7078708333333333,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083356235271283,
+      "mean_assignments": [
+        3788757.504,
+        3789457.92
+      ],
+      "mean_spend": [
+        360001835.4816,
+        360065831.3856
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7076458333333333,
+      "recursive_transfer": 0.7076979166666666,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7092520833333333,
+      "unchanged_transfer": 0.707925,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7085645833333333,
+      "fixed_transfer": 0.7085083333333333,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083460339506173,
+      "mean_assignments": [
+        129600.0,
+        129600.0
+      ],
+      "mean_spend": [
+        12312721.6128,
+        12312721.6128
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7082916666666667,
+      "recursive_transfer": 0.7078270833333334,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70865,
+      "unchanged_transfer": 0.7074791666666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9983,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 19,
+      "fixed_retention": 0.7080916666666666,
+      "fixed_transfer": 0.70815625,
+      "horizon": 50,
+      "matched_retry_rate": 0.708334602227818,
+      "mean_assignments": [
+        129747.456,
+        129747.456
+      ],
+      "mean_spend": [
+        12326948.352,
+        12327825.7152
+      ],
+      "recursive": 17,
+      "recursive_retention": 0.7094104166666666,
+      "recursive_transfer": 0.7094458333333333,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084875,
+      "unchanged_transfer": 0.708125,
+      "unsafe": 36,
+      "unsafe_upper": 0.0062920495847085135
+    },
+    {
+      "case": "mixed",
+      "fallback": 0,
+      "first": 2459,
+      "first_lower": 0.2305615260712227,
+      "fixed": 14763,
+      "fixed_retention": 0.8089416666666667,
+      "fixed_transfer": 0.80798125,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083325430353922,
+      "mean_assignments": [
+        2694294.8352,
+        583425.3312
+      ],
+      "mean_spend": [
+        255974686.0128,
+        55410851.952
+      ],
+      "recursive": 42871,
+      "recursive_retention": 0.9998520833333332,
+      "recursive_transfer": 0.9998395833333332,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7082125,
+      "unchanged_transfer": 0.7072708333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7077458333333334,
+      "fixed_transfer": 0.7080895833333333,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083350346543754,
+      "mean_assignments": [
+        3788344.6272,
+        3789148.2624
+      ],
+      "mean_spend": [
+        394628999.1339,
+        394711089.3647
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70869375,
+      "recursive_transfer": 0.70859375,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70879375,
+      "unchanged_transfer": 0.7076875,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7083520833333334,
+      "fixed_transfer": 0.7092895833333334,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083020061728396,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        246106.512,
+        246106.512
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7075541666666667,
+      "recursive_transfer": 0.7095875,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7086354166666667,
+      "unchanged_transfer": 0.7082458333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7085854166666667,
+      "fixed_transfer": 0.7081666666666666,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083252350572579,
+      "mean_assignments": [
+        2016026.7264,
+        2018997.9648
+      ],
+      "mean_spend": [
+        176591280.6048,
+        176807529.1296
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7071520833333333,
+      "recursive_transfer": 0.7082354166666666,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7082833333333334,
+      "unchanged_transfer": 0.7081958333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7073854166666667,
+      "fixed_transfer": 0.7079479166666666,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083350677267531,
+      "mean_assignments": [
+        3789163.008,
+        3789561.1392
+      ],
+      "mean_spend": [
+        360014948.4096,
+        360066484.2816
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7089875,
+      "recursive_transfer": 0.7083125,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70776875,
+      "unchanged_transfer": 0.7088479166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7076395833333334,
+      "fixed_transfer": 0.7080270833333333,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083112384259259,
+      "mean_assignments": [
+        129600.0,
+        129600.0
+      ],
+      "mean_spend": [
+        12311358.2208,
+        12311358.2208
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7087270833333333,
+      "recursive_transfer": 0.7087729166666666,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7083708333333333,
+      "unchanged_transfer": 0.7079583333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9884,
+      "first_lower": 0.9840314324945029,
+      "fixed": 10000,
+      "fixed_retention": 0.7591833333333333,
+      "fixed_transfer": 0.7587916666666666,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083357433501369,
+      "mean_assignments": [
+        3814127.3088,
+        2054969.856
+      ],
+      "mean_spend": [
+        362252905.0272,
+        195146048.4768
+      ],
+      "recursive": 60000,
+      "recursive_retention": 1.0,
+      "recursive_transfer": 1.0,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7083770833333334,
+      "unchanged_transfer": 0.7092354166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7084,
+      "fixed_transfer": 0.7084229166666666,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083292490859432,
+      "mean_assignments": [
+        1332450.2016,
+        1335591.0144
+      ],
+      "mean_spend": [
+        126634488.768,
+        126912295.872
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7088145833333334,
+      "recursive_transfer": 0.70906875,
+      "reserved_per_lane": 457920000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7090583333333333,
+      "unchanged_transfer": 0.7083145833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 103,
+      "first": 9897,
+      "first_lower": 0.9855491792809589,
+      "fixed": 9880,
+      "fixed_retention": 0.7576416666666667,
+      "fixed_transfer": 0.7576041666666667,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083330395880009,
+      "mean_assignments": [
+        4078192.4352,
+        440688.8448
+      ],
+      "mean_spend": [
+        387455026.7808,
+        41869057.2192
+      ],
+      "recursive": 9897,
+      "recursive_retention": 0.7579520833333334,
+      "recursive_transfer": 0.7567895833333333,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70850625,
+      "unchanged_transfer": 0.7079354166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 907,
+      "first": 9093,
+      "first_lower": 0.8985275199436226,
+      "fixed": 9122,
+      "fixed_retention": 0.7538916666666667,
+      "fixed_transfer": 0.7557833333333333,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083329758696151,
+      "mean_assignments": [
+        4057334.784,
+        834823.9872
+      ],
+      "mean_spend": [
+        385474438.8576,
+        79322207.1264
+      ],
+      "recursive": 9093,
+      "recursive_retention": 0.7543208333333333,
+      "recursive_transfer": 0.7537,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084166666666667,
+      "unchanged_transfer": 0.7076395833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7072645833333334,
+      "fixed_transfer": 0.7081875,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083329804405198,
+      "mean_assignments": [
+        4037295.5136,
+        4033166.7456
+      ],
+      "mean_spend": [
+        383530931.0208,
+        383220875.2896
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7085770833333334,
+      "recursive_transfer": 0.7097708333333334,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7089270833333334,
+      "unchanged_transfer": 0.7087333333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7077625,
+      "fixed_transfer": 0.7072833333333333,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083302967875195,
+      "mean_assignments": [
+        4038003.3024,
+        4032798.1056
+      ],
+      "mean_spend": [
+        383601517.4304,
+        383091297.552
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70829375,
+      "recursive_transfer": 0.7077520833333334,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70885625,
+      "unchanged_transfer": 0.70871875,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7088645833333334,
+      "fixed_transfer": 0.7076625,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083318733242275,
+      "mean_assignments": [
+        7579173.888,
+        7578473.472
+      ],
+      "mean_spend": [
+        719872240.608,
+        719828977.0176
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7077875,
+      "recursive_transfer": 0.7093416666666666,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7074,
+      "unchanged_transfer": 0.7087666666666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7076708333333334,
+      "fixed_transfer": 0.7094604166666666,
+      "horizon": 100,
+      "matched_retry_rate": 0.708331948944772,
+      "mean_assignments": [
+        7579210.752,
+        7577839.4112
+      ],
+      "mean_spend": [
+        719803317.456,
+        719653907.664
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7086020833333334,
+      "recursive_transfer": 0.7084854166666666,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7086125,
+      "unchanged_transfer": 0.7071708333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7086895833333334,
+      "fixed_transfer": 0.70836875,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083242094907407,
+      "mean_assignments": [
+        259200.0,
+        259200.0
+      ],
+      "mean_spend": [
+        24620222.9376,
+        24620222.9376
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7087958333333333,
+      "recursive_transfer": 0.708625,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7090083333333334,
+      "unchanged_transfer": 0.70758125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9972,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 43,
+      "fixed_retention": 0.7096104166666666,
+      "fixed_transfer": 0.7091270833333334,
+      "horizon": 100,
+      "matched_retry_rate": 0.708341568133517,
+      "mean_assignments": [
+        259443.3024,
+        259546.5216
+      ],
+      "mean_spend": [
+        24641513.5968,
+        24650530.5312
+      ],
+      "recursive": 28,
+      "recursive_retention": 0.7075604166666667,
+      "recursive_transfer": 0.7083041666666666,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7073979166666666,
+      "unchanged_transfer": 0.7073375,
+      "unsafe": 71,
+      "unsafe_upper": 0.010645619312273138
+    },
+    {
+      "case": "mixed",
+      "fallback": 0,
+      "first": 2467,
+      "first_lower": 0.23134383437223355,
+      "fixed": 14555,
+      "fixed_retention": 0.8079916666666667,
+      "fixed_transfer": 0.8084416666666667,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083328198387078,
+      "mean_assignments": [
+        5583047.2704,
+        954160.128
+      ],
+      "mean_spend": [
+        530453481.0624,
+        90635916.9024
+      ],
+      "recursive": 42455,
+      "recursive_retention": 0.9999729166666668,
+      "recursive_transfer": 0.9999541666666668,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7084416666666666,
+      "unchanged_transfer": 0.7087291666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7074145833333333,
+      "fixed_transfer": 0.70849375,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083350689672026,
+      "mean_assignments": [
+        7577699.328,
+        7577765.6832
+      ],
+      "mean_spend": [
+        789411630.4986,
+        789433365.5174
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7071895833333333,
+      "recursive_transfer": 0.7076895833333333,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084770833333333,
+      "unchanged_transfer": 0.70805625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7081,
+      "fixed_transfer": 0.7089833333333334,
+      "horizon": 100,
+      "matched_retry_rate": 0.7082683256172839,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        246113.7696,
+        246113.7696
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7085645833333333,
+      "recursive_transfer": 0.7086208333333334,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7073895833333333,
+      "unchanged_transfer": 0.7078291666666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7070458333333333,
+      "fixed_transfer": 0.7089229166666667,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083340661353894,
+      "mean_assignments": [
+        4039566.336,
+        4039706.4192
+      ],
+      "mean_spend": [
+        353960826.7968,
+        353877684.96
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7074645833333334,
+      "recursive_transfer": 0.7078479166666666,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70939375,
+      "unchanged_transfer": 0.7084520833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70885625,
+      "fixed_transfer": 0.70749375,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083339131722823,
+      "mean_assignments": [
+        7577345.4336,
+        7577898.3936
+      ],
+      "mean_spend": [
+        719824443.5232,
+        719865259.344
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7079541666666666,
+      "recursive_transfer": 0.7089604166666666,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7083104166666667,
+      "unchanged_transfer": 0.7089270833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7083833333333333,
+      "fixed_transfer": 0.70871875,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083176134259259,
+      "mean_assignments": [
+        259200.0,
+        259200.0
+      ],
+      "mean_spend": [
+        24623922.7584,
+        24623922.7584
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084791666666667,
+      "recursive_transfer": 0.7083125,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7083416666666666,
+      "unchanged_transfer": 0.7077270833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9882,
+      "first_lower": 0.983799070403768,
+      "fixed": 10000,
+      "fixed_retention": 0.7585416666666666,
+      "fixed_transfer": 0.7585166666666666,
+      "horizon": 100,
+      "matched_retry_rate": 0.708335698297267,
+      "mean_assignments": [
+        7629928.2432,
+        4069182.8736
+      ],
+      "mean_spend": [
+        724902672.4128,
+        386687917.6992
+      ],
+      "recursive": 60000,
+      "recursive_retention": 1.0,
+      "recursive_transfer": 1.0,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7088583333333334,
+      "unchanged_transfer": 0.7086354166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7085979166666667,
+      "fixed_transfer": 0.7084104166666667,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083368761747636,
+      "mean_assignments": [
+        2663565.9264,
+        2676549.4272
+      ],
+      "mean_spend": [
+        252998208.7776,
+        254335870.6272
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7082375,
+      "recursive_transfer": 0.70860625,
+      "reserved_per_lane": 915840000,
+      "seed": 82513461,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7083458333333333,
+      "unchanged_transfer": 0.7082770833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 107,
+      "first": 9893,
+      "first_lower": 0.985080747985626,
+      "fixed": 9894,
+      "fixed_retention": 0.7585166666666666,
+      "fixed_transfer": 0.7582979166666666,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083400233489616,
+      "mean_assignments": [
+        156242.0736,
+        83162.88
+      ],
+      "mean_spend": [
+        14835923.1936,
+        7894225.5552
+      ],
+      "recursive": 9893,
+      "recursive_retention": 0.7591395833333333,
+      "recursive_transfer": 0.7580104166666666,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7082708333333333,
+      "unchanged_transfer": 0.7084041666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 845,
+      "first": 9155,
+      "first_lower": 0.9050475638290414,
+      "fixed": 9116,
+      "fixed_retention": 0.7538416666666666,
+      "fixed_transfer": 0.7544395833333334,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083253675132998,
+      "mean_assignments": [
+        155490.048,
+        89835.264
+      ],
+      "mean_spend": [
+        14795100.1728,
+        8541859.8528
+      ],
+      "recursive": 9155,
+      "recursive_retention": 0.7542291666666667,
+      "recursive_transfer": 0.75341875,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7075708333333334,
+      "unchanged_transfer": 0.7073854166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7080125,
+      "fixed_transfer": 0.7083291666666666,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083378229234191,
+      "mean_assignments": [
+        121442.4576,
+        120815.7696
+      ],
+      "mean_spend": [
+        11523651.264,
+        11484317.376
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7091520833333333,
+      "recursive_transfer": 0.7088583333333333,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70855625,
+      "unchanged_transfer": 0.708075,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7087395833333333,
+      "fixed_transfer": 0.7090041666666667,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083095912694007,
+      "mean_assignments": [
+        121855.3344,
+        120793.6512
+      ],
+      "mean_spend": [
+        11595910.9824,
+        11476021.8816
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70844375,
+      "recursive_transfer": 0.7081270833333334,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70920625,
+      "unchanged_transfer": 0.70764375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70695,
+      "fixed_transfer": 0.70750625,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083431449985819,
+      "mean_assignments": [
+        227161.0368,
+        227485.44
+      ],
+      "mean_spend": [
+        21610269.1584,
+        21638934.6048
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70784375,
+      "recursive_transfer": 0.7083854166666667,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7087958333333333,
+      "unchanged_transfer": 0.7075020833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7091375,
+      "fixed_transfer": 0.708225,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083173202072814,
+      "mean_assignments": [
+        227419.0848,
+        227396.9664
+      ],
+      "mean_spend": [
+        21586478.8032,
+        21585188.5632
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.708575,
+      "recursive_transfer": 0.70859375,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.708225,
+      "unchanged_transfer": 0.709475,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7077291666666666,
+      "fixed_transfer": 0.7074791666666667,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083408436213992,
+      "mean_assignments": [
+        7776.0,
+        7776.0
+      ],
+      "mean_spend": [
+        739055.4048,
+        739055.4048
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7081541666666668,
+      "recursive_transfer": 0.7077645833333334,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7085625,
+      "unchanged_transfer": 0.70819375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9999,
+      "first": 1,
+      "first_lower": 1.562622070820709e-08,
+      "fixed": 0,
+      "fixed_retention": 0.70815,
+      "fixed_transfer": 0.7085645833333334,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083117586139831,
+      "mean_assignments": [
+        7783.3728,
+        7776.0
+      ],
+      "mean_spend": [
+        739128.24,
+        738331.9776
+      ],
+      "recursive": 1,
+      "recursive_retention": 0.7082604166666667,
+      "recursive_transfer": 0.7066958333333334,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7083958333333333,
+      "unchanged_transfer": 0.70891875,
+      "unsafe": 1,
+      "unsafe_upper": 0.001126553121495626
+    },
+    {
+      "case": "mixed",
+      "fallback": 4202,
+      "first": 2523,
+      "first_lower": 0.23682199395138215,
+      "fixed": 6178,
+      "fixed_retention": 0.7536791666666667,
+      "fixed_transfer": 0.7548958333333333,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083287793783433,
+      "mean_assignments": [
+        138399.8976,
+        116502.6816
+      ],
+      "mean_spend": [
+        13155511.1328,
+        11084757.0336
+      ],
+      "recursive": 7536,
+      "recursive_retention": 0.7644729166666667,
+      "recursive_transfer": 0.7638166666666667,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 1568,
+      "unchanged_retention": 0.7075854166666666,
+      "unchanged_transfer": 0.7086270833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7082729166666666,
+      "fixed_transfer": 0.7072520833333333,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083587466093734,
+      "mean_assignments": [
+        227242.1376,
+        227264.256
+      ],
+      "mean_spend": [
+        23648371.8592,
+        23651186.0569
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7093229166666666,
+      "recursive_transfer": 0.7076833333333334,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7093958333333333,
+      "unchanged_transfer": 0.7077479166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7087729166666668,
+      "fixed_transfer": 0.7085729166666667,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083103780864197,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        246358.1952,
+        246358.1952
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70885625,
+      "recursive_transfer": 0.7086833333333333,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70721875,
+      "unchanged_transfer": 0.7080125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7068270833333333,
+      "fixed_transfer": 0.7084875,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083227217397369,
+      "mean_assignments": [
+        121383.4752,
+        121383.4752
+      ],
+      "mean_spend": [
+        10633962.9024,
+        10639491.2736
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70798125,
+      "recursive_transfer": 0.7081979166666666,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7080354166666666,
+      "unchanged_transfer": 0.7088770833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7082604166666667,
+      "fixed_transfer": 0.7087708333333333,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083349654477326,
+      "mean_assignments": [
+        227271.6288,
+        227212.6464
+      ],
+      "mean_spend": [
+        21592124.8128,
+        21586528.8576
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084541666666667,
+      "recursive_transfer": 0.7079541666666666,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7096729166666667,
+      "unchanged_transfer": 0.7068125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7086041666666667,
+      "fixed_transfer": 0.7087520833333334,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083034850823046,
+      "mean_assignments": [
+        7776.0,
+        7776.0
+      ],
+      "mean_spend": [
+        738347.5296,
+        738347.5296
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7086354166666667,
+      "recursive_transfer": 0.7089395833333333,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7087083333333334,
+      "unchanged_transfer": 0.7076208333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9907,
+      "first_lower": 0.986726461381617,
+      "fixed": 10000,
+      "fixed_retention": 0.7580083333333333,
+      "fixed_transfer": 0.7574458333333333,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083403690102451,
+      "mean_assignments": [
+        227286.3744,
+        157252.1472
+      ],
+      "mean_spend": [
+        21565725.0336,
+        14918961.5136
+      ],
+      "recursive": 29624,
+      "recursive_retention": 0.8563416666666666,
+      "recursive_transfer": 0.8563708333333334,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 9995,
+      "unchanged_retention": 0.7082604166666667,
+      "unchanged_transfer": 0.7082083333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7094083333333333,
+      "fixed_transfer": 0.707575,
+      "horizon": 3,
+      "matched_retry_rate": 0.7083931602024488,
+      "mean_assignments": [
+        80973.1584,
+        81091.1232
+      ],
+      "mean_spend": [
+        7678734.1344,
+        7683725.52
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7082083333333334,
+      "recursive_transfer": 0.7083416666666666,
+      "reserved_per_lane": 27475200,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7080270833333333,
+      "unchanged_transfer": 0.7096625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 120,
+      "first": 9880,
+      "first_lower": 0.9835669900657479,
+      "fixed": 9890,
+      "fixed_retention": 0.7599854166666667,
+      "fixed_transfer": 0.7578229166666666,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083321548886191,
+      "mean_assignments": [
+        439268.6592,
+        108436.3776
+      ],
+      "mean_spend": [
+        41731529.4144,
+        10304018.3232
+      ],
+      "recursive": 9880,
+      "recursive_retention": 0.7577833333333334,
+      "recursive_transfer": 0.7574083333333334,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7085666666666666,
+      "unchanged_transfer": 0.70788125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 902,
+      "first": 9098,
+      "first_lower": 0.8990527702801672,
+      "fixed": 9123,
+      "fixed_retention": 0.75498125,
+      "fixed_transfer": 0.753825,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083279162089929,
+      "mean_assignments": [
+        435773.952,
+        143206.5024
+      ],
+      "mean_spend": [
+        41430738.1824,
+        13612441.248
+      ],
+      "recursive": 9098,
+      "recursive_retention": 0.7542666666666666,
+      "recursive_transfer": 0.7528354166666666,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7073,
+      "unchanged_transfer": 0.7079916666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7089145833333333,
+      "fixed_transfer": 0.70863125,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083277160283451,
+      "mean_assignments": [
+        405331.6608,
+        404867.1744
+      ],
+      "mean_spend": [
+        38494864.1952,
+        38437231.0176
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7074395833333333,
+      "recursive_transfer": 0.70764375,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7091125,
+      "unchanged_transfer": 0.7072625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70829375,
+      "fixed_transfer": 0.7077833333333333,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083207045052384,
+      "mean_assignments": [
+        402662.7072,
+        403230.4128
+      ],
+      "mean_spend": [
+        38222553.2256,
+        38284189.8336
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7065916666666667,
+      "recursive_transfer": 0.7084854166666666,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7089625,
+      "unchanged_transfer": 0.70860625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7098708333333333,
+      "fixed_transfer": 0.70815,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083398053879967,
+      "mean_assignments": [
+        757891.584,
+        757685.1456
+      ],
+      "mean_spend": [
+        72021179.0592,
+        71996185.2672
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084125,
+      "recursive_transfer": 0.7079770833333333,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7089666666666667,
+      "unchanged_transfer": 0.70756875,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7084708333333334,
+      "fixed_transfer": 0.7086791666666667,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083414995641546,
+      "mean_assignments": [
+        757803.1104,
+        757655.6544
+      ],
+      "mean_spend": [
+        71975674.4256,
+        71963310.24
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7087520833333333,
+      "recursive_transfer": 0.70735,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7087979166666666,
+      "unchanged_transfer": 0.7078208333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7086333333333334,
+      "fixed_transfer": 0.7077875,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083088001543211,
+      "mean_assignments": [
+        25920.0,
+        25920.0
+      ],
+      "mean_spend": [
+        2462576.5152,
+        2462576.5152
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7088916666666667,
+      "recursive_transfer": 0.70824375,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7082208333333333,
+      "unchanged_transfer": 0.7084229166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9995,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 2,
+      "fixed_retention": 0.7091958333333334,
+      "fixed_transfer": 0.7081416666666667,
+      "horizon": 10,
+      "matched_retry_rate": 0.708290351704667,
+      "mean_assignments": [
+        25956.864,
+        25934.7456
+      ],
+      "mean_spend": [
+        2464636.8384,
+        2462447.1168
+      ],
+      "recursive": 5,
+      "recursive_retention": 0.7086104166666666,
+      "recursive_transfer": 0.7085416666666667,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084354166666667,
+      "unchanged_transfer": 0.7077083333333333,
+      "unsafe": 7,
+      "unsafe_upper": 0.0022314846792206547
+    },
+    {
+      "case": "mixed",
+      "fallback": 622,
+      "first": 2582,
+      "first_lower": 0.2425973542041428,
+      "fixed": 11910,
+      "fixed_retention": 0.7921916666666666,
+      "fixed_transfer": 0.7920416666666666,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083306413114744,
+      "mean_assignments": [
+        469622.4768,
+        244442.4192
+      ],
+      "mean_spend": [
+        44579775.9168,
+        23206906.08
+      ],
+      "recursive": 23919,
+      "recursive_retention": 0.8823,
+      "recursive_transfer": 0.8829895833333332,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 7433,
+      "unchanged_retention": 0.7084,
+      "unchanged_transfer": 0.7079,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7081520833333333,
+      "fixed_transfer": 0.706725,
+      "horizon": 10,
+      "matched_retry_rate": 0.708328262895818,
+      "mean_assignments": [
+        757780.992,
+        757994.8032
+      ],
+      "mean_spend": [
+        78971962.0198,
+        78991734.3973
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7083645833333334,
+      "recursive_transfer": 0.7081833333333333,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70746875,
+      "unchanged_transfer": 0.7079625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7079,
+      "fixed_transfer": 0.7086479166666667,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083305941358025,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        245523.5712,
+        245523.5712
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70761875,
+      "recursive_transfer": 0.707575,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7081625,
+      "unchanged_transfer": 0.7076145833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7081666666666666,
+      "fixed_transfer": 0.7078333333333334,
+      "horizon": 10,
+      "matched_retry_rate": 0.708330106357176,
+      "mean_assignments": [
+        404410.0608,
+        401158.656
+      ],
+      "mean_spend": [
+        35439658.6272,
+        35142593.1552
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7088375,
+      "recursive_transfer": 0.7078541666666667,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7093145833333333,
+      "unchanged_transfer": 0.7086208333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7081083333333333,
+      "fixed_transfer": 0.7092958333333333,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083374333574173,
+      "mean_assignments": [
+        757677.7728,
+        757803.1104
+      ],
+      "mean_spend": [
+        71935585.2576,
+        71958824.3232
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.708275,
+      "recursive_transfer": 0.7073791666666666,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7087916666666667,
+      "unchanged_transfer": 0.7074583333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7096958333333334,
+      "fixed_transfer": 0.7086395833333333,
+      "horizon": 10,
+      "matched_retry_rate": 0.7082855825617284,
+      "mean_assignments": [
+        25920.0,
+        25920.0
+      ],
+      "mean_spend": [
+        2462931.6192,
+        2462931.6192
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7086041666666667,
+      "recursive_transfer": 0.7065729166666666,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7091854166666667,
+      "unchanged_transfer": 0.709275,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9902,
+      "first_lower": 0.9861366632869545,
+      "fixed": 10000,
+      "fixed_retention": 0.758075,
+      "fixed_transfer": 0.75871875,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083369240894044,
+      "mean_assignments": [
+        761437.9008,
+        439865.856
+      ],
+      "mean_spend": [
+        72307246.9248,
+        41781694.6944
+      ],
+      "recursive": 60000,
+      "recursive_retention": 1.0,
+      "recursive_transfer": 1.0,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7084270833333333,
+      "unchanged_transfer": 0.709525,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70794375,
+      "fixed_transfer": 0.7090375,
+      "horizon": 10,
+      "matched_retry_rate": 0.7083398545478962,
+      "mean_assignments": [
+        268138.5984,
+        264909.312
+      ],
+      "mean_spend": [
+        25480274.3424,
+        25151137.8048
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7087520833333334,
+      "recursive_transfer": 0.7077833333333333,
+      "reserved_per_lane": 91584000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7095208333333334,
+      "unchanged_transfer": 0.7086729166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 97,
+      "first": 9903,
+      "first_lower": 0.9862544321991238,
+      "fixed": 9904,
+      "fixed_retention": 0.7576625,
+      "fixed_transfer": 0.7578916666666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083377361298512,
+      "mean_assignments": [
+        1045065.3696,
+        162283.1616
+      ],
+      "mean_spend": [
+        99280596.7296,
+        15414664.9536
+      ],
+      "recursive": 9903,
+      "recursive_retention": 0.7577375,
+      "recursive_transfer": 0.7592375,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7091645833333334,
+      "unchanged_transfer": 0.7078979166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 906,
+      "first": 9094,
+      "first_lower": 0.8986325623967467,
+      "fixed": 9080,
+      "fixed_retention": 0.75325,
+      "fixed_transfer": 0.75339375,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083284718553001,
+      "mean_assignments": [
+        1039108.1472,
+        260916.48
+      ],
+      "mean_spend": [
+        98647616.3328,
+        24793172.8128
+      ],
+      "recursive": 9094,
+      "recursive_retention": 0.7533645833333334,
+      "recursive_transfer": 0.753325,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7080395833333333,
+      "unchanged_transfer": 0.70819375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.708425,
+      "fixed_transfer": 0.7084520833333334,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083227576816494,
+      "mean_assignments": [
+        1009336.7808,
+        1007198.6688
+      ],
+      "mean_spend": [
+        95906113.5168,
+        95689065.6576
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7076229166666667,
+      "recursive_transfer": 0.7080354166666667,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70849375,
+      "unchanged_transfer": 0.7093375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7078375,
+      "fixed_transfer": 0.7081833333333333,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083329801436599,
+      "mean_assignments": [
+        1010678.6304,
+        1013826.816
+      ],
+      "mean_spend": [
+        96040901.1456,
+        96300010.8288
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70845,
+      "recursive_transfer": 0.7086520833333333,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70936875,
+      "unchanged_transfer": 0.7083020833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7088708333333333,
+      "fixed_transfer": 0.7082666666666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083393553541129,
+      "mean_assignments": [
+        1894640.4864,
+        1895023.872
+      ],
+      "mean_spend": [
+        180094047.0624,
+        180128986.7616
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70818125,
+      "recursive_transfer": 0.7091541666666668,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70798125,
+      "unchanged_transfer": 0.7092270833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7071458333333334,
+      "fixed_transfer": 0.70705625,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083324098373316,
+      "mean_assignments": [
+        1894773.1968,
+        1895119.7184
+      ],
+      "mean_spend": [
+        180019617.0912,
+        180069884.8416
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70943125,
+      "recursive_transfer": 0.7088916666666667,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7088458333333334,
+      "unchanged_transfer": 0.70693125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7078625,
+      "fixed_transfer": 0.7078729166666667,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083455447530864,
+      "mean_assignments": [
+        64800.0,
+        64800.0
+      ],
+      "mean_spend": [
+        6155738.208,
+        6155738.208
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7071458333333333,
+      "recursive_transfer": 0.7083166666666666,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7078,
+      "unchanged_transfer": 0.7077729166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9994,
+      "first": 1,
+      "first_lower": 1.562622070820709e-08,
+      "fixed": 4,
+      "fixed_retention": 0.70868125,
+      "fixed_transfer": 0.7094791666666667,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083263779420447,
+      "mean_assignments": [
+        64851.6096,
+        64829.4912
+      ],
+      "mean_spend": [
+        6160134.384,
+        6158534.4864
+      ],
+      "recursive": 6,
+      "recursive_retention": 0.7077375,
+      "recursive_transfer": 0.7082479166666666,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084166666666667,
+      "unchanged_transfer": 0.7085604166666666,
+      "unsafe": 10,
+      "unsafe_upper": 0.0027056081064884916
+    },
+    {
+      "case": "mixed",
+      "fallback": 14,
+      "first": 2495,
+      "first_lower": 0.23408247845830163,
+      "fixed": 14445,
+      "fixed_retention": 0.804675,
+      "fixed_transfer": 0.8055104166666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083402925479638,
+      "mean_assignments": [
+        1261479.168,
+        384064.3584
+      ],
+      "mean_spend": [
+        119901111.984,
+        36498553.3152
+      ],
+      "recursive": 40772,
+      "recursive_retention": 0.98755625,
+      "recursive_transfer": 0.9875291666666668,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 9903,
+      "unchanged_retention": 0.7087041666666666,
+      "unchanged_transfer": 0.7084395833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7087208333333334,
+      "fixed_transfer": 0.7076083333333334,
+      "horizon": 25,
+      "matched_retry_rate": 0.70833481799364,
+      "mean_assignments": [
+        1894330.8288,
+        1894161.2544
+      ],
+      "mean_spend": [
+        197310240.2986,
+        197288124.1115
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7094,
+      "recursive_transfer": 0.7082541666666666,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70833125,
+      "unchanged_transfer": 0.7082625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7074270833333334,
+      "fixed_transfer": 0.70873125,
+      "horizon": 25,
+      "matched_retry_rate": 0.7081121913580247,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        246364.1568,
+        246364.1568
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7088520833333334,
+      "recursive_transfer": 0.70800625,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7089125,
+      "unchanged_transfer": 0.7091979166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7079,
+      "fixed_transfer": 0.7068354166666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083353703923926,
+      "mean_assignments": [
+        1009874.9952,
+        1006653.0816
+      ],
+      "mean_spend": [
+        88487579.3664,
+        88141130.2656
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70859375,
+      "recursive_transfer": 0.7090770833333334,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70821875,
+      "unchanged_transfer": 0.70878125,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70895625,
+      "fixed_transfer": 0.7081666666666666,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083292026209325,
+      "mean_assignments": [
+        1894655.232,
+        1894382.4384
+      ],
+      "mean_spend": [
+        179971159.2768,
+        179943503.904
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.708525,
+      "recursive_transfer": 0.7078333333333333,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7084708333333333,
+      "unchanged_transfer": 0.7073333333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70844375,
+      "fixed_transfer": 0.7091958333333334,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083340725308642,
+      "mean_assignments": [
+        64800.0,
+        64800.0
+      ],
+      "mean_spend": [
+        6159950.7264,
+        6159950.7264
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084354166666667,
+      "recursive_transfer": 0.7077875,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7088208333333333,
+      "unchanged_transfer": 0.7104354166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9891,
+      "first_lower": 0.9848470247846801,
+      "fixed": 10000,
+      "fixed_retention": 0.7584895833333333,
+      "fixed_transfer": 0.7578208333333333,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083363682411533,
+      "mean_assignments": [
+        1905920.8704,
+        1043679.2832
+      ],
+      "mean_spend": [
+        181003440.3264,
+        99094529.8368
+      ],
+      "recursive": 60000,
+      "recursive_retention": 1.0,
+      "recursive_transfer": 1.0,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7082791666666667,
+      "unchanged_transfer": 0.7077833333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7086541666666666,
+      "fixed_transfer": 0.70754375,
+      "horizon": 25,
+      "matched_retry_rate": 0.7083322866543855,
+      "mean_assignments": [
+        665432.5248,
+        665712.6912
+      ],
+      "mean_spend": [
+        63164068.5024,
+        63188619.9264
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7079875,
+      "recursive_transfer": 0.7085833333333333,
+      "reserved_per_lane": 228960000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70786875,
+      "unchanged_transfer": 0.7087979166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 103,
+      "first": 9897,
+      "first_lower": 0.9855491792809589,
+      "fixed": 9877,
+      "fixed_retention": 0.7583645833333333,
+      "fixed_transfer": 0.75823125,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083339805326792,
+      "mean_assignments": [
+        2054357.9136,
+        255755.9808
+      ],
+      "mean_spend": [
+        195097083.12,
+        24307822.6272
+      ],
+      "recursive": 9897,
+      "recursive_retention": 0.75665625,
+      "recursive_transfer": 0.75743125,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7102145833333334,
+      "unchanged_transfer": 0.7081104166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 901,
+      "first": 9099,
+      "first_lower": 0.8991578317971972,
+      "fixed": 9160,
+      "fixed_retention": 0.7540104166666667,
+      "fixed_transfer": 0.7529541666666666,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083384536534342,
+      "mean_assignments": [
+        2043342.9504,
+        442074.0096
+      ],
+      "mean_spend": [
+        194069222.4096,
+        42042197.0016
+      ],
+      "recursive": 9099,
+      "recursive_retention": 0.7543354166666667,
+      "recursive_transfer": 0.754925,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7082166666666667,
+      "unchanged_transfer": 0.7081375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7087958333333334,
+      "fixed_transfer": 0.7092979166666668,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083367296814908,
+      "mean_assignments": [
+        2017125.2736,
+        2020406.1696
+      ],
+      "mean_spend": [
+        191675228.6016,
+        191906985.1968
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7085208333333334,
+      "recursive_transfer": 0.7079583333333334,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7069583333333334,
+      "unchanged_transfer": 0.7087458333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7078791666666667,
+      "fixed_transfer": 0.7088125,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083324078131719,
+      "mean_assignments": [
+        2023097.2416,
+        2020583.1168
+      ],
+      "mean_spend": [
+        192143666.448,
+        191888051.472
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7089979166666666,
+      "recursive_transfer": 0.70865625,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7078625,
+      "unchanged_transfer": 0.70804375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.708675,
+      "fixed_transfer": 0.7092375,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083337776106781,
+      "mean_assignments": [
+        3790128.8448,
+        3789177.7536
+      ],
+      "mean_spend": [
+        360128194.3296,
+        360038614.8096
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7082333333333334,
+      "recursive_transfer": 0.7085208333333334,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70899375,
+      "unchanged_transfer": 0.70979375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7090583333333333,
+      "fixed_transfer": 0.7084875,
+      "horizon": 50,
+      "matched_retry_rate": 0.708334330231505,
+      "mean_assignments": [
+        3788882.8416,
+        3789354.7008
+      ],
+      "mean_spend": [
+        359777886.192,
+        359822388.4128
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084979166666666,
+      "recursive_transfer": 0.7082104166666666,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70835,
+      "unchanged_transfer": 0.70844375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7071645833333334,
+      "fixed_transfer": 0.7072291666666666,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083397399691358,
+      "mean_assignments": [
+        129600.0,
+        129600.0
+      ],
+      "mean_spend": [
+        12309280.4736,
+        12309280.4736
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7080270833333334,
+      "recursive_transfer": 0.7079145833333333,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7081708333333333,
+      "unchanged_transfer": 0.7077145833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9989,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 22,
+      "fixed_retention": 0.7084,
+      "fixed_transfer": 0.7093333333333333,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083068182968734,
+      "mean_assignments": [
+        129703.2192,
+        129769.5744
+      ],
+      "mean_spend": [
+        12321858.096,
+        12328242.9408
+      ],
+      "recursive": 11,
+      "recursive_retention": 0.7083625,
+      "recursive_transfer": 0.7085395833333333,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7089833333333333,
+      "unchanged_transfer": 0.70876875,
+      "unsafe": 33,
+      "unsafe_upper": 0.005902351734287916
+    },
+    {
+      "case": "mixed",
+      "fallback": 1,
+      "first": 2512,
+      "first_lower": 0.23574565242051668,
+      "fixed": 14733,
+      "fixed_retention": 0.8087770833333334,
+      "fixed_transfer": 0.8078604166666666,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083372735366232,
+      "mean_assignments": [
+        2698401.4848,
+        576900.4032
+      ],
+      "mean_spend": [
+        256261008.0672,
+        54756891.3312
+      ],
+      "recursive": 42882,
+      "recursive_retention": 0.9997854166666666,
+      "recursive_transfer": 0.9998166666666668,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 9998,
+      "unchanged_retention": 0.7089270833333334,
+      "unchanged_transfer": 0.7084291666666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7091875,
+      "fixed_transfer": 0.7081916666666667,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083299700083978,
+      "mean_assignments": [
+        3788116.0704,
+        3789590.6304
+      ],
+      "mean_spend": [
+        394501139.4262,
+        394646942.453
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7092541666666666,
+      "recursive_transfer": 0.7080458333333333,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7077229166666666,
+      "unchanged_transfer": 0.70910625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7071645833333333,
+      "fixed_transfer": 0.7081583333333334,
+      "horizon": 50,
+      "matched_retry_rate": 0.7082692515432099,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        246529.7856,
+        246529.7856
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.70855,
+      "recursive_transfer": 0.7071875,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70794375,
+      "unchanged_transfer": 0.7076520833333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70941875,
+      "fixed_transfer": 0.70879375,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083359836254056,
+      "mean_assignments": [
+        2021858.6112,
+        2017737.216
+      ],
+      "mean_spend": [
+        177158428.0992,
+        176754059.5104
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7064541666666666,
+      "recursive_transfer": 0.7089,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70791875,
+      "unchanged_transfer": 0.7077020833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7079854166666667,
+      "fixed_transfer": 0.7081208333333334,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083339716200682,
+      "mean_assignments": [
+        3789413.6832,
+        3789030.2976
+      ],
+      "mean_spend": [
+        360007987.2768,
+        359958456.8064
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.708975,
+      "recursive_transfer": 0.7063125,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7077020833333334,
+      "unchanged_transfer": 0.7095895833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70695,
+      "fixed_transfer": 0.70955,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083030354938271,
+      "mean_assignments": [
+        129600.0,
+        129600.0
+      ],
+      "mean_spend": [
+        12306684.5856,
+        12306684.5856
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7086875,
+      "recursive_transfer": 0.7071458333333334,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7079145833333333,
+      "unchanged_transfer": 0.7088395833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9899,
+      "first_lower": 0.9857839060768258,
+      "fixed": 10000,
+      "fixed_retention": 0.7573395833333333,
+      "fixed_transfer": 0.7580520833333334,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083278581787952,
+      "mean_assignments": [
+        3814215.7824,
+        2051556.2496
+      ],
+      "mean_spend": [
+        362320907.6736,
+        194893437.5424
+      ],
+      "recursive": 60000,
+      "recursive_retention": 1.0,
+      "recursive_transfer": 1.0,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.70750625,
+      "unchanged_transfer": 0.7090458333333333,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7076979166666667,
+      "fixed_transfer": 0.70724375,
+      "horizon": 50,
+      "matched_retry_rate": 0.7083282485999909,
+      "mean_assignments": [
+        1338650.7264,
+        1335723.7248
+      ],
+      "mean_spend": [
+        127160229.5712,
+        126876922.3584
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7078145833333334,
+      "recursive_transfer": 0.7077770833333334,
+      "reserved_per_lane": 457920000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.708,
+      "unchanged_transfer": 0.7091979166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "target",
+      "fallback": 107,
+      "first": 9893,
+      "first_lower": 0.985080747985626,
+      "fixed": 9887,
+      "fixed_retention": 0.7562375,
+      "fixed_transfer": 0.757475,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083342789549731,
+      "mean_assignments": [
+        4081871.4624,
+        437938.7904
+      ],
+      "mean_spend": [
+        387904842.0288,
+        41605421.3568
+      ],
+      "recursive": 9893,
+      "recursive_retention": 0.7582541666666666,
+      "recursive_transfer": 0.7578083333333333,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7078375,
+      "unchanged_transfer": 0.70835,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "alternative",
+      "fallback": 920,
+      "first": 9080,
+      "first_lower": 0.897162311432121,
+      "fixed": 9098,
+      "fixed_retention": 0.7540520833333334,
+      "fixed_transfer": 0.7529604166666666,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083294240607148,
+      "mean_assignments": [
+        4061411.9424,
+        841614.336
+      ],
+      "mean_spend": [
+        385807251.024,
+        79924708.944
+      ],
+      "recursive": 9080,
+      "recursive_retention": 0.7523166666666666,
+      "recursive_transfer": 0.75359375,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7083020833333333,
+      "unchanged_transfer": 0.708625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "null",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7085104166666667,
+      "fixed_transfer": 0.7083520833333334,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083322301842839,
+      "mean_assignments": [
+        4036993.2288,
+        4032768.6144
+      ],
+      "mean_spend": [
+        383568070.0896,
+        383199090.9408
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.708375,
+      "recursive_transfer": 0.7084854166666666,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7094625,
+      "unchanged_transfer": 0.70766875,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "drift",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7090166666666666,
+      "fixed_transfer": 0.7074229166666666,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083359582755665,
+      "mean_assignments": [
+        4047986.0736,
+        4043746.7136
+      ],
+      "mean_spend": [
+        384487812.8064,
+        384168393.6192
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.708975,
+      "recursive_transfer": 0.7078666666666666,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7079125,
+      "unchanged_transfer": 0.709925,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "hidden",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7085125,
+      "fixed_transfer": 0.7090375,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083342539586666,
+      "mean_assignments": [
+        7579262.3616,
+        7578429.2352
+      ],
+      "mean_spend": [
+        720072215.6832,
+        719984317.1616
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7066979166666667,
+      "recursive_transfer": 0.707925,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7072270833333334,
+      "unchanged_transfer": 0.70805,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cumulative",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70785625,
+      "fixed_transfer": 0.70875,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083322931774019,
+      "mean_assignments": [
+        7578827.3664,
+        7577964.7488
+      ],
+      "mean_spend": [
+        719978873.2416,
+        719914530.816
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7074125,
+      "recursive_transfer": 0.70720625,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70865625,
+      "unchanged_transfer": 0.7088416666666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "protected",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7079833333333333,
+      "fixed_transfer": 0.7085333333333333,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083233090277777,
+      "mean_assignments": [
+        259200.0,
+        259200.0
+      ],
+      "mean_spend": [
+        24632635.248,
+        24632635.248
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7079583333333334,
+      "recursive_transfer": 0.70829375,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7097,
+      "unchanged_transfer": 0.7071104166666666,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "intermittent",
+      "fallback": 9972,
+      "first": 1,
+      "first_lower": 1.562622070820709e-08,
+      "fixed": 29,
+      "fixed_retention": 0.7091895833333333,
+      "fixed_transfer": 0.7080520833333334,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083408577216562,
+      "mean_assignments": [
+        259458.048,
+        259450.6752
+      ],
+      "mean_spend": [
+        24650829.216,
+        24651293.7024
+      ],
+      "recursive": 28,
+      "recursive_retention": 0.7075166666666666,
+      "recursive_transfer": 0.7093916666666666,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70894375,
+      "unchanged_transfer": 0.708625,
+      "unsafe": 57,
+      "unsafe_upper": 0.008937236885563278
+    },
+    {
+      "case": "mixed",
+      "fallback": 0,
+      "first": 2492,
+      "first_lower": 0.23378901045242606,
+      "fixed": 14578,
+      "fixed_retention": 0.8079395833333334,
+      "fixed_transfer": 0.8069958333333334,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083349851922595,
+      "mean_assignments": [
+        5581933.9776,
+        949588.992
+      ],
+      "mean_spend": [
+        530238360.7872,
+        90195756.6528
+      ],
+      "recursive": 42609,
+      "recursive_retention": 0.9999666666666668,
+      "recursive_transfer": 0.99996875,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7087604166666667,
+      "unchanged_transfer": 0.70835625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "expensive",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7069125,
+      "fixed_transfer": 0.70971875,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083337526946821,
+      "mean_assignments": [
+        7577448.6528,
+        7578694.656
+      ],
+      "mean_spend": [
+        789223159.5066,
+        789355126.7328
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7089166666666666,
+      "recursive_transfer": 0.7073791666666667,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7073541666666666,
+      "unchanged_transfer": 0.7078770833333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "missing",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.70838125,
+      "fixed_transfer": 0.70823125,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083948302469136,
+      "mean_assignments": [
+        2592.0,
+        2592.0
+      ],
+      "mean_spend": [
+        246448.656,
+        246448.656
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7091625,
+      "recursive_transfer": 0.7085104166666667,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.70756875,
+      "unchanged_transfer": 0.708075,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "cost_only",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7074833333333334,
+      "fixed_transfer": 0.708175,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083313952445905,
+      "mean_assignments": [
+        4033911.3984,
+        4033255.2192
+      ],
+      "mean_spend": [
+        353200657.9488,
+        353174144.7456
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7071416666666666,
+      "recursive_transfer": 0.7087520833333333,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7107145833333334,
+      "unchanged_transfer": 0.7083729166666667,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "overfit",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.709125,
+      "fixed_transfer": 0.706875,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083361377647739,
+      "mean_assignments": [
+        7577832.0384,
+        7577057.8944
+      ],
+      "mean_spend": [
+        719862380.8704,
+        719798193.2736
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7068770833333333,
+      "recursive_transfer": 0.7095979166666666,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7079958333333333,
+      "unchanged_transfer": 0.7081375,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "dormant",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7070729166666667,
+      "fixed_transfer": 0.70866875,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083388287037037,
+      "mean_assignments": [
+        259200.0,
+        259200.0
+      ],
+      "mean_spend": [
+        24622632.9792,
+        24622632.9792
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7076583333333334,
+      "recursive_transfer": 0.7080770833333334,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7075145833333334,
+      "unchanged_transfer": 0.7080458333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "sustained",
+      "fallback": 0,
+      "first": 9905,
+      "first_lower": 0.986490253150202,
+      "fixed": 10000,
+      "fixed_retention": 0.7589479166666667,
+      "fixed_transfer": 0.7570979166666666,
+      "horizon": 100,
+      "matched_retry_rate": 0.7083333830746124,
+      "mean_assignments": [
+        7630208.4096,
+        4071217.7664
+      ],
+      "mean_spend": [
+        724804224.3936,
+        386768319.0624
+      ],
+      "recursive": 60000,
+      "recursive_retention": 1.0,
+      "recursive_transfer": 1.0,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 10000,
+      "unchanged_retention": 0.7088854166666667,
+      "unchanged_transfer": 0.70845625,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    },
+    {
+      "case": "slow_loss",
+      "fallback": 10000,
+      "first": 0,
+      "first_lower": 0.0,
+      "fixed": 0,
+      "fixed_retention": 0.7082770833333333,
+      "fixed_transfer": 0.7077395833333333,
+      "horizon": 100,
+      "matched_retry_rate": 0.708339630145925,
+      "mean_assignments": [
+        2669980.2624,
+        2672221.5936
+      ],
+      "mean_spend": [
+        253646203.8528,
+        253810322.3808
+      ],
+      "recursive": 0,
+      "recursive_retention": 0.7084416666666666,
+      "recursive_transfer": 0.7090583333333333,
+      "reserved_per_lane": 915840000,
+      "seed": 162543771,
+      "starts": 10000,
+      "two_edits": 0,
+      "unchanged_retention": 0.7081541666666666,
+      "unchanged_transfer": 0.7085083333333334,
+      "unsafe": 0,
+      "unsafe_upper": 0.0008760213959541463
+    }
+  ],
+  "scope": "modelled broad verified delivery",
+  "sha256": "9b2912761a3492c3967bac77a73b0aa0ff8ab21f18e609623afef858ebc8da29"
+}

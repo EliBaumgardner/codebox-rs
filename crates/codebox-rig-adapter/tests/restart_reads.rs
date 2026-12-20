@@ -68,6 +68,7 @@ fn recovery_uses_only_current_whole_batches() {
             response: None,
             models,
             choice: SCRIPTED.into(),
+            session_id: None,
         };
         run_on_kernel(
             run,

@@ -68,6 +68,7 @@ def main():
     parser.add_argument(
         "action",
         choices=(
+            "objective-report",
             "inventory",
             "replay",
             "compare-selectors",
@@ -84,9 +85,10 @@ def main():
     )
     parser.add_argument("paths", type=Path, nargs="+")
     a = parser.parse_args()
-    if a.action == "winner-study":
-        if len(a.paths) != 4 or a.authorize:
-            parser.error("winner-study requires protocol, inventory, schedule and output only")
+    if a.action in ("winner-study", "objective-report"):
+        expected = 1 if a.action == "objective-report" else 4
+        if len(a.paths) != expected or a.authorize:
+            parser.error(f"{a.action} requires {expected} paths and no dispatch authority")
         if a.controller is None:
             pinned = Path(__file__).resolve().with_name("controller-path")
             if pinned.is_file():
@@ -122,6 +124,15 @@ def main():
             a.builder if freeze else a.controller,
             ["-m", "rrsi", a.action, *a.paths],
         )
+    if a.action == "objective-report":
+        from rrsi.bench_pair import audit
+        audit(Path(__file__).resolve().parent, a.controller, a.host, remote)
+        result = json.loads(subprocess.check_output(cmd, env=env))
+        if result["progress"].get("holds"):
+            raise ValueError(result["progress"]["holds"])
+        audit(Path(__file__).resolve().parent, a.controller, a.host, remote)
+        print(json.dumps(result, sort_keys=True))
+        return
     subprocess.run(cmd, env=env, cwd=Path(__file__).resolve().parent, check=True)
 
 

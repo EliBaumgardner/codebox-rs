@@ -1,0 +1,62 @@
+{
+ "method": "Each CLI was run once with the harness's flags and environment against a local server that recorded the request and answered HTTP 400; no model was called. Sizes are JSON characters. Request bodies are not kept: they hold the owner's ~/.codex/AGENTS.md and local paths.",
+ "routes": {
+  "codex-cli (cli_driver.rs CodexCliBackend flags), codex 0.178": {
+   "input_items": [
+    19823,
+    18147,
+    12018,
+    2575,
+    410,
+    2607,
+    143
+   ],
+   "total": 57288,
+   "fixed_excluding_prompt": 57145,
+   "prompt_cache_key_per_process": true,
+   "prompt_cache_options": false,
+   "includes_owner_AGENTS_md": true
+  },
+  "claude-cli (cli_driver.rs ClaudeCliBackend flags and claude_env_set(safe_mode=true)), claude 2.1.353": {
+   "system_chars": 1462,
+   "harness_system_prompt_chars_in_capture": 1260,
+   "sdk_line_chars": 62,
+   "tools": 0,
+   "messages_chars": 1434,
+   "environment_block_chars": 1390,
+   "cache_control_markers": 3,
+   "requests_sent": 8,
+   "note": "8 requests are retries after the 400 answer, alternating two model names; all have the same fixed part"
+  },
+  "gemini-cli 0.46.0": {
+   "captured": false,
+   "why": "With GOOGLE_GEMINI_BASE_URL and GEMINI_API_KEY set, the CLI used the stored Google sign-in and failed at account setup before sending a model request"
+  },
+  "Rig API routes (kernel_models.rs provide_api)": {
+   "wrapper_chars": 0,
+   "anthropic_cache_markers": "Withdrawn (prompt-cache-20261219): this read 'none', inferred from code. Captured on 2026-12-19 with a local server: rig-core 0.47.2 sends top-level cache_control {type: ephemeral} for claude-opus-5-5, claude-sonnet-5-5 and claude-sonnet-4-6 (catalog lists the short retention) and none for claude-haiku-5-5 (no retention data). See results/2026-12-19-prompt-cache.md.",
+   "openai_prompt_cache_key": "Captured 2026-12-19: Rig sends the agent id, a new UUID per app, before prompt-cache-20261219."
+  }
+ },
+ "luna_cli2_cache": {
+  "calls": 884,
+  "hits": 831,
+  "workers": 12
+ },
+ "lone_calls_20261219": {
+  "proposal-usage.json (4 calls)": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "rule proposer luna-1..5 cached_input_tokens": [
+   0,
+   0,
+   12416,
+   0,
+   0
+  ],
+  "luna-2..4 sent": "01:48:07, 01:48:15, 01:48:23"
+ }
+}

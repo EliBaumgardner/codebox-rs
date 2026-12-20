@@ -70,7 +70,12 @@ impl Plugin for RecoveryPlugin {
         )
         .add_systems(
             AgentPass,
-            (note_cut_off, ask_header_check, apply_boundary).in_set(ReviewSystems::Edit),
+            (
+                note_cut_off,
+                ask_header_check,
+                apply_boundary.after(crate::kernel_guardrails::PostEditFeedback),
+            )
+                .in_set(ReviewSystems::Edit),
         )
         .add_systems(
             AgentPass,

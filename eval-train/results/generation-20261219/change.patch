@@ -1,0 +1,18 @@
+--- a/crates/codebox-rig-adapter/src/cli_driver.rs
++++ b/crates/codebox-rig-adapter/src/cli_driver.rs
+@@ -804,6 +804,15 @@
+             append_rendered_message(&mut out, 0, &messages[0], true);
+             return out.trim_end().to_string();
+         }
++    }
++    if let Some(last) = messages.last()
++        && crate::kernel_response::is_request(last)
++        && messages.iter().any(|msg| {
++            matches!(msg, Message::Assistant { .. })
++                && crate::kernel_response::request_text(msg).contains("[POST_EDIT_CHECK]")
++        })
++    {
++        out.push_str("\nInspect the tool results and identify the failure. Make a targeted correction before reporting completion.\n");
+     }
+     out.push_str("## Conversation\n");
+     for (idx, msg) in messages.iter().enumerate() {

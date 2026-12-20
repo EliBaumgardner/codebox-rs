@@ -1,6 +1,26 @@
 # CodeBox evaluation and release history
 
+## December 19, 2026
+
+[Paired detection evidence](2026-12-19-precision.md). The original 45-family precision schedule detected five-point gains in 87.0% and 87.2% of simulations. The [all-area design](2026-12-19-acceptance.md) is retired. Its sample size applies only to that historical alternative.
+
+[Objective evaluator](2026-12-19-objectives.md). Reproduced the installed hold, exercised seven contracts and rejected the simulated delivery design at all five horizons. No new live calls.
+
+[One current Luna generation](2026-12-19-rrsi-luna.md). Luna proposed diagnosing a failed public check, correcting its cause and rerunning the check. The rule fixed 0 of 2 continued failures. Unchanged retries fixed 0. Even fixing all 4 unstarted cases would leave at most 4 wins, below the five required. Keep the parent. 1,551,624 tokens including the new parent record, proposal and both sides of live testing.
+
+[Prompt caching on every API route](2026-12-19-prompt-cache.md): the harness asks each provider for its cache through Rig's neutral options and stops rewriting early request text between calls; re-cuts of an early tool result on the local route fall from 13 of 13 calls to 5. Zero model tokens; no live hit rate measured. Corrects the earlier record's claim that Anthropic got no cache marker.
+
+[Fixing the proposal step: Luna writes situation rules](2026-12-19-rule-proposer.md): 4 of 4 Luna Low calls gave a usable rule first time (59,919 tokens); the rule-ready parent replays 286 of 286 stored runs identically, and Luna's rule reached exactly the 23 runs that entered its situation. No rule continued on the model.
+
+[One generation with Luna, judged from stored runs](2026-12-19-generation.md): the generated change altered no request in 286 stored runs and was held at zero test tokens; 62,600 proposal tokens. Void as a test: the proposal step was broken ([correction](2026-12-19-generation.md#correction-same-day-the-proposal-step-was-broken)).
+
 ## December 18, 2026
+
+[Live control: the unchanged harness continued from 30 saved states](2026-12-18-reach.md#live-control-on-luna): 26 kept their grade, 1,422,945 Luna tokens.
+
+[A promotion decision made from stored runs](2026-12-18-reach.md#third-addendum-same-day-a-complete-promotion-decision): free closing reports, the full rule and the next parent's record, built and checked without the model.
+
+[Judging a candidate only where it changes a request](2026-12-18-reach.md): zero-token replay of 286 stored runs through seven builds and a simulated generation cost. Offline only. See the [procedure](../guide/reach.md).
 
 [Guarded rebuild](2026-12-18-guarded-rebuild.md) includes the 48-family archive replay and the separate new-component comparison. See the [operator workflow](../guide/rebuild-operator.md).
 

@@ -262,11 +262,17 @@ def identity():
 
 
 def catalog(prompt):
-    """Only expose functions in the actual worker catalog before its first user turn."""
+    """Only expose functions in the actual worker catalog before its first user turn.
+
+    The heading is followed by any number of instruction lines, then one `- name(...)` line per tool.
+    A heading with no tool lines after it is a catalog this host cannot read: it fails instead of
+    sending the model a work order with no operations."""
     match = re.search(
-        r"(?m)^## Workspace Tools\n[^\n]*\n[^\n]*\n[^\n]*\n((?:- [^\n]*\n?)+)", prompt
+        r"(?m)^## Workspace Tools\n(?:(?!- )[^\n]*\n)*((?:- [^\n]*\n?)+)", prompt
     )
     if not match:
+        if re.search(r"(?m)^## Workspace Tools$", prompt):
+            raise ValueError("unreadable tool catalog")
         return {}
     return {
         line.split("(", 1)[0][2:]: line for line in match[1].splitlines() if "(" in line

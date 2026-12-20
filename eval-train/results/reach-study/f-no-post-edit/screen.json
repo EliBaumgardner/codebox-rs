@@ -1,0 +1,81 @@
+{
+  "build": {
+    "args": [
+      "--turn-profile",
+      "/worker/profile.toml"
+    ],
+    "binary": "/home/evaluator/runs/luna-cli2.9feElPeC/codebox-rig",
+    "free_close": true,
+    "keep_requests": false,
+    "mount_sha256": [
+      "0b16ed08f3b30d98db42d148a05c343f9f834f5caf3bba2b72846fb193381d53"
+    ],
+    "mounts": [
+      [
+        "/home/evaluator/runs/reach.Zu3ilBJx/profiles/no-post-edit.toml",
+        "/worker/profile.toml"
+      ]
+    ],
+    "record": true,
+    "sha256": "a172ea0857f5c483b3fefe53c654033d479ed03fd026117be371d24f63be8271"
+  },
+  "by_area": {
+    "api": {
+      "runs": 17,
+      "stored_failures": 5,
+      "stored_passes": 12
+    },
+    "audio": {
+      "runs": 16,
+      "stored_failures": 0,
+      "stored_passes": 16
+    },
+    "build": {
+      "runs": 20,
+      "stored_failures": 5,
+      "stored_passes": 15
+    },
+    "concurrency": {
+      "runs": 11,
+      "stored_failures": 1,
+      "stored_passes": 10
+    },
+    "plugin": {
+      "runs": 6,
+      "stored_failures": 2,
+      "stored_passes": 4
+    },
+    "ui": {
+      "runs": 13,
+      "stored_failures": 2,
+      "stored_passes": 11
+    }
+  },
+  "by_situation": {
+    "edit_public_fail": {
+      "families": 7,
+      "runs": 12,
+      "stored_failures": 3,
+      "stored_passes": 9,
+      "tokens": 723771
+    },
+    "edit_public_pass_finding": {
+      "families": 28,
+      "runs": 71,
+      "stored_failures": 12,
+      "stored_passes": 59,
+      "tokens": 2942939
+    }
+  },
+  "closing_reports_free": 236,
+  "errors": 0,
+  "identical": 203,
+  "live_tokens_one_continuation_each": 3666710,
+  "most_gain_points": 5.24,
+  "most_loss_points": 23.78,
+  "reach": 83,
+  "reach_share": 0.2902,
+  "resolved_without_model": 2,
+  "runs": 286,
+  "whole_run_tokens_same_runs": 8745155
+}

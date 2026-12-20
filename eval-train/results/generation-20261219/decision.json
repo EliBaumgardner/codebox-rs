@@ -1,0 +1,54 @@
+{
+  "alpha": 0.05,
+  "build": {
+    "args": [],
+    "binary": "/home/evaluator/runs/reach.Zu3ilBJx/gen1/g2/child/rig",
+    "free_close": true,
+    "keep_requests": true,
+    "mount_sha256": [],
+    "mounts": [],
+    "record": true,
+    "sha256": "ba4902c8a6d6f6516c4c6a243f74ac9873ad60d3827228f65199931b452cea4e"
+  },
+  "by_area": {
+    "api": {
+      "losses": 0,
+      "wins": 0
+    },
+    "audio": {
+      "losses": 0,
+      "wins": 0
+    },
+    "build": {
+      "losses": 0,
+      "wins": 0
+    },
+    "concurrency": {
+      "losses": 0,
+      "wins": 0
+    },
+    "plugin": {
+      "losses": 0,
+      "wins": 0
+    },
+    "ui": {
+      "losses": 0,
+      "wins": 0
+    }
+  },
+  "decision": "hold",
+  "live_tokens": 0,
+  "losses": 0,
+  "needed_net": 6,
+  "parent_tokens_per_pass": 42868,
+  "protected_losses": [],
+  "reasons": [
+    "net gain 0 runs, needs 6",
+    "sign test 1 above 0.05"
+  ],
+  "runs": 286,
+  "sign_p": 1.0,
+  "tokens_per_added_pass": null,
+  "tokens_per_pass": 42868,
+  "wins": 0
+}

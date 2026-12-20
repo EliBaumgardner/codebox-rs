@@ -1,0 +1,320 @@
+{
+  "ceiling_on_48": 0.20095076106829088,
+  "code": "8b934c1428a93818a2e23e157e692fbdd8e2bd83686db487080e2eaabaa1f502",
+  "comparisons": [
+    {
+      "case": "target",
+      "full_mean_families": 911.6592,
+      "new_policy": 0,
+      "original_at_equal_confirmation": 177,
+      "per_area": 8,
+      "saving": 0.043564524989162634,
+      "starts": 10000,
+      "stopped_mean_families": 871.9432
+    },
+    {
+      "case": "null",
+      "full_mean_families": 888.2928,
+      "new_policy": 0,
+      "original_at_equal_confirmation": 49,
+      "per_area": 8,
+      "saving": 0.022789782828364746,
+      "starts": 10000,
+      "stopped_mean_families": 868.0488
+    },
+    {
+      "case": "hidden",
+      "full_mean_families": 911.712,
+      "new_policy": 0,
+      "original_at_equal_confirmation": 178,
+      "per_area": 8,
+      "saving": 0.043610262890035445,
+      "starts": 10000,
+      "stopped_mean_families": 871.952
+    },
+    {
+      "case": "cumulative",
+      "full_mean_families": 911.6784,
+      "new_policy": 0,
+      "original_at_equal_confirmation": 185,
+      "per_area": 8,
+      "saving": 0.043581157566089046,
+      "starts": 10000,
+      "stopped_mean_families": 871.9464
+    },
+    {
+      "case": "target",
+      "full_mean_families": 25265.5104,
+      "new_policy": 9903,
+      "original_at_equal_confirmation": 10000,
+      "per_area": 4096,
+      "saving": 0.001086192187116919,
+      "starts": 10000,
+      "stopped_mean_families": 25238.0672
+    },
+    {
+      "case": "null",
+      "full_mean_families": 13301.9136,
+      "new_policy": 0,
+      "original_at_equal_confirmation": 0,
+      "per_area": 4096,
+      "saving": 0.7776353621782659,
+      "starts": 10000,
+      "stopped_mean_families": 2957.8752
+    },
+    {
+      "case": "hidden",
+      "full_mean_families": 25292.544,
+      "new_policy": 0,
+      "original_at_equal_confirmation": 0,
+      "per_area": 4096,
+      "saving": 0.7672790210427232,
+      "starts": 10000,
+      "stopped_mean_families": 5886.1056
+    },
+    {
+      "case": "cumulative",
+      "full_mean_families": 25275.3408,
+      "new_policy": 0,
+      "original_at_equal_confirmation": 152,
+      "per_area": 4096,
+      "saving": 0.7073870829864339,
+      "starts": 10000,
+      "stopped_mean_families": 7395.8912
+    }
+  ],
+  "frozen": "9b2912761a3492c3967bac77a73b0aa0ff8ab21f18e609623afef858ebc8da29",
+  "live": false,
+  "normalized_controls": {
+    "gain": {
+      "full": {
+        "charged": 76320,
+        "confirmation": "b4c186a79e0ff19cf08c09caaf7d2af0051b53331e358e62d7562ba28b49bc96",
+        "decision": "nominate",
+        "gains": {
+          "api": 205,
+          "audio": 205,
+          "build": 205,
+          "concurrency": 205,
+          "plugin": 205,
+          "ui": 205
+        },
+        "inherit": false,
+        "losses": {
+          "api": 0,
+          "audio": 0,
+          "build": 0,
+          "concurrency": 0,
+          "plugin": 0,
+          "ui": 0
+        },
+        "paired": {
+          "assigned": 24576,
+          "both_fail": 6126,
+          "both_pass": 17220,
+          "difference": 0.050048828125,
+          "incomplete": 0,
+          "interval": [
+            0.029725966554551637,
+            0.07037168969544837
+          ],
+          "loss": 0,
+          "win": 1230,
+          "zero_harm_upper": 0.00017828922481277765
+        },
+        "policy": "area-confirmation-v1",
+        "prices": {
+          "child": 24576,
+          "parent": 24576,
+          "root": 24576
+        },
+        "production": false,
+        "protected_losses": 0,
+        "root_net": {
+          "api": 205,
+          "audio": 205,
+          "build": 205,
+          "concurrency": 205,
+          "plugin": 205,
+          "ui": 205
+        }
+      },
+      "stopped": {
+        "charged": 76320,
+        "confirmation": "b4c186a79e0ff19cf08c09caaf7d2af0051b53331e358e62d7562ba28b49bc96",
+        "decision": "nominate",
+        "gains": {
+          "api": 205,
+          "audio": 205,
+          "build": 205,
+          "concurrency": 205,
+          "plugin": 205,
+          "ui": 205
+        },
+        "inherit": false,
+        "losses": {
+          "api": 0,
+          "audio": 0,
+          "build": 0,
+          "concurrency": 0,
+          "plugin": 0,
+          "ui": 0
+        },
+        "paired": {
+          "assigned": 24576,
+          "both_fail": 6126,
+          "both_pass": 17220,
+          "difference": 0.050048828125,
+          "incomplete": 0,
+          "interval": [
+            0.029725966554551637,
+            0.07037168969544837
+          ],
+          "loss": 0,
+          "win": 1230,
+          "zero_harm_upper": 0.00017828922481277765
+        },
+        "policy": "area-confirmation-v1",
+        "prices": {
+          "child": 24576,
+          "parent": 24576,
+          "root": 24576
+        },
+        "production": false,
+        "protected_losses": 0,
+        "root_net": {
+          "api": 205,
+          "audio": 205,
+          "build": 205,
+          "concurrency": 205,
+          "plugin": 205,
+          "ui": 205
+        }
+      }
+    },
+    "loss": {
+      "full": {
+        "charged": 76320,
+        "confirmation": "b4c186a79e0ff19cf08c09caaf7d2af0051b53331e358e62d7562ba28b49bc96",
+        "decision": "hold",
+        "gains": {
+          "api": 0,
+          "audio": 205,
+          "build": 205,
+          "concurrency": 205,
+          "plugin": 205,
+          "ui": 205
+        },
+        "inherit": false,
+        "losses": {
+          "api": 205,
+          "audio": 0,
+          "build": 0,
+          "concurrency": 0,
+          "plugin": 0,
+          "ui": 0
+        },
+        "paired": {
+          "assigned": 24576,
+          "both_fail": 6331,
+          "both_pass": 17015,
+          "difference": 0.033365885416666664,
+          "incomplete": 0,
+          "interval": [
+            0.013043023846218301,
+            0.053688746987115024
+          ],
+          "loss": 205,
+          "win": 1025,
+          "zero_harm_upper": null
+        },
+        "policy": "area-confirmation-v1",
+        "prices": {
+          "child": 24576,
+          "parent": 24576,
+          "root": 24576
+        },
+        "production": false,
+        "protected_losses": 0,
+        "root_net": {
+          "api": -205,
+          "audio": 205,
+          "build": 205,
+          "concurrency": 205,
+          "plugin": 205,
+          "ui": 205
+        }
+      },
+      "stopped": {
+        "charged": 14160,
+        "decision": "hold",
+        "families_read": 4720,
+        "inherit": false,
+        "reason": "unattainable area requirement: api",
+        "unstarted": 20720
+      }
+    },
+    "protected": {
+      "full": {
+        "charged": 76320,
+        "confirmation": "b4c186a79e0ff19cf08c09caaf7d2af0051b53331e358e62d7562ba28b49bc96",
+        "decision": "hold",
+        "gains": {
+          "api": 205,
+          "audio": 205,
+          "build": 205,
+          "concurrency": 205,
+          "plugin": 205,
+          "ui": 205
+        },
+        "inherit": false,
+        "losses": {
+          "api": 0,
+          "audio": 0,
+          "build": 0,
+          "concurrency": 0,
+          "plugin": 0,
+          "ui": 0
+        },
+        "paired": {
+          "assigned": 24576,
+          "both_fail": 6126,
+          "both_pass": 17220,
+          "difference": 0.050048828125,
+          "incomplete": 0,
+          "interval": [
+            0.029725966554551637,
+            0.07037168969544837
+          ],
+          "loss": 0,
+          "win": 1230,
+          "zero_harm_upper": 0.00017828922481277765
+        },
+        "policy": "area-confirmation-v1",
+        "prices": {
+          "child": 24576,
+          "parent": 24576,
+          "root": 24576
+        },
+        "production": false,
+        "protected_losses": 96,
+        "root_net": {
+          "api": 205,
+          "audio": 205,
+          "build": 205,
+          "concurrency": 205,
+          "plugin": 205,
+          "ui": 205
+        }
+      },
+      "stopped": {
+        "charged": 3,
+        "decision": "hold",
+        "families_read": 1,
+        "inherit": false,
+        "reason": "protected loss",
+        "unstarted": 25439
+      }
+    }
+  }
+}

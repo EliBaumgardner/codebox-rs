@@ -375,6 +375,7 @@ fn the_derivation_is_one_event_of_the_trace_with_its_tokens_and_its_reply() {
         response: None,
         models,
         choice: SCRIPTED.to_string(),
+        session_id: None,
     };
 
     let output = run_on_kernel(

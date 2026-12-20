@@ -1,0 +1,50 @@
+{
+ "note": "Characters of the request body Codex 0.178 sent to a local capture server (no model call). Item 0 tools, 1 base instructions, 2 skills/permissions/tools, 3 multi_agent_role, 4 multi_agent_mode, 5 global AGENTS.md and environment, 6 the prompt.",
+ "sizes": {
+  "control": {
+   "meaning": "the evaluation route as run (profile brief)",
+   "tools_and_items_chars": [
+    16814,
+    18147,
+    12018,
+    2575,
+    410,
+    2629,
+    4453
+   ],
+   "total_chars": 59211,
+   "fixed_chars": 54758,
+   "prompt_cache_key_per_process": true
+  },
+  "lean": {
+   "meaning": "source_draft switches applied to the worker",
+   "tools_and_items_chars": [
+    16814,
+    372,
+    4277,
+    2575,
+    410,
+    2026,
+    4453
+   ],
+   "total_chars": 33092,
+   "fixed_chars": 28639,
+   "prompt_cache_key_per_process": true
+  },
+  "trim": {
+   "meaning": "source_draft switches plus include_permissions_instructions=false",
+   "tools_and_items_chars": [
+    18645,
+    191,
+    224,
+    2575,
+    410,
+    2026,
+    4453
+   ],
+   "total_chars": 30689,
+   "fixed_chars": 26236,
+   "prompt_cache_key_per_process": true
+  }
+ }
+}

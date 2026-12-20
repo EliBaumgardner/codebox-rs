@@ -424,7 +424,23 @@ fn shared_tool_limit(
         return usize::MAX;
     }
 
-    limit
+    settled_limit(limit)
+}
+
+/// `limit` lowered to the nearest step of a ladder whose steps are a factor of the square root of two apart.
+///
+/// The exact shared limit falls a little with every new tool result, and each fall re-cuts every result already
+/// shortened, so the request changes near its start on every call and no provider's prefix cache is reused past
+/// that point. On the ladder the limit holds still until it has fallen by about 30%, so a shortened result is
+/// sent with the same text call after call and is re-cut only when the limit reaches the next step. The cost
+/// is up to that 30% less of a long result than the exact limit allowed.
+fn settled_limit(limit: usize) -> usize {
+    if limit == 0 {
+        return 0;
+    }
+    let power = 1usize << (usize::BITS - 1 - limit.leading_zeros());
+    let between = (power as u128 * 1_414_213_562 / 1_000_000_000) as usize;
+    if between <= limit { between } else { power }
 }
 
 fn shorten_results(message: &Message, limit: usize) -> Option<Message> {
@@ -877,6 +893,42 @@ mod tests {
         assert_ne!(*shared.messages()[2], messages[2]);
         assert_eq!(*local.messages()[2], messages[2]);
         assert_eq!(*saved.messages()[2], messages[2]);
+    }
+
+    #[test]
+    fn the_shared_limit_rests_on_steps_so_a_shortened_result_keeps_its_text_between_calls() {
+        assert_eq!(settled_limit(0), 0);
+        assert_eq!(settled_limit(1), 1);
+        assert_eq!(settled_limit(4096), 4096);
+        assert_eq!(settled_limit(5792), 5792);
+        assert_eq!(settled_limit(5791), 4096);
+        assert_eq!(settled_limit(8191), 5792);
+
+        let name = ToolName::new("read").unwrap();
+        let mut messages = vec![Message::user("keep this")];
+        let mut first_texts = Vec::new();
+        for step in 0..16 {
+            let id = format!("r{step}");
+            messages.push(Message::Assistant(AssistantMessage::new(vec![
+                AssistantContent::tool_call(id.clone(), name.clone(), json!({"path": id})),
+            ])));
+            let body = format!("{step}:{}", "x".repeat(3000));
+            messages.push(Message::tool_result(CallId::from_wire(&id), name.clone(), body));
+            let saved = rig_core::conversation::Conversation::from_messages(messages.clone());
+            let mut view = saved.request_view();
+            fit_tool_text(&mut view, (Some("system"), None), ToolTextBudget::Shared(12_000));
+            let result = view.messages()[2].results().next().unwrap();
+            let ToolResultContent::Text(text) = &result.content[0] else {
+                panic!()
+            };
+            first_texts.push(text.text.clone());
+        }
+        let shortened = first_texts.iter().filter(|text| text.contains("shortened")).count();
+        let changes = first_texts.windows(2).filter(|pair| pair[0] != pair[1]).count();
+        // With the exact limit this result is re-cut on all 13 calls that shorten it (measured 2026-12-19);
+        // on the ladder only when the limit reaches a step: 3002, 2896, 2048, 1448, 1024, 724.
+        assert_eq!(shortened, 13, "the budget must cut the early result");
+        assert!(changes <= 5, "the first result was re-cut {changes} times in 15 calls");
     }
 
     #[test]

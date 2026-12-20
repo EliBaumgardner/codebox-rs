@@ -38,6 +38,10 @@ pub struct TurnProfileOverride {
     pub subagent_route: Option<SubagentRoute>,
     #[serde(default)]
     pub active_guardrails: Option<Vec<String>>,
+    /// Situation rules (`when.<situation> = "message"`): a message the model reads on entering a situation.
+    /// See `kernel_situation`.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub situation_rules: std::collections::BTreeMap<String, String>,
 }
 
 fn default_max_turns() -> usize {
@@ -57,6 +61,7 @@ impl Default for TurnProfileOverride {
             permission_mode: None,
             subagent_route: None,
             active_guardrails: None,
+            situation_rules: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -66,6 +71,27 @@ impl TurnProfileOverride {
     pub fn from_toml_str(raw: &str) -> Result<Self> {
         let mut cfg = Self::default();
         for (idx, line) in raw.lines().enumerate() {
+            if let Some((k, v)) = line.split_once('=')
+                && let Some(name) = k.trim().strip_prefix("when.")
+            {
+                // A rule's message is a quoted string that may hold `#` and `=`; \n and \" are its escapes.
+                anyhow::ensure!(
+                    crate::kernel_situation::SITUATIONS.contains(&name),
+                    "unknown situation `{name}` at line {}; known: {}",
+                    idx + 1,
+                    crate::kernel_situation::SITUATIONS.join(", ")
+                );
+                let v = v.trim();
+                anyhow::ensure!(
+                    v.len() >= 2 && v.starts_with('"') && v.ends_with('"'),
+                    "a situation rule's message must be one quoted string, at line {}",
+                    idx + 1
+                );
+                let text = v[1..v.len() - 1].replace("\\n", "\n").replace("\\\"", "\"");
+                anyhow::ensure!(!text.trim().is_empty(), "empty situation rule at line {}", idx + 1);
+                cfg.situation_rules.insert(name.to_string(), text);
+                continue;
+            }
             let trimmed = line.split('#').next().unwrap_or("").trim();
             if trimmed.is_empty() || trimmed.starts_with('[') {
                 continue;
@@ -128,7 +154,7 @@ impl TurnProfileOverride {
                 }
                 unknown => {
                     anyhow::bail!(
-                        "unknown turn-profile key `{unknown}` at line {}; known keys: max_turns, source_first, deduplicate_reads, edit_reserve_tokens, require_edit, retain_restart_reads, mode, permission_mode, subagent_route, active_guardrails",
+                        "unknown turn-profile key `{unknown}` at line {}; known keys: max_turns, source_first, deduplicate_reads, edit_reserve_tokens, require_edit, retain_restart_reads, mode, permission_mode, subagent_route, active_guardrails, when.<situation>",
                         idx + 1
                     );
                 }
@@ -454,6 +480,23 @@ impl HarnessConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_profile_names_situation_rules_with_any_text_in_one_quoted_string() {
+        let cfg = TurnProfileOverride::from_toml_str(concat!(
+            "edit_reserve_tokens = 804 # a comment\n",
+            "when.edit_public_fail = \"Read check #2's output = first.\\nThen \\\"fix\\\" it.\"\n",
+        ))
+        .unwrap();
+        assert_eq!(cfg.edit_reserve_tokens.map(|v| v.get()), Some(804));
+        assert_eq!(
+            cfg.situation_rules.get("edit_public_fail").map(String::as_str),
+            Some("Read check #2's output = first.\nThen \"fix\" it.")
+        );
+        assert!(TurnProfileOverride::from_toml_str("when.somewhere = \"x\"").is_err());
+        assert!(TurnProfileOverride::from_toml_str("when.edit_unchecked = unquoted").is_err());
+        assert!(TurnProfileOverride::from_toml_str("when.edit_unchecked = \"  \"").is_err());
+    }
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("codebox-dir-{name}-{}", std::process::id()));

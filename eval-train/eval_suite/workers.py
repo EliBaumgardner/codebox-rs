@@ -90,6 +90,26 @@ def _stop(proc, name):
             pass
 
 
+class _Watchdog(threading.Thread):
+    """Calls `expire` once `timeout` seconds have passed on the worker's clock: real time plus the
+    replaying meter's current offset."""
+
+    def __init__(self, timeout, expire, offset):
+        super().__init__(daemon=True)
+        self.timeout, self.expire, self.offset = timeout, expire, offset
+        self.stopped = threading.Event()
+        self.began = time.monotonic()
+
+    def run(self):
+        while not self.stopped.wait(0.25):
+            if time.monotonic() - self.began + self.offset() >= self.timeout:
+                self.expire()
+                return
+
+    def cancel(self):
+        self.stopped.set()
+
+
 def _exchange(proc, proxy, prompts, timeout, checkpoint):
     """The container has no network. Forward only the fixed endpoint over stdio."""
     proc.stdin.write(json.dumps(prompts).encode() + b"\n")
@@ -232,6 +252,10 @@ def solve(config, arm, work, prompts, evidence, *, controller_meter=None):
                 limits["CODEBOX_EPISODE_TOKENS"] = str(config["token_cap"])
         if "shell_timeout" in config:
             limits["CODEBOX_EVAL_SHELL_SECONDS"] = str(config["shell_timeout"])
+        if getattr(meter, "clock_offset", None) is not None and "CODEBOX_EVAL_FINISH_BY" in limits:
+            # A replaying meter keeps the worker's deadlines on the stored run's time.
+            limits["CODEBOX_EVAL_CLOCK_FILE"] = "/work/logs/clock" if image else str(logs / "clock")
+            meter.start_clock(int(limits["CODEBOX_EVAL_FINISH_BY"]))
         env.update(limits)
         if image:
             cmd = _docker(name, work) + [
@@ -284,7 +308,10 @@ def solve(config, arm, work, prompts, evidence, *, controller_meter=None):
                 _stop(proc, name)
 
             transport_failed = False
-            timer = threading.Timer(timeout, expire)
+            if getattr(meter, "clock_offset", None) is not None:
+                timer = _Watchdog(timeout, expire, meter.clock_offset)
+            else:
+                timer = threading.Timer(timeout, expire)
             timer.start()
             try:
                 if image:

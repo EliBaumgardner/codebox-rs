@@ -1,0 +1,10 @@
+{
+ "mechanism": "For a later request after an edit with a failed public check, add a concise instruction to inspect the tool results, identify the failure, and make a targeted correction before reporting completion. This changes only follow-up prompts for that observed state.",
+ "evidence": "c492bbf98818e471",
+ "prediction": "The model may make a corrective edit on the later request instead of stopping after the failed check; the trace would show another edit and a subsequent check.",
+ "alternative": "The failure may come from an approach that cannot be repaired with the available tools or context, so the model may repeat the edit or explain the failure without changing the result.",
+ "falsifier": "On continued runs from this state, the prompt change produces no increase in successful repairs, or causes enough regressions elsewhere to erase the gain.",
+ "risk": "A generic correction instruction could prompt unnecessary edits or repeated attempts, including when the check failure is unrelated to the code change.",
+ "cost": "Changes rendered text only for later requests after a failed public check; no new model call, tool, permission, or check.",
+ "component": "transcript"
+}

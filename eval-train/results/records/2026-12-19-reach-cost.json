@@ -1,0 +1,92 @@
+{
+  "id": "2026-12-19-reach-cost",
+  "date": "2026-12-19",
+  "decision": "reach-cost-20261219",
+  "sessions": [
+    "claude 975cbfc4"
+  ],
+  "question": "How can the token cost of testing a candidate situation rule be cut without raising false acceptance, and does any zero-token fact narrow the clean-pass situation?",
+  "kind": "simulation",
+  "workload": {
+    "name": "286 stored unchanged Luna Low runs (December 16 adapter record); the 238 that entered edit_public_pass_clean, 43 of them failed",
+    "families": 48,
+    "attempts_per_arm": 2000,
+    "exposed": true
+  },
+  "solver": "none",
+  "arms": [
+    {
+      "name": "useful rule (+6.22 points), clean-pass situation, all reached runs continued",
+      "passes": 2000,
+      "attempts": 2000,
+      "tokens": 4810349
+    },
+    {
+      "name": "useful rule, staged sampled test",
+      "passes": 2000,
+      "attempts": 2000,
+      "tokens": 3410987
+    },
+    {
+      "name": "rule with no effect, all reached runs continued",
+      "passes": 0,
+      "attempts": 2000,
+      "tokens": 4539237
+    },
+    {
+      "name": "rule with no effect, exact stopping",
+      "passes": 0,
+      "attempts": 2000,
+      "tokens": 724165
+    },
+    {
+      "name": "rule hiding a 5-point loss in one area, all reached runs (acceptance)",
+      "passes": 369,
+      "attempts": 2000,
+      "tokens": 4828611
+    },
+    {
+      "name": "rule hiding a 5-point loss in one area, staged sampled test (acceptance)",
+      "passes": 418,
+      "attempts": 2000,
+      "tokens": 2134420
+    }
+  ],
+  "comparison": {
+    "test": "reach_sim.py, 2,000 seeds per case, true effects drawn from stored outcomes and the December 18 same-state control; facts scored by AUC leaving each family out, family-resampled intervals",
+    "effect": "exact stopping cuts a no-effect rule from 4.54M to 0.72M tokens with no decision change; sampling cuts a useful rule from 4.81M to 3.41M and adds about 2.5 points to the acceptance of a hidden one-area loss (18.4% to 20.9%); no zero-token fact separates clean-pass failures (best by family 0.54 to 0.62 AUC)",
+    "p": null,
+    "noise": "one same-state control of 30 runs (December 18)"
+  },
+  "verdict": "adopted",
+  "summary": "The proposer is told each situation's test price, and reach.py continue --sequential stops exactly and can sample passes (useful rule 4.81M to 3.41M tokens, no-effect rule 4.54M to 0.72M); fixed input per call is 57,145 characters on codex-cli (26,236 trimmed), about 1,450 on claude-cli and none on API routes, and changing it or the caching needs a new stored record; no zero-token fact narrows the clean-pass situation, whose failures repeat one untested stated requirement per family.",
+  "limits": [
+    "Simulated from stored outcomes; no staged test has been run on the model.",
+    "The fixed rule already accepts a hidden one-area loss 17 to 23% of the time in the clean-pass situation; sampling adds about 2.5 points.",
+    "Why lone Luna calls mostly miss the cache is unresolved: 1 of 9 lone calls hit against 831 of 884 calls in a 12-worker study; a new prompt_cache_key per Codex process, the number of machines holding the prefix and load are not separated. The earlier claim that hits need concurrent processes is withdrawn.",
+    "The Gemini CLI fixed input and llama-server prefix reuse were not measured. (Corrected by prompt-cache-20261219: Rig already sent the Anthropic cache marker for catalogued models.)",
+    "Every Luna evaluation call on the Mac includes the owner's ~/.codex/AGENTS.md; not removed.",
+    "The fact search covers one model, one record and 17 families with a failure.",
+    "The stored record is the December 16 adapter's, not the current state-aware route."
+  ],
+  "planning": "A clean-pass rule now costs about 0.7M tokens to reject and 3.4M to accept; a narrower situation needs a token-spending requirement reader measured first against the 43 stored failures (within-family AUC at least 0.70).",
+  "artifacts": [
+    "results/2026-12-19-reach-cost.md",
+    "results/reach-cost-20261219/situation-prices.json",
+    "results/reach-cost-20261219/sim-entered.json",
+    "results/reach-cost-20261219/sim-first.json",
+    "results/reach-cost-20261219/sim-sample-protected.json",
+    "results/reach-cost-20261219/sim-slack1.json",
+    "results/reach-cost-20261219/request-sizes.json",
+    "results/reach-cost-20261219/facts.jsonl",
+    "results/reach-cost-20261219/facts_extract.py",
+    "results/reach-cost-20261219/facts_analyze.py",
+    "results/reach-cost-20261219/facts_probe.py",
+    "results/reach-cost-20261219/facts_probe.jsonl",
+    "reach.py",
+    "reach_noise.py",
+    "reach_sim.py",
+    "rrsi/rules.py",
+    "rule_generation.py"
+  ]
+}

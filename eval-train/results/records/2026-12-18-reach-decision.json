@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-18-reach-decision",
+  "date": "2026-12-18",
+  "decision": "reach-promotion-rule-20261218",
+  "sessions": [
+    "claude a64060d7"
+  ],
+  "question": "Can the whole promotion decision (baseline, candidate runs, area recheck, protected families, price rule, the next parent's baseline) be made from stored runs, and what does it then cost?",
+  "kind": "simulation",
+  "workload": {
+    "name": "286 stored unchanged Luna Low attempts replayed with closing reports answered without the model, then 2,000 simulated whole decisions per case",
+    "families": 48,
+    "attempts_per_arm": 286,
+    "exposed": true
+  },
+  "solver": "none",
+  "arms": [
+    {
+      "name": "runs graded the same after a closing report answered without the model",
+      "passes": 282,
+      "attempts": 286,
+      "tokens": 8745155
+    },
+    {
+      "name": "new record reproduced by replay",
+      "passes": 286,
+      "attempts": 286
+    },
+    {
+      "name": "useful no-edit rule accepted by the whole rule",
+      "passes": 1445,
+      "attempts": 2000,
+      "tokens": 1005535
+    },
+    {
+      "name": "useful rule that costs one area five points, accepted by the whole rule",
+      "passes": 53,
+      "attempts": 2000
+    },
+    {
+      "name": "same rule accepted by the gain test alone",
+      "passes": 917,
+      "attempts": 2000
+    }
+  ],
+  "comparison": {
+    "test": "reach.py decide: net gain of 2 points with a one-sided sign test at 0.05, no area losing two runs net, no loss in an always-passed family, an added pass costing at most two parent passes; each reached passed run continued twice",
+    "effect": "stored tokens 13460914 to 8745155 with closing reports free; simulated tokens per candidate 736997 to 1561423 for the whole decision against about 39.5 million for one 840-repair comparison",
+    "p": null,
+    "noise": "variation of the unchanged harness from the same saved state is not measured; the simulation takes it as zero where no edit was saved or the edit passed cleanly"
+  },
+  "verdict": "inconclusive",
+  "summary": "The whole promotion decision now runs from stored runs: closing reports cost no tokens (35% fewer tokens per test repair, 4 of 286 grades changed), one candidate was decided at zero tokens, and the simulated decision costs 0.7 to 1.6 million tokens with a hidden one-area loss accepted 0 to 2.6% of the time; nothing has run on the model.",
+  "limits": [
+    "No model was called.",
+    "Same-state variation of the unchanged harness is assumed, not measured.",
+    "Rules acting after a flagged design rule or a failed public check are almost never accepted.",
+    "A candidate that changes the first request saves nothing.",
+    "The added-pass price rule replaces a rule of the current system and is a proposal.",
+    "The 48 families are exposed development work."
+  ],
+  "planning": "Run the unchanged-harness control from about 30 saved states (ceiling 2 million tokens) to set the area and protected allowances, then one candidate end to end.",
+  "artifacts": [
+    "results/2026-12-18-reach.md",
+    "guide/reach.md",
+    "results/reach-study/free-close.json",
+    "results/reach-study/cost-full-lower.json",
+    "results/reach-study/cost-full-upper.json",
+    "reach.py",
+    "reach_cost.py",
+    "reach_selftest.py"
+  ]
+}

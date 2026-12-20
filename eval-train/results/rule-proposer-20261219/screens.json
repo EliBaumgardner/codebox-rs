@@ -1,0 +1,143 @@
+{
+ "inert": {
+  "build": {
+   "args": [],
+   "binary": "/home/evaluator/runs/reach.Zu3ilBJx/rules1/rig",
+   "free_close": true,
+   "keep_requests": true,
+   "mount_sha256": [],
+   "mounts": [],
+   "record": false,
+   "sha256": "e86a9466174237cdf7fe5336f26cc33dbfecf24259bb6b961ae08486041b2d02"
+  },
+  "runs": 286,
+  "errors": 0,
+  "identical": 286,
+  "reach": 0,
+  "most_gain_points": 0.0,
+  "most_loss_points": 0.0,
+  "live_tokens_one_continuation_each": 0,
+  "by_situation": {}
+ },
+ "probe-edit_public_fail": {
+  "build": {
+   "args": [
+    "--turn-profile",
+    "/worker/profile.toml"
+   ],
+   "binary": "/home/evaluator/runs/reach.Zu3ilBJx/rules1/rig",
+   "free_close": true,
+   "keep_requests": true,
+   "mount_sha256": [
+    "91d6ca5dd4e06d9f87f426e143383d344230313af8ebbe0fa57c2aa0a8ef6446"
+   ],
+   "mounts": [
+    [
+     "/home/evaluator/runs/reach.Zu3ilBJx/rules1/probe-edit_public_fail.toml",
+     "/worker/profile.toml"
+    ]
+   ],
+   "record": false,
+   "sha256": "e86a9466174237cdf7fe5336f26cc33dbfecf24259bb6b961ae08486041b2d02"
+  },
+  "runs": 286,
+  "errors": 0,
+  "identical": 263,
+  "reach": 23,
+  "most_gain_points": 2.8,
+  "most_loss_points": 5.24,
+  "live_tokens_one_continuation_each": 1096898,
+  "by_situation": {
+   "edit_public_fail": {
+    "families": 11,
+    "runs": 23,
+    "stored_failures": 8,
+    "stored_passes": 15,
+    "tokens": 1096898
+   }
+  }
+ },
+ "probe-edit_public_pass_clean": {
+  "build": {
+   "args": [
+    "--turn-profile",
+    "/worker/profile.toml"
+   ],
+   "binary": "/home/evaluator/runs/reach.Zu3ilBJx/rules1/rig",
+   "free_close": true,
+   "keep_requests": true,
+   "mount_sha256": [
+    "271da0d80086a4cdfff5518f4f1cb6b5364f4ba2ea9bdf14f84c53d8b6272629"
+   ],
+   "mounts": [
+    [
+     "/home/evaluator/runs/reach.Zu3ilBJx/rules1/probe-edit_public_pass_clean.toml",
+     "/worker/profile.toml"
+    ]
+   ],
+   "record": false,
+   "sha256": "e86a9466174237cdf7fe5336f26cc33dbfecf24259bb6b961ae08486041b2d02"
+  },
+  "runs": 286,
+  "errors": 0,
+  "identical": 47,
+  "reach": 239,
+  "most_gain_points": 15.03,
+  "most_loss_points": 68.53,
+  "live_tokens_one_continuation_each": 414244,
+  "by_situation": {
+   "edit_public_pass_clean": {
+    "families": 48,
+    "runs": 232,
+    "stored_failures": 42,
+    "stored_passes": 190,
+    "tokens": 227758
+   },
+   "edit_public_pass_finding": {
+    "families": 4,
+    "runs": 7,
+    "stored_failures": 1,
+    "stored_passes": 6,
+    "tokens": 186486
+   }
+  }
+ },
+ "luna-1": {
+  "build": {
+   "args": [
+    "--turn-profile",
+    "/worker/profile.toml"
+   ],
+   "binary": "/home/evaluator/runs/reach.Zu3ilBJx/rules1/rig",
+   "free_close": true,
+   "keep_requests": true,
+   "mount_sha256": [
+    "35199a56d941d78405af4f92a8088199378f05afc14cb130fa06c4b9fffb62b3"
+   ],
+   "mounts": [
+    [
+     "/home/evaluator/runs/reach.Zu3ilBJx/rules1/luna-1.toml",
+     "/worker/profile.toml"
+    ]
+   ],
+   "record": false,
+   "sha256": "e86a9466174237cdf7fe5336f26cc33dbfecf24259bb6b961ae08486041b2d02"
+  },
+  "runs": 286,
+  "errors": 0,
+  "identical": 263,
+  "reach": 23,
+  "most_gain_points": 2.8,
+  "most_loss_points": 5.24,
+  "live_tokens_one_continuation_each": 1096898,
+  "by_situation": {
+   "edit_public_fail": {
+    "families": 11,
+    "runs": 23,
+    "stored_failures": 8,
+    "stored_passes": 15,
+    "tokens": 1096898
+   }
+  }
+ }
+}

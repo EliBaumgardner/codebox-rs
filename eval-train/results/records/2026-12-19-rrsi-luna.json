@@ -1,0 +1,62 @@
+{
+  "id": "2026-12-19-rrsi-luna",
+  "date": "2026-12-19",
+  "decision": "luna-rule-live-20261219",
+  "sessions": [
+    "codex 01a29099"
+  ],
+  "question": "Can a Luna-written situation rule earn inheritance on the current recheck bench?",
+  "kind": "live",
+  "workload": {
+    "name": "C++ repairs across six areas",
+    "families": 48,
+    "attempts_per_arm": "1 per family for the parent, then 2 continuations",
+    "exposed": true
+  },
+  "solver": "GPT-6 Luna Low",
+  "arms": [
+    {
+      "name": "Current parent",
+      "passes": 34,
+      "attempts": 48,
+      "wrong": 14,
+      "missing": 0,
+      "tokens": 1321440
+    },
+    {
+      "name": "Rule on continued failures",
+      "passes": 0,
+      "attempts": 2,
+      "tokens": 91989
+    },
+    {
+      "name": "Same-state unchanged retries",
+      "passes": 0,
+      "attempts": 2,
+      "tokens": 122886
+    }
+  ],
+  "comparison": {
+    "test": "Fixed one-sided paired sign test at 0.05, exact stop when no remaining outcome can qualify",
+    "effect": "Three further edits across two repairs, no new verified pass and no loss of a stored pass",
+    "p": null,
+    "noise": "Both unchanged retries failed. One hit the six-call limit and its recovered files failed both grades."
+  },
+  "verdict": "no_gain",
+  "summary": "Luna proposed diagnosing a failed public check, correcting its cause and rerunning the check. The rule fixed 0 of 2 continued failures. Unchanged retries fixed 0. Even fixing all 4 unstarted cases would leave at most 4 wins, below the five required. Keep the parent. 1,551,624 tokens including the new parent record, proposal and both sides of live testing.",
+  "limits": [
+    "The stopped comparison gives no complete child score. One attempt per family does not measure repeatability.",
+    "The signed release differs from the desktop. No release or transfer claim.",
+    "Supersedes the earlier run status only. The rule-proposal checks remain valid, and the Rust-window attempt remains void."
+  ],
+  "planning": "Verify stable-parent and use the saved replies only where identical. Do not repeat this rule.",
+  "artifacts": [
+    "results/2026-12-19-rrsi-luna.md",
+    "results/2026-12-19-rrsi-luna/evidence.json",
+    "results/2026-12-19-rrsi-luna/limit-audit.json"
+  ],
+  "supersedes": [
+    "2026-12-19-rule-proposer",
+    "2026-12-19-generation"
+  ]
+}

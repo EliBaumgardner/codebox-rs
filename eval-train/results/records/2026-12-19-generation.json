@@ -1,0 +1,60 @@
+{
+  "id": "2026-12-19-generation",
+  "date": "2026-12-19",
+  "decision": "reach-generation-void-20261219",
+  "sessions": [
+    "claude 29ca9ac3"
+  ],
+  "question": "Does one Luna-written harness change, judged only on the stored runs where it changes a request, earn inheritance?",
+  "kind": "live",
+  "workload": {
+    "name": "286 stored unchanged Luna Low runs replayed through the generated build",
+    "families": 48,
+    "attempts_per_arm": 286,
+    "exposed": true
+  },
+  "solver": "GPT-6 Luna Low as proposer; no solver call",
+  "arms": [
+    {
+      "name": "stored runs whose requests the generated build left identical",
+      "passes": 286,
+      "attempts": 286,
+      "tokens": 0
+    },
+    {
+      "name": "proposals that produced a change with any effect on a request",
+      "passes": 0,
+      "attempts": 2,
+      "tokens": 62600
+    }
+  ],
+  "comparison": {
+    "test": "reach.py decide: net gain of 6 runs with a one-sided sign test at 0.05, no area losing two runs net, no loss in an always-passed family, an added pass costing at most two parent passes",
+    "effect": "reach 0 of 286 runs; the generated condition can never be true, so no request changed",
+    "p": 1.0,
+    "noise": null
+  },
+  "verdict": "inconclusive",
+  "summary": "Void as a test: the step that asks Luna for a change was broken (one empty edit, one edit that is dead code), so nothing about the harness or the reach test was measured; 62,600 proposal tokens.",
+  "limits": [
+    "Not a test of the harness: the generated change was dead code.",
+    "The proposer saw one 1,594-character source window, no types, no compiler and no replay result, and nothing reviewed its edit before the build.",
+    "The stored record was made with the December 16 test adapter; 34 of its failures are no-edit runs that the state-aware adapter already removed.",
+    "No candidate was continued on the model; that step is still untested.",
+    "The 48 families are exposed development work."
+  ],
+  "planning": "Two unusable edits in two rounds means the proposal step is broken: stop there. A generation needs a proposer that is shown the zero-token replay of its change before it is accepted, a rule surface where a change reaches one situation, and a stored record from the current Luna test route.",
+  "artifacts": [
+    "results/2026-12-19-generation.md",
+    "results/generation-20261219/evidence.json",
+    "results/generation-20261219/idea-1.json",
+    "results/generation-20261219/idea-2.json",
+    "results/generation-20261219/change.patch",
+    "results/generation-20261219/screen.json",
+    "results/generation-20261219/decision.json",
+    "results/generation-20261219/proposal-usage.json",
+    "results/generation-20261219/propose_run.py",
+    "results/generation-20261219/gen_build.py",
+    "guide/reach.md"
+  ]
+}

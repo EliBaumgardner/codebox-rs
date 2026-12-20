@@ -95,6 +95,9 @@ pub struct KernelRun {
     pub models: Models,
     /// The `vendor/model` the agent uses.
     pub choice: String,
+    /// The session the run belongs to. On an API route every agent's calls share one prompt-cache key derived
+    /// from it, across the session's prompts; with none, Rig keys each agent's calls by the agent's id.
+    pub session_id: Option<String>,
 }
 
 impl KernelRun {
@@ -143,6 +146,7 @@ impl KernelRun {
             response,
             models,
             choice,
+            session_id: Some(session_id.to_string()),
         })
     }
 }
@@ -157,7 +161,12 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
         response,
         models,
         choice,
+        session_id,
     } = run;
+    if !config.provider.is_cli_driver() && !config.provider.is_bridge() {
+        crate::kernel_cache::SessionCache::for_model(&models, &choice, session_id.as_deref())
+            .add_to(app);
+    }
     if config.provider.provider == "openai" && config.provider.model == "coder" {
         app.insert_resource(crate::kernel_recovery::LocalContinuation {
             retain_reads: config.turn_profile_override.retain_restart_reads,
@@ -165,7 +174,6 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
     }
     if config.turn_profile_override.deduplicate_reads {
         app.insert_resource(crate::read_references::ReadReferences {
-            preserve_prefix: config.provider.is_cli_driver() || config.provider.is_bridge(),
             savings: crate::ReadSavings::default(),
         })
         .add_systems(
@@ -175,6 +183,17 @@ pub fn add_harness(app: &mut App, run: KernelRun, tokio: Handle) {
                 .after(fit_requests),
         );
     }
+    // Keep the same schedule with and without a rule. Registering another system only
+    // for the child can reorder unrelated checks in the model's input.
+    app.insert_resource(crate::kernel_situation::SituationRules(
+        config.turn_profile_override.situation_rules.clone(),
+    ))
+    .add_systems(
+        AgentPass,
+        crate::kernel_situation::apply_rules
+            .in_set(PrepareSystems::Fit)
+            .before(fit_requests),
+    );
     let prompted = config.clone();
     app.add_plugins((AgentPlugin, SessionLogPlugin))
         .insert_resource(SessionStore::new(MemoryStore::default()))
@@ -264,10 +283,7 @@ fn bound_worker_shell(app: &mut App, seconds: u64, finish_by: Option<u64>) {
                 continue;
             }
             let args = &mut request.call.function.arguments;
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default();
-            let allowance = shell_allowance(seconds, finish_by, now.as_secs());
+            let allowance = shell_allowance(seconds, finish_by, crate::eval_clock::now_secs());
             let timeout = args.entry("timeout_secs").or_insert(json!(allowance));
             if timeout.is_null()
                 || timeout
@@ -1222,11 +1238,7 @@ impl RequestLimits {
     }
 
     fn available_output(&self) -> u64 {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
-
-        self.timed_output(now.as_secs())
+        self.timed_output(crate::eval_clock::now_secs())
     }
 
     /// Whether the episode has room for a request that calls a tool and the request that follows its result.
@@ -1319,7 +1331,7 @@ fn reference_reads(
         let Some(history) = &mut call.history else {
             continue;
         };
-        let saved = crate::read_references::replace_duplicates(history, stats.preserve_prefix);
+        let saved = crate::read_references::replace_duplicates(history);
         if saved.references == 0 {
             continue;
         }
@@ -1858,6 +1870,7 @@ pub(crate) async fn run_with_driver(
         response: None,
         models: Models(connector),
         choice,
+        session_id: Some(session_id.to_string()),
     };
     let (session_id, prompt) = (session_id.to_string(), prompt.to_string());
     tokio::task::spawn_blocking(move || run_on_kernel(run, &session_id, &prompt, None, tokio))

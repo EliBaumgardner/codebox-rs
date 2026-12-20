@@ -1,0 +1,22 @@
+{
+  "decision": "insufficient",
+  "dispatch": false,
+  "required_confirmation": 24576,
+  "required_protected": 96,
+  "required_screen": 768,
+  "resources": {
+    "available_tokens": 0,
+    "feasible": false,
+    "min_wins_per_area": 8,
+    "required_per_area": 4240,
+    "reservation": 15264000000,
+    "shortfall": {
+      "api": 4232,
+      "audio": 4232,
+      "build": 4232,
+      "concurrency": 4232,
+      "plugin": 4232,
+      "ui": 4232
+    }
+  }
+}

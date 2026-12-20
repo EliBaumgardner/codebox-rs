@@ -72,6 +72,7 @@ fn first_edit_budget_respects_policy_history_and_recorded_changes() {
             response: None,
             models,
             choice: SCRIPTED.into(),
+            session_id: None,
         };
         run_on_kernel(
             run,

@@ -1,0 +1,14 @@
+{
+  "checks": 2,
+  "edits": [
+    "critical_routes.hpp"
+  ],
+  "grade": "fail",
+  "handoff": "call_limit",
+  "key": "critical_routes.0.A",
+  "matched": 6,
+  "raw_error": "repair call limit reached",
+  "tokens": 106528,
+  "trace_matched": true,
+  "unissued": 7
+}

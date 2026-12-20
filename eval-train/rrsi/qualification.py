@@ -40,6 +40,22 @@ def version():
             "luna/completion.py",
             "luna/lifetime.py",
             "rrsi/qualification.py",
+            "rrsi/__main__.py",
+            "rrsi/bench_pair.py",
+            "drive_rrsi.py",
+            "rrsi/acceptance.py",
+            "rrsi/acceptance_study.py",
+            "rrsi/objectives.py",
+            "rrsi/case_selection.py",
+            "rrsi/objective_fixtures.py",
+            "reach.py",
+            "reach_kernel.py",
+            "callrecord.py",
+            "luna_reach.py",
+            "rule_generation.py",
+            "rrsi_gen.py",
+            "rrsi/rules.py",
+            "objective_report.py",
             "rrsi/simulation.py",
             "rrsi/planning.py",
             "rrsi/selectors/__init__.py",
@@ -414,3 +430,72 @@ def refinement_check(rows, spec, policy):
         if lane["stops"] and x["case"] not in ("invalid", "overrun", "expensive"):
             failures.add("incomplete evidence")
     return sorted(failures)
+
+def shadow_design():
+    """Development stress only. Use new seeds for any independent qualification."""
+    from .objectives import seal
+    return seal(dict(version=version(), horizons=list(sim.HORIZONS), starts=512, families=48,
+                     scenarios=["target", "null", "hidden", "protected", "cost_only", "expensive",
+                                "missing", "slow_loss", "dormant"],
+                     base=34/48, minimum=.02, discordance=45/135, limit=12000, seed=20261219092,
+                     scope="delivery development", authority=False))
+
+
+def _upper(count, n, tail):
+    """One-sided binomial limit by inverting the lower tail."""
+    from math import comb
+    if count == n:
+        return 1.
+    lo, hi = 0., 1.
+    choose = [comb(n, k) for k in range(count+1)]
+    for _ in range(48):
+        p = (lo+hi)/2
+        if sum(c*p**i*(1-p)**(n-i) for i, c in enumerate(choose)) > tail:
+            lo = p
+        else:
+            hi = p
+    return hi
+
+
+def _shadow_cell(args):
+    from collections import Counter
+    design, h, name = args
+    n = design["starts"]
+    tail = .05/(2 * len(design["horizons"]) * len(design["scenarios"]))
+    counts = Counter()
+    for i in range(n):
+        counts.update(sim.objective_trial(design, h, name, f'{design["seed"]}/{h}/{name}/{i}'))
+    return f"{h}/{name}", dict(counts, first=counts["first"], any_unsafe=counts["any_unsafe"], starts=n,
+                               sensitivity_lower=1-_upper(n-counts["first"], n, tail),
+                               risk_upper=_upper(counts["any_unsafe"], n, tail))
+
+
+def shadow_evaluate(lock, expected):
+    from .objectives import verify
+    design = verify(lock, expected)
+    if lock != shadow_design():
+        raise ValueError("stale or amended development design")
+    cells = [(design, h, name) for h in design["horizons"] for name in design["scenarios"]]
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        rows = dict(pool.map(_shadow_cell, cells))
+    failures = [k for k, r in rows.items() if
+                (r["sensitivity_lower"] < .8 if k.endswith("/target") else r["risk_upper"] > .05)]
+    return dict(design=lock, results=rows, failed=failures, qualified=False, dispatch=False,
+                status="development hold" if failures else "independent qualification required")
+
+def acceptance_study(args):
+    """Freeze once, check development selection, then use disjoint final samples."""
+    from . import acceptance_study as study
+    from .objectives import save, verify
+
+    if args.phase == "freeze":
+        result = study.design()
+    else:
+        lock = read(args.design)
+        verify(lock, args.digest)
+        if args.phase == "develop":
+            result = study.develop(lock, args.jobs)
+        else:
+            result = study.qualify(lock,read(args.development),args.selection,args.jobs)
+    save(args.out, result)
+    return {k: result[k] for k in ("sha256","selected","failed","delivery_simulation_passed") if k in result}

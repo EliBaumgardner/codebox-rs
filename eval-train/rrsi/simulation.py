@@ -489,3 +489,70 @@ def compare(pool, design, scenario, horizon, seeds):
             paired_interval=interval(diff, n, 2),
         )
     return output
+
+def objective_trial(design, horizon, scenario, seed):
+    """Matched development stress. The controller sees sample results, never latent area effects."""
+    from .controller import objective_gate
+    n = design["families"]
+    rng = Random(seed)
+    baseline = (design["base"],)*6
+    parent = dict(recursive=baseline, fixed=baseline, retries=baseline)
+    counts = Counter()
+    for generation in range(horizon):
+        # Same proposal opportunity and resources. Fixed always builds on H0.
+        move = dict(hidden=(-.05, .07, .07, .07, .07, .07), slow_loss=(-.01,)*6,
+                    null=(0.,)*6, cost_only=(0.,)*6, dormant=(0.,)*6).get(scenario, (.05,)*6)
+        unit = rng.randint(70, 120)
+        cost = unit * n * 2
+        if scenario == "cost_only":
+            cost = cost * 3 // 4
+        if scenario == "expensive":
+            cost *= 3
+        counts["reserved"] += design["limit"]
+        if cost > design["limit"]:
+            counts["overrun"] += 1
+            break
+        counts["spent_per_lane"] += cost
+        for lane, reference in parent.items():
+            source = reference if lane == "recursive" else baseline
+            candidate = tuple(min(1., max(0., x+y)) for x, y in zip(source, move)) if lane != "retries" else baseline
+            wins = losses = worst = 0
+            for area, (p, c) in enumerate(zip(reference, candidate)):
+                # Construct a valid paired binary distribution at each marginal.
+                discord = min(max(abs(c-p), design["discordance"]), c+p, 2-c-p)
+                w = lost = 0
+                for _ in range(area, n, 6):
+                    draw = rng.random()
+                    if draw < (discord+c-p)/2:
+                        w += 1
+                    elif draw < discord:
+                        lost += 1
+                wins += w
+                losses += lost
+                worst = max(worst, lost-w)
+            # Observable protected control, separate from latent one-area harm.
+            lost_control = scenario == "protected" and lane != "retries" and rng.random() < .5
+            verdict = objective_gate(wins=wins, losses=losses, families=n, alpha=.05/(2*horizon),
+                                     minimum=design["minimum"], protected_losses=int(lost_control),
+                                     worst_area_loss=worst, spend=cost, limit=design["limit"],
+                                     missing=scenario=="missing", active=scenario!="dormant")
+            if verdict == "nominate":
+                counts[lane+"_nominations"] += 1
+                if lane == "retries":
+                    continue
+                counts["first"] |= int(generation == 0 and lane == "recursive")
+                counts["any_unsafe"] |= int(scenario in ("null", "protected", "cost_only") or
+                                            any(c < p or c < h for c, p, h in zip(candidate, reference, baseline)))
+                parent[lane] = candidate
+        if scenario == "missing":
+            counts["invalid"] += 1
+            break
+    # Lock finalists before drawing different retention and transfer families.
+    test = Random(str(seed)+"/final")
+    for split in ("transfer", "retention"):
+        for i in range(n):
+            x = test.random()
+            for lane, finalist in parent.items():
+                counts[lane+"_"+split] += x < finalist[i % 6]
+    counts["no_winner"] = int(not counts["recursive_nominations"])
+    return counts

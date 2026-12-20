@@ -1,0 +1,24 @@
+286 stored runs, pass rate 0.720, 47066 tokens per whole run, need 6 net passes
+situation                  effect             reach   gain |  accept    tokens | whole accept    tokens
+no_tool_call               no change             34   0.00 |   0.000   1011000 |        0.295   7410758
+no_tool_call               weak                  34   1.77 |   0.406   1240001 |        0.477   7440784
+no_tool_call               useful                34   4.80 |   0.999   1421500 |        0.807   7502535
+no_tool_call               useful, some harm     34   4.75 |   0.999   1416849 |        0.815   7473359
+no_tool_call               harmful               34   0.00 |   0.000   1008358 |        0.268   7392027
+edit_public_fail           no change             23  -0.04 |   0.005    620863 |        0.233   6785986
+edit_public_fail           weak                  23   0.36 |   0.017    711946 |        0.280   6778570
+edit_public_fail           useful                23   0.96 |   0.127    955307 |        0.398   6791548
+edit_public_fail           useful, some harm     23   0.67 |   0.059    844094 |        0.323   6798567
+edit_public_fail           harmful               23  -0.53 |   0.001    505838 |        0.190   6806744
+edit_public_pass_finding   no change             66   0.00 |   0.003   2041515 |        0.237   6758522
+edit_public_pass_finding   weak                  66   0.62 |   0.013   2385013 |        0.273   6774977
+edit_public_pass_finding   useful                66   1.57 |   0.095   3119597 |        0.480   6809655
+edit_public_pass_finding   useful, some harm     66   0.82 |   0.013   2422236 |        0.333   6770051
+edit_public_pass_finding   harmful               66  -1.93 |   0.000   1420164 |        0.115   6791093
+edit_public_pass_clean     no change            159  -0.01 |   0.000   2306630 |        0.285   6790260
+edit_public_pass_clean     weak                 159   1.33 |   0.294   2678374 |        0.372   6777827
+edit_public_pass_clean     useful               159   3.63 |   0.994   2870329 |        0.688   6804439
+edit_public_pass_clean     useful, some harm    159   1.38 |   0.206   2650799 |        0.505   6823608
+edit_public_pass_clean     harmful              159  -4.79 |   0.000   1562787 |        0.022   6795223
+reach {"tokens_per_candidate": 1659660, "tokens_per_generation": 8177150, "of_which_drift_canary": 392160, "of_which_transfer_share": 1146350, "accepted_per_candidate": 0.2114, "accepted_with_gain_at_least_threshold": 0.1496, "accepted_with_smaller_gain": 0.0614, "accepted_with_no_gain_or_harm": 0.0004, "tokens_per_accepted_real_gain": 13669593, "tokens_25_generations": 204428759, "tokens_100_generations": 817715035}
+whole_runs {"tokens_per_candidate": 6953827, "tokens_per_generation": 27815307, "accepted_per_candidate": 0.3697, "accepted_with_gain_at_least_threshold": 0.1155, "accepted_with_smaller_gain": 0.172, "accepted_with_no_gain_or_harm": 0.0823, "tokens_per_accepted_real_gain": 60206291, "tokens_25_generations": 695382665, "tokens_100_generations": 2781530660}

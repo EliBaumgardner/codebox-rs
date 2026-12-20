@@ -101,6 +101,7 @@ fn kernel_run(
         response: None,
         models: Models(connector),
         choice,
+        session_id: None,
     }
 }
 
@@ -118,6 +119,7 @@ fn scripted_run(
         response: None,
         models,
         choice: SCRIPTED.to_string(),
+        session_id: None,
     }
 }
 
@@ -1163,6 +1165,7 @@ fn local_context_restarts_keep_work_and_charge_each_cutoff_once() {
         response: None,
         models,
         choice: SCRIPTED.to_string(),
+        session_id: None,
     };
     let output = run_on_kernel(
         run,

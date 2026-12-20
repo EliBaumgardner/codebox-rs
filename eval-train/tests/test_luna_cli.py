@@ -56,6 +56,27 @@ def test_actions_do_not_invent_or_repair_arguments():
     assert cli_host.decode_action('{"text":"Done.","tool_calls":[]}') == "Done."
 
 
+CATALOG_TOOLS = (
+    "- read(path: string) — Read a file\n"
+    "- edit(path: string, edits: array) — Edit a file\n"
+    "- shell(command: string) — Run a command\n"
+)
+
+
+@pytest.mark.parametrize("notes", [3, 4, 0, 6])
+def test_catalog_reads_tools_after_any_number_of_instruction_lines(notes):
+    # December 17 builds wrote three lines under the heading, December 19 builds four.
+    lines = "".join(f"Instruction line {i}.\n" for i in range(notes))
+    prompt = "## System Instructions\nBe careful.\n\n## Workspace Tools\n" + lines + CATALOG_TOOLS + "\n## Conversation\n"
+    assert list(cli_host.catalog(prompt)) == ["read", "edit", "shell"]
+
+
+def test_catalog_with_a_heading_and_no_readable_tools_fails():
+    assert cli_host.catalog("No catalog here.\n") == {}
+    with pytest.raises(ValueError):
+        cli_host.catalog("## Workspace Tools\nUse tools.\n* read(path) — Read\n")
+
+
 @pytest.mark.parametrize("ok", [False, True])
 def test_public_relay_uses_only_named_sources(tmp_path, ok):
     work = tmp_path / "project"

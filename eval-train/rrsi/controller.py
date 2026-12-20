@@ -1000,3 +1000,136 @@ def run(spec, calibration_dir, out):
         return journal.finish(
             dict(**final, states=states, rounds={k: len(v) for k, v in history.items()})
         )
+
+
+def objective_gate(*, wins, losses, families, alpha, minimum, protected_losses,
+                   worst_area_loss, spend, limit, missing, active):
+    """Fixed-look development screen. No early acceptance, transfer or parent authority."""
+    from reach import sign_p
+    from math import ceil, log2
+    if not (0 < alpha <= .05 and 0 < minimum <= 1 and families > 0 and min(wins, losses) >= 0):
+        return "invalid"
+    if missing or spend is None or spend < 0 or wins + losses > families:
+        return "invalid"
+    if protected_losses or worst_area_loss >= 2:
+        return "reject"
+    if not active or spend > limit or families < ceil(-log2(alpha)):
+        return "insufficient"
+    if wins-losses < max(1, round(minimum*families)) or sign_p(wins, losses) > alpha:
+        return "hold"
+    return "nominate"
+
+
+def shadow_claim(lock, expected, pairs):
+    """One set of assigned, independent family pairs, including inactive cases."""
+    from . import objectives as obj
+    from collections import Counter
+    frozen = obj.verify(lock, expected)
+    policy = frozen["bindings"]
+    name = frozen["objective"]
+    if frozen["missing"] or not pairs:
+        return dict(decision="insufficient", missing=frozen["missing"], inherit=False)
+    schedule = policy["schedule"]
+    if type(schedule["opportunities"]) is not int or schedule["opportunities"] < 1:
+        raise ValueError("invalid error allocation")
+    if not policy["limits"].get("reservation"):
+        return dict(decision="insufficient", missing=["reservation"], inherit=False)
+    limits = policy["limits"]
+    obj.reserve(limits["reservation"], limits["ceiling"])
+    if limits["paired"] > limits["reservation"]["parent"] + limits["reservation"]["child"]:
+        raise ValueError("insufficient contingency for the paired assignment")
+    if set(policy["schedule"]["families"]) != {p["family"] for p in pairs}:
+        raise ValueError("assignment drift")
+    margins = policy["margins"]
+    alpha = .05 / policy["schedule"]["opportunities"]
+    if len(pairs) != len(set(policy["schedule"]["families"])):
+        raise ValueError("duplicate family")
+    for pair in pairs:
+        if schedule["assignments"].get(pair["family"]) != {k: pair[k] for k in ("area", "stratum", "protected", "state")}:
+            raise ValueError("changed case or protection")
+    if name in ("logging", "guard", "tool"):
+        return deterministic_contract(name, pairs, policy)
+    if not set(policy["schedule"].get("strata", [])) <= {p.get("stratum") for p in pairs}:
+        return dict(decision="insufficient", reason="missing stratum", inherit=False)
+    area, endpoint, quality = Counter(), [], []
+    protected = active = 0
+    prices = [[], []]
+    seen = set()
+    for pair in pairs:
+        parent, child = pair["parent"], pair["child"]
+        for i, arm in enumerate((parent, child)):
+            if (arm.get("status") not in ("observed", "reject", "inactive") or not pair["state"]
+                    or arm["attempt"] in seen or arm["state"] != pair["state"]):
+                return dict(decision="invalid", inherit=False)
+            seen.add(arm["attempt"])
+            prices[i].append(arm["cost"]["value"])
+        if not child["preservation"]["value"] or not parent["preservation"]["value"]:
+            return dict(decision="reject", family=pair["family"], inherit=False)
+        active += child["activation"]["value"]
+        row = dict(family=pair["family"], parent=parent["task_outcome"]["value"],
+                   child=child["task_outcome"]["value"])
+        quality.append(row)
+        area[pair["area"]] += int(row["parent"])-int(row["child"])
+        protected += pair["protected"] and not row["child"]
+        endpoint.append(dict(family=pair["family"], parent=parent["behavior"]["value"],
+                             child=child["behavior"]["value"]))
+    if name == "efficiency":
+        endpoint = [dict(family=row["family"], parent=p < c, child=c < p)
+                    for row, p, c in zip(quality, *prices)]
+    primary = obj.paired_counts(endpoint, alpha)
+    preservation = obj.paired_counts(quality, alpha)
+    decision = objective_gate(wins=primary["win"], losses=primary["loss"], families=len(pairs),
+                              alpha=alpha, minimum=margins["effect"], protected_losses=protected,
+                              worst_area_loss=max(area.values()), spend=sum(map(sum, prices)),
+                              limit=policy["limits"]["paired"], missing=False, active=active)
+    if name == "efficiency":
+        saving = (sum(prices[0])-sum(prices[1])) / len(pairs)
+        if margins["saving"] <= 0:
+            raise ValueError("missing resource margin")
+        if saving < margins["saving"] and decision == "nominate":
+            decision = "hold"
+    if name != "delivery" and decision == "nominate" and preservation["interval"][0] <= -margins["quality"]:
+        decision = "insufficient"
+    return dict(decision=decision, primary=primary, quality=preservation, active=active,
+                arm_spend=list(map(sum, prices)),
+                per_delivery=[sum(prices[i])/count if count else None for i, count in enumerate(
+                    [sum(row[side] for row in quality) for side in ("parent", "child")])],
+                inherit=False, production=False)
+
+
+def deterministic_contract(name, pairs, policy):
+    required = {
+        "logging": {"cancellation", "retry", "success", "denial", "restart"},
+        "guard": {"prohibited", "allowed", "repeat", "bypass"},
+        "tool": {"valid", "invalid", "stale", "partial", "duplicate", "wrong_directory"},
+    }[name]
+    verdict = dict(inherit=False, production=False, objective=name)
+    missing = required - {p["stratum"] for p in pairs}
+    fixed = []
+    spend = 0
+    for p in pairs:
+        before, after = p["parent"], p["child"]
+        for arm in (before, after):
+            if (arm["status"] in ("invalid", "unexposed") or not p["state"] or arm["state"] != p["state"]
+                    or before["attempt"] == after["attempt"]):
+                return dict(verdict, decision="invalid")
+            spend += arm["cost"]["value"]
+        if after["status"] != "observed" or before["task_outcome"] != after["task_outcome"]:
+            return dict(verdict, decision="reject", case=p["family"])
+        if before["status"] == "reject":
+            fixed.append(p["family"])
+    if missing or not fixed or spend > policy["limits"]["paired"]:
+        return dict(verdict, decision="insufficient", missing=sorted(missing))
+    return dict(verdict, decision="verified within scope", fixed=fixed, spend=spend)
+
+
+def confirm_delivery(lock, expected, rows):
+    """Evaluate a preassigned independent confirmation panel. No dispatch or promotion."""
+    from . import acceptance, objectives
+
+    spec = objectives.verify(lock, expected)
+    if spec["policy"] != "area-confirmation-v1" or spec["version"] != qualification.version():
+        raise ValueError("wrong acceptance policy or implementation")
+    nominated = acceptance.audited_panel(rows, spec["schedule"], n=spec["per_area"],
+        horizon=spec["horizon"], round_index=spec["round"], ceiling=spec["ceiling"])
+    return dict(nominated, policy=spec["policy"], confirmation=expected, production=False)

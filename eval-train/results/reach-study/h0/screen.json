@@ -1,0 +1,19 @@
+{
+  "build": {
+    "args": [],
+    "binary": "/home/evaluator/runs/luna-cli2.9feElPeC/codebox-rig",
+    "mount_sha256": [],
+    "mounts": [],
+    "sha256": "a172ea0857f5c483b3fefe53c654033d479ed03fd026117be371d24f63be8271"
+  },
+  "by_situation": {},
+  "errors": 0,
+  "identical": 286,
+  "live_tokens_one_continuation_each": 0,
+  "most_gain_points": 0.0,
+  "most_loss_points": 0.0,
+  "reach": 0,
+  "reach_share": 0.0,
+  "runs": 286,
+  "whole_run_tokens_same_runs": 13460914
+}

@@ -1,0 +1,58 @@
+{
+  "id": "2026-12-19-prompt-cache",
+  "date": "2026-12-19",
+  "decision": "prompt-cache-20261219",
+  "sessions": [
+    "claude 975cbfc4"
+  ],
+  "question": "Does every API route ask its provider for the prompt cache, and does request fitting stop rewriting the early part of a request between calls?",
+  "kind": "simulation",
+  "workload": {
+    "name": "one-turn kernel runs against a local server that records and refuses each request (no model), and a 16-call synthetic history on the local route's shared tool-text budget",
+    "families": 0,
+    "attempts_per_arm": 13,
+    "exposed": false
+  },
+  "solver": "none",
+  "arms": [
+    {
+      "name": "Anthropic models sent the cache marker, rig-core defaults (Opus 5.5, Sonnet 5.5, Sonnet 4.6, Haiku 5.5)",
+      "passes": 3,
+      "attempts": 4
+    },
+    {
+      "name": "Anthropic models sent the cache marker, with the session cache step (Haiku 5.5, Opus 5.5, Sonnet 4.6)",
+      "passes": 3,
+      "attempts": 3
+    },
+    {
+      "name": "calls that re-cut the first shortened tool result, exact shared limit",
+      "passes": 13,
+      "attempts": 13
+    },
+    {
+      "name": "calls that re-cut the first shortened tool result, stepped limit",
+      "passes": 5,
+      "attempts": 13
+    }
+  ],
+  "comparison": {
+    "test": "captured request bodies per provider (tests/prompt_cache.rs) with the step turned off and on; re-cut count on the same history with the exact and the stepped limit",
+    "effect": "the marker now reaches Anthropic models whose catalog entry has no retention data; OpenAI gets one key per session instead of one per app; re-cuts of an early tool result fall from 13 of 13 calls to 5",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "adopted",
+  "summary": "API routes now ask for the prompt cache through Rig's neutral options (marker on Anthropic, session key on OpenAI, nothing extra on Gemini and llama-server); read references keep the earlier copy on every route; the local route's shared tool-text limit moves in steps. Rig already sent the marker for catalogued Claude models and a per-app key, contrary to the earlier record.",
+  "limits": [
+    "No live provider hit rate or cost was measured.",
+    "llama-server prefix reuse on the local route is unmeasured; a pinned id_slot was not built.",
+    "The 286-run Luna replay was not rerun; it is expected unchanged because command-line routes get no options and already kept the earlier read.",
+    "Local-coder stored runs with shortened tool output, and API-route runs with duplicate-read removal on, no longer replay byte for byte.",
+    "The first call of a session still differs in layout from later calls."
+  ],
+  "planning": "Before claiming a cache saving on any route, measure cached-input tokens on a live provider with the session key against a new key per app.",
+  "artifacts": [
+    "results/2026-12-19-prompt-cache.md"
+  ]
+}

@@ -1,5 +1,17 @@
 # Operating the recursive C++ harness study
 
+**December 19, reach-cost-20261219.** Before proposing, write the situation prices with `rule_generation.py facts BANK OUT --need 6` and pass `--ceiling N` to `propose`; continue a screened rule with `reach.py continue --sequential` (exact stopping) and `--sample-passes` to sample the passes ([result](../results/2026-12-19-reach-cost.md), [procedure](reach.md#testing-a-rule-for-fewer-tokens-december-19)). No zero-token fact narrows the clean-pass situation.
+
+**December 19, rule-proposer-20261219.** Proposals for a reach generation are situation rules: `rule_generation.py propose` with `rrsi.rules.evidence` of the parent's bank, then `reach.py replay` and `screen` with `--rig-arg=--turn-profile --rig-arg=/worker/profile.toml --mount <profile>:/worker/profile.toml` on the rule-ready parent ([result](../results/2026-12-19-rule-proposer.md)). `rrsi/propose.py` stays held for reach generations.
+
+**December 19, reach-generation-20261219.** [One generation with Luna](../results/2026-12-19-generation.md) ran through the [reach procedure](reach.md#first-generation-december-19): held at zero test tokens because the generated change altered no request. **Void as a test** (`reach-generation-void-20261219`): the proposal step was broken. Do not run `rrsi/propose.py` for a reach generation until the [faults](../results/2026-12-19-generation.md#correction-same-day-the-proposal-step-was-broken) are closed. Live search stays held.
+
+**December 19, plan only.** [Cutting the cost of a generation](generation-cost.md): research on reducing evaluation tokens across generations and the one-time first-generation checks, and a phased plan to run reach on any model, the local coder first. Nothing has run; no decision.
+
+**December 18, reach-promotion-rule-20261218.** The [whole promotion decision](reach.md#the-whole-promotion-decision) can be made from stored runs: `reach.py replay --free-close`, `decide` and `inherit`. Offline only; live search stays held.
+
+**December 18, reach-evaluation-20261218.** Before spending solver tokens on a candidate, [replay the stored runs through it](reach.md) to see which runs it can affect and the most it can gain. [Results and limits](../results/2026-12-18-reach.md). Offline only; live search stays held.
+
 **December 18, guarded-rebuild-20261218.** The [opt-in rebuild route](rebuild-operator.md) increased historical verified deliveries from 111 to 120 of 144 with six distinct repairs. Both routes passed six new component checks. [Results, costs and limitations](../results/2026-12-18-guarded-rebuild.md) cover replay, stronger tests and desktop drift. Retain H0 and the live hold.
 
 **December 18, rrsi-effort-20261218.** [Staged evaluation and public checks](effort.md) cut modeled work while retaining previous decisions. [The results](../results/2026-12-18-effort.md) separate detection, scripted recovery and actual improvement. Keep live search held.

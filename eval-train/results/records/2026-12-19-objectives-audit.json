@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-19-objectives-audit",
+  "date": "2026-12-19",
+  "decision": "objective-shadow-20261219",
+  "sessions": [
+    "codex 01a290f1"
+  ],
+  "question": "Did the historical recovery rule reach the intended cases and resolve either observed failure?",
+  "kind": "reanalysis",
+  "workload": {
+    "name": "Decision 89, six exposed failures from 48 families",
+    "families": 48,
+    "attempts_per_arm": "Two continued assertion cases and four unstarted cases",
+    "exposed": true
+  },
+  "solver": "Luna Low archive only",
+  "arms": [
+    {
+      "name": "Rule resolved",
+      "passes": 0,
+      "attempts": 2
+    },
+    {
+      "name": "Retry resolved",
+      "passes": 0,
+      "attempts": 2
+    }
+  ],
+  "comparison": {
+    "test": "Verified historical replay, evidence and outcome coverage",
+    "effect": "Six exact triggers, two assertion pairs, zero compiler pairs",
+    "p": null,
+    "noise": null
+  },
+  "verdict": "inconclusive",
+  "summary": "The staged controller reproduced the historical hold and 1,551,624 tokens. No new calls or parent change.",
+  "limits": [
+    "One exposed rule. Four unstarted comparisons, missing handoff on one capped control, no independent tool observer in the archived worker."
+  ],
+  "artifacts": [
+    "results/2026-12-19-objectives.md",
+    "results/2026-12-19-objectives/design.json",
+    "results/2026-12-19-objectives/study.json",
+    "results/2026-12-19-objectives/report.json",
+    "guide/objectives.md"
+  ]
+}

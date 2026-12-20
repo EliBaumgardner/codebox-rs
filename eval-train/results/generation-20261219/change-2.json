@@ -1,0 +1,7 @@
+{
+ "component": "transcript",
+ "edit": {
+  "before": "    if messages.len() == 1\n        && let Some(Message::User { content }) = messages.first()\n    {\n        let is_plain_text = content.iter().all(|c| matches!(c, UserContent::Text(_)));\n        if is_plain_text {\n            append_rendered_message(&mut out, 0, &messages[0], true);\n            return out.trim_end().to_string();\n        }\n    }",
+  "after": "    if messages.len() == 1\n        && let Some(Message::User { content }) = messages.first()\n    {\n        let is_plain_text = content.iter().all(|c| matches!(c, UserContent::Text(_)));\n        if is_plain_text {\n            append_rendered_message(&mut out, 0, &messages[0], true);\n            return out.trim_end().to_string();\n        }\n    }\n    if let Some(last) = messages.last()\n        && crate::kernel_response::is_request(last)\n        && messages.iter().any(|msg| {\n            matches!(msg, Message::Assistant { .. })\n                && crate::kernel_response::request_text(msg).contains(\"[POST_EDIT_CHECK]\")\n        })\n    {\n        out.push_str(\"\\nInspect the tool results and identify the failure. Make a targeted correction before reporting completion.\\n\");\n    }"
+ }
+}

@@ -1,0 +1,1 @@
+active_guardrails = ["moved_block", "orphaned_caller", "tests_delegation", "shell_writes", "post_edit_checks", "reply_paths"]

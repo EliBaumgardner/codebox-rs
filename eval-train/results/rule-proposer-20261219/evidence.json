@@ -1,0 +1,51 @@
+{
+ "situations": [
+  {
+   "situation": "tools_no_edit",
+   "means": "Tools ran (reads, searches, commands) and no file has been edited yet.",
+   "runs_a_rule_reaches": 4,
+   "stored_failures_in_reach": 0,
+   "stored_passes_at_risk": 4,
+   "families": 4,
+   "unchanged_harness_continued_again": "continued again from this state on December 18: 1 of 2 stored passes failed"
+  },
+  {
+   "situation": "edit_unchecked",
+   "means": "A file was edited and the public check (sh check.sh) has not run since.",
+   "runs_a_rule_reaches": 2,
+   "stored_failures_in_reach": 1,
+   "stored_passes_at_risk": 1,
+   "families": 2,
+   "unchanged_harness_continued_again": "not measured"
+  },
+  {
+   "situation": "edit_public_fail",
+   "means": "The public check ran after the last edit and failed.",
+   "runs_a_rule_reaches": 23,
+   "stored_failures_in_reach": 8,
+   "stored_passes_at_risk": 15,
+   "families": 11,
+   "unchanged_harness_continued_again": "continued again from this state on December 18: 3 of 8 stored passes failed and 0 of 2 stored failures passed"
+  },
+  {
+   "situation": "edit_public_pass_finding",
+   "means": "The public check passed after the last edit, and the edit's own post-edit check reported a design-rule finding.",
+   "runs_a_rule_reaches": 71,
+   "stored_failures_in_reach": 12,
+   "stored_passes_at_risk": 59,
+   "families": 28,
+   "unchanged_harness_continued_again": "continued again from this state on December 18: the grade held in 18 of 18 runs"
+  },
+  {
+   "situation": "edit_public_pass_clean",
+   "means": "The public check passed after the last edit and no finding was reported. Without a rule the next request only asks for the closing report.",
+   "runs_a_rule_reaches": 238,
+   "stored_failures_in_reach": 43,
+   "stored_passes_at_risk": 195,
+   "families": 48,
+   "unchanged_harness_continued_again": "not continued: without a rule the harness only asks for the closing report here, so the saved files and grade are already final"
+  }
+ ],
+ "total_runs": 286,
+ "failures_no_rule_can_reach": 34
+}

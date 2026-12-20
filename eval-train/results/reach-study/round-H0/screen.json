@@ -1,0 +1,19 @@
+{
+  "build": {
+    "args": [],
+    "binary": "/home/evaluator/runs/round.95WaXrnY/H0/rig",
+    "mount_sha256": [],
+    "mounts": [],
+    "sha256": "4d1db0e2c21957a4124d31ee89d751a8efc5fc9a7cb7532a15af34b7ce76f1ec"
+  },
+  "by_situation": {},
+  "errors": 0,
+  "identical": 286,
+  "live_tokens_one_continuation_each": 0,
+  "most_gain_points": 0.0,
+  "most_loss_points": 0.0,
+  "reach": 0,
+  "reach_share": 0.0,
+  "runs": 286,
+  "whole_run_tokens_same_runs": 13460914
+}
